@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Dry Gulch</title>
+<title>Too Many Outlaws</title>
 <style>@font-face{font-family:"Rye";src:url(fonts/rye.woff2) format("woff2");font-display:swap}</style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2b1d14">
 <link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dry Gulch">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Too Many Outlaws">
 <style>html,body{margin:0;height:100%;background:#2b1d14;overflow:hidden}#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}canvas{display:block;cursor:none;outline:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}</style>
 </head><body><div id="wrap"><canvas id="game" width="960" height="540"></canvas></div>
 <script>
@@ -706,7 +706,7 @@ BufTrack.prototype={get muted(){return this._mu},set muted(v){this._mu=!!v;if(th
  addEventListener(k,h){if(k==='ended')this._h.push(h)},removeAttribute(){},load(){this.pause();if(this._m)try{this._m.disconnect()}catch(e){}}};
 function setAudioSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
 function mediaSessionFor(name){try{if(!('mediaSession' in navigator))return;const all=(typeof MUSIC_STAGE!=='undefined'?MUSIC_STAGE.concat(MUSIC_BOSS,MUSIC_SCREEN):[]),row=all.find(r=>r[0]===name);
- navigator.mediaSession.metadata=new MediaMetadata({title:row?row[1]:name,artist:'Dry Gulch soundtrack',album:'Dry Gulch'});
+ navigator.mediaSession.metadata=new MediaMetadata({title:row?row[1]:name,artist:'Too Many Outlaws soundtrack',album:'Too Many Outlaws'});
  const list=all.map(r=>r[0]),jump=d=>{const i=list.indexOf(MUS.cur);musicPlay(list[(i+d+list.length)%list.length])};
  navigator.mediaSession.setActionHandler('play',()=>{if(MUS.el)MUS.el.play()});navigator.mediaSession.setActionHandler('pause',()=>{if(MUS.el)MUS.el.pause()});
  navigator.mediaSession.setActionHandler('nexttrack',()=>jump(1));navigator.mediaSession.setActionHandler('previoustrack',()=>jump(-1))}catch(e){}}
@@ -1156,7 +1156,7 @@ function outlined(g,s,x,y,size,col,align){g.save();g.font=`${size}px ${RYE}`;g.t
 
 function render(){
  ctx.setTransform(K,0,0,K,0,0);ctx.imageSmoothingEnabled=false;BTNS=[];
- if(needRotate()){ctx.fillStyle='#2b1d14';ctx.fillRect(0,0,W,H);outlined(ctx,'Turn your phone sideways',480,250,46,'#f6e7c8');sans(ctx,'Dry Gulch plays in landscape.',480,310,20,'#f6e7c8');return}
+ if(needRotate()){ctx.fillStyle='#2b1d14';ctx.fillRect(0,0,W,H);outlined(ctx,'Turn your phone sideways',480,250,46,'#f6e7c8');sans(ctx,'Too Many Outlaws plays in landscape.',480,310,20,'#f6e7c8');return}
  if(SPLASH){drawSplash(ctx);drawCrosshair(ctx);return}
  if(needGate()){drawGate(ctx);if(TCONF){drawTConf(ctx);drawCrosshair(ctx)}return}
  if(MODE==='menu'){drawMenu(ctx);drawDebugLink(ctx)}
@@ -1181,7 +1181,7 @@ function render(){
 
 function drawMenu(g){
  if(MENUBG)g.drawImage(MENUBG,0,0);g.fillStyle='rgba(43,29,20,0.45)';g.fillRect(0,0,W,H);
- outlined(g,'Dry Gulch',480,62,70,'#f6e7c8');txt(g,'A dual six-shooter showdown',480,110,18,'#f2c94c');
+ outlined(g,'Too Many Outlaws',480,62,58,'#f6e7c8');txt(g,'A dual six-shooter showdown',480,110,18,'#f2c94c');
  const bw=210,bh=60,gx=480-(3*bw+2*14)/2;
  for(let i=0;i<9;i++){const x=gx+(i%3)*(bw+14),y=136+Math.floor(i/3)*(bh+12),locked=i>=SAVE.unlocked;
   button(g,x,y,bw,bh,`${i+1} · ${STAGES[i].name}`,()=>startStage(i,true),{disabled:locked,sub:locked?'Locked':(SAVE.high[i]?`Best ${fmt(SAVE.high[i])}${SAVE.best[i]?' · '+SAVE.best[i].acc+'%':''}`:'Not cleared yet'),size:16,r:14})}
@@ -2348,5 +2348,5 @@ function drawStats(g){const all=statLoad(),cur=JSON.stringify(TROWS.map(r=>TUNE[
  button(g,520,494,200,40,'Tuning',()=>{DBG.page='tune'},{size:15,fill:'#9fd0e8'});button(g,730,494,200,40,'Back',()=>{DBG.page='main'},{size:15})}
 
 })();
-</script><script>window.DG_APP_VERSION='20261201-1949';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261202-0305';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
