@@ -718,15 +718,21 @@ function mediaSessionFor(name){try{if(!('mediaSession' in navigator))return;cons
  const list=all.map(r=>r[0]),jump=d=>{const i=list.indexOf(MUS.cur);musicPlay(list[(i+d+list.length)%list.length])};
  navigator.mediaSession.setActionHandler('play',()=>{if(MUS.el)MUS.el.play()});navigator.mediaSession.setActionHandler('pause',()=>{if(MUS.el)MUS.el.pause()});
  navigator.mediaSession.setActionHandler('nexttrack',()=>jump(1));navigator.mediaSession.setActionHandler('previoustrack',()=>jump(-1))}catch(e){}}
-function musicPlay(name){if(MUS.cur===name&&MUS.el)return;musicStop(0.8);const dbg=MODE==='debug';
- if(!dbg&&mixOn()){try{setAudioSession('ambient');const a=new BufTrack('audio/'+name+'.mp3');a.addEventListener('ended',()=>{if(MUS.el===a){a.currentTime=0;a._looping=false;a.play();fadeEl(a,musicVol(a),1.2)}});a.play();MUS.el=a;MUS.cur=name;fadeEl(a,musicVol(a),1.2)}catch(e){}return}
+// every music track that might still be making sound; only one may play at a time (a second copy of the same song played out of phase)
+const MLIVE=new Set();
+function musicKill(a){try{cancelAnimationFrame(a._fade);a._fading=false;a.pause();a.removeAttribute('src');a.load()}catch(e){}MLIVE.delete(a)}
+function musicSweep(){MLIVE.forEach(t=>{if(t!==MUS.el&&!t._fading)musicKill(t)})}
+function musicPlay(name){if(MUS.cur===name&&MUS.el)return;musicStop(0.8);MLIVE.forEach(t=>{if(t._name===name)musicKill(t)});const dbg=MODE==='debug';
+ if(!dbg&&mixOn()){try{setAudioSession('ambient');const a=new BufTrack('audio/'+name+'.mp3');a._name=name;MLIVE.add(a);a.addEventListener('ended',()=>{if(MUS.el===a){a.currentTime=0;a._looping=false;a.play();fadeEl(a,musicVol(a),1.2)}});a.play();MUS.el=a;MUS.cur=name;fadeEl(a,musicVol(a),1.2)}catch(e){}return}
  setAudioSession(dbg?'playback':'auto');
- try{const a=new Audio('audio/'+name+'.mp3');a.loop=false;a.addEventListener('ended',()=>{if(MUS.el===a){a.currentTime=0;a._looping=false;const p=a.play();if(p&&p.catch)p.catch(()=>{});fadeEl(a,musicVol(a),1.2)}});a.volume=0;if(!dbg)musicRoute(a);else{a.setAttribute('playsinline','');mediaSessionFor(name)}a.muted=muted;const p=a.play();if(p&&p.catch)p.catch(()=>{});MUS.el=a;MUS.cur=name;fadeEl(a,musicVol(a),1.2)}catch(e){}}
-function musicStop(dur){const a=MUS.el;if(!a)return;MUS.el=null;MUS.cur=null;fadeEl(a,0,dur==null?2.5:dur,()=>{try{a.pause();a.removeAttribute('src');a.load()}catch(e){}})}
+ try{const a=new Audio('audio/'+name+'.mp3');a._name=name;MLIVE.add(a);a.loop=false;a.addEventListener('ended',()=>{if(MUS.el===a){a.currentTime=0;a._looping=false;const p=a.play();if(p&&p.catch)p.catch(()=>{});fadeEl(a,musicVol(a),1.2)}});a.volume=0;if(!dbg)musicRoute(a);else{a.setAttribute('playsinline','');mediaSessionFor(name)}a.muted=muted;const p=a.play();if(p&&p.catch)p.catch(()=>{});MUS.el=a;MUS.cur=name;fadeEl(a,musicVol(a),1.2)}catch(e){}}
+function musicStop(dur){const a=MUS.el;if(!a)return;MUS.el=null;MUS.cur=null;const d=dur==null?2.5:dur;fadeEl(a,0,d,()=>musicKill(a));setTimeout(()=>{if(MUS.el!==a)musicKill(a)},d*1000+400)} // the timer stops it even if the fade stalls (e.g. while the screen switches to full screen)
+document.addEventListener('fullscreenchange',()=>setTimeout(musicSweep,50));document.addEventListener('webkitfullscreenchange',()=>setTimeout(musicSweep,50));document.addEventListener('visibilitychange',()=>setTimeout(musicSweep,50));
 function musicDuck(v,dur){if(MUS.el)fadeEl(MUS.el,MUS.el._g?v:v*SAVE.settings.music,dur||0.6)}
 function screenTrack(){if(MODE==='menu'||MODE==='journal'||MODE==='daily')return'screen-menu';if(MODE==='title'||MODE==='trail')return'screen-map';if(MODE==='result')return'screen-victory';if(MODE==='fail')return'screen-loss';if(MODE==='shop')return'screen-shop';if(MODE==='ending')return'screen-ending';
  if(MODE==='rushResult')return RUSHRES&&RUSHRES.won?'screen-victory':'screen-loss';
  if(MODE==='play'&&G&&G.range){const m=G.range.mode;return m==='trial'||m==='count'?'range-trial':m==='over'?null:'range-practice'}return undefined}
+setInterval(()=>{try{musicSweep()}catch(e){}},2000);
 function musicTick(){const want=screenTrack();if(want===null){if(MUS.el)musicStop(1)}else if(want)musicPlay(want);
  const a=MUS.el;if(!a)return;a.muted=muted;
  if(isFinite(a.duration)&&a.duration>8&&!a._looping&&a.currentTime>a.duration-1.4){a._looping=true;fadeEl(a,0,1.2,()=>{if(MUS.el!==a)return;a.currentTime=0;a._looping=false;fadeEl(a,musicVol(a),1.2)})}
@@ -2343,7 +2349,7 @@ cv.addEventListener('mousemove',()=>{if(TDRAG.k){if(MODE==='debug'&&DBG.page==='
 addEventListener('mouseup',()=>{TDRAG.k=null});
 cv.addEventListener('touchmove',e=>{if(!TDRAG.k||typeof tPos!=='function')return;e.preventDefault();const[x]=tPos(e.changedTouches[0]);tuneSet(TDRAG.k,x)},{passive:false});
 addEventListener('touchend',()=>{TDRAG.k=null});
-if(window.__TESTMODE)window.__DGX={openTrail,acctOpen,histFor,get TRAIL(){return TRAIL},renderBg,STAGES,fsDone(){FSDONE=true},openJournal,jGo,get JN(){return JN},makeJumper,jumperDodge,jumperFall,thiefHit,deckEdges,tune,tuned,tuneReset,get TUNE(){return TUNE},get DBG(){return DBG},get G(){return G},get MODE(){return MODE},set MODE(v){MODE=v},get SAVE(){return SAVE}};
+if(window.__TESTMODE)window.__DGX={get MLIVE(){return MLIVE},openTrail,acctOpen,histFor,get TRAIL(){return TRAIL},renderBg,STAGES,fsDone(){FSDONE=true},openJournal,jGo,get JN(){return JN},makeJumper,jumperDodge,jumperFall,thiefHit,deckEdges,tune,tuned,tuneReset,get TUNE(){return TUNE},get DBG(){return DBG},get G(){return G},get MODE(){return MODE},set MODE(v){MODE=v},get SAVE(){return SAVE}};
 
 /* ---------- play-test stats: one record per stage part (outlaws) and per boss, with the tuner settings ---------- */
 // Recorded only while debug is unlocked, so ordinary players are never logged.
@@ -2531,5 +2537,5 @@ function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||M
 addEventListener('resize',()=>setTimeout(padLayout,50));setTimeout(padLayout,0);setInterval(padTick,120);
 
 })();
-</script><script>window.DG_APP_VERSION='20261202-0416';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261202-0430';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
