@@ -468,23 +468,30 @@ function bHoss(){const b=bossBase(4);Object.assign(b,{revenge:0,revMax:1,hp:12,m
  return b}
 
 /* ---------- Lily, Pinhead Larry, Dirty Dan ---------- */
-function lilyThrow(b,n,fromX,fromY){let tk=-1;if(G.tix&&!G.tix.has&&!G.proj.some(p=>p.isTicket))tk=Math.random()*n|0;for(let k=0;k<n;k++){if(k===tk){ticketCard(fromX,fromY);continue}const x0=fromX,y0=fromY,tx=rand(300,660),ty=rand(360,460),rot=rand(4,9);G.proj.push(makeProj({kind:'card',dur:1.3,update(dt){this.t+=dt;if(this.t>=this.dur){if(playerExposed()){hurt(1,'card');pop('Card cut!',480,320,'#d6332a',22)}return false}return true},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f),sz:14+f*44}},hit(x,y){const p=this.pos();if(Math.hypot(x-p.x,y-p.y)<p.sz*0.7){pop('Card shot!',p.x,p.y,'#f2c94c',18);return'kill'}return false},draw(g){const p=this.pos();g.save();g.translate(p.x,p.y);g.rotate(this.t*rot);g.fillStyle='#ffffff';rr(g,-p.sz*0.35,-p.sz/2,p.sz*0.7,p.sz,4);g.fill();g.strokeStyle='#5a2a6a';g.lineWidth=2;g.stroke();heartPath(g,0,0,p.sz/120);g.fillStyle='#c0392b';g.fill();g.restore()}}))}}
+function lilyThrow(b,n,fromX,fromY){let tk=-1; // Lily no longer throws the ticket: one of her Petals holds it (see popUp)
+for(let k=0;k<n;k++){if(k===tk){ticketCard(fromX,fromY);continue}const x0=fromX,y0=fromY,tx=rand(300,660),ty=rand(360,460),rot=rand(4,9);G.proj.push(makeProj({kind:'card',dur:1.3,update(dt){this.t+=dt;if(this.t>=this.dur){if(playerExposed()){hurt(1,'card');pop('Card cut!',480,320,'#d6332a',22)}return false}return true},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f),sz:14+f*44}},hit(x,y){const p=this.pos();if(Math.hypot(x-p.x,y-p.y)<p.sz*0.7){pop('Card shot!',p.x,p.y,'#f2c94c',18);return'kill'}return false},draw(g){const p=this.pos();g.save();g.translate(p.x,p.y);g.rotate(this.t*rot);g.fillStyle='#ffffff';rr(g,-p.sz*0.35,-p.sz/2,p.sz*0.7,p.sz,4);g.fill();g.strokeStyle='#5a2a6a';g.lineWidth=2;g.stroke();heartPath(g,0,0,p.sz/120);g.fillStyle='#c0392b';g.fill();g.restore()}}))}}
+// ticket colours: the Petal's ticket changes colour every time she pops up
+const TKCOL=['#f2c94c','#7fe09a','#e0342a','#6fb0e8','#c38be0'],TKC={};
+function tkTint(col){if(TKC[col])return TKC[col];const s=SP.gTicket,c=document.createElement('canvas');c.width=s.width;c.height=s.height;const g=c.getContext('2d');g.drawImage(s,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=0.55;g.fillStyle=col;g.fillRect(0,0,c.width,c.height);return TKC[col]=c}
 function bLily(){const b=bossBase(6),BENCH=[108,348,588,828],S=5.6,HI=312+9*S,LO=312+17*S;
  Object.assign(b,{hp:10,max:10,x:-40,s:S,footY:LO,state:'run',tx:pick(BENCH),rise:0,st:0,copies:[],sortY:431});
  b.BENCH=BENCH;b.HI=HI;b.LO=LO;
- hint('Real Lily wears purple. Shoot her green ticket, then duck to pay!');G.tk=null;G.tix={t:5*tune('insp'),has:false,away:0,angry:false,ang:0};b.tkN=3+(Math.random()*2|0);
+ hint('Real Lily wears purple. Shoot the ticket one of her Petals is holding, then duck to pay!');G.tk=null;G.tix={t:5*tune('insp'),has:false,away:0,angry:false,ang:0};b.tkN=3+(Math.random()*2|0);
  const occl=x=>BENCH.some(c=>Math.abs(x-c)<86);
  const figR=(x,f)=>{const r={x:x-6*S,y:f-18*S,w:12*S,h:18*S};if(occl(x))r.h=Math.max(0,Math.min(r.h,314-r.y));return r};
- const popUp=()=>{const others=BENCH.filter(c=>Math.abs(c-b.x)>5).sort(()=>Math.random()-.5).slice(0,3),cols=[0,1,2,3].sort(()=>Math.random()-.5);b.copies=[{x:b.x,real:true,alive:true}].concat(others.map((x,k)=>({x,real:false,alive:true,spr:SP.lilyDecoy[cols[k]]})));b.state='up';b.rise=0};
+ const popUp=()=>{const others=BENCH.filter(c=>Math.abs(c-b.x)>5).sort(()=>Math.random()-.5).slice(0,3),cols=[0,1,2,3].sort(()=>Math.random()-.5);b.copies=[{x:b.x,real:true,alive:true}].concat(others.map((x,k)=>({x,real:false,alive:true,spr:SP.lilyDecoy[cols[k]]})));b.state='up';b.rise=0;
+  if(G.tix&&!G.tix.has){const p=pick(b.copies.filter(c=>!c.real));p.tk=pick(TKCOL)}}; // a random Petal holds the ticket, in a random colour
  b.update=dt=>{b.t+=dt;b.st-=dt;b.minions=b.minions.filter(m=>!m.dead&&m.state!=='dying');if(b.minions.length<2){b.reT=(b.reT==null?1.5:b.reT)-dt;if(b.reT<=0){b.reT=rand(1.5,3);b.minions=b.minions.concat(spawnMinions([pick(['green','blue','red'])],['window'],sp=>sp.trainWin))}}
   if(b.state==='run'){const d=b.tx-b.x;b.flip=d<0;b.x+=Math.sign(d)*Math.min(Math.abs(d),360*dt);b.footY=LO;if(Math.abs(d)<2){b.x=pick(BENCH.filter(c=>Math.abs(c-b.tx)>5));b.flip=false;popUp()}}
   else if(b.state==='up'){b.rise=Math.min(1,b.rise+dt/0.25);b.footY=lerp(LO,HI,b.rise);if(b.rise>=1){b.state='aim';b.st=2.6}}
   else if(b.state==='aim'&&b.st<=0){lilyThrow(b,3,b.x,HI-12*S);b.state='down'}
   else if(b.state==='down'){b.rise=Math.max(0,b.rise-dt/0.25);b.footY=lerp(LO,HI,b.rise);if(b.rise<=0){b.copies=[];b.state='run';b.tx=pick(BENCH.filter(c=>Math.abs(c-b.x)>40))}}};
- b.draw=g=>{if(!b.copies.length){drawBoss(g,b);return}const ox=b.x;for(const c of b.copies){if(!c.alive)continue;b.x=c.x;drawBoss(g,b,c.real?SP.boss[6]:c.spr)}b.x=ox};
+ const tkR=c=>({x:c.x+48-22,y:b.footY-11*S-16,w:44,h:32});
+ b.draw=g=>{if(!b.copies.length){drawBoss(g,b);return}const ox=b.x;for(const c of b.copies){if(!c.alive)continue;b.x=c.x;drawBoss(g,b,c.real?SP.boss[6]:c.spr);if(c.tk&&b.footY<LO-20){const r=tkR(c);g.save();g.translate(r.x+22,r.y+16);g.rotate(Math.sin(b.t*5+c.x)*0.25);g.shadowColor='#fff1b0';g.shadowBlur=12;g.imageSmoothingEnabled=false;g.drawImage(tkTint(c.tk),-22,-8,44,16);g.restore()}}b.x=ox};
  b.front=g=>{if(b.state==='aim')for(const c of b.copies)if(c.alive)bossRing(g,b,b.st/2.6,Math.ceil(b.st),c.x,HI-18*S-18)};
  b.hit=(x,y,dmg)=>{if(!b.copies.length){if(inR(x,y,figR(b.x,b.footY))){if(bossDamage(b,dmg,x,y)&&b.hp>0)lilyThrow(b,3,b.x,b.footY-12*S);return true}return false}
-  for(const c of b.copies){if(!c.alive||!inR(x,y,figR(c.x,b.footY)))continue;if(c.real){if(bossDamage(b,dmg,x,y)){pop('Got her!',c.x,HI-130,'#f2c94c',24);if(b.hp>0)lilyThrow(b,3,c.x,HI-12*S)}if(b.state!=='down')b.state='down'}else{c.alive=false;G.fx.push({k:'puff',x:c.x,y:b.footY-60,t:0,big:1});pop('Decoy!',c.x,HI-130,'#d6332a',22);lilyThrow(b,3,c.x,HI-12*S)}return true}return false};
+  for(const c of b.copies){if(c.alive&&c.tk&&b.footY<LO-20&&inR(x,y,tkR(c))){c.tk=null;if(G.tix&&!G.tix.has){G.tix.has=true;stat('ticketsCaught');SFX.coin();pop('Got a ticket!',c.x,HI-140,'#7fe09a',22)}return true}}
+  for(const c of b.copies){if(!c.alive||!inR(x,y,figR(c.x,b.footY)))continue;if(c.real){if(bossDamage(b,dmg,x,y)){pop('Got her!',c.x,HI-130,'#f2c94c',24);if(b.hp>0)lilyThrow(b,3,c.x,HI-12*S)}if(b.state!=='down')b.state='down'}else{c.alive=false;G.fx.push({k:'puff',x:c.x,y:b.footY-60,t:0,big:1});pop(c.tk?'Petal! The ticket blew away':'Petal!',c.x,HI-130,'#d6332a',22);c.tk=null;lilyThrow(b,3,c.x,HI-12*S)}return true}return false};
  return b}
 
 function bDan(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:376,s:4,state:'idle',st:1.4,tx:480,pause:0,stagUsed:false});G.broken=[false,false,false,false,false,false];
@@ -622,9 +629,11 @@ function whiteOf(spr){if(!spr._w){const c=document.createElement('canvas');c.wid
 function bossFlash(b){return b.inv>0&&Math.floor(b.inv*10)%2===0}
 function bossRect(b){return{x:b.x-6*b.s,y:b.footY-18*b.s+b.dy,w:12*b.s,h:18*b.s}}
 function drawBoss(g,b,spr,o){o=o||{};const s=b.s,x0=b.x-8*s,y0=b.footY-20*s+b.dy;g.save();if(o.clip){g.beginPath();g.rect(o.clip.x,o.clip.y,o.clip.w,o.clip.h);g.clip()}if(o.alpha!=null)g.globalAlpha=o.alpha;if(b.flip){g.translate(b.x*2,0);g.scale(-1,1)}g.drawImage(bossFlash(b)?whiteOf(spr||SP.boss[b.i]):(spr||SP.boss[b.i]),x0,y0,16*s,20*s);g.restore()}
-function bossRing(g,b,frac,num,x,y,grey){ring(g,x!=null?x:b.x,y!=null?y:b.footY-18*b.s+b.dy-18,13,frac,num,grey)}
+function bossRing(g,b,frac,num,x,y,grey){if(!grey){b._rT=G.t;b._rF=frac}ring(g,x!=null?x:b.x,y!=null?y:b.footY-18*b.s+b.dy-18,13,frac,num,grey)}
 function bigText(g,s,col,y,size){g.save();g.font=`${size||64}px ${RYE}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.strokeStyle='#3a2414';g.lineJoin='round';g.strokeText(s,480,y||200);g.fillStyle=col;g.fillText(s,480,y||200);g.restore()}
-function bossDamage(b,dmg,x,y){if(b.hp<=0)return false;if(b.inv>0){SFX.ping();pop('Invincible!',x||b.x,(y||b.footY-100)-20,'#fff8ec',16);return false}b.inv=2;b.hp=Math.max(0,b.hp-dmg);if(x!=null&&b.holes.length<16){const u=(x-b.x)/b.s*(b.flip?-1:1),v=(y-(b.footY-18*b.s+b.dy))/b.s;b.holes.push({u,v})}SFX.hit();pop('-'+dmg,x||b.x,(y||b.footY-100)-20,'#ffffff',22);if(b.hp<=0)bossDefeated(b);else bossGrunt(b.i);return true}
+// a hit jolts the boss: his red ring gets 1 more second (never past a full ring)
+function bossJolt(b){if(b._rT==null||G.t-b._rT>0.25||!(b._rF>0))return;const add=1;if(b.revMax&&b.revenge>0&&Math.abs(b.revenge/b.revMax-b._rF)<0.05)b.revenge=Math.min(b.revMax,b.revenge+add);else if(b.st>0){const D=b.st/b._rF;b.st=Math.min(D,b.st+add)}}
+function bossDamage(b,dmg,x,y){if(b.hp<=0)return false;if(b.inv>0){SFX.ping();pop('Invincible!',x||b.x,(y||b.footY-100)-20,'#fff8ec',16);return false}b.inv=2;b.hp=Math.max(0,b.hp-dmg);bossJolt(b);if(x!=null&&b.holes.length<16){const u=(x-b.x)/b.s*(b.flip?-1:1),v=(y-(b.footY-18*b.s+b.dy))/b.s;b.holes.push({u,v})}SFX.hit();pop('-'+dmg,x||b.x,(y||b.footY-100)-20,'#ffffff',22);if(b.hp<=0)bossDefeated(b);else bossGrunt(b.i);return true}
 function bossDefeated(b){G.dustT=0;G.dustDur=0;G.dust0=-9;G.dodge=0;G.coverTarget=0;if(b.i!==7&&b.i!==3)bossScream(b.i);musicStop(3);G.phase='done';G.score+=b.bounty;G.forceOut=false;G.coverTarget=0;pop('Bounty collected!  +$'+fmt(b.bounty),480,215,'#f2c94c',30);SFX.coin();for(const e of G.enemies){if(e.state!=='dying'){if(b.i===8&&e.kind==='ground'&&e.state==='active'){e.state='flee';e.dir=e.x<480?-1:1;e.patrol=true}else{e.state='dying';e.t=0}}}G.proj.length=0;if(G.smokes)G.smokes.forEach(sm=>{sm.life=Math.min(sm.life,sm.t+0.5)});b.dead=true;b.dt=0;b.inv=0;b.dieDur=3.8;DEATHS[b.i](b);G.doneT=b.dieDur;if(b.dieDraw)b.draw=b.dieDraw;b.front=b.dieFront||(()=>{})}
 function bossShoot(b,dmg,force){SFX.eshot();G.fx.push({k:'flash',x:b.x+(b.flip?-7:7)*b.s,y:b.footY-8*b.s+b.dy,t:0});if(force||playerExposed())hurt(dmg,'boss');else ricochet()}
 function minionsGone(b){return b.minions.every(m=>m.dead||m.state==='dying')}
@@ -764,7 +773,9 @@ function updJump(e,dt){e.jt+=dt*tune('jump');const f=Math.min(1,e.jt/e.jd);e.x=e
 // off the Canyon Bridge: keeps falling, screaming, quieter and quieter
 function jumperFall(e){G.jFell=(G.jFell||0)+1;stat('jumpersFell');e.state='fall';e.t=0;e.vy=-240;e.jy=0;if(e.sp.busy===e)e.sp.busy=null;
  G.kills++;const kp=PTS.yellow*cm();G.score+=kp;G.time+=2;pop('Fell off! +'+kp,e.x,e.footY-60,'#f2c94c',22);
- screamSyn({f0:330*rand(0.93,1.05),pitch:[1,1.08,1,0.9,0.78,0.66],vib:0.04,vibHz:6,v:'ah'});G.fallThud=3.1}
+ // "hup" when he rolled, now a surprised "whoops!" as the deck runs out, then the long scream
+ const vf=e.vf||150,fm=e.vfm||1;voice({f0:vf*1.25,fm,dur:0.13,curve:[1,1.35],v:'u',vol:0.34,rasp:0.15});setTimeout(()=>voice({f0:vf*1.3,fm,dur:0.24,curve:[1.4,1.1,0.85],v:'o',vol:0.36,rasp:0.15}),140);
+ setTimeout(()=>screamSyn({f0:330*rand(0.93,1.05),pitch:[1,1.08,1,0.9,0.78,0.66],vib:0.04,vibHz:6,v:'ah'}),520);G.fallThud=3.6}
 // 3-second falling wail (hub option 1): slides down, fades and muffles with distance, then a thud
 function screamSyn(o){const a=audio();if(!a)return;const t=a.currentTime,D=3;
  const osc=a.createOscillator();osc.type='sawtooth';const f=new Float32Array(o.pitch.map(m=>o.f0*m));osc.frequency.setValueCurveAtTime(f,t,D);
@@ -779,7 +790,7 @@ function screamSyn(o){const a=audio();if(!a)return;const t=a.currentTime,D=3;
  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(6000,t);lp.frequency.exponentialRampToValueAtTime(1100,t+D);out.connect(lp);lp.connect(busOut('voice'));
  osc.start(t);lfo.start(t);osc.stop(t+D+0.05);lfo.stop(t+D+0.05);
  setTimeout(()=>{tone(70,0.35,'sine',0.5,38);noise(0.18,500,0.35);setTimeout(()=>noise(0.12,300,0.15),90)},D*1000+40)}
-function updFall(e,dt){e.jt+=dt;e.vy+=620*dt;e.jy-=e.vy*dt;if(e.t>2.2)e.dead=true}
+function updFall(e,dt){e.jt+=dt;e.vy+=620*dt;e.jy-=e.vy*dt;if(e.t>2.2&&e.footY-e.jy-10*e.s>H+40)e.dead=true} // falls all the way down off the screen
 const JSKIN='#e8b48a';
 function drawProne(g,e,a){const s=e.s,o=TIERS.yellow;g.save();g.globalAlpha=a;g.translate(e.x,e.footY);g.scale(e.dir,1);
  g.save();g.translate(0,-3.7*s);g.rotate(Math.PI/2);g.scale(0.62,1);g.drawImage(SP.enemy.yellow.stand,-6*s,-9*s,12*s,18*s);g.restore();
@@ -788,7 +799,7 @@ function drawProne(g,e,a){const s=e.s,o=TIERS.yellow;g.save();g.globalAlpha=a;g.
  g.restore()}
 function drawTuck(g,e,y,a){const s=e.s;g.save();g.globalAlpha=a;g.translate(e.x,y);g.rotate(e.dir*e.jt*14);g.scale(0.9,0.62);g.drawImage(SP.enemy.yellow.stand,-6*s,-9*s,12*s,18*s);g.restore()}
 function drawJumper(g,e){if(e.state==='jump'||e.state==='airdie'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);return}
- if(e.state==='fall'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,Math.max(0,1-e.t/1.6));return}
+ if(e.state==='fall'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);if(G.st.type==='bridge'&&G.bg)bridgeFront(g,e.footY);return}
  drawProne(g,e,e.state==='dying'?Math.max(0,1-e.t/0.7):1)}
 function proneRect(e){const s=e.s;return e.dir>0?{x:e.x-9*s,y:e.footY-7.5*s,w:24*s,h:7.5*s}:{x:e.x-15*s,y:e.footY-7.5*s,w:24*s,h:7.5*s}}
 
@@ -811,6 +822,13 @@ function airShot(x,y){for(const e of G.enemies){if(!e.jumper||e.state!=='jump'||
   if(e.offEdge){jumperFall(e);const b=250*cm();G.score+=b;stat('airShots');pop('Air shot! +'+b,e.x,cy-70,'#f2c94c',22);return true}
   e.state='airdie';e.vy=0;e.offEdge=false;if(e.sp.busy===e)e.sp.busy=null;G.kills++;stat('airShots');const kp=(PTS.yellow+250)*cm();G.score+=kp;G.time+=2;SFX.hit();deathCry(e.vf,e.vfm);pop('Air shot! +'+kp,e.x,cy-40,'#f2c94c',24);return true}}return false}
 function updAirDie(e,dt){e.vy+=900*dt;e.jy-=e.vy*dt;e.jt+=dt*0.4;if(e.jy<=0){e.jy=0;e.prone=true;e.state='dying';e.t=0;SFX.thud();G.fx.push({k:'dust',x:e.x,y:e.footY-4,t:0})}}
+
+// the part of the bridge deck nearer the camera than a falling outlaw is drawn back over him, so he drops behind it
+function bridgeFront(g,y){y=Math.max(330,y);const[L,R]=deckEdges(y),[L2,R2]=deckEdges(540),rl=v=>374-(v-322)*340/188,rr=v=>586+(v-322)*340/188,t=y-36;g.save();g.beginPath();
+ g.moveTo(L-2,y);g.lineTo(R+2,y);g.lineTo(R2+2,540);g.lineTo(L2-2,540);g.closePath(); // deck nearer than him
+ g.moveTo(rl(t)-10,t);g.lineTo(L,t);g.lineTo(L2,540);g.lineTo(rl(540)-10,540);g.closePath(); // left railing and posts
+ g.moveTo(R,t);g.lineTo(rr(t)+10,t);g.lineTo(rr(540)+10,540);g.lineTo(R2,540);g.closePath(); // right railing and posts
+ g.clip();g.drawImage(G.bg,0,0,W,H);g.restore()}
 
 /* ---------- game state ---------- */
 let MODE='menu',G=null,PAUSED=false,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
@@ -1769,7 +1787,7 @@ function drawTracker(g){const a=MUS.el,dur=a&&isFinite(a.duration)?a.duration:0,
  if(a)BTNS.push({x:TRK.x-10,y:TRK.y-14,w:TRK.w+20,h:28,cb:()=>{seekTo(mx);SEEKDRAG=true},quiet:true})}
 
 /* ---------- shooting range: lessons, free practice, 60-second trial ---------- */
-const RFT=318,RSLOTS=[210,300,390,480,570,660,750],RPOST={x:872,top:292},RPOST2={x:88,top:292},RSPIT={x:480,y:455},RGROUND=478;
+const RFT=318,RSLOTS=[210,300,390,480,570,660,750],RPOST={x:872,top:292},RPOST2={x:88,top:292},RSPIT={x:330,y:490},RGROUND=478;
 const RLESSONS=[
  {k:'ls1',d:'Hold A and click to fire your LEFT gun. Shoot a bottle!',t:'Tap the scene to fire. Shoot a bottle!'},
  {k:'ls2',d:'Now hold D and click to fire your RIGHT gun. Break another!',t:'Each tap fires your other gun. Break another bottle!'},
@@ -2000,7 +2018,7 @@ const JDATA=[
  {id:'boss4',title:'Deputy Dunn',f:[['story','Backstory','Was the most honest deputy in Dry Gulch for nearly a week. Bought his famous shield with bribe money. It was on sale.',220],['likes','Likes','His shield, being in charge.',60],['dislikes','Dislikes','The sheriff, honesty, gravity.',60]]},
  {id:'boss5',title:'Cattle Baron Hoss',f:[['story','Backstory','Owns 4,000 cattle, 3,999 of them stolen. Names every cow after a relative, which makes family reunions confusing.',220],['likes','Likes',"Bessie, steak (it's complicated).",60],['dislikes','Dislikes','Vegetarians, cows that moo behind his back.',60]]},
  {id:'boss6',title:'The Conductor',f:[['story','Backstory','Ran the Gold Line on time for 30 years, then ran off with it. Still punches tickets out of habit.',220],['likes','Likes','Schedules, a good loud whistle.',60],['dislikes','Dislikes','Delays, passengers, anyone who says "choo choo".',60]]},
- {id:'boss7',title:'Lily the Card Sharp',f:[['story','Backstory','Never lost a hand. Keeps three aces up each sleeve. Taught her decoys everything she knows, except how to win.',220],['likes','Likes',"The colour purple, high stakes, other people's wallets.",60],['dislikes','Dislikes','Honest dealers, the word "fold".',60]]},
+ {id:'boss7',title:'Lily the Card Sharp',f:[['story','Backstory','Never lost a hand. Keeps three aces up each sleeve. Lily and her Petals lead the gang. She taught the Petals everything she knows, except how to win.',220],['likes','Likes',"The colour purple, high stakes, other people's wallets.",60],['dislikes','Dislikes','Honest dealers, the word "fold".',60]]},
  {id:'boss8',title:'Pinhead Larry',f:[['story','Backstory','Blew up three bridges and a gold mine, two of them on purpose. Believes dynamite is a seasoning.',220],['likes','Likes','Big booms, matches, his lucky goggles.',60],['dislikes','Dislikes','Wet fuses, sentences starting with "Larry, why…"',60]]},
  {id:'boss9',title:'Dirty Dan',f:[['story','Backstory',"Leader of the whole gang. Hasn't bathed since the Gold Rush. Smoke follows him everywhere, mostly because he's slightly on fire.",220],['likes','Likes','Being the boss, money, more money.',60],['dislikes','Dislikes','Soap, fresh air, you.',60]]}]},
 {sec:'Back cover',items:[{id:'back',title:'Back cover',f:[['text','Line','The End… for now.',40]]}]}];
@@ -2037,7 +2055,7 @@ const JSTN=[
  {o:'Jumpers: they roll away from your first shot, then lie prone. One more hit drops them.',m:'More outlaws at once, from doors, windows and rooftops.',b:'Deputy Dunn: hides behind his shield and leans out either side, with a hostage nearby.'},
  {o:'Redeyes (3 hits): two bandoliers, and they may drop a power-up.',m:'Rustlers grab cows as hostages. Shoot the rustler; hitting a cow costs 300 points and it runs off.',b:'Cattle Baron Hoss: shoot Hoss, not his cows. Hit a cow and he shoots back.'},
  {o:'Riders alongside the train.',m:'On horseback: press S to swerve from shots and crates, and W to kick up a dust cloud that freezes every ring for 3 seconds.',b:'The Conductor: hide in dust from his shotgun and dodge or shoot his crates.'},
- {o:'Passengers who turn out to be outlaws.',m:'The ticket inspector: when he asks for your ticket, duck to pay or he takes time off the clock.',b:'Lily the Card Sharp: the real Lily wears purple. Shoot her green ticket, then duck to pay.'},
+ {o:'Passengers who turn out to be outlaws.',m:'The ticket inspector: when he asks for your ticket, duck to pay or he takes time off the clock.',b:'Lily the Card Sharp: the real Lily wears purple. One of her Petals holds the ticket (its colour changes each time): shoot it, then duck to pay.'},
  {o:'Jumpers on the bridge: roll one too far and he falls into the canyon.',m:'Dynamite falls from above. Shoot it before it lands.',b:'Pinhead Larry: throws three sticks of dynamite at a time. Shoot them down before they land.'},
  {o:'Every outlaw in the territory.',m:'Rocks for cover and the most outlaws on screen at once.',b:"Dirty Dan: break his four armour plates. His gang never leaves his side."}];
 function jStageNotes(g,i,x,y,w){let yy=y;for(const[k,lab,col]of[['o','New outlaws','#8a3a2a'],['m','Watch for','#24406e'],['b','Boss','#5a3a1c']]){sans(g,lab,x,yy+7,12,col,'left',800);yy=para(g,JSTN[i][k],x,yy+16,w,12.5,JINK)+6}return yy}
@@ -2453,7 +2471,7 @@ function drawMenu(g){
  button(g,610,232,230,56,'Journal',openJournal,{size:18,fill:'#d9a66b',sub:journalSub()});
  // more modes: Jailbreak appears once unlocked; the rest are coming soon
  const more=[];if(SAVE.won)more.push(['Jailbreak!',startRush,'#e08a2b',SAVE.rushBest?`Record ${SAVE.rushBest.beaten}/9`:'Boss rush']);
- ['High Noon','Hotel Shootout','Saloon Poker','Treasure Hunt'].forEach(n=>more.push([n,null,null,'Coming soon']));
+ ['High Noon','Hotel Highscore','Saloon Poker','Treasure Hunt'].forEach(n=>more.push([n,null,null,'Coming soon']));
  const n=Math.min(5,more.length),bw=Math.min(170,(720-(n-1)*10)/n),x0=480-(n*bw+(n-1)*10)/2;
  more.slice(0,n).forEach(([l,cb,fill,sub],j)=>button(g,x0+j*(bw+10),304,bw,46,l,cb||(()=>{}),{size:15,fill:fill||'#fff8ec',sub,disabled:!cb}));
  const br=SAVE.bestRun;sans(g,br?`Best full run: ${fmt(br.total)} points · ${br.acc}% accuracy · ${br.saved} civilians saved`:'Clear all 9 stages in one run to record a best run',480,372,13,'#f6e7c8');
@@ -2537,5 +2555,5 @@ function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||M
 addEventListener('resize',()=>setTimeout(padLayout,50));setTimeout(padLayout,0);setInterval(padTick,120);
 
 })();
-</script><script>window.DG_APP_VERSION='20261202-0430';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261202-1339';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
