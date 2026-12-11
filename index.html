@@ -1249,6 +1249,8 @@ function render(){
  else if(MODE==='trail')drawTrail(ctx);
  else if(MODE==='gunsmith')drawGunsmith(ctx);
  else if(MODE==='loadout')drawLoadout(ctx);
+ else if(MODE==='hotel')drawHotel(ctx);
+ else if(MODE==='treasure')drawTreasure(ctx);
  else{renderPlay(ctx);if(MODE==='countdown')drawCountdown(ctx);else if(MODE==='poster'||MODE==='claimed')drawPoster(ctx);else if(MODE==='result')drawResult(ctx);else if(MODE==='fail')drawFail(ctx);else if(PAUSED){drawPauseMenu(ctx);drawDebugPause(ctx)}if(MODE==='play'&&G&&G.goT>0){ctx.globalAlpha=Math.min(1,G.goT*2);outlined(ctx,'Go!',480,250,110,'#f2c94c');ctx.globalAlpha=1}}
  if(IOSTIP&&TOUCH&&(MODE==='menu'||MODE==='title'))drawIosTip(ctx);
  if(MODE==='menu')DBG.from=false;
@@ -2700,7 +2702,7 @@ function drawMenu(g){
  drawBank(g,14,DBG.unlocked?66:12);
  // more modes: Jailbreak appears once unlocked; the rest are coming soon
  const more=[];if(SAVE.won)more.push(['Jailbreak!',startRush,'#e08a2b',SAVE.rushBest?`Record ${SAVE.rushBest.beaten}/9`:'Boss rush']);
- ['High Noon','Hotel Highscore','Saloon Poker','Treasure Hunt'].forEach(n=>more.push([n,null,null,'Coming soon']));
+ more.push(['High Noon',null,null,'Coming soon']);more.push(['Hotel Highscore',startHotel,'#e0a0b0','Preview · try it']);more.push(['Saloon Poker',null,null,'Coming soon']);more.push(['Treasure Hunt',startTreasure,'#e8c98a','Preview · try it']);
  const n=Math.min(5,more.length),bw=Math.min(170,(720-(n-1)*10)/n),x0=480-(n*bw+(n-1)*10)/2;
  more.slice(0,n).forEach(([l,cb,fill,sub],j)=>button(g,x0+j*(bw+10),304,bw,46,l,cb||(()=>{}),{size:15,fill:fill||'#fff8ec',sub,disabled:!cb}));
  const br=SAVE.bestRun;sans(g,br?`Best full run: ${money(br.total)} · ${br.acc}% accuracy · ${br.saved} civilians saved`:'Clear all 9 stages in one run to record a best run',480,372,13,'#f6e7c8');
@@ -3750,6 +3752,302 @@ let TRLOCK=false;
   return _sp(x,y)}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{tr,LANGS,I18N,get LANGPICK(){return LANGPICK},curLang});
 
+/* ---------- Hotel Highscore (preview) ----------
+   6 x 4 hotel, every window in play behind a closed curtain. Shoot a curtain to draw it open.
+   Outlaws (red, green, blue, orange; some with big hats; some carrying power-ups) open their own curtains too, at most 5 at a time.
+   Each revealed outlaw gets a red ring of at least 4 s. Defeated outlaws' curtains stay open.
+   Hampton Foster, the Landlord, hides behind one closed curtain. Open his room, or open a room with a hostage, and he pops out
+   (in an empty window for a hostage), shoots after 2 s, says "Swap rooms!", and every room still behind a closed curtain is shuffled.
+   He also pops out of open empty rooms on his own, quicker as his tenants fall. Defeat every outlaw, then beat him. 100 seconds. */
+const HTL={W:6,F:4,X0:168,DX:108,Y0:96,DY:96,WW:78,WH:66};
+const HTST={wall:['#b0703c','#a0643a'],trim:'#6e4420',sign:'#3a2414',signTxt:'#f2c94c',cur:'#9a1f18',curD:'#6e1410',val:'#c9a04a'};
+let HT=null;
+// Hampton Foster, full body (14 x 30 grid): black top hat with a red band, monocle on a gold chain, curly mustache,
+// black frock coat, red cravat, grey waistcoat, striped trousers, and a pistol held up and pointed at you (muzzle toward the viewer)
+function hamptonFull(g,x,y,S,o){o=o||{};const P=(a,b,c,w=1,h=1)=>{g.fillStyle=c;g.fillRect(x+a*S,y+b*S,w*S,h*S)};
+ P(4,0,'#14100c',6,5);P(5,0,'#2a2430',1,5);P(4,4,'#7a1f18',6,1);P(2,5,'#14100c',10,1); // top hat
+ P(4,6,'#e0b48a',6,5);P(4,6,'#c99a6e',6,1);P(5,7,'#2a2018');P(8,7,'#2a2018'); // face, eyes
+ g.strokeStyle='#d8c070';g.lineWidth=Math.max(1,S*0.4);g.beginPath();g.arc(x+8.5*S,y+7.5*S,S*1.1,0,7);g.stroke();P(9,8,'#d8c070',1,4); // monocle + chain
+ P(4,9,'#2a2018',6,1);P(3,8,'#2a2018');P(10,8,'#2a2018');P(2,7,'#2a2018');P(11,7,'#2a2018'); // curly mustache
+ if(o.talk)P(6,10,'#7a1f18',2,1);
+ P(3,11,'#1e1a24',8,9);P(5,11,'#8a8a94',4,7);P(6,11,'#fff8ec',2,2);P(6,12,'#c0392b',2,1);P(7,14,'#d8c070');P(7,16,'#d8c070');P(3,11,'#2a2430',1,12);P(10,11,'#2a2430',1,12); // coat, waistcoat, shirt, cravat
+ P(3,19,'#1e1a24',8,4);P(2,20,'#1e1a24',1,4);P(11,20,'#1e1a24',1,4); // coat tails
+ for(let k=0;k<4;k++){P(4,23+k,'#3a3640',2,1);P(8,23+k,'#3a3640',2,1)}P(4,23,'#5a5660',2,4);P(8,23,'#5a5660',2,4);P(5,23,'#3a3640',1,4);P(9,23,'#3a3640',1,4); // striped trousers
+ P(3,27,'#14100c',3,2);P(8,27,'#14100c',3,2); // boots
+ // left arm at his side; right arm raised, pistol pointed at you: we see the grip, cylinder and the dark muzzle
+ P(1,12,'#1e1a24',2,7);P(1,18,'#e0b48a',2,2);
+ const up=o.aim?1:0;P(11,12-up*2,'#1e1a24',2,5);P(11,10-up*2,'#e0b48a',2,2);P(11,8-up*2,'#5a5f66',3,3);P(12,9-up*2,'#14100c',1,1);P(11,11-up*2,'#6e4420',1,2);
+ if(o.flash){g.fillStyle='#f2c94c';g.beginPath();g.arc(x+12.5*S,y+(9.5-up*2)*S,S*2.4,0,7);g.fill()}}
+function htRect(i){const c=i%HTL.W,f=Math.floor(i/HTL.W);return{x:HTL.X0+c*HTL.DX,y:HTL.Y0+f*HTL.DY,w:HTL.WW,h:HTL.WH}}
+function startHotel(){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','green','blue','orange'];
+ // 14 outlaws, 4 hostages, the rest empty; Hampton goes behind one empty closed room
+ const kinds=[];for(let k=0;k<14;k++)kinds.push('outlaw');for(let k=0;k<4;k++)kinds.push('hostage');while(kinds.length<N)kinds.push('empty');
+ for(let k=kinds.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[kinds[k],kinds[j]]=[kinds[j],kinds[k]]}
+ const pw=['heart','clock','gold'];let pwi=0;
+ for(let i=0;i<N;i++){const who=kinds[i],r={i,who,open:0,tgt:0,ring:0,rmax:0,dead:false,hit:0,holes:[]};
+  if(who==='outlaw'){r.tier=tiers[i%4];r.tall=Math.random()<0.35;r.hatOn=r.tall;r.band=r.tier==='red'?2:r.tier==='blue'?1:0;r.hp=1+r.band;if(Math.random()<0.3)r.power=pw[pwi++%3]}
+  if(who==='hostage')r.pal=['#c0392b','#3f72c0','#e8862a','#f2c94c'][i%4];
+  rooms.push(r)}
+ const empties=rooms.filter(r=>r.who==='empty');
+ HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:6,max:6,state:'hidden',t:0,ring:0},hp:8,maxHp:8,score:0,cover:0,coverTgt:0,
+  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0};
+ MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
+function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
+function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
+ if(r.who==='outlaw'&&!r.dead){r.rmax=r.ring=byPlayer?rand(4,5.2):rand(4,4.6)}
+ if(r.i===HT.boss.room&&HT.boss.state==='hidden')htBossPop(r,0.3);
+ else if(r.who==='hostage'&&byPlayer){htPop(HT.rooms[r.i].i,'Help! The Landlord!',r);const e=HT.rooms.filter(q=>q.tgt&&q.i!==r.i&&(q.who==='empty'||q.dead)&&q.i!==HT.boss.room);
+  const pick=e.length?e[Math.floor(Math.random()*e.length)]:HT.rooms.filter(q=>!q.tgt&&q.who==='empty'&&q.i!==HT.boss.room)[0];if(pick){if(!pick.tgt){pick.tgt=1;noise(0.25,1800,0.08)}htBossPop(pick,0.4)}}}
+function htPop(i,txt,r,col){const R=htRect(r?r.i:i);HT.pops.push({txt,x:R.x+R.w/2,y:R.y-8,t:0,col:col||'#fff8ec'})}
+function htBossPop(r,delay){const B=HT.boss;B.room=r.i;B.state='pop';B.t=-delay;B.ring=B.rmax=HT.final?1.6:2;B.hitT=0}
+function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
+ // his curtain closes (unless an outlaw or a guest is still standing there), then every closed room is shuffled
+ if(R.who==='empty'||R.dead){R.tgt=0;R.dead=false;R.who='empty';R.deadT=null}
+ const closed=HT.rooms.filter(q=>!q.tgt);const contents=closed.map(q=>({who:q.who,tier:q.tier,tall:q.tall,hatOn:q.hatOn,band:q.band,hp:q.hp,power:q.power,pal:q.pal,dead:q.dead}));
+ for(let k=contents.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[contents[k],contents[j]]=[contents[j],contents[k]]}
+ closed.forEach((q,k)=>Object.assign(q,contents[k],{ring:0,holes:[]}));
+ const hide=closed.filter(q=>q.who==='empty');B.room=(hide.length?hide:closed.length?closed:HT.rooms)[Math.floor(Math.random()*(hide.length||closed.length||HT.rooms.length))].i;B.state='hidden';B.t=0;
+ HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
+function htHurt(){if(HT.over)return;HT.hp--;HT.hurtT=0.4;HT.shake=10;SFX.hurt();if(HT.hp<=0)htEnd(false,'Evicted!')}
+function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=Math.ceil(HT.time)*20+HT.hp*100;SFX.bell()}const best=SAVE.hotelBest||0;HT.best=HT.score>best;if(HT.best&&!DBG.unlocked){SAVE.hotelBest=HT.score;persist()}}
+function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.over)H_.over.t+=dt;return}
+ H_.t+=dt;H_.time-=dt;if(H_.time<=0){H_.time=0;htEnd(false,'Checkout time!');return}
+ H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
+ if(H_.rel>0){H_.rel-=dt;if(H_.rel<=0){H_.L=6;H_.R=6;SFX.click()}}
+ for(const r of H_.rooms){r.open+=(r.tgt-r.open)*Math.min(1,dt*9);if(r.flinch>0)r.flinch-=dt;if(r.deadT!=null)r.deadT+=dt;
+  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){r.ring-=dt;if(r.ring<=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();else HT.fx.push({k:'ding',x:480,y:330,t:0});r.rmax=r.ring=rand(4,5)}}
+  if(r.shotT>0)r.shotT-=dt}
+ // outlaws open their own curtains, at most 5 shooting at once
+ H_.openCD-=dt;if(H_.openCD<=0){H_.openCD=rand(1.4,2.6);const active=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&r.tgt).length;const closed=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&!r.tgt&&r.i!==H_.boss.room);if(active<5&&closed.length)htOpen(closed[Math.floor(Math.random()*closed.length)],false)}
+ // the Landlord
+ const B=H_.boss;if(B.state==='pop'){B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0}
+   if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}}
+ else{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(3.5,9-killed*0.45);
+  if(B.state==='gone'){B.t+=dt}
+  if(H_.popCD<=0){H_.popCD=gap;const e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));if(e.length&&(H_.final||B.state==='hidden'))htBossPop(e[Math.floor(Math.random()*e.length)],0.3)}}
+ if(!H_.final&&htOutlawsLeft()===0){H_.final=true;H_.say={txt:'"Last call! I\'ll collect the rent myself."',t:0};H_.popCD=1;B.state='gone'}
+ if(H_.say){H_.say.t+=dt;if(H_.say.t>2.2)H_.say=null}
+ for(const p of H_.pops)p.t+=dt;H_.pops=H_.pops.filter(p=>p.t<1.2);for(const f of H_.fx)f.t+=dt;H_.fx=H_.fx.filter(f=>f.t<0.6);
+ for(const p of H_.pickups){p.t+=dt}H_.pickups=H_.pickups.filter(p=>p.t<8&&!p.got)}
+// shooting
+function htShoot(both){const H_=HT;if(H_.over||H_.intro)return;if(H_.coverTgt){H_.coverTgt=0;return}if(H_.rel>0){SFX.empty();return}
+ const useL=keys.KeyA&&!keys.KeyD?true:keys.KeyD&&!keys.KeyA?false:(H_.next=1-H_.next)===0;let n=0;
+ if(both||(keys.KeyA&&keys.KeyD)){if(H_.L>0){H_.L--;n++}if(H_.R>0){H_.R--;n++}}else if(useL&&H_.L>0){H_.L--;n=1}else if(!useL&&H_.R>0){H_.R--;n=1}else if(H_.L>0){H_.L--;n=1}else if(H_.R>0){H_.R--;n=1}
+ if(!n){SFX.empty();HT.pops.push({txt:TOUCH?'Tap Reload':'Right-click or R to reload',x:480,y:470,t:0,col:'#f2c94c'});return}
+ SFX.shot();H_.shake=Math.max(H_.shake,3);H_.fx.push({k:'flash',x:mx,y:my,t:0});const dmg=n*(H_.gold>0?2:1);if(H_.gold>0)H_.gold=Math.max(0,H_.gold-n);
+ // pick-ups first
+ for(const p of H_.pickups)if(Math.hypot(mx-p.x,my-p.y)<22){p.got=true;SFX.coin();if(p.k==='heart'){H_.hp=Math.min(H_.maxHp,H_.hp+1);htPopXY('+1 heart',p.x,p.y)}if(p.k==='clock'){H_.time+=10;htPopXY('+10 seconds',p.x,p.y)}if(p.k==='gold'){H_.gold=6;htPopXY('Golden bullets!',p.x,p.y)}return}
+ for(const r of H_.rooms){const R=htRect(r.i);if(mx<R.x-4||mx>R.x+R.w+4||my<R.y-4||my>R.y+R.h+4)continue;
+  // the Landlord in this window
+  const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&r.open>0.5&&!B.fired){const bx=R.x+R.w/2,by=R.y+10;if(mx>bx-22&&mx<bx+22&&my>by-4&&my<R.y+R.h){
+    B.hp-=dmg;SFX.hit();H_.score+=200;htPopXY('+200',mx,my-20,'#f2c94c');if(B.hp<=0&&!H_.final)B.hp=1;
+    if(B.hp<=0){H_.score+=2000;htEnd(true,'The Landlord is evicted!');return}
+    if(!H_.final){htPop(0,'"Not yet! My tenants pay my rent!"',r,'#f6e7c8');}B.ring=0.01;B.fired=true;B.after=0.4;return}}
+  if(!r.tgt||r.open<0.5){htOpen(r,true);r.holes.push([mx-R.x,my-R.y]);return}
+  if(r.who==='outlaw'&&!r.dead){const cx=R.x+R.w/2,top=R.y+16;if(mx>cx-24&&mx<cx+24&&my>top-10){
+    if(r.hatOn&&my<top+10){r.hatOn=false;H_.fx.push({k:'hat',x:cx,y:top,t:0,c:TIERS[r.tier].hat});SFX.ping();htPopXY('Hat off!',cx,top-10);return}
+    r.hp-=dmg;r.flinch=0.15;SFX.hit();if(r.hp<=0){r.dead=true;r.deadT=0;const pts=100+(r.tall?50:0)+(r.band*25);H_.score+=pts;htPopXY('+'+pts,cx,top-10,'#f2c94c');
+     if(r.power){H_.pickups.push({k:r.power,x:cx,y:R.y+R.h/2,t:0})}}return}}
+  if(r.who==='hostage'){const cx=R.x+R.w/2;if(mx>cx-20&&mx<cx+20&&my>R.y+14){H_.score=Math.max(0,H_.score-300);htPopXY('-300 Not the guests!',cx,R.y,'#ff8a7a');SFX.hurt();return}}
+  r.holes.push([mx-R.x,my-R.y]);return}
+ H_.fx.push({k:'dust',x:mx,y:my,t:0})}
+function htPopXY(txt,x,y,col){HT.pops.push({txt,x,y,t:0,col:col||'#fff8ec'})}
+function htReload(){const H_=HT;if(H_.over||H_.intro||H_.rel>0||(H_.L===6&&H_.R===6))return;H_.rel=0.9;SFX.click()}
+// drawing
+function htCurtain(g,x,y,o,seed){const w=HTL.WW,h=HTL.WH,pw=(w/2)*(1-o*0.82),sway=Math.sin(performance.now()/600+seed)*1.2*(1-o);
+ for(const side of[0,1]){const px=side?x+w-pw:x;for(let k=0;k<pw;k+=6){const fold=Math.floor((k+(side?3:0))/6)%2;g.fillStyle=fold?HTST.curD:HTST.cur;g.fillRect(px+k+(side?-sway:sway)*(k/pw),y,Math.min(6,pw-k),h)}
+  if(o>0.4){g.fillStyle=HTST.val;g.fillRect(side?x+w-pw:x+pw-6,y+h*0.5,6,4)}}
+ g.fillStyle=HTST.val;g.fillRect(x-4,y-6,w+8,8);for(let k=0;k<w+8;k+=10){g.beginPath();g.arc(x-4+k+5,y+2,5,0,Math.PI);g.fill()}}
+function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470);sk.addColorStop(0,'#8fc6e8');sk.addColorStop(1,'#f3d9a8');g.fillStyle=sk;g.fillRect(0,0,W,H);g.fillStyle='#d9a868';g.fillRect(0,470,W,70);g.fillStyle='#c8975a';for(let k=0;k<20;k++)g.fillRect((k*97)%W,484+(k*31)%50,8,2);
+ const BX=132,BW=696,BY=58,BH=420;for(let y=BY;y<BY+BH;y+=8){g.fillStyle=HTST.wall[(y/8)%2|0];g.fillRect(BX,y,BW,8)}
+ g.fillStyle=HTST.trim;g.fillRect(BX-14,BY-12,BW+28,14);g.fillRect(BX,BY+BH-6,BW,6);for(let f=1;f<HTL.F;f++)g.fillRect(BX,HTL.Y0+f*HTL.DY-16,BW,5);
+ g.fillStyle=HTST.sign;g.fillRect(380,8,200,44);g.strokeStyle=HTST.signTxt;g.lineWidth=2;g.strokeRect(384,12,192,36);txt(g,'HOTEL',480,31,28,HTST.signTxt);
+ for(const r of H_.rooms){const R=htRect(r.i),x=R.x,y=R.y;g.fillStyle=HTST.trim;g.fillRect(x-6,y-6,R.w+12,R.h+12);g.fillStyle='#2a1a10';g.fillRect(x,y,R.w,R.h);g.fillStyle='rgba(255,220,150,0.3)';g.fillRect(x,y,R.w,R.h);
+  g.save();g.beginPath();g.rect(x,y,R.w,R.h);g.clip();g.imageSmoothingEnabled=false;
+  // occupants stand a little low in the window so the hats show; outlaws hold their guns up
+  if(r.open>0.25){const cx=x+R.w/2,s=3.4,top=y+16+(r.flinch>0?3:0);
+   if(r.who==='outlaw'){const spr=(r.tall?SP.enemyNH:SP.enemy)[r.tier][r.dead?'stand':'aim'];let a=1,dy=0;if(r.dead){dy=Math.min(40,r.deadT*90);a=Math.max(0,1-r.deadT/0.6)}g.globalAlpha=a;g.drawImage(spr,cx-6*s,top+dy,12*s,18*s);if(r.band)drawBandoliers(g,cx-6*s,top+dy,s,r.band);if(r.hatOn)tallHat(g,cx,top+dy,s,TIERS[r.tier].hat,TIERS[r.tier].band);g.globalAlpha=1;
+    if(r.shotT>0){g.fillStyle='#f2c94c';g.beginPath();g.arc(cx+5*s,top+7*s,9,0,7);g.fill()}}
+   if(r.who==='hostage'){g.fillStyle=r.pal;g.fillRect(cx-12,top+22,24,40);g.fillStyle='#e0b48a';g.fillRect(cx-8,top+4,16,16);g.fillStyle='#5a3a1c';g.fillRect(cx-9,top+2,18,6);g.fillStyle='#2a2018';g.fillRect(cx-4,top+10,2,2);g.fillRect(cx+2,top+10,2,2);const wv=Math.sin(H_.t*10)*4;g.fillStyle='#e0b48a';g.fillRect(cx+12,top+14+wv,6,8);g.fillRect(cx-18,top+14-wv,6,8)}
+   const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0)hamptonFull(g,cx-7*3.2,y+6,3.2,{aim:true,talk:B.ring<0.8,flash:B.flash>0})}
+  for(const[hx,hy]of r.holes){g.fillStyle='#14100c';g.beginPath();g.arc(x+hx,y+hy,2.6,0,7);g.fill()}
+  g.restore();
+  htCurtain(g,x,y,r.open,r.i);
+  // rings
+  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){const f=Math.max(0,r.ring/r.rmax);g.beginPath();g.arc(x+R.w/2,y-16,10,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.strokeStyle=f<0.3?'#ff3a2a':'#e0342a';g.lineWidth=4;g.stroke()}
+  const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&!B.fired){const f=Math.max(0,B.ring/B.rmax);g.beginPath();g.arc(x+R.w/2,y-16,12,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.strokeStyle='#14100c';g.lineWidth=5;g.stroke()}
+  g.fillStyle=HTST.trim;g.fillRect(x-8,y+R.h+4,R.w+16,6)}
+ for(const p of H_.pickups){const bob=Math.sin(p.t*5)*3;rr(g,p.x-16,p.y-16+bob,32,32,8);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,p.k==='heart'?'♥':p.k==='clock'?'⏱':'★',p.x,p.y+bob,18,p.k==='heart'?'#c0392b':p.k==='clock'?'#24406e':'#c9a02a')}
+ if(H_.swapFx>0){g.fillStyle=`rgba(255,248,236,${H_.swapFx*0.5})`;g.fillRect(BX,BY,BW,BH)}
+ for(const f of H_.fx){const a=1-f.t/0.6;if(f.k==='flash'){g.fillStyle=`rgba(255,230,140,${a})`;g.beginPath();g.arc(f.x,f.y,10*a+3,0,7);g.fill()}if(f.k==='dust'){g.fillStyle=`rgba(200,160,110,${a})`;g.beginPath();g.arc(f.x,f.y-f.t*20,6+f.t*16,0,7);g.fill()}if(f.k==='hat'){g.fillStyle=f.c;g.fillRect(f.x-16+f.t*60,f.y-f.t*120+f.t*f.t*300,32,10)}if(f.k==='ding')sans(g,'Missed you!',f.x,f.y-f.t*30,16,`rgba(255,248,236,${a})`,'center',800)}}
+function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shake>0)g.translate(rand(-1,1)*H_.shake,rand(-1,1)*H_.shake);drawHotelScene(g);
+ // cover: a stack of luggage trunks and crates rises in front of you
+ if(H_.cover>0.01){const top=H-H_.cover*290;g.fillStyle='#6e4420';g.fillRect(40,top,880,H-top);g.fillStyle='#8a5a2b';for(let y=top;y<H;y+=26){g.fillRect(40,y,880,3)}g.fillStyle='#4a2c14';for(const x of[120,360,600,840]){g.fillRect(x,top,8,H-top)}g.fillStyle='#c9a046';for(const x of[200,480,760])g.fillRect(x-14,top+30,28,12);
+  sans(g,TOUCH?'In cover · tap the screen to pop out':'In cover · W, click or S to pop out',480,top+70,15,'#f6e7c8','center',800)}
+ g.restore();
+ if(H_.hurtT>0){g.fillStyle=`rgba(200,20,20,${H_.hurtT*0.6})`;g.fillRect(0,0,W,H)}
+ // HUD: hearts, time, tenants, bullets, score
+ for(let k=0;k<H_.maxHp;k++)txt(g,k<H_.hp?'♥':'♡',24+k*22,26,20,k<H_.hp?'#c0392b':'#7a5a3a');
+ rr(g,606,8,150,44,12);g.fillStyle='rgba(255,248,236,0.92)';g.fill();sans(g,'Time',620,22,11,'#7a5a3a','left',800);sans(g,Math.ceil(H_.time)+' s',740,34,22,H_.time<15?'#c0392b':'#3a2414','right',800);
+ rr(g,14,46,170,30,10);g.fillStyle='rgba(255,248,236,0.92)';g.fill();sans(g,'Tenants left: '+htOutlawsLeft()+' / '+H_.total,24,61,13,'#3a2414','left',800);
+ rr(g,770,8,150,44,12);g.fillStyle='rgba(255,248,236,0.92)';g.fill();sans(g,'Score',784,22,11,'#7a5a3a','left',800);sans(g,String(H_.score),906,34,20,'#3a2414','right',800);
+ {const B=H_.boss;rr(g,770,56,150,22,8);g.fillStyle='rgba(20,16,12,0.8)';g.fill();sans(g,'Landlord',780,67,11,'#f6e7c8','left',800);for(let k=0;k<B.max;k++){g.fillStyle=k<B.hp?'#c0392b':'#4a3a30';g.fillRect(842+k*12,62,9,10)}}
+ const pip=(x,n,lab)=>{for(let k=0;k<6;k++){g.beginPath();g.arc(x+k*14,516,5,0,7);g.fillStyle=k<n?(H_.gold>0?'#f2c94c':'#c9ced4'):'#3a2a20';g.fill()}sans(g,lab,x+35,498,11,'#3a2414','center',800)};
+ if(H_.cover<0.5){pip(40,H_.L,'Left gun');pip(846,H_.R,'Right gun')}
+ if(H_.rel>0)sans(g,'Reloading…',480,500,16,'#3a2414','center',800);
+ if(TOUCH&&!H_.over&&!H_.intro){button(g,10,440,110,44,H_.coverTgt?'Pop out':'Duck',()=>{},{size:15,fill:'#fff8ec'});button(g,840,440,110,44,'Reload',()=>{},{size:15,fill:'#f2c94c'})}
+ for(const p of H_.pops){const a=Math.min(1,(1.2-p.t)*2);sans(g,p.txt,p.x,p.y-p.t*26,15,p.col,'center',800);void a}
+ if(H_.say){rr(g,240,488,480,36,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();txt(g,H_.say.txt,480,506,18,'#3a2414')}
+ if(H_.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,130,50,700,440,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
+  txt(g,'Hotel Highscore',480,92,32,'#4a2c14');sans(g,'PREVIEW · scores here are for trying it out',480,122,12,'#9a1f18','center',800);
+  g.imageSmoothingEnabled=false;hamptonFull(g,170,150,6,{aim:true});
+  const L=['Every window hides an outlaw, a guest or nobody. Shoot a curtain to draw it open.','Outlaws open their own curtains too (5 at most). Each gets a red ring of at least 4 seconds.','Big hats come off with the first hit. Some outlaws drop a heart, a clock or golden bullets.','Hampton Foster, the Landlord, hides behind a closed curtain. Find his room, or open a guest\'s, and he pops out, fires after 2 s, says "Swap rooms!" and shuffles every closed room.','Clear all 14 tenants, then evict the Landlord. You have 100 seconds.',TOUCH?'Tap to shoot · Duck and Reload buttons':'Click to shoot (A / D picks a gun) · Right-click or R reloads · S ducks, W pops out'];
+  let y=156;for(const l of L){y=para(g,l,290,y,510,13,'#3a2414')+6}
+  button(g,380,428,200,46,'Check in',()=>{HT.intro=false},{size:20,fill:'#f2c94c'});button(g,600,434,120,34,'Back',()=>{HT=null;MODE='menu'},{size:14})}
+ if(H_.over){g.fillStyle='rgba(20,10,4,0.7)';g.fillRect(0,0,W,H);rr(g,250,120,460,300,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
+  txt(g,H_.over.why,480,170,28,H_.over.win?'#2e6b2e':'#9a1f18');sans(g,'Score',480,220,13,'#7a5a3a','center',800);txt(g,String(H_.score),480,252,34,'#3a2414');
+  sans(g,H_.best&&H_.over.win?'New best!':'Best: '+(SAVE.hotelBest||0),480,292,14,'#7a5a3a','center',800);sans(g,'Tenants evicted: '+(H_.total-htOutlawsLeft())+' / '+H_.total,480,316,13,'#3a2414','center',700);
+  button(g,290,350,180,48,'Play again',startHotel,{size:18,fill:'#f2c94c'});button(g,490,350,180,48,'Menu',()=>{HT=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}},{size:18})}}
+// hooks into the game loop and input
+{const _u=update;update=function(rdt){if(MODE==='hotel'){hotelUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)}}
+{const _l=onLeft;onLeft=function(){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(TOUCH){if(mx<=120&&my>=440&&my<=484){HT.coverTgt=HT.coverTgt?0:1;SFX.click();return}if(mx>=840&&my>=440&&my<=484){htReload();return}}htShoot(false);return}return _l()}}
+{const _r=onRight;onRight=function(){if(MODE==='hotel'&&HT){htReload();return}return _r()}}
+{const _k=onKey;onKey=function(code){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over){if(code==='KeyR')htReload();if(code==='KeyS'||code==='Space'){HT.coverTgt=HT.coverTgt?0:1}if(code==='KeyW')HT.coverTgt=0;if(code==='Escape'){HT=null;MODE='menu'}return}return _k(code)}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{startHotel,htGet:()=>HT,htShoot,hotelUpdate,update,onLeft,onKey});
+
+/* ---------- Treasure Hunt (preview) ----------
+   An old western map on a 10 x 7 grid. Landmarks overlap and some span many cells (the river, the canyon, the railroad, the desert,
+   the grasslands, the cactus forest, the mountains). Seven clues, one from each boss, combine landmarks and narrow the treasure
+   down to exactly one cell. Mark cells with X (likely), grey (ruled out) or ? (maybe). The first dig is free; each wrong dig after costs more. */
+const TM_={C:10,R:7,X0:40,Y0:72,CW:64,CH:60,cols:'ABCDEFGHIJ'};
+const TMAP_={
+ mount:[[0,0],[1,0],[2,0],[0,1],[1,1],[6,0],[7,0],[8,0]],
+ river:[[2,1],[2,2],[3,2],[3,3],[4,3],[4,4],[4,5],[5,5],[5,6]],
+ canyon:[[7,1],[8,1],[8,2],[9,2],[9,3]],
+ rail:[[0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[7,4],[8,4],[9,4]],
+ desert:[[6,5],[7,5],[8,5],[9,5],[6,6],[7,6],[8,6],[9,6],[7,4],[8,4],[9,4]],
+ grass:[[4,1],[5,1],[4,2],[5,2],[6,2],[5,3],[6,3],[7,3]],
+ cactus:[[0,5],[1,5],[0,6],[1,6],[2,6]]};
+const TMLM=[ // point landmarks: [id, name, col, row, kind]
+ ['falls','the waterfall',2,1,'falls'],['coal','the coal mine',0,2,'mine'],['gold','the gold mine',7,0,'mine'],['silver','the silver mine',1,0,'mine'],['copper','the copper mine',9,0,'mine'],
+ ['oasis','the oasis',8,6,'oasis'],['cave','the cave',0,1,'cave'],['potter','the potter\'s field',3,6,'potter'],['fortA','the old fort',6,1,'fort'],['fortB','the ruined fort',9,5,'fort'],
+ ['bridgeR','the railroad bridge',4,4,'bridge'],['bridgeC','the canyon footbridge',8,2,'bridge'],['store','the Inconvenience Store',3,5,'store'],
+ ['tree','the hanging tree',3,1,'tree'],['wagon','the wagon wreck',7,2,'wagon'],['mill','the windmill',1,3,'mill']];
+const TMREG={desert:'the Painted Desert',grass:'the grasslands',cactus:'the cactus forest',mount:'the mountains'};
+const tmIn=(L,c,r)=>L.some(p=>p[0]===c&&p[1]===r);
+const tmTouch=(L,c,r)=>L.some(([a,b])=>Math.max(Math.abs(a-c),Math.abs(b-r))===1)&&!tmIn(L,c,r);
+const tmMd=(a,b,c,d)=>Math.abs(a-c)+Math.abs(b-d),tmCd=(a,b,c,d)=>Math.max(Math.abs(a-c),Math.abs(b-d));
+function tmDiggable(c,r){return!tmIn(TMAP_.river,c,r)&&!tmIn(TMAP_.canyon,c,r)}
+const TMCELLS=[];for(let r=0;r<TM_.R;r++)for(let c=0;c<TM_.C;c++)if(tmDiggable(c,r))TMCELLS.push([c,r]);
+function tmRiverCol(r){const xs=TMAP_.river.filter(p=>p[1]===r).map(p=>p[0]);return xs.length?[Math.min(...xs),Math.max(...xs)]:null}
+// every clue: [type, sentence, test(c,r)]; all are true for the treasure cell
+function tmClues(tc,tr){const out=[],LM=TMLM,lm=id=>LM.find(l=>l[0]===id);
+ for(const k in TMREG){const inn=tmIn(TMAP_[k],tc,tr);out.push(['region',inn?`It lies in ${TMREG[k]}.`:`It is not in ${TMREG[k]}.`,(c,r)=>tmIn(TMAP_[k],c,r)===inn])}
+ for(const[k,nm]of[['river','the river'],['rail','the railroad'],['canyon','the canyon']]){const t=tmTouch(TMAP_[k],tc,tr)||(k==='rail'&&tmIn(TMAP_.rail,tc,tr));out.push(['touch',t?`It is right beside ${nm}.`:`It is nowhere beside ${nm}.`,(c,r)=>(tmTouch(TMAP_[k],c,r)||(k==='rail'&&tmIn(TMAP_.rail,c,r)))===t])}
+ {const s=tr<4?'north':tr>4?'south':'on';out.push(['rail',s==='on'?'It is buried under the railroad tracks.':`It is ${s} of the railroad tracks.`,(c,r)=>(r<4?'north':r>4?'south':'on')===s])}
+ {const rc=tmRiverCol(tr);if(rc&&(tc<rc[0]||tc>rc[1])){const w=tc<rc[0];out.push(['bank',`It is on the ${w?'west':'east'} bank of the river.`,(c,r)=>{const q=tmRiverCol(r);return!!q&&(w?c<q[0]:c>q[1])}])}}
+ for(const l of LM){const[,n,lc,lr]=l,d=tmCd(tc,tr,lc,lr);
+  if(d<=2)out.push(['near',`It is within 2 steps of ${n} (diagonals count).`,(c,r)=>tmCd(c,r,lc,lr)<=2]);
+  if(d>=4)out.push(['far',`It is at least 4 steps from ${n}.`,(c,r)=>tmCd(c,r,lc,lr)>=4]);
+  const ns=tr<lr?'north':tr>lr?'south':'',ew=tc<lc?'west':tc>lc?'east':'';if(ns&&ew)out.push(['dir',`It is ${ns}-${ew} of ${n}.`,(c,r)=>(r<lr?'north':r>lr?'south':'')===ns&&(c<lc?'west':c>lc?'east':'')===ew]);
+  if(tc===lc||tr===lr)out.push(['line',`It lines up with ${n}, in the same row or column.`,(c,r)=>c===lc||r===lr])}
+ // comparisons and between
+ const mines=LM.filter(l=>l[4]==='mine');for(let a=0;a<LM.length;a++)for(let b=a+1;b<LM.length;b++){const A=LM[a],B=LM[b],da=tmMd(tc,tr,A[2],A[3]),db=tmMd(tc,tr,B[2],B[3]);if(da!==db){const[C1,C2]=da<db?[A,B]:[B,A];out.push(['closer',`It is closer to ${C1[1]} than to ${C2[1]} (walking, no diagonals).`,(c,r)=>tmMd(c,r,C1[2],C1[3])<tmMd(c,r,C2[2],C2[3])])}
+  const x0=Math.min(A[2],B[2]),x1=Math.max(A[2],B[2]),y0=Math.min(A[3],B[3]),y1=Math.max(A[3],B[3]);if(x1-x0>=2&&y1-y0>=2&&tc>=x0&&tc<=x1&&tr>=y0&&tr<=y1)out.push(['between',`It lies between ${A[1]} and ${B[1]} (inside the box they make).`,(c,r)=>c>=x0&&c<=x1&&r>=y0&&r<=y1])}
+ {const n=mines.filter(m=>tmCd(tc,tr,m[2],m[3])<=3).length;out.push(['count',n===0?'No mine is within 3 steps of it.':`Exactly ${['','one mine is','two mines are','three mines are','four mines are'][n]} within 3 steps of it.`,(c,r)=>mines.filter(m=>tmCd(c,r,m[2],m[3])<=3).length===n])}
+ return out}
+// choose 7 clues (one per boss) that leave exactly one cell; no clue gives it away early, and no more than 2 of one type
+function tmMake(){for(let tries=0;tries<500;tries++){const T=TMCELLS[Math.floor(Math.random()*TMCELLS.length)];const pool=tmClues(T[0],T[1]);let cand=TMCELLS.slice();const chosen=[],types={};
+  for(let k=0;k<7;k++){const opts=pool.filter(p=>!chosen.includes(p)&&(types[p[0]]||0)<2).map(p=>({p,left:cand.filter(([c,r])=>p[2](c,r))})).filter(o=>o.left.length<cand.length&&(k===6?o.left.length===1:o.left.length>1));
+   if(!opts.length)break;opts.sort((a,b)=>b.left.length-a.left.length);const o=k<6?opts[Math.floor(Math.random()*Math.min(opts.length,Math.max(3,Math.floor(opts.length*0.5))))]:opts[0];chosen.push(o.p);types[o.p[0]]=(types[o.p[0]]||0)+1;cand=o.left}
+  if(cand.length===1&&chosen.length===7&&cand[0][0]===T[0]&&cand[0][1]===T[1])return{T,clues:chosen.map(p=>p[1])}}
+ return null}
+const TMBOSS=['Cactus Farm','Morgue','Cemetery','Courthouse','Post Office','Gold Mine','Bank'];
+let TR=null;
+function startTreasure(){const M=tmMake();if(!M){hint('Try again');return}TR={M,marks:{},dug:{},tool:'x',digs:0,spent:0,found:false,t:0,intro:true,msg:null};MODE='treasure';try{musicPlay('screen-map')}catch(e){}}
+function tmDigCost(){return TR.digs===0?0:50*TR.digs}
+function tmCell(x,y){const c=Math.floor((x-TM_.X0)/TM_.CW),r=Math.floor((y-TM_.Y0)/TM_.CH);return c>=0&&c<TM_.C&&r>=0&&r<TM_.R?[c,r]:null}
+function tmClick(){if(!TR||TR.intro||TR.found)return false;const cell=tmCell(mx,my);if(!cell)return false;const[c,r]=cell,key=c+','+r;
+ if(TR.tool==='dig'){if(TR.dug[key])return true;if(!tmDiggable(c,r)){TR.msg={t:0,txt:'You can\'t dig in the '+(tmIn(TMAP_.river,c,r)?'river':'canyon')+'.'};return true}
+  const cost=tmDigCost();TR.spent+=cost;TR.digs++;TR.dug[key]=true;SFX.thud();
+  if(c===TR.M.T[0]&&r===TR.M.T[1]){TR.found=true;TR.foundT=0;SFX.coin();SFX.bell()}else TR.msg={t:0,txt:'Nothing but dirt'+(cost?` (-$${cost})`:' (first dig is free)')+'.'};return true}
+ const cur=TR.marks[key];TR.marks[key]=cur===TR.tool?null:TR.tool;SFX.click();return true}
+// map drawing: parchment, burnt edges, ink
+function tmInk(a){return`rgba(70,40,18,${a})`}
+function tmMountain(g,x,y,s){g.fillStyle='#c9a46a';g.beginPath();g.moveTo(x-14*s,y+10*s);g.lineTo(x,y-12*s);g.lineTo(x+14*s,y+10*s);g.fill();g.strokeStyle=tmInk(0.85);g.lineWidth=1.6;g.beginPath();g.moveTo(x-14*s,y+10*s);g.lineTo(x,y-12*s);g.lineTo(x+14*s,y+10*s);g.stroke();g.beginPath();g.moveTo(x,y-12*s);g.lineTo(x+4*s,y+10*s);g.stroke();g.fillStyle='#fff8ec';g.beginPath();g.moveTo(x-4*s,y-6*s);g.lineTo(x,y-12*s);g.lineTo(x+4*s,y-6*s);g.fill()}
+function tmCactus(g,x,y,s){g.strokeStyle='#4a6a2a';g.lineWidth=2.4*s;g.lineCap='round';g.beginPath();g.moveTo(x,y+8*s);g.lineTo(x,y-8*s);g.moveTo(x,y);g.lineTo(x-5*s,y);g.lineTo(x-5*s,y-5*s);g.moveTo(x,y-2*s);g.lineTo(x+5*s,y-2*s);g.lineTo(x+5*s,y-7*s);g.stroke();g.lineCap='butt'}
+function tmIcon(g,k,x,y){g.lineWidth=1.6;g.strokeStyle=tmInk(0.9);const I=tmInk(0.9);
+ if(k==='mine'){g.fillStyle='#3a2414';g.beginPath();g.arc(x,y+4,9,Math.PI,0);g.fill();g.fillRect(x-9,y+4,18,3);g.strokeStyle='#8a5a2b';g.lineWidth=2;g.beginPath();g.moveTo(x-11,y+6);g.lineTo(x-11,y-6);g.lineTo(x+11,y-6);g.lineTo(x+11,y+6);g.stroke()}
+ if(k==='falls'){g.fillStyle='#7aa8c8';g.fillRect(x-6,y-10,12,18);g.strokeStyle='#fff8ec';for(let k2=-4;k2<=4;k2+=4){g.beginPath();g.moveTo(x+k2,y-10);g.lineTo(x+k2,y+8);g.stroke()}}
+ if(k==='oasis'){g.fillStyle='#6aa0c0';g.beginPath();g.ellipse(x,y+5,12,5,0,0,7);g.fill();g.strokeStyle='#4a6a2a';g.lineWidth=2;g.beginPath();g.moveTo(x-4,y+3);g.quadraticCurveTo(x-6,y-6,x-2,y-10);g.stroke();g.fillStyle='#4a6a2a';for(const a of[-1.6,-0.8,0,0.8])g.fillRect(x-2+Math.cos(a)*6-3,y-10+Math.sin(a)*3,6,2)}
+ if(k==='cave'){g.fillStyle='#14100c';g.beginPath();g.ellipse(x,y+4,8,7,0,Math.PI,0);g.fill();g.fillRect(x-8,y+4,16,2)}
+ if(k==='potter'){g.fillStyle=I;for(const[a,b]of[[-8,0],[0,-4],[8,2]]){g.fillRect(x+a-1,y+b-5,3,10);g.fillRect(x+a-4,y+b-2,9,2)}}
+ if(k==='fort'){g.fillStyle='#a07a4a';g.fillRect(x-12,y-4,24,12);for(let k2=-12;k2<12;k2+=6)g.fillRect(x+k2,y-8,4,4);g.strokeRect(x-12,y-4,24,12);g.fillStyle='#14100c';g.fillRect(x-3,y+2,6,6);g.strokeStyle='#9a1f18';g.beginPath();g.moveTo(x-12,y-4);g.lineTo(x+12,y+8);g.stroke()}
+ if(k==='bridge'){g.strokeStyle=tmInk(1);g.lineWidth=2;g.beginPath();g.moveTo(x-14,y+4);g.quadraticCurveTo(x,y-6,x+14,y+4);g.stroke();for(let k2=-10;k2<=10;k2+=5){g.beginPath();g.moveTo(x+k2,y+2-(10-Math.abs(k2))*0.45);g.lineTo(x+k2,y+6);g.stroke()}}
+ if(k==='store'){g.fillStyle='#c98a5a';g.fillRect(x-11,y-6,22,14);g.fillStyle='#7a4b22';g.fillRect(x-13,y-9,26,4);g.fillStyle='#14100c';g.fillRect(x-3,y+1,6,7);g.strokeRect(x-11,y-6,22,14)}
+ if(k==='tree'){g.strokeStyle='#5a3a1c';g.lineWidth=3;g.beginPath();g.moveTo(x,y+8);g.lineTo(x,y-8);g.lineTo(x+10,y-8);g.stroke();g.lineWidth=1;g.beginPath();g.moveTo(x+8,y-8);g.lineTo(x+8,y-1);g.stroke();g.beginPath();g.arc(x+8,y+1,2,0,7);g.stroke()}
+ if(k==='wagon'){g.strokeStyle=tmInk(0.9);g.lineWidth=2;g.beginPath();g.arc(x-6,y+4,5,0,7);g.stroke();g.beginPath();g.arc(x+7,y+6,4,0,Math.PI);g.stroke();g.fillStyle='#e8dcc4';g.beginPath();g.moveTo(x-10,y);g.quadraticCurveTo(x,y-14,x+12,y+2);g.fill();g.stroke()}
+ if(k==='mill'){g.strokeStyle=tmInk(0.9);g.lineWidth=2;g.beginPath();g.moveTo(x-5,y+9);g.lineTo(x,y-4);g.lineTo(x+5,y+9);g.stroke();for(let a=0;a<4;a++){const an=a*Math.PI/2+0.3;g.beginPath();g.moveTo(x,y-4);g.lineTo(x+Math.cos(an)*10,y-4+Math.sin(an)*10);g.stroke()}}}
+function drawTreasureMap(g){const{X0,Y0,CW,CH,C,R}=TM_,MW=C*CW,MH=R*CH;
+ g.fillStyle='#3b2516';g.fillRect(0,0,W,H);
+ // parchment with burnt, torn edges
+ const pg=g.createRadialGradient(X0+MW/2,Y0+MH/2,60,X0+MW/2,Y0+MH/2,420);pg.addColorStop(0,'#efdcaa');pg.addColorStop(1,'#d2b072');
+ g.save();g.beginPath();{const L=X0-22,Rr=X0+MW+22,T=Y0-36,B=Y0+MH+22,j=k=>Math.sin(k*2.17)*5+Math.sin(k*0.71)*4;let k=0;g.moveTo(L,T);for(let x=L;x<=Rr;x+=14)g.lineTo(x,T+j(k++));for(let y=T;y<=B;y+=14)g.lineTo(Rr+j(k++),y);for(let x=Rr;x>=L;x-=14)g.lineTo(x,B+j(k++));for(let y=B;y>=T;y-=14)g.lineTo(L+j(k++),y);g.closePath()}
+ g.fillStyle=pg;g.fill();g.lineWidth=9;g.strokeStyle='rgba(70,35,12,0.65)';g.stroke();g.lineWidth=3;g.strokeStyle='rgba(30,14,4,0.8)';g.stroke();g.clip();
+ g.fillStyle='rgba(120,80,30,0.07)';for(let k=0;k<30;k++){g.beginPath();g.arc(X0+(k*173)%MW,Y0+(k*97)%MH,18+(k%5)*14,0,7);g.fill()}
+ const at=(c,r)=>[X0+c*CW+CW/2,Y0+r*CH+CH/2];
+ // regions
+ for(const[c,r]of TMAP_.desert){const[x,y]=at(c,r);g.fillStyle='rgba(222,170,100,0.35)';g.fillRect(x-CW/2,y-CH/2,CW,CH);g.fillStyle=tmInk(0.35);for(let k=0;k<14;k++)g.fillRect(x-28+(k*23)%56,y-24+(k*17)%48,2,2);g.strokeStyle=tmInk(0.4);g.lineWidth=1.2;g.beginPath();g.arc(x-8,y+18,12,Math.PI*1.15,Math.PI*1.85);g.stroke()}
+ for(const[c,r]of TMAP_.grass){const[x,y]=at(c,r);g.fillStyle='rgba(150,170,90,0.35)';g.fillRect(x-CW/2,y-CH/2,CW,CH);g.strokeStyle='rgba(70,90,30,0.7)';g.lineWidth=1.3;for(let k=0;k<6;k++){const gx=x-24+(k*19)%50,gy=y-16+(k*23)%36;g.beginPath();g.moveTo(gx,gy+6);g.lineTo(gx-3,gy);g.moveTo(gx,gy+6);g.lineTo(gx,gy-1);g.moveTo(gx,gy+6);g.lineTo(gx+3,gy);g.stroke()}}
+ for(const[c,r]of TMAP_.cactus){const[x,y]=at(c,r);for(const[a,b]of[[-16,-10],[10,-4],[-4,14],[18,16]])tmCactus(g,x+a,y+b,0.9)}
+ for(const[c,r]of TMAP_.mount){const[x,y]=at(c,r);tmMountain(g,x-12,y+4,1);tmMountain(g,x+12,y-4,1.2)}
+ // canyon: a jagged ravine across its cells, dark floor with lit rims
+ {const pts=TMAP_.canyon.map(([c,r])=>at(c,r));pts.unshift([pts[0][0]-34,pts[0][1]+4]);const side=(o,jit)=>pts.map(([x,y],k)=>[x+o*0.5+Math.sin(k*3.1)*jit,y-o+Math.cos(k*2.3)*jit]);
+  const A=side(15,6),B=side(-15,6);g.beginPath();A.forEach(([x,y],k)=>k?g.lineTo(x,y):g.moveTo(x,y));B.slice().reverse().forEach(([x,y])=>g.lineTo(x,y));g.closePath();{const gr=g.createLinearGradient(0,0,0,300);gr.addColorStop(0,'#5a2e16');gr.addColorStop(1,'#7a4422');g.fillStyle=gr;g.fill()}
+  g.beginPath();const C2=side(0,2);C2.forEach(([x,y],k)=>k?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle='#3a1a0c';g.lineWidth=4;g.stroke();
+  g.strokeStyle=tmInk(0.9);g.lineWidth=1.6;for(const S of[A,B]){g.beginPath();S.forEach(([x,y],k)=>k?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
+  g.strokeStyle=tmInk(0.5);g.lineWidth=1;for(let k=0;k<A.length;k++){const[x,y]=A[k];g.beginPath();g.moveTo(x,y);g.lineTo(x+4,y+6);g.stroke()}}
+ // river: winding blue ink from the waterfall
+ g.strokeStyle='#6a9ab8';g.lineWidth=12;g.lineCap='round';g.beginPath();TMAP_.river.forEach(([c,r],k)=>{const[x,y]=at(c,r);k?g.quadraticCurveTo(x+(k%2?14:-14),y-CH/2,x,y):g.moveTo(x,y)});{const[x,y]=at(5,6);g.lineTo(x+6,y+40)}g.stroke();g.strokeStyle='rgba(255,255,255,0.45)';g.lineWidth=2;g.stroke();g.lineCap='butt';
+ // railroad with ties
+ {const[x0,y0]=at(0,4),[x1]=at(9,4);g.strokeStyle=tmInk(0.9);g.lineWidth=2;for(const o of[-4,4]){g.beginPath();g.moveTo(x0-40,y0+o);g.lineTo(x1+40,y0+o);g.stroke()}for(let x=x0-40;x<x1+40;x+=9){g.beginPath();g.moveTo(x,y0-7);g.lineTo(x,y0+7);g.stroke()}}
+ // landmarks
+ for(const[,n,c,r,k]of TMLM){const[x,y]=at(c,r);tmIcon(g,k,x,y-6);const lab=n.replace(/^the /,'').replace('canyon footbridge','footbridge').replace('railroad bridge','rail bridge').replace('Inconvenience Store','Inconvenience St.');g.font="11px 'Rye', Georgia, serif";g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(239,220,170,0.75)';const w=g.measureText(lab).width;g.fillRect(x-w/2-2,y+14,w+4,13);g.fillStyle=tmInk(1);g.fillText(lab,x,y+21)}
+ // region names
+ const rl=(t,x,y,a)=>{g.save();g.translate(x,y);g.rotate(a||0);g.font="italic 14px Georgia, serif";g.textAlign='center';g.fillStyle=tmInk(0.75);g.fillText(t,0,0);g.restore()};
+ rl('Painted Desert',...at(7.6,5.55),-0.05);rl('Grasslands',...at(5.6,2.1),0);rl('Cactus Forest',...at(1,5.6),0);rl('Rattlesnake Canyon',...at(8.4,1.55),0.45);rl('Iron Horse Line',...at(6.5,3.72),0);rl('Snake River',...at(3.55,2.55),0.9);rl('Lonesome Peaks',...at(1,0.6),0);
+ // compass rose
+ {const cx=X0+MW-26,cy=Y0+MH-22;g.strokeStyle=tmInk(0.8);g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,16,0,7);g.stroke();g.fillStyle=tmInk(0.85);g.beginPath();g.moveTo(cx,cy-24);g.lineTo(cx+5,cy);g.lineTo(cx,cy+24);g.lineTo(cx-5,cy);g.fill();g.beginPath();g.moveTo(cx-24,cy);g.lineTo(cx,cy-5);g.lineTo(cx+24,cy);g.lineTo(cx,cy+5);g.fill();txt(g,'N',cx,cy-34,13,tmInk(1))}
+ // grid (dashed) and marks
+ g.strokeStyle=tmInk(0.35);g.lineWidth=1;g.setLineDash([3,4]);for(let c=0;c<=C;c++){g.beginPath();g.moveTo(X0+c*CW,Y0);g.lineTo(X0+c*CW,Y0+MH);g.stroke()}for(let r=0;r<=R;r++){g.beginPath();g.moveTo(X0,Y0+r*CH);g.lineTo(X0+MW,Y0+r*CH);g.stroke()}g.setLineDash([]);
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++){const key=c+','+r,m=TR&&TR.marks[key],x=X0+c*CW,y=Y0+r*CH;
+  if(m==='grey'){g.fillStyle='rgba(60,50,40,0.45)';g.fillRect(x+1,y+1,CW-2,CH-2)}
+  if(m==='x'){g.strokeStyle='#9a1f18';g.lineWidth=4;g.beginPath();g.moveTo(x+16,y+12);g.lineTo(x+CW-16,y+CH-12);g.moveTo(x+CW-16,y+12);g.lineTo(x+16,y+CH-12);g.stroke()}
+  if(m==='q')txt(g,'?',x+CW/2,y+CH/2,30,'#24406e');
+  if(TR&&TR.dug[key]){const found=TR.found&&c===TR.M.T[0]&&r===TR.M.T[1];g.fillStyle='#3a2414';g.beginPath();g.ellipse(x+CW/2,y+CH/2+8,16,8,0,0,7);g.fill();g.fillStyle='#8a5a2b';g.beginPath();g.ellipse(x+CW/2+14,y+CH/2+2,9,5,0,0,7);g.fill();
+   if(found){const b=Math.sin((TR.foundT||0)*6)*2;g.fillStyle='#7a4b22';g.fillRect(x+CW/2-14,y+CH/2-14+b,28,18);g.fillStyle='#c9a046';g.fillRect(x+CW/2-14,y+CH/2-8+b,28,3);g.fillRect(x+CW/2-3,y+CH/2-10+b,6,7);g.fillStyle='#f2c94c';for(let k=0;k<5;k++)g.fillRect(x+CW/2-12+k*6,y+CH/2-17+b,4,4)}}}
+ g.restore();
+ for(let c=0;c<C;c++)txt(g,TM_.cols[c],X0+c*CW+CW/2,Y0-14,14,'#f6e7c8');for(let r=0;r<R;r++)txt(g,String(r+1),X0-16,Y0+r*CH+CH/2,14,'#f6e7c8');
+ txt(g,'Treasure Hunt',X0+MW/2,22,24,'#f2c94c');sans(g,'PREVIEW',X0+MW/2+122,24,11,'#e0a090','left',800)}
+function drawTreasure(g){if(!TR){MODE='menu';return}drawTreasureMap(g);
+ // clue panel and tools
+ const px=696;rr(g,px,40,254,486,14);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ txt(g,'Clues',px+127,62,18,'#4a2c14');let y=80;TR.M.clues.forEach((c,i)=>{sans(g,(i+1)+' · '+TMBOSS[i],px+12,y+6,10,'#9a1f18','left',800);y=para(g,c,px+12,y+12,230,11.5,'#3a2414')+6});
+ const tools=[['dig','Dig'+(TR.digs?` $${tmDigCost()}`:' (free)')],['x','X'],['grey','Rule out'],['q','?']];
+ tools.forEach(([k,l],i)=>{const bx=px+10+(i%2)*120,by=426+Math.floor(i/2)*42;button(g,bx,by,114,36,l,()=>{TR.tool=k},{size:13,fill:TR.tool===k?'#f2c94c':'#fff8ec'})});
+ sans(g,`Digs: ${TR.digs} · Spent: $${TR.spent}`,px+127,516,11,'#7a5a3a','center',700);
+ if(TR.msg){TR.msg.t+=1/60;if(TR.msg.t<2.4){rr(g,170,494,420,32,12);g.fillStyle='rgba(255,248,236,0.95)';g.fill();sans(g,TR.msg.txt,380,510,14,'#3a2414','center',800)}else TR.msg=null}
+ if(TR.found){TR.foundT=(TR.foundT||0)+1/60;if(TR.foundT>1.2){g.fillStyle='rgba(20,10,4,0.65)';g.fillRect(0,0,W,H);rr(g,240,130,480,280,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
+  txt(g,'You found the treasure!',480,178,28,'#2e6b2e');sans(g,'Buried at '+TM_.cols[TR.M.T[0]]+(TR.M.T[1]+1),480,214,15,'#3a2414','center',800);
+  const reward=Math.max(0,2000-TR.spent);sans(g,`Digs: ${TR.digs} · Spent: $${TR.spent} · Treasure: $${reward}`,480,244,14,'#3a2414','center',700);sans(g,'(preview: nothing goes into your bank)',480,266,11,'#7a5a3a','center',700);
+  button(g,290,320,180,48,'New map',startTreasure,{size:18,fill:'#f2c94c'});button(g,490,320,180,48,'Menu',()=>{TR=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}},{size:18})}}
+ if(TR.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,150,70,660,400,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Treasure Hunt',480,112,30,'#4a2c14');
+  let yy=140;for(const l of['Each boss you beat gives up one clue. Together the seven clues point to exactly one square on the map.','Mark squares as you work it out: X where you think it is, Rule out to grey a square, ? for maybe. Tap a mark again to clear it.','Then pick Dig and tap a square. The first dig is free; every wrong dig after that costs more ($50, $100, $150…).','"Steps" count squares, and diagonals count unless a clue says walking. The river and the canyon can\'t be dug.','In this preview you get all seven clues at once.'])yy=para(g,l,190,yy,580,15,'#3a2414')+10;
+  button(g,380,400,200,48,'Start',()=>{TR.intro=false},{size:20,fill:'#f2c94c'});button(g,600,408,120,34,'Back',()=>{TR=null;MODE='menu'},{size:14})}}
+{const _l=onLeft;onLeft=function(){if(MODE==='treasure'&&TR&&!SETT){if(tmClick())return}return _l()}}
+{const _k=onKey;onKey=function(code){if(MODE==='treasure'&&TR){const m={KeyD:'dig',KeyX:'x',KeyG:'grey',KeyQ:'q'}[code];if(m)TR.tool=m;if(code==='Escape'){TR=null;MODE='menu'}return}return _k(code)}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{startTreasure,trGet:()=>TR,tmMake,tmClick,onLeft,onKey});
+
 })();
-</script><script>window.DG_APP_VERSION='20261211-0021';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261211-1553';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
