@@ -1906,8 +1906,8 @@ function rangeClick(x,y){const R=G.range;if(!R)return false;
  if(R.over&&R.over.t>0.8&&G.daily){openDaily();return true}
  if(R.over&&R.over.t>0.8){R.over=null;R.mode='practice';G.score=0;return true}
  if(R.lesson>=0&&!R.cans.some(c=>c.state==='air')&&x>=676&&x<=772&&y>=134&&y<=156){rangeLessonDone(true);SFX.click();return true}
- if(x>=RBTN.les&&x<=RBTN.les+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){R.lesson=0;R.lt=0;R.deT=0;R.sawRel=false;SFX.click();return true}
- if(x>=RBTN.exit&&x<=RBTN.exit+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){musicStop(0.5);if(G.daily){dailyAbandon();openDaily();return true}MODE='menu';G=null;return true}
+ if(!R.chico&&x>=RBTN.les&&x<=RBTN.les+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){R.lesson=0;R.lt=0;R.deT=0;R.sawRel=false;SFX.click();return true}
+ if(!R.chico&&x>=RBTN.exit&&x<=RBTN.exit+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){musicStop(0.5);if(G.daily){dailyAbandon();openDaily();return true}MODE='menu';G=null;return true}
  return false}
 function handRect(h){const x=RSLOTS[h.slot],top=RFT+44-h.up*62;return{x:x-17,y:top,w:34,h:Math.max(0,RFT-top)}}
 function rangeHit(x,y,dmg,both){const R=G.range;if(!R||R.over)return false;if(R.chico)return chicoHit(x,y,dmg);
@@ -1968,6 +1968,7 @@ function drawRange(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-
  // pickups
  for(const p of G.pickups){const bob=Math.sin(p.t*4)*6,bl=p.life*tune('life')-p.t<2&&(p.t*8%2<1);if(bl)continue;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const s=p.type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[p.type],z=s.width>10?3:5;g.drawImage(s,p.x-s.width*z/2,p.y+bob-s.height*z/2,s.width*z,s.height*z)}
  // cover
+ drawChicoMid(g);
  if(G.coverT>0.01){const top=H-G.coverT*300;for(let r=0;r<3;r++)for(let k=-1;k<10;k++)g.drawImage(SP.p.crate,k*100+(r%2)*50,top+r*100,100,100)}
  for(const f of G.fx){const k=f.t/0.35;if(f.k==='flash'){g.fillStyle=`rgba(255,230,120,${1-k})`;const r=16*(1-k)+4;g.beginPath();for(let a=0;a<8;a++){const rad=a%2?r*0.4:r,an=a*Math.PI/4;g.lineTo(f.x+Math.cos(an)*rad,f.y+Math.sin(an)*rad)}g.fill()}else if(f.k==='puff'){g.fillStyle=`rgba(240,230,210,${0.7*(1-k)})`;g.beginPath();g.arc(f.x,f.y,(f.big?30:8)+k*(f.big?30:14),0,7);g.fill()}}
  for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
@@ -1984,7 +1985,7 @@ function drawRangeHUD(g){const R=G.range,trial=R.mode==='trial'||R.mode==='count
  if(trial){const tl=Math.max(0,Math.ceil(R.mode==='count'?60:R.time)),low=tl<=10&&R.mode==='trial';panel(g,594,10,128,50,low?'#d6332a':'#7a4b22');txt(g,`${Math.floor(tl/60)}:${String(tl%60).padStart(2,'0')}`,658,36,low&&(G.t*2%2<1)?30:28,low?'#d6332a':'#4a2c14')}
  panel(g,732,10,162,50);txt(g,money(Math.max(0,G.score)),813,30,G.score>=10000?15:17,'#4a2c14');sans(g,(G.W&&G.W.slots.length>1?`Best · ${wComboName(wCombo())}: `:'Best trial: ')+money(rangeBestNow()),813,49,G.W&&G.W.slots.length>1?10:11,'#7a5a3a','center',700);
  drawComboBadge(g,813,82);// range buttons sit in the free strip along the top, clear of the bow gauge, the timer and the combo badge
- [[RBTN.les,'Lessons'],[RBTN.exit,'Exit']].forEach(([x,l])=>{const y=RBTN.y,hov=!TOUCH&&mx>=x&&mx<=x+RBTN.w&&my>=y&&my<=y+RBTN.h;rr(g,x,y,RBTN.w,RBTN.h,16);g.fillStyle=hov?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,l,x+RBTN.w/2,y+RBTN.h/2,15,'#4a2c14')});
+ if(!R.chico)[[RBTN.les,'Lessons'],[RBTN.exit,'Exit']].forEach(([x,l])=>{const y=RBTN.y,hov=!TOUCH&&mx>=x&&mx<=x+RBTN.w&&my>=y&&my<=y+RBTN.h;rr(g,x,y,RBTN.w,RBTN.h,16);g.fillStyle=hov?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,l,x+RBTN.w/2,y+RBTN.h/2,15,'#4a2c14')});
  if(R.lesson>=0&&!R.cans.some(c=>c.state==='air')){const ls=RLESSONS[R.lesson];rr(g,180,126,600,66,18);g.fillStyle='rgba(255,248,236,0.96)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,`Lesson ${R.lesson+1} of ${RLESSONS.length}`,200,144,13,'#9a1f18','left');sans(g,TOUCH?ls.t:ls.d,480,168,15,'#4a2c14','center',700);
   rr(g,676,134,96,22,11);g.fillStyle='#e7dcc8';g.fill();sans(g,'Skip lessons',724,145,11,'#4a2c14','center',700)}
  if(typeof wHUD==='function'&&wHUD(g)){}else if(TOUCH&&!isPortrait())drawTouchGuns(g);else{panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl(g,58,482,G.L,'A',!!keys.KeyA,-1);drawCyl(g,902,482,G.R,'D',!!keys.KeyD,1)}
@@ -2086,12 +2087,15 @@ function drawChicoFig(g,C){const L=CHICO_LOOK,S=CH_S,ox=C.x-10*S,oy=C.footY-26*S
  else if(C.throwT>0){const r=1-C.throwT/0.25;P(15,Math.round(10-r*5),L.pon[0],2,4);P(16,Math.round(8-r*5),L.skin,2,2);P(16,Math.round(4-r*5),'#3a8a3a',2,4);P(16,Math.round(3-r*5),'#2a6a2a',1,1)}
  else{const sip=C.sip||0,hx=Math.round(16-sip*3),hy=Math.round(16-sip*8);P(14,12,L.pon[0],2,2);if(sip>0.2)P(Math.min(15,hx+1),Math.round((12+hy)/2),L.pon[0],2,2);P(hx,hy,L.skin,2,2);if(sip<0.5){P(hx+1,hy-1,'#3a8a3a',2,5);P(hx+1,hy-2,'#2a6a2a')}else{P(hx-1,hy-3,'#3a8a3a',3,2);P(hx-2,hy-3,'#2a6a2a')}}}
 function drawChicoBack(g){const C=G.range.chico;if(!C)return;if(C.inv>0&&C.state!=='beaten'&&Math.floor(C.inv*14)%2===0)return;g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();drawChicoFig(g,C);g.restore()}
+// thrown bottles and bean cans are drawn before the cover crates, so ducking puts the crates in front of them
+function drawChicoMid(g){const C=G.range.chico;if(!C)return;
+ for(const b of C.bots){if(b.t<0)continue;const p=chicoBotPos(b);g.save();g.translate(p.x,p.y);g.rotate(b.t*b.rot);g.drawImage(SP.rBottle,-p.sz*0.22,-p.sz*0.5,p.sz*0.44,p.sz);g.restore()}
+ for(const c of C.cans){g.save();g.translate(c.x,c.y);g.rotate(c.r);g.drawImage(SP.rCan,-16,-20,32,40);g.restore()}
+}
 function drawChicoFront(g){const C=G.range.chico;if(!C)return;
  if(C.state==='aim')ring(g,C.x,chicoTop()-40,15,C.ring/C.ringMax,Math.ceil(C.ring),false);
  if(C.state==='aim'&&C.atk==='bindle')outlined(g,'DUCK!',C.x,chicoTop()-78,24,'#e0342a');
  if(C.state==='swing'&&C.t>0.15&&C.t<0.45){const f=(C.t-0.15)/0.3;g.save();g.globalAlpha=1-f*0.6;g.translate(480,300);g.scale(0.6+f*2.6,0.6+f*2.6);g.fillStyle='#c0392b';g.beginPath();g.arc(0,0,40,0,7);g.fill();g.fillStyle='#fff8ec';[[-15,-10],[10,-20],[15,10],[-10,18]].forEach(([u,v])=>g.fillRect(u,v,8,8));g.restore()}
- for(const b of C.bots){if(b.t<0)continue;const p=chicoBotPos(b);g.save();g.translate(p.x,p.y);g.rotate(b.t*b.rot);g.drawImage(SP.rBottle,-p.sz*0.22,-p.sz*0.5,p.sz*0.44,p.sz);g.restore()}
- for(const c of C.cans){g.save();g.translate(c.x,c.y);g.rotate(c.r);g.drawImage(SP.rCan,-16,-20,32,40);g.restore()}
  if(C.say){const a=Math.min(1,C.say.t*6,(2.4-C.say.t)*3),y=Math.max(104,chicoTop()-120);g.save();g.globalAlpha=Math.max(0,a);g.font='16px '+RYE;const w=Math.min(420,g.measureText(C.say.s).width+30),x=clamp(C.x,w/2+10,W-w/2-10);rr(g,x-w/2,y-22,w,44,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();txt(g,C.say.s,x,y+1,16,'#3a2414');g.restore()}
  // boss bar and your hearts for the fight
  panel(g,290,10,290,50,'#9a1f18');txt(g,'Chico the Tin Can',435,26,15,'#4a2c14');rr(g,306,40,258,11,5.5);g.fillStyle='#ecd5c8';g.fill();if(C.hp>0){rr(g,306,40,Math.max(11,258*C.hp/CH_HP),11,5.5);g.fillStyle='#d6332a';g.fill()}}
@@ -3705,5 +3709,5 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{gloveSpr,ARMREC});
 {const _f=fpView;fpView=function(g){gloveSpr();return _f(g)}}
 
 })();
-</script><script>window.DG_APP_VERSION='20261209-2323';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261210-2358';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
