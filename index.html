@@ -4307,7 +4307,7 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{TEST,testStart,testPlace,testWe
    Shotgun and rifle: while you aim, you look down the barrel, foreshortened toward the crosshair, front sight under it,
    left hand on the fore-end, right hand on the grip. Reloads (and swaps, and cover) show the side view as before. */
 const ADS={f:0,last:0,M:null};const ADC=document.createElement('canvas');ADC.width=240;ADC.height=135;const ADG=ADC.getContext('2d');
-function adsWanted(k){const W=G.W;if(!fOn('ads')||W.swap>0||RS.on)return false;if(k==='shotgun'&&W.sg.rel)return false;if(k==='rifle'&&W.rf.rel)return false;return (G.coverT||0)<0.3}
+function adsWanted(k){const W=G.W;if(!fOn('ads')||W.swap>0||RS.on)return false;if(k==='rifle'&&W.rf.bolt>0)return false;if(k==='shotgun'&&W.sg.rel)return false;if(k==='rifle'&&W.rf.rel)return false;return (G.coverT||0)<0.3}
 {const _fv=fpView;fpView=function(g){const k=curW();if((k!=='shotgun'&&k!=='rifle')||!fOn('ads')||RS.on){ADS.f=0;ADS.M=null;return _fv(g)}
  const now=performance.now(),dt=Math.min(0.05,(now-(ADS.last||now))/1000);ADS.last=now;ADS.f+=((adsWanted(k)?1:0)-ADS.f)*Math.min(1,dt*fV('adsBlend'));const f=ADS.f*ADS.f*(3-2*ADS.f);
  if(f<0.99){g.save();g.translate(0,f*260);_fv(g);g.restore()}
@@ -4334,5 +4334,5 @@ function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.ki
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
 
 })();
-</script><script>window.DG_APP_VERSION='20261214-0044';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261214-0100';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
