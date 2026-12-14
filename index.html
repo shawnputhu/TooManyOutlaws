@@ -2827,7 +2827,7 @@ const FROWS=[
  ['sixReload','Six-shooter reload animation','Animation',[]],
  ['sixTwirl','Twirl after a six-shooter reload','Animation',[['sixTwSpd','Turn + twirl speed',0.5,2.5,0.05,1,'×']]],
  ['ads','Shotgun/rifle: look down the barrel when aiming (reloads show from the side)','Animation',[['adsBlend','Switch speed',4,30,1,12,'']]],
- ['cvLow','Shotgun/rifle reload sits low in cover','Animation',[['cvLowY','Lower by',0,200,5,80,'px'],['cvLowX','Move right by',0,300,5,190,'px']]],
+ ['cvLow','Shotgun/rifle reload sits low in cover','Animation',[['cvLowY','Lower by',0,200,5,80,'px'],['cvLowX','Move right by',0,300,5,190,'px'],['cvLongK','Gun size in cover',1,2,0.05,1.4,'×']]],
  ['smoothDepth','Smooth scaling as outlaws move toward or away from you','Outlaws',[]],
  ['redTough','Red: the tough guy walks to your cover','Outlaws',[['redWalk','Walk time to your cover (at least)',7,20,0.5,7,'s'],['redNear','Where he stops (screen y)',500,620,5,560,'px'],['redLoom','Extra size at your cover',0,1,0.05,0.5,'×'],['redStagT','Stagger time',0.2,1.5,0.05,0.6,'s'],['redPush','Stagger push back',0,60,2,26,'px'],['redWind','Wind-up before he hits again',0.5,3,0.1,1.3,'s']]],
  ['orWin','Orange in windows and up high','Outlaws',[['orWinP','Chance (from stage 3)',0,1,0.05,0.35,'']]],
@@ -3460,7 +3460,7 @@ function fpView(g){const W=G.W,k=curW();if(k==='six')return;const S=WART;FPG.cle
  if(k==='shotgun'){const s=W.sg;FPG.translate(0,0);if(kick>0){FPG.translate(150,96);FPG.rotate(-kick*0.12);FPG.translate(-150,-96)}S.fpShotF2(FPG,s.rel?0.15+s.p*1.8:0);}
  else if(k==='rifle'){const r=W.rf;if(kick>0){FPG.translate(170,100);FPG.rotate(-kick*0.08);FPG.translate(-170,-100)}if(r.rel)S.fpRifleF3(FPG,rfRelT(r.p*rfRelLen(r.need),r.need));else S.fpRifleD3(FPG,r.bolt>0?(1-r.bolt)*1.5:0);}
  else if(k==='bow'){const b=W.bw,br=bowAim(b);if(b.st==='nock')S.bowFP(FPG,b.t*1.15,null,br);else if(b.st==='ready')S.bowFP(FPG,1.15,0,br);else if(b.st==='draw')S.bowFP(FPG,1.4,b.charge,br);else S.bowFP(FPG,2.12+b.loose/0.4*0.53,null,br)}
-if(typeof fpArms==='function')fpArms(FPG);FPG.restore();const cv2=fOn('coverView')?SS01(G.coverT||0):0,sc=3+(fV('cvScale')-3)*cv2,ax0=600-22*3,ay0=336-16*3,ax=ax0+(480-118*sc-ax0)*cv2,ay=ay0+(330-62*sc-ay0)*cv2;g.save();g.imageSmoothingEnabled=false;if(cv2>0.05){g.fillStyle=`rgba(20,12,6,${0.25*cv2})`;g.fillRect(0,0,W,H)}const low=fOn('cvLow')&&(k==='shotgun'||k==='rifle')?cv2:0;g.drawImage(FPC,ax+low*fV('cvLowX'),ay+low*fV('cvLowY'),200*sc,132*sc);g.restore()}
+if(typeof fpArms==='function')fpArms(FPG);FPG.restore();const cv2=fOn('coverView')?SS01(G.coverT||0):0,sc=3+(fV('cvScale')-3)*cv2,ax0=600-22*3,ay0=336-16*3,ax=ax0+(480-118*sc-ax0)*cv2,ay=ay0+(330-62*sc-ay0)*cv2;g.save();g.imageSmoothingEnabled=false;if(cv2>0.05){g.fillStyle=`rgba(20,12,6,${0.25*cv2})`;g.fillRect(0,0,W,H)}const low=fOn('cvLow')&&(k==='shotgun'||k==='rifle')?cv2:0,sc2=sc*(1+low*(fV('cvLongK')-1)),px=ax+low*fV('cvLowX')+0.62*200*sc,py=ay+low*fV('cvLowY')+0.62*132*sc;g.drawImage(FPC,px-0.62*200*sc2,py-0.62*132*sc2,200*sc2,132*sc2);g.restore()}
 const SS01=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 const WCOL=['#d6332a','#e8862a','#f2c94c'];
 function wHUD(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();fpView(g);
@@ -4211,7 +4211,7 @@ function rifleLine(fire){if(!G||curW()!=='rifle'||!fOn('rfLine'))return fire();c
 // the scope: the world under it is a zoomed copy of this frame; the gun and normal crosshair are hidden while it's up
 const RSC=document.createElement('canvas'),RSG=RSC.getContext('2d');
 {const _fv=fpView;fpView=function(g){if(RS.on)return;return _fv(g)}}
-{const _h=drawHUD;drawHUD=function(g){if(RS.on&&MODE==='play'&&G&&G.W){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.height){RSC.width=cv.width;RSC.height=cv.height}RSG.setTransform(1,0,0,1,0,0);RSG.drawImage(cv,0,0);
+function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.height){RSC.width=cv.width;RSC.height=cv.height}RSG.setTransform(1,0,0,1,0,0);RSG.drawImage(cv,0,0);
   const m=g.getTransform(),a=rsAim(),R=150,sx=clamp(RS.cx,R+10,W-R-10),sy=clamp(RS.cy,R+10,H-R-10),k=Math.min(1,RS.t/0.2),rr2=R*(0.7+0.3*k),Z=fV('rfZoom');
   g.save();g.fillStyle='rgba(10,6,2,0.62)';g.beginPath();g.rect(0,0,W,H);g.moveTo(sx+rr2,sy);g.arc(sx,sy,rr2,0,Math.PI*2,true);g.fill('evenodd');
   g.beginPath();g.arc(sx,sy,rr2,0,7);g.clip();const sw=rr2*2/Z,sh=rr2*2/Z;g.imageSmoothingEnabled=false;g.drawImage(RSC,(a.x-sw/2)*m.a+m.e,(a.y-sh/2)*m.d+m.f,sw*m.a,sh*m.d,sx-rr2,sy-rr2,rr2*2,rr2*2);g.restore();
@@ -4222,6 +4222,8 @@ const RSC=document.createElement('canvas'),RSG=RSC.getContext('2d');
   g.strokeStyle=steady?'#7fd07a':f>0.45?'#f2c94c':'#e0563a';g.beginPath();g.arc(sx,sy,rr2+20,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.stroke();
   const n=fOn('rfLine')?rsUnder(a.x,a.y):0;if(n>=2)outlined(g,'×'+n,sx+30,sy-26,20,'#f2c94c','left');
   outlined(g,T(steady?'Steady…':f>0.45?'Breathing':'Arms tiring!'),sx,sy+rr2+42,15,'#fff8ec');
+}
+{const _h=drawHUD;drawHUD=function(g){if(RS.on&&MODE==='play'&&G&&G.W){rsScope(g);
   const ox=mx,oy=my;mx=-9999;my=-9999;try{_h(g)}finally{mx=ox;my=oy}return}
  _h(g);
  // line 'em up hint on the normal crosshair (mouse only)
@@ -4231,6 +4233,9 @@ const RSC=document.createElement('canvas'),RSG=RSC.getContext('2d');
 {const _fx=wShotFx;wShotFx=function(hit,kick,shake){_fx(hit,kick,shake);if(!G||curW()!=='shotgun'||!fOn('sgSpread'))return;G.tracers.pop();const R=tune('sgR');
  const pts=[[mx,my]];for(let i=0;i<8;i++){const a=i/8*Math.PI*2+0.2,r=R*(i%2?0.55:0.85);pts.push([mx+Math.cos(a)*r,my+Math.sin(a)*r])}
  for(const[x,y]of pts){G.tracers.push({x:760,t:0,tx:x,ty:y,gold:false,thin:true});G.fx.push({k:'puff',x,y,t:0})}}}
+
+// the shooting range draws its own HUD: put the scope up there too
+{const _w=wHUD;wHUD=function(g){if(G&&G.range&&RS.on&&G.W){rsScope(g);const ox=mx,oy=my;mx=-9999;my=-9999;try{return _w(g)}finally{mx=ox;my=oy}}return _w(g)}}
 
 /* ---------- Test screen (Debug › Test screen) ----------
    Pick a stage; no timer, no waves. Place any outlaw where you click: on the ground, in a window, behind an object, up high or in a door.
@@ -4334,5 +4339,5 @@ function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.ki
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
 
 })();
-</script><script>window.DG_APP_VERSION='20261214-0100';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261214-0127';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
