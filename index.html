@@ -2121,8 +2121,9 @@ const JDATA=[
  {id:'o_blue',title:'Blue outlaw',f:[['name','Name','Bluecoat',18],['cap','Caption','Thinks a vest counts as armour.',60]]},
  {id:'o_orange',title:'Orange outlaw',f:[['name','Name','Bottle Slinger',18],['cap','Caption',"Throws empties. Hasn't finished a drink in years.",60]]},
  {id:'o_red',title:'Red outlaw',f:[['name','Name','Redeye',18],['cap','Caption','Ate a cactus once on a dare. Won.',60]]},
+ {id:'o_yellow',title:'Yellow outlaw',f:[['name','Name','Jumper',18],['cap','Caption','Learned to dive off a stagecoach. Never learned to land.',60]]},
  {id:'o_hat',title:'Ten-gallon hat note',f:[['text','Note','1 in 4 wear one. Shoot it off for +250, a free power-up and 2 seconds of dazed outlaw. Big hat, small brain.',140]]},
- {id:'o_belt',title:'Bandolier note',f:[['text','Note','Bluecoats wear one ammo belt and Redeyes wear two. Every belt is one more hit he can take: each shot snaps one off, and the jolt adds 2 seconds to his ring. Pretty, but not much use as armour.',200]]}]},
+ {id:'o_belt',title:'Bandolier note',f:[['text','Note','Bluecoats and Bottle Slingers wear one ammo belt and Redeyes wear two. Every belt is one more hit he can take: each shot snaps one off, and the jolt adds 2 seconds to his ring. Pretty, but not much use as armour.',200]]}]},
 {sec:'Folks of Dry Gulch',items:[
  {id:'h_daisy',title:'Hostage (bonnet)',f:[['name','Name','Miss Daisy',18],['cap','Caption','Bakes the best pie in town. Gets kidnapped weekly.',60]]},
  {id:'h_earl',title:'Hostage (apron)',f:[['name','Name','Earl the Grocer',18],['cap','Caption','Will thank you, then charge you for the thanks.',60]]},
@@ -2195,11 +2196,11 @@ function jStage(g,P,i,y0){const lock=!jBeat(i),x=P.x+24,w=P.w-48,ph=170;jFrame(g
  jTitle(g,`${i+1} · ${STAGES[i].name}`,x,y0+ph+6,18);const cy=para(g,'“'+JT['s'+(i+1)].cap+'”',x,y0+ph+32,w,13,'#6e4420',{italic:1});jStageNotes(g,i,x,cy+8,w)}
 // what's new at each location: outlaws, mechanics and the boss (shown under the stage picture once beaten)
 const JSTN=[
- {o:'Greenhorns (1 hit).',m:'Press W to pop out of cover and S to duck. Hold A or D to choose a gun, right-click to reload. Outlaws holding a hostage: shoot the outlaw, not the hostage.',b:'Mad Dog McCrae: a quick-draw duel. Wait for DRAW!, then fire both guns. Shoot early and he slides away; he also ducks behind the wagon and sends his gang.'},
- {o:'Bluecoats (2 hits): his bandolier soaks your first shot.',m:'Outlaws now lean out of the tower and rooftops.',b:'Long Rifle Lou: pop out to draw his fire, duck fast, then shoot him while he reloads.'},
- {o:'Bottle throwers (shoot bottles out of the air) and lots of ten-gallon hats.',m:'Crows swoop for every power-up. Shoot the crow before it flies off with it.',b:'Silas Crow: shoot him any time, and shoot the bell rope to stop him ringing in more outlaws.'},
- {o:'Jumpers: they roll away from your first shot, then lie prone. One more hit drops them.',m:'More outlaws at once, from doors, windows and rooftops.',b:'Deputy Dunn: hides behind his shield and leans out either side, with a hostage nearby.'},
- {o:'Redeyes (3 hits): two bandoliers, and they may drop a power-up.',m:'Rustlers grab cows as hostages. Shoot the rustler; hitting a cow costs 300 points and it runs off.',b:'Cattle Baron Hoss: shoot Hoss, not his cows. Hit a cow and he shoots back.'},
+ {o:'Greenhorns (1 hit), and Bluecoats with hostages.',m:'Press W to pop out and S to duck. Hold A or D to pick a gun; right-click reloads. Shoot the Bluecoat, not his hostage.',b:'Mad Dog McCrae: wait for DRAW!, then fire both guns.'},
+ {o:'Bluecoats (2 hits): his bandolier soaks your first shot. He patrols the street or stands his ground.',m:'Outlaws now lean out of the tower and rooftops.',b:'Long Rifle Lou: pop out to draw his fire, duck fast, then shoot him while he reloads.'},
+ {o:'Bottle Slingers (2 hits, one bandolier) throw bottles from windows and rooftops: shoot them out of the air. Lots of ten-gallon hats.',m:'Crows swoop for every power-up. Shoot the crow before it flies off with it.',b:'Silas Crow: shoot him any time, and shoot the bell rope to stop him ringing in more outlaws.'},
+ {o:'Jumpers: they dive in and roll away from your first shot, then lie on their side, guns out. One more hit drops them.',m:'More outlaws at once, from doors, windows and rooftops.',b:'Deputy Dunn: hides behind his shield and leans out either side, with a hostage nearby.'},
+ {o:'Redeyes (3 hits, two bandoliers): they walk right up to your cover, staggering back each time you hit them, and wait there to hit you when you pop out. They may drop a power-up.',m:'Rustlers grab cows as hostages. Shoot the rustler; hitting a cow costs 300 points and it runs off.',b:'Cattle Baron Hoss: shoot Hoss, not his cows. Hit a cow and he shoots back.'},
  {o:'Riders alongside the train.',m:'On horseback: press S to swerve from shots and crates, and W to kick up a dust cloud that freezes every ring for 3 seconds.',b:'The Conductor: hide in dust from his shotgun and dodge or shoot his crates.'},
  {o:'Passengers who turn out to be outlaws.',m:'The ticket inspector: when he asks for your ticket, duck to pay or he takes time off the clock.',b:'Lily the Card Sharp: the real Lily wears purple. One of her Petals holds the red ticket: shoot it, then duck to pay.'},
  {o:'Jumpers on the bridge: roll one too far and he falls into the canyon.',m:'Dynamite falls from above. Shoot it before it lands.',b:'Pinhead Larry: throws three sticks of dynamite at a time. Shoot them down before they land.'},
@@ -2248,7 +2249,7 @@ function jSpreads(){const b=jBeat,S=[];const e=(id,pic,lock,why,o)=>Object.assig
  S.push({name:'Map',map:true,p:[(g,P)=>{},(g,P)=>{}]});
  S.push({name:'Power-ups',p:[(g,P)=>jStack(g,P,[e('pu_health',()=>SP.p.health),e('pu_gold',()=>SP.p.gold),e('pu_deadeye',()=>SP.p.deadeye)],'Power-ups'),(g,P)=>{jStack(g,{x:P.x,y:P.y,w:P.w,h:P.h-110},[e('pu_star',()=>SP.p.star),e('pu_time',()=>SP.p.time)]);g.fillStyle='#8a5a2b';g.fillRect(P.x+24,P.y+P.h-112,P.w-48,1);para(g,JT.pu_note.text,P.x+24,P.y+P.h-100,P.w-48,13,'#6e4420',{italic:1})}]});
  jWeaponSpreads(S);
- S.push({name:'Outlaws',p:[(g,P)=>jStack(g,P,[e('o_green',()=>SP.enemy.green.stand,0,0,{sub:'1 hit · 100 points'}),e('o_blue',jOut('blue',1),0,0,{sub:'2 hits · 200 points',how:'Bandolier: wears one ammo belt. Your first hit snaps it off instead of hurting him, and the jolt adds 2 seconds to his ring.'}),e('o_orange',()=>SP.enemyB.orange.stand,!b(1),'Beat Stage 2',{sub:'1 hit · 150 points · throws bottles'})],'Outlaws'),(g,P)=>jStack(g,P,[e('o_red',jOut('red',2),0,0,{sub:'3 hits · 300 points · may drop a power-up',how:'Bandoliers: wears two ammo belts. Each of your first two hits snaps one off, and every snapped belt adds 2 seconds to his ring.'}),e('o_hat',jHat,0,0,{title:'Ten-gallon hats'})])]});
+ S.push({name:'Outlaws',p:[(g,P)=>jStack(g,P,[e('o_green',()=>SP.enemy.green.stand,0,0,{sub:'1 hit · 100 points',how:'Goes anywhere: street, doors, windows and rooftops.'}),e('o_blue',jOut('blue',1),0,0,{sub:'2 hits · 200 points · the hostage-taker',how:'Street only. Patrols or stands; he\'s the one who grabs hostages. One belt.'}),e('o_orange',jOut('orange',1),!b(1),'Beat Stage 2',{sub:'2 hits · 150 points · throws bottles',how:'Throws bottles from up high: shoot them down. One belt.'})],'Outlaws'),(g,P)=>jStack(g,P,[e('o_red',jOut('red',2),0,0,{sub:'3 hits · 300 points · the tough guy',how:'Street only. Walks up to your cover, staggers back when hit, then hits you if you pop out ("!"). Two belts.'}),e('o_yellow',()=>SP.enemy.yellow.stand,!b(2),'Beat Stage 3',{sub:'1 hit once he lands · 250 points',how:'Dives in and rolls away from your first shot, then lies on his side with his guns out.'}),e('o_hat',jHat,0,0,{title:'Ten-gallon hats'})])]});
  S.push({name:'Folks',p:[(g,P)=>jStack(g,P,[e('h_daisy',()=>SP.civ[0],!b(0),'Beat Stage 1'),e('h_earl',()=>SP.civ[1],!b(0),'Beat Stage 1'),e('h_gus',()=>SP.civ[2],!b(0),'Beat Stage 1')],'Folks of Dry Gulch'),(g,P)=>jStack(g,P,[e('f_store',()=>SP.shopkeep,!jEnd(),'See any ending'),e('f_inspector',()=>SP.ticket[0],!b(6),'Beat Stage 7',{how:"How it works: in Lily's fight he appears whenever you're in cover and wants a ticket. Shoot one of Lily's tickets out of the air to catch it, then duck to hand it over and he leaves (+350). Keep him waiting 5 seconds and he gets angry: each time you duck, he dashes over and steals bullets, golden ones first."})])]});
  S.push({name:'Critters',p:[(g,P)=>jStack(g,P,[e('f_lefty',()=>SP.gamblers[0],!jEnd(3),'See the Town Owner ending'),e('f_joe',()=>SP.gamblers[1],!jEnd(3),'See the Town Owner ending')]),(g,P)=>jStack(g,P,[e('c_cow',()=>SP.p.cow,!b(4),'Beat Stage 5'),e('c_crow',()=>SP.p.crowA,!b(2),'Beat Stage 3',{how:"How it works: in the Church, a crow swoops in for every power-up the moment it appears and flies off with it. Shoot the crow, or what it's carrying, to claim the power-up right away plus 50 points."})],'Critters')]});
  S.push({name:'Buildings',p:[(g,P)=>jStack(g,P,[e('c_horse',()=>SP.p.horseSide,!b(5),'Beat Stage 6',{how:"How it works: on the train chase, press S (or Dodge) to swerve away from shots and crates. When the dust meter on the right is full, press W to kick up a 3-second dust cloud that freezes every outlaw's ring. It refills 3 seconds after the dust settles."}),e('c_donkey',()=>SP.donkey,!jEnd(0),'See the Penny-Pincher ending')]),(g,P)=>jStack(g,P,[e('b_saloon',jBld('saloon'),!b(0),'Beat Stage 1',{title:'Saloon'}),e('b_bank',jBld('bank'),!b(0),'Beat Stage 1',{title:'Bank'})],'Buildings')]});
@@ -2371,16 +2372,16 @@ function jWText(k){const t=(v,d)=>(+v).toFixed(d==null?1:d).replace(/\.0$/,''),t
   ['Controls',tc?'Tap to fire (taps alternate guns). Two-finger tap fires both. Tap the reload panel to reload both.':'Hold A (left) or D (right) and click to fire, A + D for both. Hold A or D and right-click to reload that gun. In Casual Pilgrim, R reloads both; in Expert Gunslinger it doesn\'t.']]};
  if(k==='shotgun')return{name:'Double-barrel shotgun',sub:'2 shells · Gunsmith $'+tune('wPrice'),lines:[
   ['Ammo','2 shells.'],['Reload',`About ${t(0.9/Math.max(0.05,tune('sgRel')))} s per shell, ${t(1.8/Math.max(0.05,tune('sgRel')))} s for both. Reloads on its own when empty.`],
-  ['Use',`${tune('sgDmg')} damage to everything inside the circle: outlaws, bottles, cans, hats, and hostages too, so mind who's in the spread.`],
+  ['Use',`${tune('sgDmg')} damage to everything inside the circle (the nine pellet lines show the spread): outlaws, bottles, cans, hats, and hostages too, so mind who's in it. Big hits knock outlaws flying, into barrels, crates and each other.`],
   ['Controls',tc?'Tap to fire (no gun choice needed). Tap the reload corner to reload.':'Click to fire (no A or D needed). Right-click or R reloads.']]};
  if(k==='rifle')return{name:'Bolt-action rifle',sub:'5 rounds · Gunsmith $'+tune('wPrice'),lines:[
   ['Ammo','5 rounds.'],['Reload',`About ${t(rfRelLen(5)/Math.max(0.05,tune('rfRel')))} s for a full reload, one round at a time. Working the bolt between shots takes ${t(1.5/Math.max(0.05,tune('rfBolt')))} s.`],
-  ['Use',`${tune('rfDmg')} damage, and the bullet goes through: every outlaw lined up behind your aim gets hit.`],
-  ['Controls',tc?'Tap to fire. Tap the reload corner to reload.':'Click to fire. Right-click or R reloads.']]};
+  ['Use',`${tune('rfDmg')} damage, and the bullet goes through: every outlaw lined up behind your aim gets hit, and each extra one pays a Collateral bonus and some gold. Steady shot: the first ${tc?'tap':'click'} raises the scope there; it sways, so let it settle and fire with the next ${tc?'tap':'click'}. Hold it too long and the sway grows until you lower it.`],
+  ['Controls',tc?'Tap to raise the scope, tap again to fire. Tap the reload corner to reload.':'Click to raise the scope, click again to fire. D raises or lowers it. Right-click or R reloads.']]};
  const nock=0.4+1.15/(Math.max(0.05,tune('bwNock'))*5.359*Math.max(0.05,1+tune('bwNockP')/100));
  return{name:'Bow and arrow',sub:'1 arrow at a time · Gunsmith $'+tune('wPrice'),lines:[
   ['Ammo','Unlimited arrows, one on the string at a time.'],['Reload',`Nocks the next arrow in about ${t(nock)} s. Drawing to full power takes about ${t(1.6/Math.max(0.05,tune('bwDraw')))} s.`],
-  ['Use',`The longer you draw, the harder it hits. ×1: ${tune('bwDmg')} damage. ×2: double damage and freezes the outlaw for ${tune('bwStun2')} s. ×3: triple damage, pierces everyone in a line and freezes them for ${tune('bwStun3')} s. The bow tilts to where you aim. Misses sail off into the distance.`],
+  ['Use',`The longer you draw, the harder it hits. ×1: ${tune('bwDmg')} damage. ×2: double damage and freezes the outlaw for ${tune('bwStun2')} s. ×3: triple damage, pierces everyone in a line and freezes them for ${tune('bwStun3')} s. The bow follows your aim anywhere on screen. A quick ${tc?'tap':'click'} while the next arrow is going on fires it as soon as it's ready. Misses stick in walls, barrels and the ground, or sail off into the distance.`],
   ['Controls',tc?'Press and hold to draw, lift to let go. In cover: keep holding, pop out, then lift to fire.':'Hold the mouse to draw, let go to fire. In cover: keep holding, pop out (W), then let go. Letting go in cover lets the string down.']]}}
 function jWeapon(g,x,y,w,h,k){const lock=k!=='six'&&!wUnlocked(),pw=96;jFrame(g,x,y+4,pw,pw);
  g.save();if(lock){g.globalAlpha=0.25}try{wIcon(g,k,x+pw/2,y+4+pw/2,{six:2.4,shotgun:2.1,rifle:2.0,bow:3.2}[k])}catch(e){}g.restore();
@@ -2400,7 +2401,7 @@ function jRange(g,P){const x=P.x+24,w=P.w-48;jHead(g,'Shooting Range',x,P.y+18,w
 function jChico(g,P){const x=P.x+24,w=P.w-48,met=DBG.unlocked||SAVE.chicoMet||SAVE.chicoBeat;jHead(g,'Chico the Tin Can',x,P.y+18,w);
  if(!met){jFrame(g,x,P.y+64,w,170);txt(g,'?',x+w/2,P.y+150,90,'#c9b27a');para(g,'Somebody looks after the bottles at the range. Try not to make him angry. Or do.',x,P.y+260,w,14,'#7a5a3a',{italic:1,align:'center'});return}
  jFrame(g,x,P.y+64,w,170);try{const c=document.createElement('canvas');c.width=20*CH_S;c.height=28*CH_S;const cg=c.getContext('2d');drawChicoFig(cg,{x:10*CH_S,footY:27*CH_S,wind:0,inv:0,state:'up',sip:0,t:0});fitSpr(g,c,x+w/2-80,P.y+70,160,158)}catch(e){}
- let y=P.y+246;const L=[['Wakes up','Shoot the bottle hand 3 times in one practice visit.'],['Fight','You have 5 hearts. He pops up behind the fence and throws bottles: shoot them out of the air. When the red ring runs out he swings a bindle of bean cans: duck into cover. Hit him and he ducks and pops up somewhere else, faster as he gets hurt.'],['Reward',SAVE.chicoBeat||DBG.unlocked?'$2,000 × your combo, and the range is yours, amigo.':'Beat him to find out.']];
+ let y=P.y+246;const L=[['Wakes up','Shoot the bottle hand 3 times in one practice visit.'],['Fight','You have 5 hearts. He pops up behind the fence and throws bottles: shoot them out of the air. When the red ring runs out he swings his bindle, a sack of bean cans on a rope: duck into cover. Hit him and he ducks and pops up somewhere else, faster as he gets hurt.'],['Reward',SAVE.chicoBeat||DBG.unlocked?'$2,000 × your combo, and the range is yours, amigo.':'Beat him to find out.']];
  for(const[a,b]of L){sans(g,a,x,y+8,12,'#6e2a14','left',800);y=para(g,b,x+80,y,w-80,12,JINK)+8}}
 
 /* ---------- settings: music / sound effects / character voices ---------- */
@@ -4148,7 +4149,7 @@ function kbStart(e,push,hitX){const ground=e.sp.kind==='ground'||e.sp.kind==='po
 // ---- physics
 function kbStepE(e,dt){const k=e.kb;if(k.st==='room'){k.shrink=Math.max(0.7,k.shrink-dt*0.5);k.a=Math.max(0,k.a-dt*1.6);if(k.a<=0)kbDone(e);return}
  const s=e.s;
- if(k.st==='fly'||k.st==='stagger'){e.x+=k.vx*dt;e.footY+=k.vy*dt;k.z+=k.vz*dt;k.vz-=fV('kbGrav')*dt;k.rot+=k.vr*dt;if(!k.high)e.s=gs(e.footY)*(e.k||1);
+ if(k.st==='fly'||k.st==='stagger'){e.x+=k.vx*dt;e.footY+=k.vy*dt;k.z+=k.vz*dt;k.vz-=fV('kbGrav')*dt;k.rot+=k.vr*dt;if(!k.high){if(gs(e.footY)<1.4)k.vy=Math.max(0,k.vy);e.s=Math.max(1.2,gs(e.footY))*(e.k||1)}
   if(k.z<=0){k.z=0;if(k.vz<-200){const big=k.high&&!k.landed;k.landed=true;k.vz*=-fV('kbBounce');kbSnd.thump(big);if(big)kbImpact(true);for(let i=0;i<(big?14:6);i++)G.fx.push({k:'puff',x:e.x+rand(-30,30)*(big?1.6:1),y:e.footY-rand(0,10),t:rand(-0.1,0),big:big?1:0})}
    else{k.vz=0;const f=Math.exp(-6*dt);k.vx*=f;k.vy*=f;k.vr*=f;if(Math.hypot(k.vx,k.vy)<18){if(k.st==='stagger'){e.state='active';e.kb=null;e.lean=0;e.t=0;e.s=gs(e.footY)*(e.k||1);return}k.st='down';k.dt=0}}}
   // into a building front
@@ -4179,7 +4180,7 @@ function kbDone(e){e.dead=true;e.state='dying';if(e.sp.busy===e)e.sp.busy=null}
 // ---- drawing: flying, sliding, lying; shards and straw over the street
 {const _d=drawEnemy;drawEnemy=function(g,e){if(!(e.state==='kb'&&e.kb))return _d(g,e);const k=e.kb;if(k.a<=0)return;const s=e.s,spr=(e.tall?SP.enemyNH:SP.enemy)[e.tier].stand;g.save();g.globalAlpha=k.a;
  if(k.st==='room'){if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}const sc=s*k.shrink;drawSpr(g,spr,e.x-6*sc,e.footY-18*sc-(1-k.shrink)*30,12*sc,18*sc,true);g.restore();return}
- g.fillStyle='rgba(60,30,10,0.25)';g.beginPath();g.ellipse(e.x,e.footY,6*s*(1-Math.min(0.6,k.z/300)),1.6*s,0,0,7);g.fill();
+ g.fillStyle='rgba(60,30,10,0.25)';g.beginPath();g.ellipse(e.x,e.footY,Math.max(0.5,Math.abs(6*s*(1-Math.min(0.6,k.z/300)))),Math.max(0.5,Math.abs(1.6*s)),0,0,7);g.fill();
  g.translate(e.x,e.footY-k.z-9*s);g.rotate(k.rot);drawSpr(g,spr,-6*s,-9*s,12*s,18*s,true);g.restore()}}
 {const _dc=drawCover;drawCover=function(g,GG){if(GG===G&&G&&G.kbP&&G.kbP.length){g.save();
  for(const p of G.kbP){if(p.k==='shard'){g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.imageSmoothingEnabled=false;g.drawImage(p.img,p.sx,p.sy,p.sw,p.sh,-p.sw*p.sc/2,-p.sh*p.sc/2,p.sw*p.sc,p.sh*p.sc);g.restore()}
@@ -4241,7 +4242,7 @@ function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.h
    Pick a stage; no timer, no waves. Place any outlaw where you click: on the ground, in a window, behind an object, up high or in a door.
    Switch weapons in one tap, grab any power-up, and tune whatever is being tested (Knock-backs, Outlaws, Rifle, Shotgun) right there.
    Leave with ◀ Debug and come back to the same stage, with everything where you left it. */
-const TEST={on:false,G:null,place:false,spot:'ground',tier:'green',pu:false,tune:true,group:0,noShoot:true,respawn:false,last:null,btns:[],drag:null};
+const TEST={on:false,G:null,place:false,spot:'auto',tier:'green',pu:false,tune:true,group:0,noShoot:true,respawn:false,last:null,btns:[],drag:null};
 const TSPOTS=[['ground','Ground'],['window','Window'],['door','Door'],['pop','Behind object'],['stand','Up high']],TTIERS=['green','blue','red','yellow','orange'];
 const TGROUPS=['Knock-backs','Outlaws','Rifle','Shotgun'];const TPU=[['health','Heart'],['gold','Gold bullets'],['deadeye','Dead-eye'],['star','Star'],['time','Clock']];
 function testStart(i){RUSH=null;DBG.unlocked=true;startStage(i,true,true);MODE='play';CTRL=null;G.test=true;G.enemies.length=0;G.spawnCD=9e9;G.total=9999;G.spawned=0;G.captors=0;G.pickCD=9e9;G.time=999;G.coverTarget=0;G.coverT=0;
@@ -4250,7 +4251,16 @@ function testResume(){if(!TEST.G)return;G=TEST.G;MODE='play';TEST.on=true;PAUSED
 function testLeave(){TEST.G=G;TEST.on=false;MODE='debug';DBG.page='test';try{musicStop(0.3)}catch(e){}}
 function testWeapon(k){if(k==='six'){G.W=null;hint('Six-shooters ready');return}G.W=makeW([k,k==='rifle'?'shotgun':'rifle']);G.W.cur=0;hint(WDEF[k].short+' ready')}
 // placing an outlaw: snap to the nearest spot of the chosen kind (on the ground, wherever you click along the street)
-function testPlace(x,y){const kind=TEST.spot,pool=G.spawns.filter(sp=>sp.kind===kind&&!sp.bossOnly&&!sp.gone);if(!pool.length){pop('No '+TSPOTS.find(s=>s[0]===kind)[1].toLowerCase()+' spot on this stage',480,300,'#d6332a',18);return}
+function testSpotAt(x,y){const sps=G.spawns.filter(sp=>!sp.bossOnly&&!sp.gone);
+ for(const k of['window','door','stand']){let best=null,bd=1e9;for(const sp of sps){if(sp.kind!==k)continue;const s=sp.s||3,hw=(k==='window'?8:10)*s,top=sp.footY-(k==='window'?19:27)*s;if(Math.abs(x-sp.x)<=hw&&y>=top&&y<=sp.footY+3*s){const d=Math.abs(x-sp.x);if(d<bd){bd=d;best=sp}}}if(best)return best}
+ {let best=null,bd=1e9;for(const sp of sps){if(sp.kind!=='pop')continue;const s=sp.s||4;if(Math.abs(x-sp.x)<=11*s&&y>=sp.footY-30*s&&y<=sp.footY+4){const d=Math.hypot(x-sp.x,y-sp.footY);if(d<bd){bd=d;best=sp}}}if(best)return best}
+ {const gr=sps.filter(sp=>sp.kind==='ground');if(gr.length){const best=gr.slice().sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];if(Math.abs(best.y-y)<=60&&x>=best.path[0]-24&&x<=best.path[1]+24)return best}}
+ return null}
+function testNo(x,y,msg){pop(msg,clamp(x,250,710),Math.max(170,y-28),'#d6332a',15);G.fx.push({k:'flash',x,y,t:0});try{tone(150,0.12,'square',0.12)}catch(e){}}
+function testPlace(x,y){if(TEST.spot==='auto'||!TEST.spot){const sp=testSpotAt(x,y);if(!sp){testNo(x,y,'Can\'t put an outlaw there: try the street, a window, a door or behind cover');return}
+  if(TEST.tier==='yellow'&&sp.kind!=='ground'){testNo(x,y,'Yellows only go on the street');return}
+  const k0=TEST.spot;TEST.spot=sp.kind;try{testPlace(sp.kind==='ground'?x:sp.x,sp.kind==='ground'?sp.y:(sp.footY||y))}finally{TEST.spot=k0}return}
+ const kind=TEST.spot,pool=G.spawns.filter(sp=>sp.kind===kind&&!sp.bossOnly&&!sp.gone);if(!pool.length){pop('No '+TSPOTS.find(s=>s[0]===kind)[1].toLowerCase()+' spot on this stage',480,300,'#d6332a',18);return}
  let sp,e;if(kind==='ground'){sp=pool.slice().sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];const px=clamp(x,sp.path[0],sp.path[1]);
   if(TEST.tier==='yellow'){e=makeJumper(sp,true);e.x=px}else e=makeEnemy(sp,TEST.tier,{stand:true,x:px,test:true})}
  else{sp=pool.slice().sort((a,b)=>Math.hypot(a.x-x,(a.footY||0)-y)-Math.hypot(b.x-x,(b.footY||0)-y))[0];if(sp.busy&&!sp.busy.dead){const old=sp.busy;old.dead=true}sp.busy=null;e=makeEnemy(sp,TEST.tier==='yellow'?'green':TEST.tier,{test:true})}
@@ -4265,8 +4275,8 @@ function testPanel(g){TEST.btns=[];const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,
  const box=(x,yy,lab,on,cb,bw)=>{rr(g,x,yy,14,14,3);g.fillStyle=on?'#9fd0e8':'#3a4a5a';g.fill();g.strokeStyle='#fff8ec';g.lineWidth=1.5;g.stroke();if(on){g.strokeStyle='#1f2a36';g.lineWidth=2.5;g.beginPath();g.moveTo(x+3,yy+7);g.lineTo(x+6,yy+11);g.lineTo(x+11,yy+3);g.stroke()}sans(g,lab,x+20,yy+7,10.5,'#f6e7c8','left',600);TEST.btns.push({x,y:yy-2,w:bw||96,h:18,cb})};
  let X=10,w=210,y=128;rr(g,X,y,w,300,12);g.fillStyle='rgba(20,26,34,0.9)';g.fill();sans(g,'TEST · '+G.st.name,X+10,y+14,12,'#9fd0e8','left',800);B(X+w-66,y+4,60,20,'◀ Debug',testLeave);y+=30;
  TTIERS.forEach((t,k)=>{const bx=X+8+k*39;rr(g,bx,y,35,22,6);g.fillStyle=TIERS[t].shirt;g.fill();g.lineWidth=TEST.tier===t?3:1;g.strokeStyle=TEST.tier===t?'#fff8ec':'#14100c';g.stroke();TEST.btns.push({x:bx,y,w:35,h:22,cb:()=>{TEST.tier=t}})});y+=28;
- TSPOTS.forEach(([k,l],i)=>{const bw=i<3?62:96,bx=i<3?X+8+i*66:X+8+(i-3)*100,by=i<3?y:y+24;B(bx,by,bw,20,l,()=>{TEST.spot=k},TEST.spot===k)});y+=50;
- B(X+8,y,w-16,24,TEST.place?'Click the scene to place: on':'Place outlaws: off',()=>{TEST.place=!TEST.place},TEST.place,'#f2c94c');y+=30;
+ B(X+8,y,w-16,46,TEST.place?(TOUCH?'Spawn on tap: ON':'Spawn on click: ON'):(TOUCH?'Spawn on tap: off':'Spawn on click: off'),()=>{TEST.place=!TEST.place},TEST.place,'#f2c94c');sans(g,TEST.place?'street · window · door · behind cover':'turn on, then pick the spot in the scene',X+w/2,y+38,9,'#1f2a36','center',600);y+=54;
+ y+=26;
  const cw=curW();[['six','Six'],['shotgun','Shotgun'],['rifle','Rifle'],['bow','Bow']].forEach(([k,l],i)=>B(X+8+i*49,y,45,22,l,()=>testWeapon(k),cw===k));y+=28;
  B(X+8,y,w-16,22,TEST.pu?'Power-ups ◀':'Power-ups ▶',()=>{TEST.pu=!TEST.pu},TEST.pu);
  if(TEST.pu){const px=X+w+6,py=y-60;rr(g,px,py,96,TPU.length*26+10,10);g.fillStyle='rgba(20,26,34,0.9)';g.fill();TPU.forEach(([k,l],i)=>B(px+6,py+6+i*26,84,22,l,()=>applyPickup(k,480,300)))}y+=28;
@@ -4294,7 +4304,7 @@ function testPanelRect(x,y){return TEST.on&&G&&G.test&&((x>=10&&x<=220&&y>=128&&
 {const _ol=onLeft;onLeft=function(){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(mx,my);if(b){if(b.slider){TEST.drag=b;testSlide(b,mx)}else{b.cb();SFX.click()}return}if(testPanelRect(mx,my))return;if(TEST.place){testPlace(mx,my);return}}return _ol()}}
 {const _ft=fireTouch;fireTouch=function(x,y,both){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(x,y);if(b){if(b.slider)testSlide(b,x);else{b.cb();SFX.click()}return}if(testPanelRect(x,y))return;if(TEST.place){testPlace(x,y);return}}return _ft(x,y,both)}}
 addEventListener('mousemove',()=>{if(TEST.drag)testSlide(TEST.drag,mx)});addEventListener('mouseup',()=>{TEST.drag=null});
-{const _r=render;render=function(){_r();if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){testPanel(ctx);if(TEST.place){outlined(ctx,'Placing: '+TEST.tier+' · '+TSPOTS.find(s=>s[0]===TEST.spot)[1].toLowerCase()+' — click the scene',480,100,14,'#f2c94c')}}if(G&&G.test&&MODE==='play'&&LAB.boxes&&!LAB.on)labOverlays(ctx)}}
+{const _r=render;render=function(){_r();if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){testPanel(ctx);if(TEST.place){outlined(ctx,(TOUCH?'Tap':'Click')+' where you want a '+TEST.tier+' outlaw',480,100,14,'#f2c94c')}}if(G&&G.test&&MODE==='play'&&LAB.boxes&&!LAB.on)labOverlays(ctx)}}
 // slow motion in the test screen uses the lab's speed
 {const _up=update;update=function(rdt){if(G&&G.test&&MODE==='play'&&LAB.speed!==1)rdt*=LAB.speed;return _up(rdt)}}
 // Debug › Test screen: pick a stage, or go back to the one you left
@@ -4307,6 +4317,14 @@ addEventListener('mousemove',()=>{if(TEST.drag)testSlide(TEST.drag,mx)});addEven
 // makeEnemy: in the test screen, put him exactly where asked (no window/ground colour swaps)
 {const _mk=makeEnemy;makeEnemy=function(sp,tier,opt){const e=_mk(sp,tier,opt);if(opt&&opt.test&&G&&G.test&&tier!=='yellow'&&e.tier!==tier){setTier(e,tier);if(tier==='red'&&sp.kind==='ground'&&fOn('redTough')){e.tough=true;e.patrol=false;e.stand=true;e.rt='walk';e.stride=0;e.k=1;e.cd=0;e.tx=clamp(lerp(e.x,480,0.35),240,720);e.ty=fV('redNear');e.spd=Math.hypot(e.tx-e.x,e.ty-e.footY)/Math.max(7,fV('redWalk'))}}return e}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{TEST,testStart,testPlace,testWeapon,testLeave,testResume,testPanel});
+// while spawning is on, the panels fold into one thin bar in the sky strip at the top, so every building, window and door can be clicked
+{const _tp=testPanel;testPanel=function(g){if(!TEST.place||(typeof DEMO!=='undefined'&&DEMO.cur))return _tp(g);TEST.btns=[];
+ const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,h,8);g.fillStyle=on?(col||'#9fd0e8'):'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,10.5,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
+ const X=280,y=10;rr(g,X,y,306,46,12);g.fillStyle='rgba(20,26,34,0.9)';g.fill();
+ B(X+5,y+5,76,36,TOUCH?'Tap: ON':'Spawn: ON',()=>{TEST.place=false},true,'#f2c94c');
+ TTIERS.forEach((t,k)=>{const bx=X+86+k*27,by=y+8;rr(g,bx,by,24,30,6);g.fillStyle=TIERS[t].shirt;g.fill();g.lineWidth=TEST.tier===t?3:1;g.strokeStyle=TEST.tier===t?'#fff8ec':'#14100c';g.stroke();TEST.btns.push({x:bx,y:by,w:24,h:30,cb:()=>{TEST.tier=t}})});
+ B(X+224,y+5,38,36,'Clear',()=>{for(const e of G.enemies){e.dead=true;if(e.sp&&e.sp.busy===e)e.sp.busy=null}G.enemies=G.enemies.filter(e=>!e.dead)});B(X+265,y+5,36,36,'◀',testLeave)}}
+{const _pr=testPanelRect;testPanelRect=function(x,y){if(TEST.place&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&TEST.on&&G&&G.test)return x>=280&&x<=586&&y>=10&&y<=56;return _pr(x,y)}}
 
 /* ---------- Down the sights (approved Dec 14) ----------
    Shotgun and rifle: while you aim, you look down the barrel, foreshortened toward the crosshair, front sight under it,
@@ -4524,25 +4542,171 @@ function introScene8(){const S={dust:[],step:-1,last:-1,homeBg:null,tcan:null};
   {const on=!muted&&!!AC&&MODE==='intro';i6wind(t,on,shot===1?0.06:shot===4?0:0.2);const p=S.lastSndT==null||S.lastSndT>t?-1:S.lastSndT;if(on)i8sounds(p,t);S.lastSndT=t}
 }}
 const INTRO={on:false,t:0,last:0,S:null,skip:0,fadeMenu:0};
-function introStart(){INTRO.on=true;INTRO.t=0;INTRO.skip=0;INTRO.S=introScene8();INTRO.last=performance.now();MODE='intro';try{musicStop(0)}catch(e){}}
-function introEnd(){INTRO.on=false;if(I6A.gain)try{I6A.gain.gain.setTargetAtTime(0,AC.currentTime,0.1)}catch(e){}MODE='menu';INTRO.fadeMenu=0.45}
-function introInput(){if(MODE!=='intro')return false;try{audio()}catch(e){}if(INTRO.skip>0){introEnd();SFX.click();return true}INTRO.skip=2.2;return true}
+function introUnlock(){try{audio();if(AC&&AC.state!=='running')AC.resume()}catch(e){}}
+function introStart(){INTRO.on=true;INTRO.t=0;INTRO.skip=0;INTRO.gate=!(typeof AC!=='undefined'&&AC&&AC.state==='running');INTRO.S=introScene8();INTRO.last=performance.now();MODE='intro';try{musicStop(0)}catch(e){}introBars(true)}
+function introBars(on){try{document.documentElement.style.background=document.body.style.background=on?'#000':''}catch(e){}}
+function introEnd(){INTRO.on=false;introBars(false);if(I6A.gain)try{I6A.gain.gain.setTargetAtTime(0,AC.currentTime,0.1)}catch(e){}MODE='menu';INTRO.fadeMenu=0.45}
+function introInput(){if(MODE!=='intro')return false;introUnlock();if(INTRO.gate){INTRO.gate=false;INTRO.t=0;INTRO.last=performance.now();INTRO.S=introScene8();return true}if(INTRO.skip>0){introEnd();SFX.click();return true}INTRO.skip=2.2;return true}
 {const _r=render;render=function(){if(MODE==='intro'){const g=ctx,now=performance.now(),dt=Math.min(0.05,(now-INTRO.last)/1000);INTRO.last=now;INTRO.t+=dt;if(INTRO.skip>0)INTRO.skip=Math.max(0,INTRO.skip-dt);
-  if(INTRO.t>=24.4){introEnd();return _r()}g.save();g.fillStyle='#000';g.fillRect(0,0,W,H);INTRO.S(g,INTRO.t,dt);g.restore();
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,g.canvas.width,g.canvas.height);g.setTransform(K,0,0,K,0,0);g.imageSmoothingEnabled=false;
+  if(INTRO.gate){INTRO.t=0;const a=0.55+0.45*Math.sin(now/380);g.save();g.globalAlpha=a;g.textAlign='center';g.textBaseline='middle';g.font=`30px ${RYE}`;g.fillStyle='#f6e7c8';g.fillText(T(TOUCH?'Tap to begin':'Click or press any key to begin'),W/2,H/2);g.restore();return}
+  if(INTRO.t>=24.4){introEnd();return _r()}g.save();INTRO.S(g,INTRO.t,dt);g.restore();
   if(INTRO.skip>0){const a=Math.min(1,INTRO.skip*2);g.save();g.globalAlpha=a;outlined(g,T(TOUCH?'Tap again to skip':'Click or press again to skip'),W-24,H-24,16,'#fff8ec','right');g.restore()}return}
  _r();if(INTRO.fadeMenu>0){const n=performance.now(),dt=Math.min(0.05,(n-(INTRO.fl||n))/1000);INTRO.fl=n;INTRO.fadeMenu=Math.max(0,INTRO.fadeMenu-dt);ctx.fillStyle=`rgba(0,0,0,${INTRO.fadeMenu/0.45})`;ctx.fillRect(0,0,W,H)}}}
 {const _l=onLeft;onLeft=function(){if(introInput())return;return _l()}}
 {const _k=onKey;onKey=function(code){if(MODE==='intro'){introInput();return}return _k(code)}}
 {const _u=update;update=function(rdt){if(MODE==='intro')return;return _u(rdt)}}
 // while it plays, every press, click or tap goes to the skip logic first (nothing underneath reacts)
+for(const ty of['touchend','mouseup','pointerup'])document.addEventListener(ty,()=>{if(MODE==='intro')introUnlock()},{capture:true});
 for(const ty of['mousedown','touchstart','keydown'])document.addEventListener(ty,e=>{if(MODE!=='intro')return;if(ty==='keydown'&&(e.repeat||e.key==='Tab'))return;e.stopPropagation();if(ty!=='keydown')e.preventDefault();introInput()},{capture:true,passive:false});
 // play it when the game starts (not in tests or the Hub's prototype copy)
 if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search)&&!/[?&]nointro/.test(location.search))introStart();
 if(window.__TESTMODE)Object.assign(window.__DGX,{introStart,introEnd,introInput,INTRO,getMODE:()=>MODE});
 
+/* ===== Dec 14 bow fixes =====
+   1. Aim: the bow follows the cursor all the way to the right edge (angle measured from a point just past the bow, so it never runs out of tilt).
+   2. Quick shots: a press while the next arrow is still being nocked is remembered. Still holding: it starts drawing the moment it's ready. Already let go: it fires a quick ×1 arrow then.
+   3. Missed arrows that stick are drawn at the right depth: in a wall behind everything in front of it, in a barrel or crate at that object's depth, in the ground at the spot's depth, and far-off landings at their depth. */
+const BOWIN={down:false};
+cv.addEventListener('mousedown',e=>{if(e.button===0)BOWIN.down=true},true);
+addEventListener('mouseup',e=>{if(e.button===0)BOWIN.down=false},true);
+cv.addEventListener('touchstart',()=>{BOWIN.down=true},{capture:true,passive:true});
+addEventListener('touchend',e=>{if(!e.touches||!e.touches.length)BOWIN.down=false},true);
+addEventListener('touchcancel',()=>{BOWIN.down=false},true);
+
+// 1. aim from a point a little right of and below the nock
+bowAim=function(b){const cv0=fOn('coverView')?SS01(G.coverT||0):0,sc=3+(fV('cvScale')-3)*cv0,ax0=534,ay0=288,ax=ax0+(480-118*sc-ax0)*cv0,ay=ay0+(330-62*sc-ay0)*cv0,m=FPG.getTransform();
+ const nbx=110,nby=82,nsx=ax+(nbx+m.e)*sc,nsy=ay+(nby+m.f)*sc,ox=Math.max(nsx+146,W+50),oy=nsy+66;
+ let a=Math.atan2(my-oy,mx-ox)-Math.PI;while(a<-Math.PI)a+=Math.PI*2;while(a>Math.PI)a-=Math.PI*2;a=clamp(a,-0.6,1.75);
+ const now=performance.now(),dt=Math.min(0.05,(now-(b.aT||now))/1000);b.aT=now;b.brS=b.brS==null?a:b.brS+(a-b.brS)*Math.min(1,dt*16);
+ b.nockS={x:nsx,y:nsy};return b.brS};
+
+// 2. remember a press made too early
+{const _bs=bowStart;bowStart=function(){const b=G.W.bw;if(b.st!=='ready'||!wReady()){if(b.st!=='draw'){b.queue=true;b.qT=performance.now()}return}b.queue=false;_bs()}}
+{const _bl=bowLoose;bowLoose=function(){const b=G.W.bw;if(b.queue&&b.st!=='draw'){b.qUp=true;return}return _bl()}}
+{const _u=update;update=function(rdt){_u(rdt);if(MODE!=='play'||PAUSED||!G||!G.W||curW()!=='bow'){if(G&&G.W)G.W.bw.queue=false;return}const b=G.W.bw;
+ if(b.queue&&performance.now()-b.qT>1500)b.queue=b.qUp=false;
+ if(b.queue&&b.st==='ready'&&wReady()){const up=b.qUp||!BOWIN.down&&!WT.down;b.queue=false;b.qUp=false;bowStart();if(up&&b.st==='draw'){if(canShoot())bowLoose();else b.held=true}}}}
+
+// 3. depth for stuck arrows
+{const _af=arrowFly;arrowFly=function(x,y,hit){const n0=ARROWS.length;_af(x,y,hit);if(ARROWS.length===n0||hit||!G||G.chase||G.range)return;const a=ARROWS[ARROWS.length-1];
+ if(a.far){a.lay=a.far.ly;return}
+ let best=null;for(const p of G.props||[]){if(!SP.p[p[0]]||p.broken||p.gone)continue;const r=propRect(p);if(inR(x,y,r)&&(!best||p[2]>best[2]))best=p}
+ if(best)a.lay=best[2]+0.01;else if(y>392)a.lay=y;else a.lay='bg'}}
+function arrowStuck(a){if(a.lay==null||a.pin)return false;if(a.far)return a.t>=0.12+a.far.T&&!a.far.hidden;return a.t>=0.12}
+function drawArrowStuck(g,a){g.save();if(a.far){const F=a.far,dx=F.lx-a.x,dy=F.ly-a.y+F.arc*Math.PI,ang=Math.atan2(dy,dx);g.globalAlpha=Math.max(0,Math.min(1,(0.12+F.T+a.stick-a.t)/0.5));g.translate(F.lx,F.ly);g.rotate(ang);g.fillStyle='rgba(60,40,20,0.35)';g.fillRect(-1,2,4,1);g.scale(0.42,0.42);g.fillStyle='#8a5a2b';g.fillRect(-26,-2,26,4);g.fillStyle='#c0392b';g.fillRect(-26,-5,8,4);g.fillRect(-26,1,8,4);g.restore();return}
+ const ang=Math.atan2(a.y-a.y0,a.x-a.x0);g.globalAlpha=Math.max(0,Math.min(1,(0.12+a.stick-a.t)/0.5));g.translate(a.x,a.y);g.rotate(ang);g.fillStyle='#8a5a2b';g.fillRect(-22,-1.5,22,3);g.fillStyle='#c0392b';g.fillRect(-22,-4,7,3);g.fillRect(-22,1,7,3);g.restore()}
+let ARW_BG=[];
+{const _d=drawStageBg;drawStageBg=function(g){_d(g);for(const a of ARW_BG)drawArrowStuck(g,a)}}
+{const _dp=drawProp;drawProp=function(g,p){if(p.__arw){drawArrowStuck(g,p.__arw);return}return _dp(g,p)}}
+{const _rp=renderPlay;renderPlay=function(g){if(!G||G.range||G.chase||!ARROWS.length)return _rp(g);
+ const all=ARROWS.slice(),lay=all.filter(arrowStuck),fake=[];ARW_BG=lay.filter(a=>a.lay==='bg');
+ for(const a of lay)if(a.lay!=='bg'){const p=['__arw',0,a.lay,1];p.__arw=a;fake.push(p)}
+ ARROWS.length=0;for(const a of all)if(!lay.includes(a))ARROWS.push(a);const props=G.props;G.props=props.concat(fake);
+ try{_rp(g)}finally{G.props=props;const now=ARROWS.slice();ARROWS.length=0;for(const a of all)if(lay.includes(a)||now.includes(a))ARROWS.push(a);for(const a of now)if(!all.includes(a))ARROWS.push(a);ARW_BG=[]}}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{bowAim,bowStart,bowLoose,arrowFly,BOWIN});
+
+/* ---------- Debug › Animations › New animations ----------
+   Every new animation, played for real in a stage: pick one and it sets the scene and plays it on a loop.
+   You're invincible and the guns don't run dry. ◀ Animations goes back to the list; Replay starts it again. */
+const DEMO={cur:null,t:0,i:0,ev:0,btns:[]};
+function dLane(y){const gp=G.spawns.filter(s=>s.kind==='ground');return gp.slice().sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0]}
+function dPut(tier,x,y,kind){const k0=TEST.spot,t0=TEST.tier;TEST.spot=kind||'ground';TEST.tier=tier;const n=G.enemies.length;try{testPlace(x,y)}finally{TEST.spot=k0;TEST.tier=t0}return G.enemies.length>n?G.enemies[G.enemies.length-1]:null}
+function dHit(e,dmg){if(!e||e.dead||e.hp<=0)return;const r=enemyRect(e);damageEnemy(e,dmg||1,e.x,r.y+r.h*0.35)}
+function dFireAt(x,y){const ox=mx,oy=my;mx=x;my=y;G.coverTarget=0;G.coverT=0;try{wFire()}finally{if(curW()!=='bow'){mx=ox;my=oy}}}
+function dClear(){for(const e of G.enemies){e.dead=true;if(e.sp&&e.sp.busy===e)e.sp.busy=null}G.enemies=[];G.civs=[];if(typeof ARROWS!=='undefined')ARROWS.length=0}
+function dWeapon(k){testWeapon(k)}
+// each demo: stage index, caption, and timed steps [seconds, action]; it loops after len seconds
+const DEMOS=[
+ {n:'Opening (intro v8)',intro:true,cap:'The opening. It returns here when it ends.'},
+ {n:'Red tough guy',st:0,len:11,cap:'Walks up to your cover, warns with "!", staggers when hit, then goes down',s:[[0.3,()=>{dWeapon('six');DEMO.e=dPut('red',300,430)}],[5.2,()=>dHit(DEMO.e)],[7.4,()=>dHit(DEMO.e,9)]]},
+ {n:'Blue captor + hostage',st:0,len:8,cap:'A blue outlaw holding a townsperson; shoot him, not them',s:[[0.3,()=>{const sp=dLane(430),cx=420,side=1,e=makeEnemy(sp,'blue',{stand:true,x:cx,force:true});const civ={k:1,cow:false,x:cx+side*12*sp.s,footY:sp.y+2,s:sp.s,state:'held',t:0,dir:side,captor:e};e.captive=civ;e.bottle=false;e.dir=side;G.civs.push(civ);G.enemies.push(e);DEMO.e=e}],[4.6,()=>dHit(DEMO.e,9)]]},
+ {n:'Orange: two hits (bandolier)',st:0,len:7,cap:'Takes two hits; the bandolier flies off on the first',s:[[0.3,()=>{DEMO.e=dPut('orange',520,430)}],[2.4,()=>dHit(DEMO.e)],[4.4,()=>dHit(DEMO.e)]]},
+ {n:'Yellow jumper: dive and lie down',st:0,len:9,cap:'Jumps in, lands, and lies on his side with the small barrels',s:[[0.3,()=>{const sp=dLane(430);const e=makeJumper(sp,false);G.enemies.push(e);DEMO.e=e}],[6.8,()=>dHit(DEMO.e,9)]]},
+ {n:'Knock-back into a barrel',st:0,len:7,cap:'Shotgun knock-back: he flies back, the barrel breaks, he lands in the dust',s:[[0.3,()=>{dWeapon('shotgun');DEMO.e=dPut('green',560,430)}],[1.6,()=>{const r=enemyRect(DEMO.e);dFireAt(DEMO.e.x,r.y+r.h*0.4)}]]},
+ {n:'Outlaw knocks into outlaw',st:0,len:7,cap:'A knocked-back outlaw bowls over the one behind him',s:[[0.3,()=>{dWeapon('shotgun');DEMO.e=dPut('green',380,440);DEMO.f=dPut('green',300,420)}],[1.6,()=>{const r=enemyRect(DEMO.e);dFireAt(DEMO.e.x,r.y+r.h*0.4)}]]},
+ {n:'Rifle: down the sights, bolt',st:0,len:7,cap:'Down the sights while aiming; between shots the bolt is worked from the side',s:[[0.3,()=>{dWeapon('rifle');FEEL.on.rfSteady=false;DEMO.e=dPut('green',480,420)}],[1.4,()=>dFireAt(470,300)],[3.4,()=>dFireAt(560,330)],[5.4,()=>{FEEL.on.rfSteady=FDEF.on.rfSteady}]]},
+ {n:'Rifle: steady shot scope',st:0,len:7,cap:'First click raises the scope; it sways; the next click fires',s:[[0.3,()=>{dWeapon('rifle');FEEL.on.rfSteady=true;DEMO.e=dPut('green',480,430)}],[1.2,()=>{const r=enemyRect(DEMO.e);dFireAt(DEMO.e.x,r.y+r.h*0.3)}],[3.6,()=>{dFireAt(0,0)}]]},
+ {n:'Shotgun: down the sights, spread',st:0,len:6,cap:'Down the barrel while aiming, with the nine pellet lines',s:[[0.3,()=>{dWeapon('shotgun')}],[1,()=>dFireAt(420,330)],[3.2,()=>dFireAt(600,300)]]},
+ {n:'Reloading in cover',st:0,len:9,cap:'The guns come up bigger and lower down while you reload in cover',s:[[0.2,()=>{dWeapon('shotgun');G.coverTarget=1}],[0.4,()=>{G.W.sg.shells=0;wReload()}],[4.5,()=>{dWeapon('rifle');G.coverTarget=1}],[4.7,()=>{G.W.rf.n=0;wReload()}]]},
+ {n:'Bow: aim sweep and quick shots',st:0,len:8,cap:'Follows your aim across the screen; quick taps fire once the arrow is nocked',s:[[0.2,()=>{dWeapon('bow');DEMO.sweep=true}],[3.6,()=>{DEMO.sweep=false;mx=320;my=240;bowStart();bowLoose()}],[3.9,()=>{bowStart();bowLoose()}],[4.3,()=>{bowStart();bowLoose()}],[4.8,()=>{bowStart();bowLoose()}]]},
+ {n:'Missed arrows: in front or behind',st:0,len:8,cap:'Misses stick in the wall, the barrel or the ground, at the right depth',s:[[0.2,()=>{dWeapon('bow');DEMO.e=dPut('green',620,470)}],[0.5,()=>{arrowFly(240,250,false);arrowFly(625,440,false);arrowFly(380,420,false);arrowFly(700,300,false)}]]},
+ {n:'Chico\'s bindle swing (B)',chico:true,len:8,cap:'Chico swings the sack on its rope; green shirt, poncho flowing'}];
+function demoStart(k){const d=DEMOS[k];DEMO.cur=d;DEMO.k=k;DEMO.t=0;DEMO.i=0;DEMO.sweep=false;
+ if(d.intro){DEMO.back=true;introStart();return}
+ if(d.chico){if(typeof chicoDemo==='function'){chicoDemo();DEMO.k=k;return}}
+ testStart(d.st);TEST.place=false;TEST.noShoot=false;DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;DBG.inv=true;DBG.ammo=true;dClear()}
+function demoLeave(){if(DEMO.cur&&!DEMO.cur.intro){DBG.inv=DEMO.inv;DBG.ammo=DEMO.ammo;FEEL.on.rfSteady=FDEF.on.rfSteady}DEMO.cur=null;TEST.on=false;TEST.G=null;if(G&&G.range)G.range=null;MODE='debug';DBG.page='newanim';RS.on=false;try{musicStop(0.3)}catch(e){}}
+function demoReplay(){const k=DEMO.k;if(DEMOS[k].chico){demoStart(k);return}dClear();for(const p of G.props)p.broken=false;G.props=(G.st.props||[]).map(p=>p.slice());G.kbP=[];DEMO.t=0;DEMO.i=0;G.coverTarget=0;G.coverT=0}
+{const _ie=introEnd;introEnd=function(){_ie();if(DEMO.back){DEMO.back=false;DEMO.cur=null;MODE='debug';DBG.page='newanim'}}}
+{const _u=update;update=function(rdt){_u(rdt);const d=DEMO.cur;if(!d||d.intro||d.chico||MODE!=='play'||!G||!G.test||PAUSED)return;DEMO.t+=Math.min(0.05,rdt)*(LAB.speed||1);
+ while(DEMO.i<d.s.length&&DEMO.t>=d.s[DEMO.i][0]){try{d.s[DEMO.i][1]()}catch(e){console.warn(e)}DEMO.i++}
+ if(DEMO.sweep){const u=DEMO.t*0.9;mx=480+Math.sin(u)*450;my=220+Math.cos(u*1.3)*150}
+ if(DEMO.t>=d.len)demoReplay()}}
+// while a demo runs, its own bar replaces the Test panels
+{const _tp=testPanel;testPanel=function(g){if(!DEMO.cur||!G||!G.test)return _tp(g);TEST.btns=[];const B=(x,y,w,h,lab,cb,col)=>{rr(g,x,y,w,h,8);g.fillStyle=col||'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,12,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
+ rr(g,240,92,480,62,12);g.fillStyle='rgba(20,26,34,0.88)';g.fill();sans(g,DEMO.cur.n,480,108,14,'#f2c94c','center',800);sans(g,DEMO.cur.cap,480,128,11,'#f6e7c8','center',600);
+
+ B(14,128,120,26,'◀ Animations',demoLeave,'#9fd0e8');B(14,160,120,26,'Replay',demoReplay);B(14,192,120,26,LAB.speed!==1?'Slow-mo: on':'Slow-mo: off',()=>{LAB.speed=LAB.speed===1?0.35:1},LAB.speed!==1?'#9fd0e8':null)}}
+{const _pr=testPanelRect;testPanelRect=function(x,y){if(DEMO.cur&&G&&G.test)return x>=14&&x<=134&&y>=128&&y<=218;return _pr(x,y)}}
+// the list
+{const _dd=drawDebug;drawDebug=function(g){if(DBG.page==='anims'){_dd(g);button(g,300,370,360,48,'New animations ▶',()=>{DBG.page='newanim'},{size:18,fill:'#f2c94c'});return}
+ if(DBG.page!=='newanim')return _dd(g);g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);outlined(g,'New animations',480,40,34,'#f2c94c');
+ sans(g,'Each one plays for real in a stage, on a loop. You can\'t be hurt and the guns don\'t run dry.',480,76,13,'#9fd0e8');
+ DEMOS.forEach((d,k)=>{const c=k%2,r=Math.floor(k/2),x=90+c*400,y=96+r*54;button(g,x,y,380,44,d.n,()=>demoStart(k),{size:15,fill:d.intro||d.chico?'#f6d68a':'#fff8ec',r:10})});
+ button(g,380,494,200,40,'Back',()=>{DBG.page='anims'},{size:16})}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{DEMOS,DEMO,demoStart,demoLeave,demoReplay});
+
+/* ---------- Chico, approved look (bindle swing B, revised again) ----------
+   Green patterned shirt; the poncho flows off both shoulders in the wind; the bindle is a stick with a real sack
+   hanging on a short rope that trails, swings and settles (a little pendulum). His other moves (throwing, sipping) keep working. */
+const CH2={SH:'#3f7a3a',SH2:'#6aa850',SH3:'#24502a'};
+function chico2Body(g,C,wind){const L=CHICO_LOOK,S=CH_S,ox=C.x-10*S,oy=C.footY-26*S,P=(x,y,c,w=1,h=1)=>{g.fillStyle=c;g.fillRect(ox+x*S,oy+y*S,w*S,h*S)};
+ P(7,20,'#5a4a3a',2,4);P(11,20,'#5a4a3a',2,4);P(6,24,'#3a2414',3,2);P(11,24,'#3a2414',3,2);
+ // poncho: a flap off each shoulder, waving out and down
+ for(let r=0;r<9;r++){const wl=Math.sin(wind*7-r*0.6)*(r*0.3),wr=Math.sin(wind*7+1.3-r*0.6)*(r*0.3);const xl=Math.round(6-r*0.7+wl),xr=Math.round(14+r*0.7+wr);
+  for(let x=xl;x<7;x++)P(x,10+r,(r%3===1)?L.ponB:L.pon[((x-xl)>>1)%3]);for(let x=13;x<=xr;x++)P(x,10+r,(r%3===1)?L.ponB:L.pon[((x-13)>>1)%3])}
+ P(6,10,CH2.SH,8,8);for(let yy=0;yy<8;yy++)for(let xx=0;xx<8;xx++){if((xx+yy*2)%4===0)P(6+xx,10+yy,CH2.SH2);else if((xx*3+yy)%7===0)P(6+xx,10+yy,CH2.SH3)}
+ P(6,18,'#3a2414',8,1);P(9,18,'#d8b040',2,1);P(5,9,L.pon[0],10,2);P(5,9,L.ponB,10,1);
+ const hurt=C.inv>0.3;P(7,5,hurt?'#e08a6a':L.skin,6,4);P(8,6,'#2a2018');P(11,6,'#2a2018');P(7,8,L.stache,6,1);P(6,8,L.stache);P(13,8,L.stache);
+ if(C.state==='aim'||C.state==='swing'){P(7,5,'#2a2018',2,1);P(11,5,'#2a2018',2,1)}
+ P(1,4,L.hatD,18,1);P(0,3,L.hatD,2,1);P(18,3,L.hatD,2,1);P(2,3,L.hat,16,1);P(7,0,L.hat,6,3);P(8,-1,L.hat,4,1);P(7,2,L.band,6,1);return P}
+// the bindle angle: held back during the red ring, a fast sweep toward you in the swing
+function chico2Ang(C){if(C.state==='aim')return{ang:Math.PI+0.5+Math.sin(C.t*2.5)*0.12,sc:1};const f=clamp(C.t/0.6,0,1);if(f<1)return{ang:Math.PI+0.5-SS01(f)*(Math.PI+1.0),sc:1+Math.sin(f*Math.PI)*2.6};return{ang:-0.5,sc:1}}
+function chico2Hands(g,C,ang){const S=CH_S,x=C.x,fy=C.footY,hx=x+Math.cos(ang)*3*S,hy=fy-15*S+Math.sin(ang)*3*S;g.strokeStyle=CH2.SH;g.lineWidth=2*S;g.beginPath();g.moveTo(x-3*S,fy-15*S);g.lineTo(hx,hy);g.moveTo(x+3*S,fy-15*S);g.lineTo(hx+Math.cos(ang)*2*S,hy+Math.sin(ang)*2*S);g.stroke();
+ g.fillStyle=CHICO_LOOK.skin;g.fillRect(hx-S,hy-S,2*S,2*S);g.fillRect(hx+Math.cos(ang)*2*S-S,hy+Math.sin(ang)*2*S-S,2*S,2*S);return[hx,hy]}
+function chico2Sack(g,tx,ty,sx,sy,S){const dx=sx-tx,dy=sy-ty,a=Math.atan2(dy,dx)-Math.PI/2;g.strokeStyle='#6e4420';g.lineWidth=Math.max(2,S*0.6);g.beginPath();g.moveTo(tx,ty);g.lineTo(sx,sy);g.stroke();
+ g.save();g.translate(sx,sy);g.rotate(a);const P=(x,y,c,w=1,h=1)=>{g.fillStyle=c;g.fillRect(x*S,y*S,w*S,h*S)};const r=4;
+ for(let yy=-1;yy<=r*2;yy++){const w=Math.round(yy<0?1:Math.sqrt(r*r-(yy-r)*(yy-r))+(yy>r?0.5:0));P(-w,yy,'#c0392b',w*2,1)}P(-1,-1,'#9a2a20',2,2);[[-2,2],[1,4],[-1,6],[2,1],[-3,5]].forEach(([x,y])=>P(x,y,'#fff8ec'));P(1,2,'#b8c0c8',2,2);g.restore()}
+// stick and sack, with the rope as a pendulum in his own space, then pushed toward the camera by the swing
+function chico2Bindle(g,C,hx,hy,ang,sc){const S=CH_S,SL=13*S*0.8,tx=hx+Math.cos(ang)*SL,ty=hy+Math.sin(ang)*SL,RL=5*S,k=C.sk||(C.sk={});
+ const now=performance.now()/1000,dt=k.last==null?1/60:Math.min(1/30,Math.max(0,now-k.last));k.last=now;
+ if(k.px==null||k.reset){k.px=tx;k.py=ty+RL;k.ox=k.px;k.oy=k.py;k.reset=false}
+ const vx=(k.px-k.ox)*0.985,vy=(k.py-k.oy)*0.985;k.ox=k.px;k.oy=k.py;k.px+=vx;k.py+=vy+1800*dt*dt;
+ const ddx=k.px-tx,ddy=k.py-ty,d=Math.hypot(ddx,ddy)||1;k.px=tx+ddx/d*RL;k.py=ty+ddy/d*RL;
+ const stx=hx+(tx-hx)*sc,sty=hy+(ty-hy)*sc,ssx=hx+(k.px-hx)*sc,ssy=hy+(k.py-hy)*sc;
+ g.strokeStyle='#6e4420';g.lineWidth=S*0.8*sc;g.beginPath();g.moveTo(hx,hy);g.lineTo(stx,sty);g.stroke();g.strokeStyle='#8a5a2b';g.lineWidth=S*0.4*sc;g.beginPath();g.moveTo(hx,hy);g.lineTo(stx,sty);g.stroke();
+ chico2Sack(g,stx,sty,ssx,ssy,S*0.8*sc)}
+drawChicoFig=function(g,C){const P=chico2Body(g,C,C.wind||0),L=CHICO_LOOK,SH=CH2.SH;
+ if(C.state==='aim'&&C.atk==='bindle'||C.state==='swing')return; // arms and bindle are drawn unclipped, in front of the fence (drawChicoBack)
+ if(C.throwT>0){const r=1-C.throwT/0.25;P(15,Math.round(10-r*5),SH,2,4);P(16,Math.round(8-r*5),L.skin,2,2);P(16,Math.round(4-r*5),'#3a8a3a',2,4);P(16,Math.round(3-r*5),'#2a6a2a',1,1);P(4,12,SH,2,4);P(4,16,L.skin,2,2)}
+ else{const sip=C.sip||0,hx=Math.round(16-sip*3),hy=Math.round(16-sip*8);P(14,12,SH,2,2);if(sip>0.2)P(Math.min(15,hx+1),Math.round((12+hy)/2),SH,2,2);P(hx,hy,L.skin,2,2);if(sip<0.5){P(hx+1,hy-1,'#3a8a3a',2,5);P(hx+1,hy-2,'#2a6a2a')}else{P(hx-1,hy-3,'#3a8a3a',3,2);P(hx-2,hy-3,'#2a6a2a')}P(4,12,SH,2,4);P(4,16,L.skin,2,2)}};
+drawChicoBack=function(g){const C=G.range.chico;if(!C)return;if(C.inv>0&&C.state!=='beaten'&&Math.floor(C.inv*14)%2===0)return;
+ g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();drawChicoFig(g,C);g.restore();
+ if(C.state==='aim'&&C.atk==='bindle'||C.state==='swing'){if(C.state==='aim'&&C.t<0.05&&C.sk)C.sk.reset=true;const{ang,sc}=chico2Ang(C);g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();const[hx,hy]=chico2Hands(g,C,ang);g.restore();chico2Bindle(g,C,hx,hy,ang,sc)}};
+// the old zooming polka-dot sack is replaced by the real sack coming at you
+{const _f=drawChicoFront;drawChicoFront=function(g){const C=G.range&&G.range.chico;if(!C||C.state!=='swing')return _f(g);const st=C.state;C.state='swing0';try{_f(g)}finally{C.state=st}}}
+// Debug › New animations: Chico in the range, swinging on a loop
+function chicoDemo(){DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;startRange();MODE='play';G.test=false;TEST.on=false;DEMO.cur=DEMOS.find(d=>d.chico);DEMO.t=0;DBG.inv=true;chicoStart();const C=G.range.chico;C.footY=CH_UP;C.state='up';C.bindleT=0.8;C.say=null;G.range.lesson=-1}
+{const _u=update;update=function(rdt){_u(rdt);if(!DEMO.cur||!DEMO.cur.chico||!G||!G.range)return;const C=G.range.chico;if(!C){chicoStart();return}C.php=CH_HEARTS;C.hp=CH_HP;if(C.state==='up'&&C.bindleT>1.6)C.bindleT=1.2;C.thr=9;G.range.lesson=-1;G.hint=null;G.hintT=0}}
+{const _r=render;render=function(){_r();if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&G&&G.range){const g=ctx;TEST.btns=[];rr(g,14,128,120,26,8);g.fillStyle='#9fd0e8';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,'◀ Animations',74,141,12,'#1f2a36','center',800);TEST.btns.push({x:14,y:128,w:120,h:26,cb:demoLeave});
+  outlined(g,DEMO.cur.n,144,141,14,'#f2c94c','left')}}}
+{const _ol=onLeft;onLeft=function(){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&mx>=14&&mx<=134&&my>=128&&my<=154){demoLeave();return}return _ol()}}
+{const _ft=fireTouch;fireTouch=function(x,y,both){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&x>=14&&x<=134&&y>=128&&y<=154){demoLeave();return}return _ft(x,y,both)}}
+
 // test hooks: the final (wrapped) versions
-if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
+if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,bowAim,bowStart,bowLoose,arrowFly,makeW,curW,render,goDbg:p=>{MODE='debug';DBG.page=p},get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
 
 })();
-</script><script>window.DG_APP_VERSION='20261214-0209';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261214-0302';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
