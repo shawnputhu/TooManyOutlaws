@@ -815,8 +815,10 @@ function updFall(e,dt){e.jt+=dt;e.vy+=620*dt;e.jy-=e.vy*dt;if(e.t>2.2&&e.footY-e
 const JSKIN='#e8b48a';
 function drawProne(g,e,a){const s=e.s,o=TIERS.yellow;g.save();g.globalAlpha=a;g.translate(e.x,e.footY);g.scale(e.dir,1);
  g.save();g.translate(0,-3.7*s);g.rotate(Math.PI/2);g.scale(0.62,1);g.drawImage(SP.enemy.yellow.stand,-6*s,-9*s,12*s,18*s);g.restore();
- // both arms straight out in front, guns level with the ground
- for(const yy of[-6.9,-1.5]){g.fillStyle=o.shirt;g.fillRect(4*s,yy*s,5*s,1.2*s);g.fillStyle=JSKIN;g.fillRect(9*s,yy*s,1.4*s,1.2*s);g.fillStyle='#3a3a3a';g.fillRect(10.2*s,(yy-0.2)*s,4.4*s,1*s);g.fillStyle='#5a4030';g.fillRect(10.2*s,(yy+0.7)*s,1.1*s,1.2*s)}
+ // on his side, both arms stacked one above the other, reaching straight at you; each widens toward the hand and you look down a small barrel
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x*s,y*s,w*s,h*s)},Q=(pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s));g.closePath();g.fill()};
+ for(const[sx,sy,hx,hy]of[[3.4,-3.4,3.6,-2.0],[3.4,-6.2,3.4,-6.4]]){Q([[sx-0.7,sy-0.6],[sx+0.7,sy-0.6],[hx+1.2,hy],[hx-1.2,hy]],o.shirt);Q([[sx-0.7,sy-0.6],[sx-0.2,sy-0.6],[hx-0.5,hy],[hx-1.2,hy]],'#d8a83a');R(hx-1.2,hy-0.2,2.4,1.2,JSKIN);
+  const gw=2.4,gh=2,cy=hy+0.5;R(hx-gw/2,cy-gh/2,gw,gh,'#3a3a3a');R(hx-gw/2,cy-gh/2,gw,0.35,'#5a5f66');R(hx-0.75,cy-0.75,1.5,1.5,'#555c66');R(hx-0.45,cy-0.45,0.9,0.9,'#22262c');R(hx-0.25,cy-0.25,0.5,0.5,'#000')}
  g.restore()}
 function drawTuck(g,e,y,a){const s=e.s;g.save();g.globalAlpha=a;g.translate(e.x,y);g.rotate(e.dir*e.jt*14);g.scale(0.9,0.62);g.drawImage(SP.enemy.yellow.stand,-6*s,-9*s,12*s,18*s);g.restore()}
 function drawJumper(g,e){if(e.state==='jump'||e.state==='airdie'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);return}
@@ -907,7 +909,7 @@ function updEnemy(e,dt){if(e.sp.dyn)Object.assign(e,geom(e.sp));e.t+=dt;if(e.sta
  else if(e.state==='dying'){if(e.t>0.7){e.dead=true;if(e.sp.busy===e)e.sp.busy=null}}}
 function playerExposed(){if(G.chase)return G.chase.gap<0.5&&!(G.dodge>0);return G.coverT<0.5}
 function canShoot(){return G.chase?true:G.coverT<0.3}
-function enemyFire(e){if(e.captive&&e.captive.state==='held'){const c=e.captive;c.t=0;e.captive=null;c.captor=null;if(c.cow){c.state='bolt';c.dir=c.x<480?-1:1;mooSad();pop('The cow ran off!',c.x,civTop(c)-20,'#d6332a',22)}else{c.state='lost';stat('hostagesTaken');pop('The hostage was taken!',c.x,civTop(c)-20,'#d6332a',22);setTimeout(()=>ohNo(c.k,c.x,civTop(c)-55),150)}}if(e.bottle&&G.phase!=='done'){throwBottle(e);return}SFX.eshot();G.fx.push(e.prone?{k:'flash',x:e.x+e.dir*15*e.s,y:e.footY-4*e.s,t:0}:{k:'flash',x:e.x+(e.dir>0?6:-6)*e.s,y:eTop(e)+10.5*e.s,t:0});if(playerExposed())hurt(1,'outlaw');else ricochet()}
+function enemyFire(e){if(e.captive&&e.captive.state==='held'){const c=e.captive;c.t=0;e.captive=null;c.captor=null;if(c.cow){c.state='bolt';c.dir=c.x<480?-1:1;mooSad();pop('The cow ran off!',c.x,civTop(c)-20,'#d6332a',22)}else{c.state='lost';stat('hostagesTaken');pop('The hostage was taken!',c.x,civTop(c)-20,'#d6332a',22);setTimeout(()=>ohNo(c.k,c.x,civTop(c)-55),150)}}if(e.bottle&&G.phase!=='done'){throwBottle(e);return}SFX.eshot();G.fx.push(e.prone?{k:'flash',x:e.x+e.dir*3.5*e.s,y:e.footY-(Math.random()<0.5?6:1.5)*e.s,t:0}:{k:'flash',x:e.x+(e.dir>0?6:-6)*e.s,y:eTop(e)+10.5*e.s,t:0});if(playerExposed())hurt(1,'outlaw');else ricochet()}
 function ricochet(){if(G.chase&&G.dodge>0){pop('Dodged!',480,360,'#f2c94c',24);return}SFX.ping();const top=G.chase?400:468-G.coverT*250;G.fx.push({k:'spark',x:rand(200,760),y:top+rand(0,20),t:0})}
 function hurt(n,src){if(G.phase==='done'||MODE!=='play')return;{const now=performance.now()/1000;G.hurtLog=(G.hurtLog||[]).filter(t=>now-t<4);G.hurtLog.push(now);if(G.hurtLog.length>=2&&!G.chase&&G.st.cover!=="horse"){G.flashD=1.8;G.hurtLog=[]}} // repeated hits: flash DUCK FOR COVER
 G.dmg=G.dmg||{};const sk=src||'outlaw';G.dmg[sk]=(G.dmg[sk]||0)+n;if(dbgOn('inv')){pop('Invincible',480,290,'#9fd0e8',22);return}comboBreak();if(tune('dmg')!==1){G.dmgAcc=(G.dmgAcc||0)+n*tune('dmg');n=Math.floor(G.dmgAcc+1e-6);G.dmgAcc-=n;if(n<=0)return}G.hp=Math.max(0,G.hp-n);G.hurtT=0.5;G.shake=11;SFX.hurt();pop('-'+n,480,290,'#d6332a',32);if(G.hp<=0)failStage('You were gunned down!')}
@@ -1334,7 +1336,7 @@ function renderPlay(g){
   else if(f.k==='dust'){g.fillStyle=`rgba(201,160,100,${0.75*(1-k)})`;g.beginPath();g.arc(f.x,f.y-k*10,7+k*16,0,7);g.fill()}
   else if(f.k==='puff'){g.fillStyle=`rgba(240,230,210,${0.7*(1-k)})`;g.beginPath();g.arc(f.x,f.y,(f.big?30:8)+k*(f.big?30:14),0,7);g.fill()}
   else if(f.k==='boom'){const q=f.t/0.6;g.fillStyle=`rgba(242,154,43,${1-q})`;g.beginPath();g.arc(f.x,f.y,20+q*120,0,7);g.fill();g.fillStyle=`rgba(255,241,176,${1-q})`;g.beginPath();g.arc(f.x,f.y,10+q*60,0,7);g.fill()}}
- for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=t.thin?2:3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
+ for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=t.thin?2:3;const y0=t.y0==null?H:t.y0;g.beginPath();g.moveTo(t.x,y0);g.lineTo(lerp(t.x,t.tx,0.85),lerp(y0,t.ty,0.85));g.stroke()}
  for(const p of G.pops){const a=1-p.t/1.3;g.globalAlpha=Math.max(0,a);outlined(g,p.txt,p.x,p.y-p.t*40,p.size,p.col);g.globalAlpha=1}
  g.restore();
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
@@ -2824,6 +2826,7 @@ const FROWS=[
  ['arrows','Arrows fly to the target and stick','Animation',[['arrowT','Stick time',0,10,0.5,4,'s']]],
  ['sixReload','Six-shooter reload animation','Animation',[]],
  ['sixTwirl','Twirl after a six-shooter reload','Animation',[['sixTwSpd','Turn + twirl speed',0.5,2.5,0.05,1,'×']]],
+ ['ads','Shotgun/rifle: look down the barrel when aiming (reloads show from the side)','Animation',[['adsBlend','Switch speed',4,30,1,12,'']]],
  ['cvLow','Shotgun/rifle reload sits low in cover','Animation',[['cvLowY','Lower by',0,200,5,80,'px'],['cvLowX','Move right by',0,300,5,190,'px']]],
  ['smoothDepth','Smooth scaling as outlaws move toward or away from you','Outlaws',[]],
  ['redTough','Red: the tough guy walks to your cover','Outlaws',[['redWalk','Walk time to your cover (at least)',7,20,0.5,7,'s'],['redNear','Where he stops (screen y)',500,620,5,560,'px'],['redLoom','Extra size at your cover',0,1,0.05,0.5,'×'],['redStagT','Stagger time',0.2,1.5,0.05,0.6,'s'],['redPush','Stagger push back',0,60,2,26,'px'],['redWind','Wind-up before he hits again',0.5,3,0.1,1.3,'s']]],
@@ -4300,9 +4303,36 @@ addEventListener('mousemove',()=>{if(TEST.drag)testSlide(TEST.drag,mx)});addEven
 {const _mk=makeEnemy;makeEnemy=function(sp,tier,opt){const e=_mk(sp,tier,opt);if(opt&&opt.test&&G&&G.test&&tier!=='yellow'&&e.tier!==tier){setTier(e,tier);if(tier==='red'&&sp.kind==='ground'&&fOn('redTough')){e.tough=true;e.patrol=false;e.stand=true;e.rt='walk';e.stride=0;e.k=1;e.cd=0;e.tx=clamp(lerp(e.x,480,0.35),240,720);e.ty=fV('redNear');e.spd=Math.hypot(e.tx-e.x,e.ty-e.footY)/Math.max(7,fV('redWalk'))}}return e}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{TEST,testStart,testPlace,testWeapon,testLeave,testResume,testPanel});
 
+/* ---------- Down the sights (approved Dec 14) ----------
+   Shotgun and rifle: while you aim, you look down the barrel, foreshortened toward the crosshair, front sight under it,
+   left hand on the fore-end, right hand on the grip. Reloads (and swaps, and cover) show the side view as before. */
+const ADS={f:0,last:0,M:null};const ADC=document.createElement('canvas');ADC.width=240;ADC.height=135;const ADG=ADC.getContext('2d');
+function adsWanted(k){const W=G.W;if(!fOn('ads')||W.swap>0||RS.on)return false;if(k==='shotgun'&&W.sg.rel)return false;if(k==='rifle'&&W.rf.rel)return false;return (G.coverT||0)<0.3}
+{const _fv=fpView;fpView=function(g){const k=curW();if((k!=='shotgun'&&k!=='rifle')||!fOn('ads')||RS.on){ADS.f=0;ADS.M=null;return _fv(g)}
+ const now=performance.now(),dt=Math.min(0.05,(now-(ADS.last||now))/1000);ADS.last=now;ADS.f+=((adsWanted(k)?1:0)-ADS.f)*Math.min(1,dt*fV('adsBlend'));const f=ADS.f*ADS.f*(3-2*ADS.f);
+ if(f<0.99){g.save();g.translate(0,f*260);_fv(g);g.restore()}
+ if(f>0.01)adsDraw(g,k,f,G.W);else ADS.M=null}}
+function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.kick||0,rise=(1-f)*60;
+ const C={x:mx/4,y:my/4},B={x:C.x*0.5+90+kick*4,y:150+rise+kick*6},M={x:B.x+(C.x-B.x)*0.56,y:B.y+(C.y-B.y)*0.56+kick*3};const dx=M.x-B.x,dy=M.y-B.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
+ const P=(t,side,w)=>[B.x+dx*t+nx*side*w/2,B.y+dy*t+ny*side*w/2];
+ const W0=k==='shotgun'?46:40,W1=k==='shotgun'?12:8,wAt=t=>W0+(W1-W0)*Math.pow(t,0.7);
+ const strip=(t0,t1,s0,s1,col)=>{q.fillStyle=col;q.beginPath();const a=P(t0,s0,wAt(t0)),b=P(t1,s0,wAt(t1)),c=P(t1,s1,wAt(t1)),d=P(t0,s1,wAt(t0));q.moveTo(...a);q.lineTo(...b);q.lineTo(...c);q.lineTo(...d);q.closePath();q.fill()};
+ strip(0,0.2,-1,1,'#7a4a24');strip(0,0.2,-0.2,0.5,'#9a6234');strip(0.18,0.34,-0.8,0.8,'#3a3a40');strip(0.18,0.34,-0.2,0.3,'#5a5e66');
+ if(k==='shotgun'){strip(0.32,1,-1,-0.06,'#2e3036');strip(0.32,1,0.06,1,'#2e3036');strip(0.32,1,-0.06,0.06,'#7a7e86');strip(0.42,0.64,-1.5,1.5,'#7a4a24');strip(0.42,0.64,-0.06,0.06,'#7a7e86')}
+ else{strip(0.32,1,-0.7,0.7,'#2e3036');strip(0.32,1,-0.12,0.12,'#5a5e66');strip(0.42,0.7,-1.6,1.6,'#7a4a24');const r=P(0.36,0,0);q.fillStyle='#1c1c20';q.fillRect(r[0]-3,r[1]-2,2,2);q.fillRect(r[0]+1,r[1]-2,2,2)}
+ const fb=P(0.985,0,0);q.fillStyle='#efe6c8';q.fillRect(Math.round(fb[0]-0.5),Math.round(fb[1]-1.5),1.5,1.5);
+ const lh=P(0.53,0,0),rh=P(0.2,1.1,wAt(0.2));q.fillStyle='#1f2d4a';q.beginPath();q.moveTo(lh[0]-5,lh[1]+3);q.lineTo(lh[0]+4,lh[1]+3);q.lineTo(lh[0]-18,150);q.lineTo(lh[0]-34,150);q.closePath();q.fill();
+ q.beginPath();q.moveTo(rh[0]-3,rh[1]+4);q.lineTo(rh[0]+8,rh[1]+2);q.lineTo(rh[0]+30,150);q.lineTo(rh[0]+8,150);q.closePath();q.fill();
+ q.fillStyle='#2b2018';q.fillRect(lh[0]-5,lh[1]-1,10,5);q.fillRect(lh[0]-6,lh[1]-3,2,4);q.fillRect(lh[0]+4,lh[1]-3,2,4);q.fillStyle='#3e2e22';q.fillRect(lh[0]-5,lh[1]-1,10,1);
+ q.fillStyle='#2b2018';q.fillRect(rh[0]-4,rh[1]-2,9,7);q.fillStyle='#3e2e22';q.fillRect(rh[0]-4,rh[1]-2,9,1);
+ if(kick>0.3){q.fillStyle='rgba(255,220,120,0.9)';q.beginPath();q.arc(M.x,M.y-1,4+kick*5,0,7);q.fill();q.fillStyle='#fffbe8';q.beginPath();q.arc(M.x,M.y-1,2+kick*2,0,7);q.fill()}
+ g.save();g.imageSmoothingEnabled=false;g.globalAlpha=Math.min(1,f*1.6);g.drawImage(ADC,0,0,W,H);g.restore();ADS.M={x:M.x*4,y:(M.y-1)*4}}
+// shot lines start at the muzzle while you're looking down the barrel
+{const _fx=wShotFx;wShotFx=function(hit,kick,shake){const n0=G.tracers.length;_fx(hit,kick,shake);if(ADS.f>0.5&&ADS.M)for(let i=n0;i<G.tracers.length;i++){const t=G.tracers[i];if(t&&t.t===0){t.x=ADS.M.x;t.y0=ADS.M.y}}if(ADS.f>0.5&&ADS.M)for(const t of G.tracers)if(t.t===0&&t.y0==null){t.x=ADS.M.x;t.y0=ADS.M.y}}}
+
 // test hooks: the final (wrapped) versions
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
 
 })();
-</script><script>window.DG_APP_VERSION='20261214-0023';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261214-0044';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
