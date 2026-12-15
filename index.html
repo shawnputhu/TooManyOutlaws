@@ -717,7 +717,7 @@ const BOSSES=[bMadDog,bLou,bSilas,bDunn,bHoss,bConductor,bLily,bDan,bDuke];
 /* ---------- music (one track per stage, one per boss; files in audio/) ---------- */
 const MUSIC_STAGE=['stage1-main-street','stage2-water-tower','stage3-church','stage4-jailhouse','stage5-cattle-ranch','stage6-train-chase','stage7-inside-the-train','stage8-canyon-bridge','stage9-hideout'];
 const MUSIC_BOSS=['boss1-mad-dog','boss2-long-rifle-lou','boss3-silas-crow','boss4-deputy-dunn','boss5-cattle-baron-hoss','boss6-conductor','boss7-lily','boss8-pinhead-larry','boss9-dirty-dan'];
-const MUSIC_SCREEN=[['screen-menu','Home menu'],['screen-map','Map'],['screen-victory','Victory'],['screen-loss','Loss'],['screen-shop','5 Cent Shop'],['screen-ending','Ending'],['range-practice','Range'],['range-trial','Time trial']];
+const MUSIC_SCREEN=[['screen-menu','Home menu'],['screen-map','Map'],['screen-victory','Victory'],['screen-loss','Loss'],['screen-shop','5 Cent Shop'],['screen-ending','Ending'],['screen-credits','Credits'],['range-practice','Range'],['range-trial','Time trial']];
 const MUS={el:null,cur:null,vol:0.45};
 // music goes through the Web Audio 'music' bus when possible (works on iPhone, where element.volume is ignored)
 function musicVol(a){return a&&a._g?MUS.vol:MUS.vol*SAVE.settings.music}
@@ -877,7 +877,7 @@ function startStage(i,fresh,skipTitle){
   boss:null,phase:'clear',waitT:0,doneT:0,shake:0,hurtT:0,hint:'',hintT:0,pickCD:i===2?rand(5,8):rand(14,20),t:0,forceOut:false,broken:null,chase:null,slow:false,tumble:null,tumbleCD:rand(6,12)};G.clocks=RUN.clocks||0; // reload upgrades carry through a run; a retry starts from what you had when the stage began
 
  if(st.type==='chase'){G.chase={gap:0.3,camProg:0,scroll:0,scen:[],scenCD:0,whistle:0,bob:0};G.coverT=0;G.coverTarget=0;G.spawns=chaseSpawns();G.dustM=1;G.dustT=0;G.dustDur=0;G.dust0=-9;G.skid=0;hint('Tap W to kick up dust and hide. Press S to dodge!')}
- else{G.bg=renderBg(st,true);if(st.type==='interior')tvInit();G.spawns=buildSpawns(st,i);hint('Press W to pop out and shoot. S to duck.')}
+ else{G.bg=renderBg(st,true);if(st.type==='interior')tvInit();G.spawns=buildSpawns(st,i);hint('Press W to pop out and shoot, W again to duck. S pops out in Dead-eye.')}
  G.props=(st.props||[]).slice();
  for(let k=0;k<(st.cows||0);k++)G.cows.push(newCow());
  PAUSED=false;if(skipTitle)startCountdown();else{MODE='title';TITLE={t:0}}
@@ -1162,7 +1162,7 @@ function pcReload(x,y,t){scene(x+15,y+12,240,86);const T=t%4.6;let L=1,Rr=2,lr=f
 function pcDuck(x,y,t){scene(x+15,y+12,240,86);const u=ph(t,3.6),hide=u>0.2;outlaw(x+180,y+36,3,false);enemyShot(x+182,y+36,u,0.55);
  if(!hide){gun(x+80,y+96,true,false,3);gun(x+190,y+96,false,false,3)}cover(x,y,hide);
  if(hide&&u>0.57&&u<0.7){[[130,60],[136,56],[142,62]].forEach(([a,b])=>R(x+a,y+b,3,3,'#f2c94c'));sansT('ping!',x+150,y+48,12,'#4a2c14','center',900)}
- key(x+22,y+18,'S',u>0.15&&u<0.35);[0,1,2].forEach(k=>heart(x+210+k*16,y+18,true));sansT(hide?'Safe behind cover':'Out of cover',x+135,y+24,12,'#2f6a3a','center',800)}
+ key(x+22,y+18,'W',u>0.15&&u<0.35);[0,1,2].forEach(k=>heart(x+210+k*16,y+18,true));sansT(hide?'Safe behind cover':'Out of cover',x+135,y+24,12,'#2f6a3a','center',800)}
 /* --- Mobile demos --- */
 function phoneScene(x,y){scene(x+15,y+12,240,86)}
 function pill(x,y,lab,on){rr(x,y,84,28,14);g.fillStyle=on?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(lab,x+42,y+15,14,'#4a2c14')}
@@ -1183,7 +1183,7 @@ function mbDuck(x,y,t){scene(x+15,y+12,240,86);const u=ph(t,3.6),hide=u>0.2;outl
  if(!hide){gun(x+80,y+96,true,false,3);gun(x+190,y+96,false,false,3)}cover(x,y,hide);
  if(hide&&u>0.57&&u<0.7){[[130,60],[136,56],[142,62]].forEach(([a,b])=>R(x+a,y+b,3,3,'#f2c94c'));sansT('ping!',x+150,y+48,12,'#4a2c14','center',900)}
  pill(x+22,y+18,hide?'Pop out':'Hide',u>0.13&&u<0.22);hand(x+60,y+42,u>0.13&&u<0.22);[0,1,2].forEach(k=>heart(x+210+k*16,y+18,true));if(hide)sansT('Safe!',x+160,y+28,13,'#2f6a3a','center',900)}
-const PC=[['Pop out to shoot','Press W. You can only shoot out of cover,\nbut outlaws can hit you too.',pcPop],['Aim','Move the mouse to aim\nwhere you want to shoot.',pcAim],['Fire one gun','Hold A (left gun) or D (right gun)\nand left-click. Each shot uses a bullet.',pcOne],['Fire both guns','Hold A + D and left-click.\nBoth guns fire for double damage.',pcBoth],['Reload','Hold A, D or A + D and right-click to fill\nthose guns. You can still shoot meanwhile.',pcReload],['Duck into cover','Press S. Behind cover,\noutlaw attacks can\'t hurt you.',pcDuck]];
+const PC=[['Pop out to shoot','Press W. You can only shoot out of cover,\nbut outlaws can hit you too.',pcPop],['Aim','Move the mouse to aim\nwhere you want to shoot.',pcAim],['Fire one gun','Hold A (left gun) or D (right gun)\nand left-click. Each shot uses a bullet.',pcOne],['Fire both guns','Hold A + D and left-click.\nBoth guns fire for double damage.',pcBoth],['Reload','Hold A, D or A + D and right-click to fill\nthose guns. You can still shoot meanwhile.',pcReload],['Duck into cover','Press W again. Behind cover,\noutlaw attacks can\'t hurt you.',pcDuck],['Dead-eye pop out','Press S in cover: you pop out\nwith Dead-eye slow motion on.',pcPop]];
 const MB=[['Pop out to shoot','Tap Pop out. You can only shoot out of cover,\nbut outlaws can hit you too.',mbPop],['Aim','Tap right on an outlaw.\nYour shot lands where you tap.',mbAim],['Fire one gun','Each tap fires one gun. They take turns:\nleft, right, left. Each shot uses a bullet.',mbOne],['Fire both guns','Tap with two fingers.\nBoth guns fire for double damage.',mbBoth],['Reload','Tap either cylinder.\nBoth guns reload at the same time.',mbReload],['Duck into cover','Tap Hide. Behind cover,\noutlaw attacks can\'t hurt you.',mbDuck]];
 function drawDE(t,on){const a=(1-DES)/0.78;if(a>0.01){g.fillStyle=`rgba(40,70,140,${a*0.22})`;g.fillRect(0,0,W,H);g.strokeStyle=`rgba(47,90,148,${a*0.7})`;g.lineWidth=6;g.strokeRect(3,3,W-6,H-6)}
  const f=DEM;rr(DB.x,DB.y,DB.w,DB.h,9);g.fillStyle='#24406e';g.fill();g.lineWidth=3;g.strokeStyle='#162a4a';g.stroke();g.fillStyle=DEREC?'#5a7fa8':on?'#6fa8cf':'#9fd0e8';g.fillRect(DB.x+5,DB.y+5,(DB.w-10)*f,DB.h-10);txt('Dead-eye',DB.x+DB.w/2,DB.y+DB.h/2+1,17,'#fff8ec');
@@ -1418,7 +1418,7 @@ function drawPoster(g){const i=POSTER.i,d=BOSSDEF[i],t=POSTER.t,cl=POSTER.claime
  if(t>0.5){g.globalAlpha=0.6+0.4*Math.sin(t*5);outlined(g,'Click to start the showdown',480,532,16,'#f6e7c8');g.globalAlpha=1;BTNS.push({x:0,y:0,w:W,h:H,cb:beginBoss})}}
 
 function resultPanel(g,h){g.fillStyle='rgba(30,18,10,0.55)';g.fillRect(0,0,W,H);rr(g,230,(H-h)/2,500,h,26);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();return(H-h)/2}
-function drawResult(g){const r=RESULT,last=r.stage===8&&!r.daily,h=(r.run?470:420)+(last?24:0)+(r.daily?34:0),y0=resultPanel(g,h);
+function drawResult(g){const r=RESULT,last=r.stage===8&&!r.daily,h=(r.run?470:420)+(last?24:0)+(r.daily?34:0),RB=(r.casual||r.banked!=null)?32:0,y0=resultPanel(g,h+RB)+RB;r._top=y0-RB;
  txt(g,last?'Dry Gulch is safe!':'Stage cleared!',480,y0+42,34,'#4a2c14');txt(g,`${r.stage+1} · ${STAGES[r.stage].name}`,480,y0+80,18,'#7a5a3a');
  const rows=[['Bounties',money(r.score)],['Time bonus',`+${money(r.timeBonus)}`],['Accuracy bonus',`+${money(r.accBonus)}`],['Health bonus',`+${money(r.hpBonus||0)}`]];if(r.starBonus)rows.push([`Stars ×${r.stars} (+${r.starPct}%)`,`+${money(r.starBonus)}`]);const rs=rows.length>4?18:24;
  rows.forEach((row,k)=>{sans(g,row[0],300,y0+112+k*rs,15,'#7a5a3a','left');sans(g,row[1],660,y0+112+k*rs,15,'#4a2c14','right',700)});
@@ -1434,12 +1434,12 @@ function drawResult(g){const r=RESULT,last=r.stage===8&&!r.daily,h=(r.run?470:42
  button(g,250,by,220,48,'Next stage',()=>openLoadout(()=>startStage(r.stage+1,false)),{fill:'#f2c94c'});
  button(g,490,by,220,48,'Stage select',()=>{MODE='menu';G=null})}
 const FAILTIP={
- outlaw:['Outlaw gunfire',()=>TOUCH?'Shoot outlaws before their red ring runs out. Tap Hide while you reload.':'Shoot outlaws before their red ring runs out. Press S to duck while you reload.'],
- boss:['The boss\'s shots',()=>TOUCH?'Watch the ring over the boss. Hide just before it runs out, then pop out and fire.':'Watch the ring over the boss. Duck (S) just before it runs out, then pop out (W) and fire.'],
+ outlaw:['Outlaw gunfire',()=>TOUCH?'Shoot outlaws before their red ring runs out. Tap Hide while you reload.':'Shoot outlaws before their red ring runs out. Press W to duck while you reload.'],
+ boss:['The boss\'s shots',()=>TOUCH?'Watch the ring over the boss. Hide just before it runs out, then pop out and fire.':'Watch the ring over the boss. Duck (W) just before it runs out, then pop out (W) and fire.'],
  shotgun:['The Conductor\'s shotgun',()=>TOUCH?'Tap Dodge when his 5-second ring runs out, or drop back out of range.':'Press S to dodge when his 5-second ring runs out, or drop back out of range.'],
  crate:['The Conductor\'s crates',()=>TOUCH?'Shoot crates out of the air, or tap Dodge just before one lands.':'Shoot crates out of the air, or press S to dodge just before one lands.'],
  lasso:['Hoss\'s lasso',()=>'Shoot the lasso rope out of the air before it reaches you.'],
- trample:['The stampede',()=>TOUCH?'When the cows charge, tap Hide and wait for them to pass.':'When the cows charge, press S to duck and wait for them to pass.'],
+ trample:['The stampede',()=>TOUCH?'When the cows charge, tap Hide and wait for them to pass.':'When the cows charge, press W to duck and wait for them to pass.'],
  card:['Lily\'s cards',()=>TOUCH?'Shoot her cards out of the air, or tap Hide when she throws.':'Shoot her cards out of the air, or duck (S) when she throws.'],
  dyn:['Dynamite blasts',()=>'Shoot the lit sticks in the air. Every blast that lands breaks a piece of your cover.'],
  time:['The clock',()=>TOUCH?'Fire both guns together for double damage, and use dead-eye to clear groups fast.':'Fire both guns (A + D + click) for double damage, and hold Space for dead-eye.'],
@@ -1624,7 +1624,7 @@ function drawEnding(g){endPix();const E=ENDING,t=E.st;g.imageSmoothingEnabled=fa
  else if(E.scene===2)drawEndTier(g,E.tier,t);
  else{g.fillStyle='#2b1d14';g.fillRect(0,0,W,H);outlined(g,'The End',480,170,80,'#f6e7c8');txt(g,TIERNAME[E.tier],480,250,26,'#f2c94c');rye(g,`Your best scores add up to ${fmt(E.sum)} points`,480,292,16,'#f6e7c8');
   if(E.unlocked){rr(g,250,320,460,56,16);g.fillStyle='#9a1f18';g.fill();txt(g,'Jailbreak! unlocked',480,340,22,'#fff8ec');rye(g,'The outlaws escaped. Find it on the main menu.',480,362,13,'#fff8ec')}
-  button(g,380,410,200,48,'Continue',()=>{if(E.debug)MODE='debug';else{MODE='menu';G=null;ENDING=null}},{fill:'#f2c94c'})}
+  button(g,380,410,200,48,'Continue',()=>creditsStart(),{fill:'#f2c94c'})}
  if(E.scene<3)button(g,850,488,96,36,'Skip',()=>{E.scene=3;E.st=0},{size:15})}
 function drawTornado(g,x,fy,t){const P=6,cols=['#8c8378','#a39a8e','#6e665d','#b5ab9c'];for(let k=0;k<22;k++){const yy=fy-k*17,w=18+k*k*0.55+k*4,ox=Math.sin(t*5+k*0.45)*14*(k/22)+Math.sin(t*1.3)*10;g.globalAlpha=0.9;g.fillStyle=cols[(k+Math.floor(t*12))%4];g.fillRect(Math.round((x+ox-w/2)/P)*P,Math.round(yy/P)*P,Math.round(w/P)*P,18);g.fillStyle='rgba(60,54,48,0.35)';g.fillRect(Math.round((x+ox-w/2+((t*160+k*23)%w))/P)*P,Math.round(yy/P)*P,P*3,P)}g.globalAlpha=1;
  for(let k=0;k<16;k++){const a=t*7+k*0.8,h=(k*37)%330,rad=(14+h*0.45),dx=Math.cos(a)*rad,dz=Math.sin(a);g.fillStyle=k%3?'#7a5a3a':'#5a4a3a';g.fillRect(Math.round((x+dx)/P)*P,Math.round((fy-10-h)/P)*P,P*(dz>0?2:1),P)}
@@ -1692,7 +1692,7 @@ function drawRushRes(g){const r=RUSHRES,info=r.won?null:failInfo(r.reason,r.dmg,
 /* pause menu */
 function drawPauseMenu(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);
  if(PAUSEVIEW==='controls'){rr(g,200,70,560,400,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Controls',480,108,30,'#4a2c14');
-  const rows=TOUCH?TOUCHROWS:[['Mouse','Aim'],['Hold A + left-click','Fire left gun'],['Hold D + left-click','Fire right gun'],['A + D + left-click','Fire both, double damage'],['A or D + right-click','Reload that gun (Casual Pilgrim: R reloads both)'],['S','Duck into cover / dodge on the horse'],['W','Pop out of cover / speed up the horse'],['Hold Space','Dead-eye slow motion'],['P or Esc','Pause'],['M','Mute']];
+  const rows=TOUCH?TOUCHROWS:[['Mouse','Aim'],['Hold A + left-click','Fire left gun'],['Hold D + left-click','Fire right gun'],['A + D + left-click','Fire both, double damage'],['A or D + right-click','Reload that gun (Casual Pilgrim: R reloads both)'],['W','Pop out of cover or duck back in / speed up the horse'],['S','Pop out with Dead-eye on / dodge on the horse'],['Hold Space','Dead-eye slow motion'],['P or Esc','Pause'],['M','Mute']];
   rows.forEach((r,k)=>{sans(g,r[0],240,146+k*26,14,'#4a2c14','left',700);sans(g,r[1],480,146+k*26,14,'#7a5a3a','left')});button(g,380,412,200,44,'Back',()=>{PAUSEVIEW='main'},{fill:'#f2c94c'});return}
  const rush=G&&G.rush,rng=G&&G.range,items=[['Resume',()=>{PAUSED=false}]];
  if(G&&G.daily){}
@@ -1725,8 +1725,8 @@ function drawTConf(g){tconfTick();if(!TCONF)return;const left=Math.max(0,TCONF.u
  if(TOUCH&&performance.now()-MOUSEAT<4000){g.strokeStyle='#2b1d14';g.lineWidth=3;g.beginPath();g.arc(mx,my,10,0,7);g.moveTo(mx-16,my);g.lineTo(mx+16,my);g.moveTo(mx,my-16);g.lineTo(mx,my+16);g.stroke()}}
 function setTouch(v){TOUCH=v;window.__kcap=v?1.75:2.5;resize()}
 window.__kcap=TOUCH?1.75:2.5;resize();
-const TOUCHROWS=[['Tap the scene','Fire one gun (they take turns)'],['Two-finger tap','Fire both guns, double damage'],['Tap the guns (bottom right)','Reload both guns together'],['Hide / Pop out (bottom left)','Duck into cover or come out'],['Left-handed?','Swap them in Settings'],['Kickup Dust / Dodge','Train: hide in dust, tap Dodge'],['Tap Dead-eye','Slow motion for one full bar'],['Pause button','Pause'],['Pause menu','Settings and controls']];
-const TMAP=[[/^Hold W!$/,'Hold Speed up!'],[/Hold A \(left gun\) or D \(right gun\) while you click to fire/,'Tap the scene to fire'],[/Click its cylinder to clear it/,'Tap its cylinder to clear it'],[/Press R, or hold A or D and right-click/,'Tap a cylinder to reload'],[/Hold A or D and right-click to reload/,'Tap a cylinder to reload'],[/Hold A and\/or D, then right-click to reload that gun/,'Tap a cylinder to reload'],[/Fire both guns \(A\+D\) on DRAW!/,'Two-finger tap on DRAW!'],[/Fire both guns!/,'Two-finger tap!'],[/Hold W to keep up\. Press S to dodge! Don't lose the train!/,'Hold Speed up to keep up. Tap Dodge to dodge!'],[/Ride close with W to hit him\. Hold S to drop back from his shotgun!/,'Hold Speed up to get in range. Let go to dodge his shotgun!'],[/Too far! Ride closer \(W\)/,'Too far! Hold Speed up'],[/Whistle! Hold W to keep up!/,'Whistle! Hold Speed up!'],[/Press W to pop out and shoot\. S to duck\./,'Tap Pop out to shoot. Tap Hide to duck.'],[/Press W to pop out of cover and shoot/,'Tap Pop out to shoot'],[/press W to pop out/,'tap Pop out'],[/W to catch up!/,'Speed up!'],[/Duck \(S\)/,'Hide'],[/Duck with S/,'Tap Hide'],[/Feint his shot first! Hide/,'Feint his shot first! Tap Hide'],[/Hold space/i,'Tap Dead-eye'],[/then duck fast!/,'then tap Hide fast!']];
+const TOUCHROWS=[['Tap the scene','Fire one gun (they take turns)'],['Two-finger tap','Fire both guns, double damage'],['Tap the guns (bottom right)','Reload both guns together'],['Hide / Pop out (bottom left)','Duck into cover or come out'],['Dead-eye (above Pop out)','In cover: pop out in slow motion'],['Left-handed?','Swap them in Settings'],['Kickup Dust / Dodge','Train: hide in dust, tap Dodge'],['Tap Dead-eye','Slow motion for one full bar'],['Pause button','Pause'],['Pause menu','Settings and controls']];
+const TMAP=[[/^Hold W!$/,'Hold Speed up!'],[/Hold A \(left gun\) or D \(right gun\) while you click to fire/,'Tap the scene to fire'],[/Click its cylinder to clear it/,'Tap its cylinder to clear it'],[/Press R, or hold A or D and right-click/,'Tap a cylinder to reload'],[/Hold A or D and right-click to reload/,'Tap a cylinder to reload'],[/Hold A and\/or D, then right-click to reload that gun/,'Tap a cylinder to reload'],[/Fire both guns \(A\+D\) on DRAW!/,'Two-finger tap on DRAW!'],[/Fire both guns!/,'Two-finger tap!'],[/Hold W to keep up\. Press S to dodge! Don't lose the train!/,'Hold Speed up to keep up. Tap Dodge to dodge!'],[/Ride close with W to hit him\. Hold S to drop back from his shotgun!/,'Hold Speed up to get in range. Let go to dodge his shotgun!'],[/Too far! Ride closer \(W\)/,'Too far! Hold Speed up'],[/Whistle! Hold W to keep up!/,'Whistle! Hold Speed up!'],[/Press W to pop out and shoot, W again to duck\. S pops out in Dead-eye\./,'Tap Pop out to shoot. Tap Hide to duck. Tap Dead-eye to pop out in slow motion.'],[/Press W to pop out of cover and shoot/,'Tap Pop out to shoot'],[/press W to pop out/,'tap Pop out'],[/W to catch up!/,'Speed up!'],[/Duck \(S\)/,'Hide'],[/Duck \(W\)/,'Hide'],[/Duck with S/,'Tap Hide'],[/Feint his shot first! Hide/,'Feint his shot first! Tap Hide'],[/Hold space/i,'Tap Dead-eye'],[/then duck fast!/,'then tap Hide fast!']];
 function T(s){if(!TOUCH||typeof s!=='string')return s;for(const[a,b]of TMAP)s=s.replace(a,b);return s}
 const TB={speed:false,speedId:null,pend:null,nextL:true};
 function tPos(t){const r=cv.getBoundingClientRect();return[(t.clientX-r.left)/r.width*W,(t.clientY-r.top)/r.height*H]}
@@ -1865,8 +1865,8 @@ const RLESSONS=[
  {k:'ls3',d:'Hold A + D and click to fire both guns at once. Double damage!',t:'Tap with two fingers to fire both guns at once!'},
  {k:'ls4',d:'Hold A or D and right-click to reload that gun. Reload one now.',t:'Tap a cylinder at the bottom to reload both guns.'},
  {k:'ls5',d:'Hold Space for Dead-eye slow motion. It uses up the blue bar.',t:'Tap Dead-eye (top left) for slow motion.'},
- {k:'ls6',d:'Press S to duck into cover. You can\'t shoot while ducked.',t:'Tap Hide to duck into cover. You can\'t shoot while ducked.'},
- {k:'ls7',d:'Press W to pop back out so you can shoot.',t:'Tap Pop out to come back out and shoot.'},
+ {k:'ls6',d:'Press W again to duck into cover. You can\'t shoot while ducked.',t:'Tap Hide to duck into cover. You can\'t shoot while ducked.'},
+ {k:'ls7',d:'Press W to pop back out, or S to pop out straight into Dead-eye.',t:'Tap Pop out to come back out, or Dead-eye to pop out in slow motion.'},
  {k:'ls8',d:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!',t:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!'},
  {k:'ls9',d:'Careful! Don\'t shoot the hand that sets up new bottles.',t:'Careful! Don\'t shoot the hand that sets up new bottles.'},
  {k:'ls10',d:'Shoot the spittoon to start a 60-second trial. Hit it with both guns to restart.',t:'Shoot the spittoon to start a 60-second trial. Two-finger tap it to restart.'}];
@@ -2044,7 +2044,7 @@ const CHICO_LINES={start:'You keep breaking my bottles!',sip:['I can\'t drink th
 const CHX=[300,480,660],CH_S=7,CH_UP=372,CH_DOWN=600,CH_HP=12,CH_HEARTS=5;
 function chicoStart(){const R=G.range;R.hands=[];for(let i=0;i<RSLOTS.length;i++)if(R.bottles[i]){shatter(RSLOTS[i],RFT-24);R.bottles[i]=null}
  R.chico={x:480,footY:CH_DOWN,state:'rise',t:0,thr:0.9,bindleT:rand(4,6),hp:CH_HP,php:CH_HEARTS,inv:0,ring:0,ringMax:1,atk:'throw',bots:[],cans:[],say:null,hitOnce:false,wind:0,sip:0,n:0};
- SAVE.chicoMet=true;try{persist()}catch(e){}G.combo=0;G.shake=8;SFX.boom();pop('Chico the Tin Can!',480,RFT-120,'#f2c94c',30);chicoSay(CHICO_LINES.start);stat('chicoFights');hint('Shoot his bottles out of the air! Duck (S) when the red ring runs out: that\'s his bindle.')}
+ SAVE.chicoMet=true;try{persist()}catch(e){}G.combo=0;G.shake=8;SFX.boom();pop('Chico the Tin Can!',480,RFT-120,'#f2c94c',30);chicoSay(CHICO_LINES.start);stat('chicoFights');hint('Shoot his bottles out of the air! Duck (W) when the red ring runs out: that\'s his bindle.')}
 function chicoSay(s){const C=G.range.chico;if(!C)return;C.say={s,t:0};const n=Math.min(6,Math.ceil(s.length/7));let at=0;for(let k=0;k<n;k++){const v=pick(['ah','o','e','u']);setTimeout(()=>voice({f0:118,fm:1.05,dur:0.12,curve:[1,1.15,0.9],v,vol:0.3,rasp:0.35}),at*1000);at+=0.13}}
 function chicoTop(){const C=G.range.chico;return C.footY-26*CH_S}
 function chicoRect(){const C=G.range.chico,t=chicoTop();return{x:C.x-9*CH_S,y:t-2*CH_S,w:18*CH_S,h:Math.max(0,RFT+6-(t-2*CH_S))}}
@@ -2196,7 +2196,7 @@ function jStage(g,P,i,y0){const lock=!jBeat(i),x=P.x+24,w=P.w-48,ph=170;jFrame(g
  jTitle(g,`${i+1} · ${STAGES[i].name}`,x,y0+ph+6,18);const cy=para(g,'“'+JT['s'+(i+1)].cap+'”',x,y0+ph+32,w,13,'#6e4420',{italic:1});jStageNotes(g,i,x,cy+8,w)}
 // what's new at each location: outlaws, mechanics and the boss (shown under the stage picture once beaten)
 const JSTN=[
- {o:'Greenhorns (1 hit), and Bluecoats with hostages.',m:'Press W to pop out and S to duck. Hold A or D to pick a gun; right-click reloads. Shoot the Bluecoat, not his hostage.',b:'Mad Dog McCrae: wait for DRAW!, then fire both guns.'},
+ {o:'Greenhorns (1 hit), and Bluecoats with hostages.',m:'W pops out and ducks; S pops out in Dead-eye. A or D picks a gun; right-click reloads. Shoot the Bluecoat, not his hostage.',b:'Mad Dog McCrae: wait for DRAW!, then fire both guns.'},
  {o:'Bluecoats (2 hits): his bandolier soaks your first shot. He patrols the street or stands his ground.',m:'Outlaws now lean out of the tower and rooftops.',b:'Long Rifle Lou: pop out to draw his fire, duck fast, then shoot him while he reloads.'},
  {o:'Bottle Slingers (2 hits, one bandolier) throw bottles from windows and rooftops: shoot them out of the air. Lots of ten-gallon hats.',m:'Crows swoop for every power-up. Shoot the crow before it flies off with it.',b:'Silas Crow: shoot him any time, and shoot the bell rope to stop him ringing in more outlaws.'},
  {o:'Jumpers: they dive in and roll away from your first shot, then lie on their side, guns out. One more hit drops them.',m:'More outlaws at once, from doors, windows and rooftops.',b:'Deputy Dunn: hides behind his shield and leans out either side, with a hostage nearby.'},
@@ -3512,7 +3512,11 @@ function drawBank(g,x,y,w){w=w||186;rr(g,x,y,w,40,20);g.fillStyle='rgba(255,248,
 // stage cleared: the stage's earnings go into the bank (scored daily runs too; practice runs don't)
 {const _cs=completeStage;completeStage=function(){_cs.apply(this,arguments);const r=RESULT;if(!r||r.banked||G&&G.range)return;let n=r.total||0;if(r.daily)n=r.daily.practice?0:(r.daily.final||n);r.banked=n;bankAdd(n)}}
 {const _fs=failStage;failStage=function(reason){const was=MODE;_fs(reason);if(was==='play'&&MODE==='fail'&&FAIL&&G&&!G.range){const keep=Math.round(Math.max(0,G.score)*tune('bankKeep')/100);if(keep&&!(G.daily&&FAIL.daily&&FAIL.daily.practice)){FAIL.kept=keep;bankAdd(keep)}}}}
-{const _dr=drawResult;drawResult=function(g){_dr(g);const r=RESULT;if(!r||r.banked==null)return;rr(g,560,78,200,46,14);g.fillStyle='#2b1d14';g.fill();sans(g,r.banked?'Banked +'+money(r.banked):'Practice: nothing banked',660,92,12,'#f2c94c','center',800);sans(g,'Bank '+money(bank()),660,111,14,'#fff8ec','center',800)}}
+// the difficulty and bank badges sit in their own row along the top of the card, inside it (Dec 15)
+{const _dr=drawResult;drawResult=function(g){_dr(g);const r=RESULT;if(!r||r._top==null)return;const y=r._top+10;
+ if(r.casual){rr(g,248,y,140,24,12);g.fillStyle='#3f7a3a';g.fill();sans(g,'Casual Pilgrim',318,y+12,11,'#fff8ec','center',800)}
+ if(r.banked!=null){const a=r.banked?'Banked +'+money(r.banked):'Practice: nothing banked',b='Bank '+money(bank());g.save();g.font='800 12px system-ui,-apple-system,Segoe UI,sans-serif';const w=Math.min(318,g.measureText(a).width+g.measureText(b).width+48);g.restore();
+  const x=712-w;rr(g,x,y,w,24,12);g.fillStyle='#2b1d14';g.fill();sans(g,a,x+14,y+12,12,'#f2c94c','left',800);sans(g,b,x+w-14,y+12,12,'#fff8ec','right',800)}}}
 
 /* ---- the Gunsmith ---- */
 let GS=null;
@@ -3594,7 +3598,7 @@ function drawDiffHelp(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{DHELP=false},quiet:t
 // shooting range: carry your chosen weapons
 {const _sr=startRange;startRange=function(){_sr.apply(this,arguments);if(G&&wUnlocked())G.W=makeW(wLoadout())}}
 // results show the mode
-{const _dr=drawResult;drawResult=function(g){_dr(g);if(RESULT&&RESULT.casual){rr(g,200,78,150,26,13);g.fillStyle='#3f7a3a';g.fill();sans(g,'Casual Pilgrim',275,91,11,'#fff8ec','center',800)}}}
+// (the Casual Pilgrim badge is drawn with the bank badge, inside the results card: see 22_shop.js)
 if(window.__TESTMODE){Object.assign(window.__DGX,{isCasual,startRange,drawDiffHelp});Object.defineProperty(window.__DGX,'DHELP',{set:v=>{DHELP=v}})}
 {const _rh=drawRangeHUD;drawRangeHUD=function(g){_rh(g);if(G&&G.W)drawSlots(g)}}
 
@@ -4355,7 +4359,7 @@ function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.ki
 
 /* ---------- The opening (intro v8, approved Dec 14) ----------
    He walks in out of the haze; the lines; walking toward us, the angry squint; under the DRY GULCH sign he draws, twirls twice, holds;
-   then the main menu. Two presses or taps skip it: the first shows "Tap again to skip" / "Click or press again to skip". */
+   then the main menu. Two presses or taps skip it: the first shows "Tap again to skip" / "Click or press again to skip" for 3 seconds; a press after it has gone just shows it again. */
 const HC={hat:'#6e4420',hatD:'#4a2c14',hatL:'#8a5a2b',band:'#2a1a10',stud:'#c9a046',shade:'#120c0a',eye:'#f6f0e0',eyeG:'rgba(246,240,224,0.35)',
  org:'#e8862a',orgD:'#b8641a',orgL:'#f2a44a',blu:'#2f5fa8',bluD:'#1f4078',bluL:'#4a7cc4',
  red:'#b8261e',redD:'#8a1a14',redL:'#d8442e',yel:'#f2c94c',yelD:'#c9a02a',stitch:'#fff1b0',
@@ -4546,7 +4550,7 @@ function introUnlock(){try{audio();if(AC&&AC.state!=='running')AC.resume()}catch
 function introStart(){INTRO.on=true;INTRO.t=0;INTRO.skip=0;INTRO.gate=!(typeof AC!=='undefined'&&AC&&AC.state==='running');INTRO.S=introScene8();INTRO.last=performance.now();MODE='intro';try{musicStop(0)}catch(e){}introBars(true)}
 function introBars(on){try{document.documentElement.style.background=document.body.style.background=on?'#000':''}catch(e){}}
 function introEnd(){INTRO.on=false;introBars(false);if(I6A.gain)try{I6A.gain.gain.setTargetAtTime(0,AC.currentTime,0.1)}catch(e){}MODE='menu';INTRO.fadeMenu=0.45}
-function introInput(){if(MODE!=='intro')return false;introUnlock();if(INTRO.gate){INTRO.gate=false;INTRO.t=0;INTRO.last=performance.now();INTRO.S=introScene8();return true}if(INTRO.skip>0){introEnd();SFX.click();return true}INTRO.skip=2.2;return true}
+function introInput(){if(MODE!=='intro')return false;introUnlock();if(INTRO.gate){INTRO.gate=false;INTRO.t=0;INTRO.last=performance.now();INTRO.S=introScene8();return true}if(INTRO.skip>0){introEnd();SFX.click();return true}INTRO.skip=3.0;return true}
 {const _r=render;render=function(){if(MODE==='intro'){const g=ctx,now=performance.now(),dt=Math.min(0.05,(now-INTRO.last)/1000);INTRO.last=now;INTRO.t+=dt;if(INTRO.skip>0)INTRO.skip=Math.max(0,INTRO.skip-dt);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,g.canvas.width,g.canvas.height);g.setTransform(K,0,0,K,0,0);g.imageSmoothingEnabled=false;
   if(INTRO.gate){INTRO.t=0;const a=0.55+0.45*Math.sin(now/380);g.save();g.globalAlpha=a;g.textAlign='center';g.textBaseline='middle';g.font=`30px ${RYE}`;g.fillStyle='#f6e7c8';g.fillText(T(TOUCH?'Tap to begin':'Click or press any key to begin'),W/2,H/2);g.restore();return}
@@ -4560,7 +4564,7 @@ function introInput(){if(MODE!=='intro')return false;introUnlock();if(INTRO.gate
 for(const ty of['touchend','mouseup','pointerup'])document.addEventListener(ty,()=>{if(MODE==='intro')introUnlock()},{capture:true});
 for(const ty of['mousedown','touchstart','keydown'])document.addEventListener(ty,e=>{if(MODE!=='intro')return;if(ty==='keydown'&&(e.repeat||e.key==='Tab'))return;e.stopPropagation();if(ty!=='keydown')e.preventDefault();introInput()},{capture:true,passive:false});
 // play it when the game starts (not in tests or the Hub's prototype copy)
-if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search)&&!/[?&]nointro/.test(location.search))introStart();
+if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search)&&!/[?&]nointro/.test(location.search)&&introShouldPlay())introStart();
 if(window.__TESTMODE)Object.assign(window.__DGX,{introStart,introEnd,introInput,INTRO,getMODE:()=>MODE});
 
 /* ===== Dec 14 bow fixes =====
@@ -4705,8 +4709,164 @@ function chicoDemo(){DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;startRange();MODE='play
 {const _ft=fireTouch;fireTouch=function(x,y,both){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&x>=14&&x<=134&&y>=128&&y<=154){demoLeave();return}return _ft(x,y,both)}}
 
 // test hooks: the final (wrapped) versions
-if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,bowAim,bowStart,bowLoose,arrowFly,makeW,curW,render,goDbg:p=>{MODE='debug';DBG.page=p},get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
+if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,bowAim,bowStart,bowLoose,arrowFly,makeW,curW,render,startEnding,getEnding:()=>ENDING,setRes:r=>{RESULT=r;MODE='result';PAUSED=false},startRange,beginBoss,goDbg:p=>{MODE='debug';DBG.page=p},get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
+
+/* ---------- Resume where you left off (approved Dec 15) ----------
+   • The opening only plays on a real launch: if the game was open in the last 30 minutes it goes straight back.
+   • Switching away from the game pauses it at once.
+   • Full save: while you're in a stage, fight or the range, the whole game state is saved every few seconds and the
+     moment the game goes into the background. If the phone throws the page away, the next launch puts you back in
+     the same spot, paused. Shots already in the air are the only thing that isn't kept.
+   • The screen is kept awake during the opening and while you play (Wake Lock; iPhone Low Power Mode can still dim it). */
+const RSM={key:'tmo_resume',last:'tmo_lastActive',iv:3,t:0,busy:false};
+function introShouldPlay(){try{const l=+localStorage.getItem('tmo_lastActive')||0;return!(Date.now()-l<30*60*1000)}catch(e){return true}}
+function rsmActive(){return(MODE==='play'||MODE==='countdown')&&G&&!G.test&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&!(typeof TEST!=='undefined'&&TEST.on)&&!(typeof DBG!=='undefined'&&DBG.level)}
+// a graph-safe copy: shared objects stay shared, functions and canvases are marked
+function rsmSer(roots){const ids=new Map(),tab=[];function enc(v){if(v===null||v===undefined)return v===undefined?{$u:1}:null;const t=typeof v;
+  if(t==='number')return Number.isFinite(v)?v:{$n:String(v)};if(t==='string'||t==='boolean')return v;if(t==='function')return{$f:1};if(t!=='object')return null;
+  const c=v.constructor&&v.constructor.name;if(c&&c!=='Object'&&c!=='Array')return{$x:c};
+  if(ids.has(v))return{$r:ids.get(v)};const id=tab.length;ids.set(v,id);tab.push(null);
+  if(Array.isArray(v))tab[id]={a:v.map(enc)};else{const o={};for(const k in v)o[k]=enc(v[k]);tab[id]={o}}return{$r:id}}
+ const r={};for(const k in roots)r[k]=enc(roots[k]);return{r,tab}}
+function rsmDes(S){const out=new Array(S.tab.length);function make(i){if(out[i])return out[i];const e=S.tab[i];out[i]=e.a?[]:{};const o=out[i];
+  if(e.a)e.a.forEach((v,j)=>o[j]=dec(v));else for(const k in e.o)o[k]=dec(e.o[k]);return o}
+ function dec(v){if(v===null||typeof v!=='object')return v;if('$r'in v)return make(v.$r);if(v.$u)return undefined;if('$n'in v)return Number(v.$n);if(v.$f)return RSM_FN;if(v.$x)return RSM_X;return v}
+ const r={};for(const k in S.r)r[k]=dec(S.r[k]);return r}
+const RSM_FN={__rsmFn:1},RSM_X={__rsmX:1};
+function rsmHasLost(o,d){if(o===RSM_FN||o===RSM_X)return true;if(!o||typeof o!=='object'||d>3)return false;const c=o.constructor&&o.constructor.name;if(c&&c!=='Object'&&c!=='Array')return false;for(const k in o)if(rsmHasLost(o[k],d+1))return true;return false}
+function rsmMerge(fresh,saved,d){for(const k in saved){const v=saved[k];if(v===RSM_FN||v===RSM_X)continue;const f=fresh[k];
+  if(d<6&&v&&typeof v==='object'&&f&&typeof f==='object'&&Array.isArray(v)===Array.isArray(f)){if(Array.isArray(v))f.length=v.length;rsmMerge(f,v,d+1)}else fresh[k]=v}return fresh}
+function rsmSave(){if(!rsmActive())return;try{const S=rsmSer({G,RUN,TRAIL:typeof TRAIL!=='undefined'?TRAIL:null,HT:typeof HT!=='undefined'?HT:null,TR:typeof TR!=='undefined'?TR:null,RUSH:typeof RUSH!=='undefined'?RUSH:null,ARROWS:typeof ARROWS!=='undefined'?ARROWS:null});
+  localStorage.setItem(RSM.key,JSON.stringify({v:1,at:Date.now(),MODE,CD,CDN,LASTW:typeof LASTW!=='undefined'?LASTW:null,mus:MUS.cur,S}))}catch(e){}}
+function rsmClear(){try{localStorage.removeItem(RSM.key)}catch(e){}}
+function rsmRestore(){let J=null;try{J=JSON.parse(localStorage.getItem(RSM.key)||'null')}catch(e){}if(!J||J.v!==1)return false;
+ if(Date.now()-J.at>7*24*3600*1000){rsmClear();return false}
+ try{const R=rsmDes(J.S),g=R.G;if(!g||g.i==null)throw 0;
+  if(typeof STAGES!=='undefined'&&STAGES[g.i]&&g.st&&STAGES[g.i].name===g.st.name)g.st=STAGES[g.i];
+  G=g;if(G.range&&typeof rangeSprites==='function')rangeSprites();RUN=R.RUN||RUN;if(typeof TRAIL!=='undefined'&&R.TRAIL!==undefined)TRAIL=R.TRAIL;if(typeof HT!=='undefined'&&R.HT!==undefined)HT=R.HT;if(typeof TR!=='undefined'&&R.TR!==undefined)TR=R.TR;if(typeof RUSH!=='undefined'&&R.RUSH!==undefined)RUSH=R.RUSH;
+  if(typeof ARROWS!=='undefined'){ARROWS.length=0;(R.ARROWS||[]).forEach(a=>ARROWS.push(a))}
+  if(G.bg===RSM_X||G.bg===RSM_FN||!G.bg){G.bg=null;if(G.st&&G.st.type!=='chase'&&!G.range){try{G.bg=renderBg(G.st,true)}catch(e){}if(G.st.type==='interior'){try{tvInit()}catch(e){}}}}
+  G.proj=(G.proj||[]).filter(p=>!rsmHasLost(p,0));
+  if(G.boss&&rsmHasLost(G.boss,0)){const sv=G.boss,keep={crows:G.crows,hint:G.hint,hintT:G.hintT,forceOut:G.forceOut,enemies:G.enemies,civs:G.civs,cows:G.cows,props:G.props};let fresh=null;
+   try{if(typeof BOSSES!=='undefined'&&BOSSES[sv.i]&&sv.i===G.i)fresh=BOSSES[sv.i]()}catch(e){fresh=null}Object.assign(G,keep);
+   if(fresh)G.boss=rsmMerge(fresh,sv,0);else G.boss=null}
+  (function scrub(o,d){if(!o||typeof o!=='object'||d>8)return;const c=o.constructor&&o.constructor.name;if(c&&c!=='Object'&&c!=='Array')return;for(const k in o){if(o[k]===RSM_FN||o[k]===RSM_X)o[k]=null;else scrub(o[k],d+1)}})(G,0);
+  MODE=J.MODE==='countdown'?'countdown':'play';CD=J.CD||0;CDN=J.CDN||CDN;if(J.LASTW&&typeof LASTW!=='undefined')LASTW=J.LASTW;PAUSED=true;PAUSEVIEW='main';POSTER=null;RESULT=null;FAIL=null;
+  try{render()}catch(e){throw e}if(J.mus)try{musicPlay(J.mus)}catch(e){}RSM.restored=true;return true}
+ catch(e){console.warn('resume failed',e);rsmClear();MODE='menu';G=null;return false}}
+// pause the moment the game is hidden, and save
+function rsmHide(){if(rsmActive()&&!PAUSED){PAUSED=true;PAUSEVIEW='main'}rsmSave();try{localStorage.setItem(RSM.last,String(Date.now()))}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rsmHide();else wlSync()});
+addEventListener('pagehide',rsmHide);addEventListener('freeze',rsmHide,{capture:true});addEventListener('blur',()=>{if(TOUCH)rsmHide()});
+// keep saving while playing; forget the save once you leave the stage
+{const _u=update;update=function(rdt){_u(rdt);const now=performance.now();if(now-RSM.t>RSM.iv*1000){RSM.t=now;try{if(!document.hidden)localStorage.setItem(RSM.last,String(Date.now()))}catch(e){}
+  if(rsmActive())rsmSave();else if(MODE!=='intro'&&!(MODE==='play'||MODE==='countdown'))rsmClear();wlSync()}}}
+// screen wake lock
+const WL={lock:null,want:false,busy:false};
+function wlSync(){const want=!document.hidden&&(MODE==='intro'||MODE==='play'||MODE==='countdown');WL.want=want;
+ if(want&&!WL.lock&&!WL.busy&&navigator.wakeLock&&navigator.wakeLock.request){WL.busy=true;navigator.wakeLock.request('screen').then(l=>{WL.lock=l;WL.busy=false;l.addEventListener('release',()=>{if(WL.lock===l)WL.lock=null});if(!WL.want){try{l.release()}catch(e){}}}).catch(()=>{WL.busy=false})}
+ else if(!want&&WL.lock){const l=WL.lock;WL.lock=null;try{l.release()}catch(e){}}}
+{const _is=introStart;introStart=function(){_is();wlSync()}}
+// the wake lock needs a user gesture on some phones: ask again on every press until it holds
+for(const ty of['pointerdown','touchend','keydown'])addEventListener(ty,()=>{if(WL.want&&!WL.lock)wlSync()},{capture:true,passive:true});
+// on launch: bring back a saved game (after the opening, if it plays)
+{const _ie=introEnd;introEnd=function(){_ie();if(!window.__TESTMODE)setTimeout(()=>{if(MODE==='menu')rsmRestore()},500)}}
+if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search))setTimeout(()=>{if(MODE==='menu'&&!G)rsmRestore()},300);
+setTimeout(wlSync,500);
+if(window.__TESTMODE)Object.assign(window.__DGX,{rsmSave,rsmRestore,rsmClear,rsmSer,rsmDes,introShouldPlay,WL,RSM,rsmHide});
+
+/* ---------- Dead-eye pop-out (approved Dec 15) ----------
+   PC: W pops you out or ducks you back into cover. S pops you out with Dead-eye switched on.
+   Mobile: a "Dead-eye" button appears just above Pop out while you're in cover.
+   Not enough Dead-eye? You still pop out, but the meter shakes and you hear a "not ready" click.
+   On the horse (train stages) S still dodges and W still speeds up. */
+const DEP={shake:0};
+function deadeyePop(){if(!G||G.phase==='done')return;if(G.forceOut&&G.coverTarget<0.5){deadeyeGo();return}
+ G.coverTarget=0;deadeyeGo()}
+function deadeyeGo(){if(RUN.deadeye>0.02&&!(typeof dmod==='function'&&dmod('nodeadeye'))){if(!(G.deRun>0)){const fr=RUN.deadeye-Math.floor(RUN.deadeye);G.deRun=(fr>0.02?fr:1)*4/Math.max(0.05,tune('deDrain'));G.deT0=performance.now();SFX.click()}}
+ else{DEP.shake=0.55;try{tone(140,0.09,'square',0.12);setTimeout(()=>tone(110,0.1,'square',0.1),90)}catch(e){}}}
+{const _k=onKey;onKey=function(code){if(MODE==='play'&&G&&!PAUSED&&!G.chase&&!G.range&&!CTRL&&!TCONF&&(code==='KeyS'||code==='KeyW')){
+  if(code==='KeyS'){deadeyePop();return}
+  if(G.coverTarget>0.5)G.coverTarget=0;else if(G.forceOut)hint('No hiding. Face him!');else G.coverTarget=1;return}
+ return _k(code)}}
+// the range keeps its lessons: W pops out / ducks, S pops out with Dead-eye
+{const _k=onKey;onKey=function(code){if(MODE==='play'&&G&&G.range&&!PAUSED&&!CTRL&&!TCONF&&(code==='KeyS'||code==='KeyW')){if(code==='KeyS'){deadeyePop();return}G.coverTarget=G.coverTarget>0.5?0:1;return}return _k(code)}}
+// mobile button, only while you're in cover
+function depShow(){return TOUCH&&G&&MODE==='play'&&!G.chase&&G.phase!=='done'&&G.coverTarget>0.5&&!isPortrait()}
+{const _tb=touchBtns;touchBtns=function(){const L=_tb();if(depShow()){const a=L.find(q=>q.id==='act');if(a)L.push({id:'dep',x:a.x,y:a.y-58,w:a.w,h:50})}return L}}
+{const _t=touchBtn;touchBtn=function(id,ident){if(id==='dep'){if(depShow())deadeyePop();return}return _t(id,ident)}}
+{const _d=drawTouchHUD;drawTouchHUD=function(g){_d(g);if(!depShow())return;const a=touchBtns().find(q=>q.id==='dep');if(!a)return;const ready=RUN.deadeye>0.02;
+ rr(g,a.x,a.y,a.w,a.h,18);g.fillStyle=ready?'#9fd0e8':'#e7dcc8';g.fill();g.lineWidth=3;g.strokeStyle='#24406e';g.stroke();
+ g.beginPath();g.arc(a.x+28,a.y+a.h/2,11,0,7);g.strokeStyle='#24406e';g.lineWidth=2.5;g.stroke();g.beginPath();g.arc(a.x+28,a.y+a.h/2,3.5,0,7);g.fillStyle='#24406e';g.fill();
+ txt(g,'Dead-eye',a.x+a.w/2+10,a.y+a.h/2-6,20,'#24406e');sans(g,ready?'Pop out in slow motion':'Not ready yet',a.x+a.w/2+10,a.y+a.h/2+14,11,'#24406e','center',700)}}
+// "not ready": the Dead-eye meter shakes with a red edge
+{const _r=render;render=function(){_r();if(DEP.shake>0&&MODE==='play'&&G){const g=ctx,k=DEP.shake,dx=Math.sin(performance.now()/22)*6*k/0.55;g.save();rr(g,10+dx,74,262,46,23);g.lineWidth=4;g.strokeStyle=`rgba(214,51,42,${Math.min(1,k*2)})`;g.stroke();
+  outlined(g,'Dead-eye not ready',141+dx,134,14,'#d6332a');g.restore()}}}
+{const _u=update;update=function(rdt){_u(rdt);if(DEP.shake>0)DEP.shake=Math.max(0,DEP.shake-rdt)}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{deadeyePop,DEP,onKey,setDE:v=>{RUN.deadeye=v}});
+
+/* ---------- Ending credits (approved Dec 15) ----------
+   After "The End", Continue rolls the credits to "Nunchaku Sunset" by Speedy the Spider.
+   The roll is timed to the song: it scrolls at whatever speed makes the last line leave as the song ends,
+   then goes back to the menu (or to Debug when it was started from there). Skip ends it early. */
+const CREDITS_SONG='screen-credits',CREDITS_LEN=152.8;
+const CREDITS=[
+ ['logo','Too Many Outlaws'],['gap',30],
+ ['h','A game by'],['n','Shawn Puthukkeril'],['gap',26],
+ ['h','Design, story and direction'],['n','Shawn Puthukkeril'],['gap',26],
+ ['h','Built with'],['n','Claude by Anthropic'],['gap',26],
+ ['h','Western lettering'],['n','Rye, by Nicole Fally (Sideshow)'],['gap',34],
+ ['big','Music'],['gap',8],
+ ['m','Home menu','Brownstones','Roots and Recognition'],
+ ['m','Map','Cleveland Park','Roots and Recognition'],
+ ['m','1 · Main Street','Piano Music in the Saloon','Piano_Music'],
+ ['m','2 · Water Tower','Tumbleweed','Roots and Recognition'],
+ ['m','3 · Church','Test of Time','Roots and Recognition'],
+ ['m','4 · Jailhouse','Time Is Out (Instrumental)','Roots and Recognition'],
+ ['m','5 · Cattle Ranch','Red Dirt','Roots and Recognition'],
+ ['m','6 · Train Chase','Run Into the Sunset','SoulfulJamTracks'],
+ ['m','7 · Inside the Train','The Highroller','Roots and Recognition'],
+ ['m','8 · Canyon Bridge','Rider Under the Canyon Moon','Kaazoom'],
+ ['m','9 · Outlaw Hideout','The Lonesome Rider','Kaazoom'],
+ ['m','Mad Dog McCrae','Old Film Ragtime','MickeysCat'],
+ ['m','Long Rifle Lou','Shadows of the High Sierra','Kaazoom'],
+ ['m','Silas Crow','Blood Moon over Brimstone','Kaazoom'],
+ ['m','Deputy Dunn','Dark Western','Roy Bush Band'],
+ ['m','Cattle Baron Hoss','Cowboy Funny Hill Running','SoundtrackLegends'],
+ ['m','The Conductor','Cowboy Western Background','SoulfulJamTracks'],
+ ['m','Lily the Card Sharp','Bad Luck Girl (Instrumental)','Roots and Recognition'],
+ ['m','Pinhead Larry','Cowboy Psy-Trance','Diogo da Silva Simões'],
+ ['m','Dirty Dan','Cowboy Riddim','Splasher!'],
+ ['m','Shooting Range','Printers Alley','Roots and Recognition'],
+ ['m','Range trials and Chico','Cowboy in Space','Kaazoom'],
+ ['m','5 Cent Shop','Lafayette St.','Roots and Recognition'],
+ ['m','Victory','Western Cowboy Western Music','Hitslab'],
+ ['m','Defeat','Western Cowboy Duel','Tunetank'],
+ ['m','The ending','The Dust and the Divide','Kaazoom'],
+ ['m','These credits','Nunchaku Sunset','Speedy The Spider'],
+ ['gap',40],
+ ['h','Special thanks'],['n','Everyone who rode into Dry Gulch'],['gap',60],
+ ['big','Thanks for playing!'],['gap',30],['s','Dry Gulch is safe… for now.']];
+function creditsHeight(){let h=0;for(const c of CREDITS)h+=c[0]==='gap'?c[1]:c[0]==='logo'?90:c[0]==='big'?54:c[0]==='m'?44:c[0]==='h'?24:c[0]==='s'?24:32;return h}
+function creditsStart(){const E=ENDING;if(!E)return;E.scene=4;E.ct0=performance.now();E.cT=0;try{musicPlay(CREDITS_SONG)}catch(e){}}
+function creditsLen(){try{if(MUS.el&&MUS.cur===CREDITS_SONG&&isFinite(MUS.el.duration)&&MUS.el.duration>30)return MUS.el.duration}catch(e){}return CREDITS_LEN}
+function creditsTime(){const E=ENDING;try{if(MUS.el&&MUS.cur===CREDITS_SONG&&MUS.el.currentTime>0)return Math.max(E.cT,MUS.el.currentTime)}catch(e){}return E.cT}
+function creditsEnd(){const E=ENDING;if(!E)return;try{musicStop(1.2)}catch(e){}if(E.debug)MODE='debug';else{MODE='menu';G=null;ENDING=null}}
+function drawCredits(g){const E=ENDING,len=creditsLen(),t=creditsTime(),total=creditsHeight(),y0=H+10-Math.min(1,t/len)*(total+H/2-40);
+ g.fillStyle='#1c120a';g.fillRect(0,0,W,H);const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'rgba(242,140,60,0.18)');grd.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grd;g.fillRect(0,0,W,H);
+ let y=y0;for(const c of CREDITS){const k=c[0];if(k==='gap'){y+=c[1];continue}
+  if(y>-80&&y<H+80){if(k==='logo')outlined(g,c[1],480,y+40,54,'#f2c94c');else if(k==='big')outlined(g,c[1],480,y+26,34,'#f2c94c');else if(k==='h')sans(g,c[1].toUpperCase(),480,y+12,12,'#c9a46a','center',800);
+   else if(k==='n')txt(g,c[1],480,y+16,24,'#fff8ec');else if(k==='s')sans(g,c[1],480,y+12,14,'#f6e7c8','center',600);
+   else if(k==='m'){sans(g,c[1],460,y+12,13,'#c9a46a','right',700);txt(g,c[2],500,y+12,19,'#fff8ec','left');sans(g,c[3],500,y+32,12,'#f6e7c8','left',600)}}
+  y+=k==='logo'?90:k==='big'?54:k==='m'?44:k==='h'?24:k==='s'?24:32}
+ const fade=(a,b)=>{const gg=g.createLinearGradient(0,a,0,b);gg.addColorStop(0,'#1c120a');gg.addColorStop(1,'rgba(28,18,10,0)');return gg};g.fillStyle=fade(0,60);g.fillRect(0,0,W,60);
+ g.save();g.translate(0,H);g.scale(1,-1);g.fillStyle=fade(0,60);g.fillRect(0,0,W,60);g.restore();
+ button(g,850,488,96,36,'Skip',creditsEnd,{size:15});if(t>=len-0.05)creditsEnd()}
+{const _u=updEnding;updEnding=function(rdt){const E=ENDING;if(E&&E.scene===4){E.cT+=rdt;return}return _u(rdt)}}
+{const _d=drawEnding;drawEnding=function(g){const E=ENDING;if(E&&E.scene===4){drawCredits(g);return}_d(g)}}
+{const _st=screenTrack;screenTrack=function(){if(MODE==='ending'&&ENDING&&ENDING.scene===4)return CREDITS_SONG;return _st()}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{creditsStart,creditsEnd,CREDITS,creditsHeight});
 
 })();
-</script><script>window.DG_APP_VERSION='20261214-0302';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261215-0209';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
