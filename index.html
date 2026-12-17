@@ -349,10 +349,10 @@ function drawTrainView(g,t,dark){g.save();g.beginPath();TV_WIN.forEach(w=>g.rect
  g.fillStyle='#fff1c4';g.beginPath();g.arc(700,160,14,0,7);g.fill();g.fillStyle='rgba(255,255,255,0.85)';for(let k=0;k<4;k++){const cx=((k*300-t*8)%1200+1200)%1200-120;g.fillRect(cx,146+(k%2)*12,46,6);g.fillRect(cx+10,140+(k%2)*12,26,6)}
  // far snow-capped range
  const fo=t*28;g.fillStyle='#8a93b8';g.beginPath();g.moveTo(0,hor);for(let x=0;x<=W;x+=3)g.lineTo(x,hor-tvH(TVR.far,x+fo));g.lineTo(W,hor);g.closePath();g.fill();
- g.fillStyle='#eef0f6';for(let x=0;x<=W;x+=3){const h=tvH(TVR.far,x+fo);if(h>60)g.fillRect(x,hor-h,3,(h-60)*0.9)}g.fillStyle='rgba(70,78,120,0.35)';for(let x=0;x<=W;x+=3){const h=tvH(TVR.far,x+fo),h2=tvH(TVR.far,x+fo+3);if(h2<h)g.fillRect(x,hor-h,3,h)}
+ {const hs=[];for(let x=0;x<=W+3;x+=3)hs.push(tvH(TVR.far,x+fo));g.fillStyle='#eef0f6';g.beginPath();for(let i=0,x=0;x<=W;x+=3,i++){const h=hs[i];if(h>60)g.rect(x,hor-h,3,(h-60)*0.9)}g.fill();g.fillStyle='rgba(70,78,120,0.35)';g.beginPath();for(let i=0,x=0;x<=W;x+=3,i++){const h=hs[i];if(hs[i+1]<h)g.rect(x,hor-h,3,h)}g.fill()}
  // mid red-rock range
  const mo=t*90;g.fillStyle='#b8693c';g.beginPath();g.moveTo(0,hor);for(let x=0;x<=W;x+=4)g.lineTo(x,hor-tvH(TVR.mid,x+mo));g.lineTo(W,hor);g.closePath();g.fill();
- g.fillStyle='rgba(122,58,30,0.55)';for(let x=0;x<=W;x+=4){const h=tvH(TVR.mid,x+mo);g.fillRect(x,hor-h*0.45,4,h*0.45)}
+ g.fillStyle='rgba(122,58,30,0.55)';g.beginPath();for(let x=0;x<=W;x+=4){const h=tvH(TVR.mid,x+mo);g.rect(x,hor-h*0.45,4,h*0.45)}g.fill();
  // flat-topped mesas (some stretches only)
  const so=t*160;for(let k=0;k<3;k++){const base=k*800,x=((base-so)%2400+2400)%2400-300;if(x>-260&&x<W+20){g.fillStyle='#a2552e';g.fillRect(x,hor-40,150,40);g.fillRect(x-14,hor-24,178,24);g.fillStyle='#c97a45';g.fillRect(x,hor-40,150,5)}}
  // desert floor + fast foreground (cacti, rocks, telegraph poles)
@@ -4868,5 +4868,5 @@ function drawCredits(g){const E=ENDING,len=creditsLen(),t=creditsTime(),total=cr
 if(window.__TESTMODE)Object.assign(window.__DGX,{creditsStart,creditsEnd,CREDITS,creditsHeight});
 
 })();
-</script><script>window.DG_APP_VERSION='20261215-0209';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261217-0833';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
