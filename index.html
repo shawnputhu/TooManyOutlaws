@@ -1273,7 +1273,7 @@ function drawBandoliers(g,x0,top,s,n){for(const B of n>=2?[BAND_A,BAND_B]:[BAND_
 function drawEnemy(g,e){if(e.jumper&&(e.prone||e.state==='jump'||e.state==='fall')){drawJumper(g,e);return}const pose=(e.patrol||e.walking)&&(e.state==='active'||e.state==='flee')?(e.fr?'walk1':'walk2'):(e.state==='active'&&e.timer<0.6?'aim':'stand');const spr=(e.tall?(e.bottle?SP.enemyBNH:SP.enemyNH):(e.bottle?SP.enemyB:SP.enemy))[e.tier][pose],top=eTop(e),w=12*e.s,h=18*e.s,x0=e.x-6*e.s;
  g.save();if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}
  let a=1;if(e.hideDist===0&&e.state!=='dying')a=e.rise;if(e.state==='dying')a=Math.max(0,1-e.t/0.7);g.globalAlpha=a;const dy=e.state==='dying'?e.t*40:0;
- if(e.lean){g.translate(e.x,e.footY);g.rotate(e.lean);g.translate(-e.x,-e.footY)}if(e.dir<0){g.translate(e.x*2,0);g.scale(-1,1)}drawSpr(g,spr,x0,top+dy,w,h,e.smooth);if(e.band>0)drawBandoliers(g,x0,top+dy,e.s,e.band);if(e.hatOn)tallHat(g,e.x,top+dy,e.s,TIERS[e.tier].hat,TIERS[e.tier].band);for(const hl of e.holes)bulletHole(g,e.x+hl.u*e.s,top+dy+hl.v*e.s,Math.max(2.5,e.s*0.85));g.restore()}
+ if(e.lean){g.translate(e.x,e.footY);g.rotate(e.lean);g.translate(-e.x,-e.footY)}if(e.dir<0){g.translate(e.x*2,0);g.scale(-1,1)}drawSpr(g,spr,x0,top+dy,w,h,e.smooth);if(e.blinkT>0&&e.state!=='dying')drawBlink(g,x0,top+dy,e.s,e.tier);if(e.band>0)drawBandoliers(g,x0,top+dy,e.s,e.band);if(e.hatOn)tallHat(g,e.x,top+dy,e.s,TIERS[e.tier].hat,TIERS[e.tier].band);for(const hl of e.holes)bulletHole(g,e.x+hl.u*e.s,top+dy+hl.v*e.s,Math.max(2.5,e.s*0.85));g.restore()}
 function drawEnemyRing(g,e){if(e.state!=='active'&&!(e.state==='appear'&&e.rise>0.6))return;let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip)y=Math.min(y,e.clip.y-14);if(e.stun>0){const t=performance.now()/1000;for(let k=0;k<3;k++){const a=t*5+k*2.1,sx=e.x+Math.cos(a)*e.s*4,sy=eTop(e)+Math.sin(a)*e.s*1.2;g.fillStyle='#f2c94c';g.beginPath();for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2,r=q%2?2.5:6;g.lineTo(sx+Math.cos(an)*r,sy+Math.sin(an)*r)}g.closePath();g.fill()}g.globalAlpha=0.8;ring(g,e.x,y-6,9+e.s*0.8,e.timer/e.tmax,Math.max(1,Math.ceil(e.timer)),true);g.globalAlpha=1;return}ring(g,e.x,y,9+e.s*0.8,e.timer/e.tmax,Math.max(1,Math.ceil(e.timer)),e.held)}
 function drawCiv(g,c){const sh=c.state==='held'?Math.sin(c.t*30)*1:0;g.save();
  if(c.cow){if(c.dir<0){g.translate(c.x*2,0);g.scale(-1,1)}g.drawImage((c.state==='bolt'||c.state==='free')&&(c.t*10%2<1)?SP.p.cow2:SP.p.cow,c.x-8*c.s+sh,c.footY-10*c.s,16*c.s,10*c.s);g.restore()}
@@ -2378,8 +2378,8 @@ function jWText(k){const t=(v,d)=>(+v).toFixed(d==null?1:d).replace(/\.0$/,''),t
   ['Controls',tc?'Tap to fire (no gun choice needed). Tap the reload corner to reload.':'Click to fire (no A or D needed). Right-click or R reloads.']]};
  if(k==='rifle')return{name:'Bolt-action rifle',sub:'5 rounds · Gunsmith $'+tune('wPrice'),lines:[
   ['Ammo','5 rounds.'],['Reload',`About ${t(rfRelLen(5)/Math.max(0.05,tune('rfRel')))} s for a full reload, one round at a time. Working the bolt between shots takes ${t(1.5/Math.max(0.05,tune('rfBolt')))} s.`],
-  ['Use',`${tune('rfDmg')} damage, and the bullet goes through: every outlaw lined up behind your aim gets hit, and each extra one pays a Collateral bonus and some gold. Steady shot: the first ${tc?'tap':'click'} raises the scope there; it sways, so let it settle and fire with the next ${tc?'tap':'click'}. Hold it too long and the sway grows until you lower it.`],
-  ['Controls',tc?'Tap to raise the scope, tap again to fire. Tap the reload corner to reload.':'Click to raise the scope, click again to fire. D raises or lowers it. Right-click or R reloads.']]};
+  ['Use',`${tune('rfDmg')} damage, and the bullet goes through: every outlaw lined up behind your aim gets hit, and each extra one pays a Collateral bonus and some gold. A ${tc?'tap':'click'} fires straight away. For the scope, ${tc?'hold Scope, drag to correct your aim and let go to fire':'press D, move the mouse to correct your aim and click to fire'}; it sways, and the sway grows the longer you hold it.`],
+  ['Controls',tc?'Tap to fire. Hold Scope to aim through the scope, let go to fire. Tap the reload corner to reload.':'Click to fire. D raises or lowers the scope. Right-click or R reloads.']]};
  const nock=0.4+1.15/(Math.max(0.05,tune('bwNock'))*5.359*Math.max(0.05,1+tune('bwNockP')/100));
  return{name:'Bow and arrow',sub:'1 arrow at a time · Gunsmith $'+tune('wPrice'),lines:[
   ['Ammo','Unlimited arrows, one on the string at a time.'],['Reload',`Nocks the next arrow in about ${t(nock)} s. Drawing to full power takes about ${t(1.6/Math.max(0.05,tune('bwDraw')))} s.`],
@@ -3475,7 +3475,7 @@ function wHUD(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();fpView(
  const px=400,py=440,pw=160,ph=52;rr(g,px,py,pw,ph,26);g.fillStyle=k==='shotgun'?'#4a4f56':'rgba(43,47,54,0.88)';g.fill();g.lineWidth=3;g.strokeStyle=k==='shotgun'?'#3a3f46':'#2b2f36';g.stroke();
  if(k==='shotgun'){const s=W.sg;for(let i=0;i<2;i++){const on=i<s.shells;g.beginPath();g.arc(px+52+i*56,py+26,17,0,7);g.fillStyle=on?'#f2c94c':'#2b2f36';g.fill();if(on){g.fillStyle='#d8a020';g.beginPath();g.arc(px+52+i*56,py+26,7,0,7);g.fill()}}if(s.rel)relBar(g,s.p)}
  else if(k==='rifle'){const r=W.rf;for(let i=0;i<5;i++){const x=px+22+i*24,on=i<r.n,off='rgba(120,110,100,0.5)';g.fillStyle=on?'#b8862a':off;g.fillRect(x,py+18,12,26);g.fillStyle=on?'#8a9098':off;g.fillRect(x,py+40,12,5);g.fillStyle=on?'#f2c94c':off;g.beginPath();g.moveTo(x,py+18);g.lineTo(x+6,py+6);g.lineTo(x+12,py+18);g.fill();if(on){g.fillStyle='#fff1b0';g.fillRect(x+4,py+10,2,6)}}if(r.rel)relBar(g,r.p);else{outlined(g,`${r.n} / 5`,px+pw/2,py-12,18,r.n?'#fff8ec':'#d6332a');if(r.bolt>0)sans(g,'Bolt…',px+pw-6,py-12,12,'#f2c94c','center',800)}}
- else{const b=W.bw;sans(g,b.st==='nock'?'Nocking…':b.st==='draw'?'Drawing ×'+b.lvl:'Ready',px+pw/2,py-10,12,b.st==='draw'?WCOL[b.lvl-1]:'#fff8ec','center',800);
+ else{const b=W.bw;sans(g,b.st==='nock'?'Nocking…':b.st==='draw'?(b.lvl===3?'Full draw ×3 · pierces!':'Drawing ×'+b.lvl):'Ready',px+pw/2,py-10,12,b.st==='draw'?WCOL[b.lvl-1]:'#fff8ec','center',800);
   // charge gauge (Dec 18): it fills the ammo pill itself, left to right, so it never covers an outlaw. Ticks mark where ×2 and ×3 start
   const ch=b.st==='draw'?b.charge:0,col=WCOL[b.lvl-1];g.save();rr(g,px+3,py+3,pw-6,ph-6,23);g.clip();
   if(ch>0){g.globalAlpha=0.85;g.fillStyle=col;g.fillRect(px+3,py+3,(pw-6)*ch,ph-6);g.globalAlpha=1}if(b.full>0){g.fillStyle=`rgba(255,255,255,${b.full*0.6})`;g.fillRect(px,py,pw,ph)}
@@ -3494,10 +3494,10 @@ function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fil
 // the crosshair changes with the weapon
 {const _c=drawCrosshair;drawCrosshair=function(g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow')return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
  if(k==='shotgun'){const R=tune('sgR');g.setLineDash([8,6]);for(const[c,w]of[['#2b1d14',4],['#fff8ec',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(mx,my,R,0,7);g.stroke()}g.setLineDash([]);g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4)}
- else if(k==='rifle'){for(const[c,w]of[['#2b1d14',4],['#fff8ec',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(mx,my,30,0,7);g.moveTo(mx-26,my);g.lineTo(mx-6,my);g.moveTo(mx+6,my);g.lineTo(mx+26,my);g.moveTo(mx,my-26);g.lineTo(mx,my-6);g.moveTo(mx,my+6);g.lineTo(mx,my+26);g.stroke()}if(W.rf.bolt>0){g.strokeStyle='#f2c94c';g.lineWidth=4;g.beginPath();g.arc(mx,my,36,-Math.PI/2,-Math.PI/2+(1-W.rf.bolt)*Math.PI*2);g.stroke()}}
+ else if(k==='rifle'){for(const[c,w]of[['#2b1d14',4],['#fff8ec',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(mx,my,15,0,7);g.moveTo(mx-24,my);g.lineTo(mx-6,my);g.moveTo(mx+6,my);g.lineTo(mx+24,my);g.moveTo(mx,my-24);g.lineTo(mx,my-6);g.moveTo(mx,my+6);g.lineTo(mx,my+24);g.stroke()}if(W.rf.bolt>0){g.strokeStyle='#f2c94c';g.lineWidth=4;g.beginPath();g.arc(mx,my,36,-Math.PI/2,-Math.PI/2+(1-W.rf.bolt)*Math.PI*2);g.stroke()}}
  else{const b=W.bw,ch=b.st==='draw'?b.charge:0,col=WCOL[b.lvl-1];g.strokeStyle='rgba(255,248,236,0.55)';g.lineWidth=6;g.beginPath();g.arc(mx,my,30,0,7);g.stroke();if(ch>0){g.strokeStyle=col;g.beginPath();g.arc(mx,my,30,-Math.PI/2,-Math.PI/2+ch*Math.PI*2);g.stroke()}
   [1/3].forEach(k2=>{const a=-Math.PI/2+k2*Math.PI*2;g.fillStyle='#3a2414';g.fillRect(mx+Math.cos(a)*30-3,my+Math.sin(a)*30-3,6,6)});g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4);
-  if(b.st==='draw'){const ps=1+b.pop*0.7;g.translate(mx,my+50);g.scale(ps,ps);g.font='900 26px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#2b1d14';g.strokeText('×'+b.lvl,0,0);g.fillStyle=col;g.fillText('×'+b.lvl,0,0)}}
+  if(b.st==='draw'){const ps=1+b.pop*0.7;g.translate(mx,my+50);g.scale(ps,ps);g.font='900 26px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#2b1d14';g.strokeText('×'+b.lvl,0,0);g.fillStyle=col;g.fillText('×'+b.lvl,0,0);if(b.lvl===3){g.font='900 14px Inter,system-ui,sans-serif';g.lineWidth=4;g.strokeText('PIERCES',0,22);g.fillStyle='#fff8ec';g.fillText('PIERCES',0,22);g.strokeStyle='#fff8ec';g.lineWidth=2.5;g.beginPath();g.moveTo(-48,22);g.lineTo(-38,22);g.moveTo(38,22);g.lineTo(50,22);g.lineTo(45,18);g.moveTo(50,22);g.lineTo(45,26);g.stroke()}}}
  g.restore()}}
 // touch has no cursor, so draw the bow ring at the finger while drawing
 {const _rp=renderPlay;renderPlay=function(g){_rp(g);if(TOUCH&&G&&G.W&&curW()==='bow'&&G.W.bw.st==='draw'&&MODE==='play'&&!PAUSED){const T=TOUCH;TOUCH=false;try{drawCrosshair(g)}finally{TOUCH=T}}}}
@@ -4212,13 +4212,13 @@ function rsRaise(x,y){if(!rsReady())return false;RS.on=true;RS.cx=x;RS.cy=y;RS.t
 function rsLower(msg){if(!RS.on)return;RS.on=false;if(msg)pop(msg,RS.cx,RS.cy-40,'#ff8a6a',18)}
 function rsUnder(x,y){return G.enemies.filter(e=>hittable(e)&&!e.dead).filter(e=>{const r=enemyRect(e);return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h}).length}
 {const _f=wFire;wFire=function(){if(!G||!G.W||curW()!=='rifle'||!fOn('rfSteady'))return rifleLine(_f);
- if(!RS.on){if(rsRaise(mx,my))return;return _f()}
+ if(!RS.on)return rifleLine(_f);
  const a=rsAim(),ox=mx,oy=my;RS.on=false;mx=a.x;my=a.y;try{rifleLine(_f)}finally{mx=ox;my=oy}}}
 // line 'em up: every extra outlaw one bullet drops pays a bonus and a little gold
 function rifleLine(fire){if(!G||curW()!=='rifle'||!fOn('rfLine'))return fire();const k0=G.kills;fire();const n=G.kills-k0;if(n>=2){const b=(n-1)*fV('rfLineB')*cm();G.score+=b;stat&&stat('collaterals');pop('Collateral ×'+n+'! +$'+b,mx,my-60,'#f2c94c',24);G.pickups.push({type:'gold',x:mx,y:my-20,t:0,life:7,float:true})}}
 {const _k=onKey;onKey=function(code){if(code==='KeyD'&&MODE==='play'&&G&&G.W&&curW()==='rifle'&&fOn('rfSteady')&&!PAUSED){if(RS.on)rsLower();else rsRaise(mx,my);return}return _k(code)}}
 {const _up=update;update=function(rdt){_up(rdt);if(!RS.on)return;if(!G||MODE!=='play'||!G.W||curW()!=='rifle'||!canShoot()){RS.on=false;return}const dt=Math.min(0.05,rdt);RS.t+=dt;
- if(!TOUCH){RS.cx+=(mx-RS.cx)*Math.min(1,dt*2.2);RS.cy+=(my-RS.cy)*Math.min(1,dt*2.2)}if(!fOn('rfNoLimit')&&RS.t>fV('rfLimit'))rsLower(T('Arms gave out'))}}
+ if(!TOUCH){RS.cx+=(mx-RS.cx)*Math.min(1,dt*7);RS.cy+=(my-RS.cy)*Math.min(1,dt*7)}if(!fOn('rfNoLimit')&&RS.t>fV('rfLimit'))rsLower(T('Arms gave out'))}}
 // the scope: the world under it is a zoomed copy of this frame; the gun and normal crosshair are hidden while it's up
 const RSC=document.createElement('canvas'),RSG=RSC.getContext('2d');
 {const _fv=fpView;fpView=function(g){if(RS.on)return;return _fv(g)}}
@@ -4996,9 +4996,51 @@ function drawKeys(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);
 {const _p=settingsPress;settingsPress=function(x,y){if(SETT&&(SETT.page===2||SETT.page===3)){for(const b of SB.slice().reverse())if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.cb();return true}return true}
  if(x>=150&&x<=360&&y>=430&&y<=476){SETT.page=2;SFX.click();return true}return _p(x,y)}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{openSet:()=>{openSettings()},closeSet:()=>{SETT=null},setPage:p=>{SETT.page=p},pconfOpen:()=>{PAUSEVIEW='main';pconf('Restart this stage?','Everything you\'ve done in it so far is lost.',()=>{})()},RCD,pconf,KACT,kOf,BADGE,saveExport,qOn,drawBadge,setQS:(k,v)=>{QS()[k]=v}});
-// tests: hand out the final, fully wrapped versions
-if(window.__TESTMODE)Object.assign(window.__DGX,{update,render,onKey,onLeft,fireTouch,getPaused:()=>PAUSED});
+
+/* ---------- Rifle scope, approved Dec 18 ----------
+   A click or tap always fires straight away. PC: D raises or lowers the scope; the mouse steers it, a click fires through it.
+   Mobile: hold the Scope button (above Hide, only with the rifle out of cover) to raise it; drag that finger to correct
+   your aim (or touch the spot with another finger); let go to fire. A quick press and release is a quickscope. */
+const SCP={id:null,lx:0,ly:0,t0:0};
+function scpShow(){return TOUCH&&G&&MODE==='play'&&!PAUSED&&G.W&&curW()==='rifle'&&!G.chase&&G.phase!=='done'&&G.coverTarget<0.5&&!isPortrait()}
+function scpRect(){const a=touchBtns().find(q=>q.id==='scope');return a}
+{const _tb=touchBtns;touchBtns=function(){const L=_tb();if(scpShow()&&!L.some(q=>q.id==='scope')){const a=L.find(q=>q.id==='act');if(a)L.push({id:'scope',x:a.x,y:a.y-58,w:a.w,h:50})}return L}}
+{const _t=touchBtn;touchBtn=function(id,ident){if(id==='scope')return;return _t(id,ident)}}
+cv.addEventListener('touchstart',e=>{if(!scpShow()||SCP.id!=null)return;const a=scpRect();if(!a)return;for(const t of e.changedTouches){const[x,y]=tPos(t);if(x>=a.x&&x<=a.x+a.w&&y>=a.y&&y<=a.y+a.h){SCP.id=t.identifier;SCP.lx=x;SCP.ly=y;SCP.t0=performance.now();
+  const ax=(mx>0&&mx<W)?mx:480,ay=(my>0&&my<H)?my:250;if(!rsRaise(ax,ay)){const r=G.W.rf;hint(r.n?'Wait for the bolt':'Out of rounds! Reload first');SCP.id=null}break}}},{capture:true,passive:true});
+cv.addEventListener('touchmove',e=>{if(SCP.id==null)return;for(const t of e.changedTouches)if(t.identifier===SCP.id&&RS.on){const[x,y]=tPos(t);RS.cx=clamp(RS.cx+(x-SCP.lx)*1.6,10,W-10);RS.cy=clamp(RS.cy+(y-SCP.ly)*1.6,10,H-10);SCP.lx=x;SCP.ly=y}},{capture:true,passive:true});
+function scpEnd(e,fire){for(const t of e.changedTouches)if(t.identifier===SCP.id){SCP.id=null;if(fire&&RS.on&&MODE==='play'&&!PAUSED&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else rsLower()}else rsLower()}}
+addEventListener('touchend',e=>scpEnd(e,true),true);addEventListener('touchcancel',e=>scpEnd(e,false),true);
+// while the button is held, another finger's touch moves the scope there instead of firing
+{const _f=fireTouch;fireTouch=function(x,y,...a){if(SCP.id!=null&&RS.on){RS.cx=x;RS.cy=y;return}return _f(x,y,...a)}}
+{const _d=drawTouchHUD;drawTouchHUD=function(g){_d(g);if(!scpShow())return;const a=scpRect();if(!a)return;const on=RS.on&&SCP.id!=null;
+ rr(g,a.x,a.y,a.w,a.h,18);g.fillStyle=on?'#9fd0e8':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#24406e';g.stroke();
+ const cx=a.x+28,cy=a.y+a.h/2;g.strokeStyle='#24406e';g.lineWidth=2.5;g.beginPath();g.arc(cx,cy,9,0,7);g.moveTo(cx-15,cy);g.lineTo(cx-4,cy);g.moveTo(cx+4,cy);g.lineTo(cx+15,cy);g.moveTo(cx,cy-15);g.lineTo(cx,cy-4);g.moveTo(cx,cy+4);g.lineTo(cx,cy+15);g.stroke();
+ txt(g,on?'Let go to fire':'Scope',a.x+a.w/2+12,a.y+a.h/2-6,20,'#24406e');sans(g,on?'Drag to correct your aim':'Hold to aim, let go to fire',a.x+a.w/2+12,a.y+a.h/2+14,11,'#24406e','center',700)}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{SCP,RS,rsRaise});
+
+/* ---------- Casual Pilgrim: meet each new outlaw on his own (Dec 18) ----------
+   On Casual, a stage that brings in a new kind of outlaw opens with just that one. Nobody else shows up
+   until he's down, and a hint names him. Uses the same "opener" hold as the Canyon Bridge jumper. */
+const MEET={0:['green','Greenhorn','1 hit'],1:['blue','Bluecoat','2 hits: his belt takes the first'],2:['orange','Bottle Slinger','2 hits; shoot his bottles out of the air'],3:['yellow','Jumper','he rolls away from your first shot'],4:['red','Redeye','3 hits; he walks right up to your cover'],5:['rider','Rider','he rides alongside the train'],6:['purple','Wildcard','he acts like one of the others']};
+function meetOn(){return G&&!G.range&&!G.test&&!G.daily&&!G.hotel&&!G.rush&&typeof curMode==='function'&&curMode()==='ca'&&MEET[G.i]&&G.phase==='clear'&&G.spawned===0}
+{const _sn=spawnNext;spawnNext=function(){if(!meetOn())return _sn();const[t,name,tip]=MEET[G.i];const pool=G.spawns.filter(sp=>!sp.busy&&!sp.bossOnly&&(!sp.dyn||onScreen(sp)));if(!pool.length)return _sn();
+ let e=null;const gp=pool.filter(sp=>sp.kind==='ground'),hi=pool.filter(sp=>sp.kind==='window'||sp.kind==='stand');
+ if(t==='yellow'&&gp.length)e=makeJumper(pick(gp),false);
+ else if(t==='orange'&&(hi.length||gp.length))e=makeEnemy(pick(hi.length?hi:gp),'orange',{});
+ else if((t==='blue'||t==='red'||t==='purple')&&gp.length)e=makeEnemy(pick(gp),t,{stand:false});
+ else if(t==='green')e=makeEnemy(pick(gp.length?gp:pool),'green',{});
+ else{const ok=_sn();const last=G.enemies[G.enemies.length-1];if(ok&&last){last.opener=true;G.openHold=true;hint('New outlaw: '+name+'. '+tip[0].toUpperCase()+tip.slice(1)+'.')}return ok}
+ if(!e)return _sn();e.opener=true;G.openHold=true;G.enemies.push(e);G.spawned++;hint('New outlaw: '+name+'. '+tip[0].toUpperCase()+tip.slice(1)+'.');return true}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{MEET});
+/* ---------- Outlaws squeeze their eyes shut for a moment when a shot hits them (Dec 18) ---------- */
+function drawBlink(g,x0,top,s,tier){const sk=(TIERS[tier]&&TIERS[tier].skin)||'#e8b48a';g.fillStyle=sk;g.fillRect(x0+4*s,top+4*s,s,s);g.fillRect(x0+7*s,top+4*s,s,s);g.fillStyle='#7a4a2a';g.fillRect(x0+3.5*s,top+4.35*s,1.8*s,0.45*s);g.fillRect(x0+6.7*s,top+4.35*s,1.8*s,0.45*s)}
+{const _d=damageEnemy;damageEnemy=function(e,...a){if(e)e.blinkT=0.35;return _d(e,...a)}}
+{const _u=updEnemy;updEnemy=function(e,dt){if(e.blinkT>0)e.blinkT-=dt;return _u(e,dt)}}
+
+// tests only: hand out the final, fully wrapped versions (this file is concatenated last)
+if(window.__TESTMODE)Object.assign(window.__DGX,{update,render,onKey,onLeft,fireTouch,drawCrosshair,getPaused:()=>PAUSED});
 
 })();
-</script><script>window.DG_APP_VERSION='20261218-0415';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261218-0507';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
