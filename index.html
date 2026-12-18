@@ -4956,7 +4956,11 @@ setTimeout(battApply,0);
 {const _s=sans;sans=function(g,s,x,y,size,col,align,weight){if(qOn('big',false)&&size<=16&&MODE!=='journal'&&!(typeof JN!=='undefined'&&JN&&MODE==='journal'))size=Math.round(size*1.18*10)/10;return _s(g,s,x,y,size,col,align,weight)}}
 // 8 · save backup: download the save as a file, or load one back in
 function saveExport(){try{const data=JSON.stringify({game:'Too Many Outlaws',v:1,at:new Date().toISOString(),save:SAVE,stats:(()=>{try{return JSON.parse(localStorage.getItem(STATS_KEY)||'null')}catch(e){return null}})()});
- const b=new Blob([data],{type:'application/json'}),a=document.createElement('a'),d=new Date();a.href=URL.createObjectURL(b);a.download=`too-many-outlaws-save-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);QMSG={t:'Save backed up to your downloads',at:performance.now()}}catch(e){QMSG={t:'Couldn\'t back up: '+e.message,at:performance.now()}}}
+ const d=new Date(),fn=`too-many-outlaws-save-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+ const viaLink=()=>{const bl=new Blob([data],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);QMSG={t:'Save backed up to your downloads',at:performance.now()}};
+ // inside Claude's page viewer a plain download link is blocked, so ask the viewer to save it instead
+ if(window.claude&&typeof window.claude.use==='function'){window.claude.use('downloads').then(dl=>{if(!dl){QMSG={t:'Backups work in the installed game and on the game\'s website',at:performance.now()};return}return dl.save({filename:fn,data}).then(()=>{QMSG={t:'Save backed up',at:performance.now()}})}).catch(()=>{QMSG={t:'Backup cancelled',at:performance.now()}});return}
+ viaLink()}catch(e){QMSG={t:'Couldn\'t back up: '+e.message,at:performance.now()}}}
 function saveImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||o.game!=='Too Many Outlaws'||!o.save||typeof o.save!=='object')throw new Error('That file isn\'t a Too Many Outlaws save');
   QIMP=o;QMSG={t:'Loaded backup from '+(o.at||'').slice(0,10)+'. Tap Replace to use it.',at:performance.now()}}catch(e){QMSG={t:e.message,at:performance.now()}}};r.readAsText(f)};i.click()}
 function saveReplace(){const o=QIMP;if(!o)return;try{localStorage.setItem(SK,JSON.stringify(o.save));if(o.stats)localStorage.setItem(STATS_KEY,JSON.stringify(o.stats));localStorage.removeItem('tmo_resume')}catch(e){}location.reload()}
@@ -4996,5 +5000,5 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{openSet:()=>{openSettings()},cl
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,render,onKey,onLeft,fireTouch,getPaused:()=>PAUSED});
 
 })();
-</script><script>window.DG_APP_VERSION='20261218-0414';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261218-0415';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
