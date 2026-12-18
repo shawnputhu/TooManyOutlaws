@@ -226,7 +226,7 @@ function bricks(R,x,y,w,h,b,m){R(x,y,w,h,b);for(let r=0;r*3<h;r++){const yy=y+r*
 function stone(R,x,y,w,h){R(x,y,w,h,'#9a948a');for(let r=0;r*4<h;r++){const yy=y+r*4;if(yy+3<y+h)R(x,yy+3,w,1,'#7a756c');for(let xx=x+(r%2?3:0);xx<x+w;xx+=6)R(xx,yy,1,Math.min(3,y+h-yy),'#7a756c');R(x,yy,w,1,'#aaa498')}}
 function circ(R,cx,cy,r,f,ring){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const d=dx*dx+dy*dy;if(d<=r*r+r*0.6)R(cx+dx,cy+dy,1,1,d>(r-1)*(r-1)?ring:f)}}
 
-const TIERS={yellow:{hat:'#7a4b22',band:'#c23b22',shirt:'#f2c94c',vest:'#c98a1c',pants:'#4a3b30',boots:'#2b1d14',mask:'#d6332a',brow:1},green:{hat:'#3a5a2a',band:'#2b1d14',shirt:'#5a9a40',vest:'#3d6a2c',pants:'#4a3b30',boots:'#2b1d14',mask:'#2f4a22'},blue:{hat:'#24406e',band:'#c9a46a',shirt:'#3f72c0',vest:'#24406e',pants:'#3a3330',boots:'#1a1a1a',mask:'#1f3358',brow:1},red:{hat:'#2b2b2b',band:'#b83a30',shirt:'#c0392b',vest:'#3a3a3a',pants:'#3a2a24',boots:'#1a1a1a',mask:'#7a1c16',brow:1},orange:{hat:'#6e4420',band:'#2b1d14',shirt:'#e8862a',vest:'#8a5a2b',pants:'#4a3b30',boots:'#2b1d14',mask:'#a0521c'}};
+const TIERS={yellow:{hat:'#7a4b22',band:'#c23b22',shirt:'#f2c94c',vest:'#c98a1c',pants:'#4a3b30',boots:'#2b1d14',mask:'#d6332a',brow:1},green:{hat:'#3a5a2a',band:'#2b1d14',shirt:'#5a9a40',vest:'#3d6a2c',pants:'#4a3b30',boots:'#2b1d14',mask:'#2f4a22'},blue:{hat:'#24406e',band:'#c9a46a',shirt:'#3f72c0',vest:'#24406e',pants:'#3a3330',boots:'#1a1a1a',mask:'#1f3358',brow:1},red:{hat:'#2b2b2b',band:'#b83a30',shirt:'#c0392b',vest:'#3a3a3a',pants:'#3a2a24',boots:'#1a1a1a',mask:'#7a1c16',brow:1},orange:{hat:'#6e4420',band:'#2b1d14',shirt:'#e8862a',vest:'#8a5a2b',pants:'#4a3b30',boots:'#2b1d14',mask:'#a0521c'},purple:{hat:'#3a1f52',band:'#d4af37',shirt:'#8e44ad',vest:'#5b2c6f',pants:'#3a2a3a',boots:'#1a1a1a',mask:'#4a235a',brow:1}};
 const CIVS=[{bonnet:1,hat:'#d98aa8',shirt:'#f0c0d0',dress:1,pants:'#d98aa8',pants2:'#c97898',boots:'#4a2c14',hair:'#7a4b22',gun:false},{hat:'#4a3a2a',shirt:'#e8dcc0',apron:1,pants:'#5a4a3a',boots:'#2b1d14',stache:'#5a3a1c',gun:false},{hat:'#8a7a5a',shirt:'#b5653f',beard:'#e8e8e8',pants:'#4a5a7a',boots:'#3a2414',gun:false}];
 const BOSSDEF=[
 {name:'Mad Dog McCrae',bounty:500,crimes:'Bank robbery, horse theft and shooting up the saloon piano.',o:{hat:'#1a1a1a',band:'#b83a30',shirt:'#5a1a16',coat:'#1f1f1f',pants:'#2b2b2b',boots:'#111',mask:'#b83a30',brow:1}},
@@ -641,7 +641,7 @@ const DEATHS=[
   b.dieDraw=g=>{const t=b.dt,sway=t<1.6?Math.sin(t*4)*0.18:0,fall=-ease((t-1.6)/1.4)*Math.PI/2;drawSprAt(g,t>1.5?SP.bossNoHat[8]:SP.boss[8],x,fy,s,{rot:sway+fall});
    [[-1,0],[1,0.1]].forEach(([side,d])=>{const f=clamp((t-0.3-d)/0.5,0,1);g.fillStyle='#6b727c';g.save();g.translate(x+side*7*s,lerp(fy-9*s,fy-4,f*f));g.rotate(f*side*1.5);g.fillRect(-10,-3,20,6);g.fillStyle='#3a2414';g.fillRect(side>0?-10:4,0,6,10);g.restore()});
    if(t>1.5){const f=Math.min(1,(t-1.5)/2.0);drawHat(g,x-f*70,lerp(fy-19*s-40,fy-6,f)-Math.sin(f*Math.PI)*90,s,f<1?t*3:0.2,o)}};
-  b.dieFront=g=>{const t=b.dt;if(t<1.4){g.fillStyle=`rgba(200,30,20,${0.35*(1-t/1.4)})`;g.fillRect(0,0,W,H)}}}
+  b.dieFront=g=>{const t=b.dt;if(t<1.4){g.fillStyle=`rgba(200,30,20,${0.35*(1-t/1.4)*FLASHK()})`;g.fillRect(0,0,W,H)}}}
 ];
 
 /* ---------- bosses ---------- */
@@ -856,7 +856,7 @@ function bridgeFront(g,y){y=Math.max(330,y);const[L,R]=deckEdges(y),[L2,R2]=deck
 /* ---------- game state ---------- */
 let MODE='menu',G=null,PAUSED=false,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
 let RUN={deadeye:1,total:0,startStage:0,stats:[]};
-const HP={green:1,blue:2,red:3,orange:2,yellow:1},PTS={green:100,blue:200,red:300,orange:150,yellow:250},TM={green:1.15,blue:1,red:0.85,orange:1.1,yellow:1};
+const HP={green:1,blue:2,red:3,orange:2,yellow:1,purple:2},PTS={green:100,blue:200,red:300,orange:150,yellow:250,purple:250},TM={green:1.15,blue:1,red:0.85,orange:1.1,yellow:1,purple:1};
 function newGun(){return{mag:['silver','silver','silver','silver','silver','silver'],reloading:false,rt:0,flash:0,empty:0}}
 function pop(t,x,y,col,size){if(G)G.pops.push({t:0,txt:T(t),x,y,col:col||'#fff8ec',size:size||20})}
 function hint(t){if(G){G.hint=T(t);G.hintT=3.2}}
@@ -1696,12 +1696,12 @@ function drawPauseMenu(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);
   rows.forEach((r,k)=>{sans(g,r[0],240,146+k*26,14,'#4a2c14','left',700);sans(g,r[1],480,146+k*26,14,'#7a5a3a','left')});button(g,380,412,200,44,'Back',()=>{PAUSEVIEW='main'},{fill:'#f2c94c'});return}
  const rush=G&&G.rush,rng=G&&G.range,items=[['Resume',()=>{PAUSED=false}]];
  if(G&&G.daily){}
- else if(rng)items.push(['Restart range',()=>{PAUSED=false;startRange()}]);
- else if(!rush){items.push(['Restart stage',()=>{PAUSED=false;startStage(G.i,false,true)}])}
+ else if(rng)items.push(['Restart range',pconf('Restart the range?','Your score in this round is lost.',()=>{PAUSED=false;startRange()})]);
+ else if(!rush){items.push(['Restart stage',pconf('Restart this stage?','Everything you\'ve done in it so far is lost.',()=>{PAUSED=false;startStage(G.i,false,true)})])}
  if(FSOK)items.push([fsLabel(),fsToggle]);items.push(['Controls',()=>openControls('pause')],['Settings',()=>openSettings()],[muted?'Sound: Off':'Sound: On',()=>{muted=!muted}]);
- if(G&&G.daily)items.push([G.daily.scored&&!G.daily.done?'Give up (uses your run)':'Back to Daily',()=>{PAUSED=false;musicStop(0.5);dailyAbandon();openDaily()}]);
- else if(!rush&&!rng)items.push(['Quit to map',()=>{PAUSED=false;musicStop(0.5);startStage(G.i,false)}]);
- items.push([rush?'Quit Jailbreak!':'Quit to main menu',()=>{PAUSED=false;musicStop(0.5);if(G&&G.daily){dailyAbandon();openDaily()}MODE='menu';G=null;RUSH=null}]);
+ if(G&&G.daily){const gu=G.daily.scored&&!G.daily.done,cb=()=>{PAUSED=false;musicStop(0.5);dailyAbandon();openDaily()};items.push([gu?'Give up (uses your run)':'Back to Daily',gu?pconf('Give up today\'s run?','You only get one run a day.',cb):cb])}
+ else if(!rush&&!rng)items.push(['Quit to map',pconf('Quit to the map?','This stage\'s progress is lost.',()=>{PAUSED=false;musicStop(0.5);startStage(G.i,false)})]);
+ items.push([rush?'Quit Jailbreak!':'Quit to main menu',pconf(rush?'Quit Jailbreak!?':'Quit to the main menu?',rush?'This Jailbreak! run ends here.':'This stage\'s progress is lost.',()=>{PAUSED=false;musicStop(0.5);if(G&&G.daily){dailyAbandon();openDaily()}MODE='menu';G=null;RUSH=null})]);
  const sp=items.length>7?46:52,h=100+items.length*sp,y0=Math.max(4,(H-h)/2);rr(g,330,y0,300,h,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Paused',480,y0+44,36,'#4a2c14');
  items.forEach(([l,cb],k)=>button(g,360,y0+72+k*sp,240,sp-8,l,cb,{fill:k===0?'#f2c94c':'#fff8ec',size:17}))}
 
@@ -2121,6 +2121,7 @@ const JDATA=[
  {id:'o_blue',title:'Blue outlaw',f:[['name','Name','Bluecoat',18],['cap','Caption','Thinks a vest counts as armour.',60]]},
  {id:'o_orange',title:'Orange outlaw',f:[['name','Name','Bottle Slinger',18],['cap','Caption',"Throws empties. Hasn't finished a drink in years.",60]]},
  {id:'o_red',title:'Red outlaw',f:[['name','Name','Redeye',18],['cap','Caption','Ate a cactus once on a dare. Won.',60]]},
+ {id:'o_purple',title:'Purple outlaw',f:[['name','Name','Wildcard',18],['cap','Caption','Never the same man twice.',60]]},
  {id:'o_yellow',title:'Yellow outlaw',f:[['name','Name','Jumper',18],['cap','Caption','Learned to dive off a stagecoach. Never learned to land.',60]]},
  {id:'o_hat',title:'Ten-gallon hat note',f:[['text','Note','1 in 4 wear one. Shoot it off for +250, a free power-up and 2 seconds of dazed outlaw. Big hat, small brain.',140]]},
  {id:'o_belt',title:'Bandolier note',f:[['text','Note','Bluecoats and Bottle Slingers wear one ammo belt and Redeyes wear two. Every belt is one more hit he can take: each shot snaps one off, and the jolt adds 2 seconds to his ring. Pretty, but not much use as armour.',200]]}]},
@@ -2202,7 +2203,7 @@ const JSTN=[
  {o:'Jumpers: they dive in and roll away from your first shot, then lie on their side, guns out. One more hit drops them.',m:'More outlaws at once, from doors, windows and rooftops.',b:'Deputy Dunn: hides behind his shield and leans out either side, with a hostage nearby.'},
  {o:'Redeyes (3 hits, two bandoliers): they walk right up to your cover, staggering back each time you hit them, and wait there to hit you when you pop out. They may drop a power-up.',m:'Rustlers grab cows as hostages. Shoot the rustler; hitting a cow costs 300 points and it runs off.',b:'Cattle Baron Hoss: shoot Hoss, not his cows. Hit a cow and he shoots back.'},
  {o:'Riders alongside the train.',m:'On horseback: press S to swerve from shots and crates, and W to kick up a dust cloud that freezes every ring for 3 seconds.',b:'The Conductor: hide in dust from his shotgun and dodge or shoot his crates.'},
- {o:'Passengers who turn out to be outlaws.',m:'The ticket inspector: when he asks for your ticket, duck to pay or he takes time off the clock.',b:'Lily the Card Sharp: the real Lily wears purple. One of her Petals holds the red ticket: shoot it, then duck to pay.'},
+ {o:'Passengers who turn out to be outlaws, and purple Wildcards: each one acts like a different outlaw, and you only find out which when he moves.',m:'The ticket inspector: when he asks for your ticket, duck to pay or he takes time off the clock.',b:'Lily the Card Sharp: the real Lily wears purple. One of her Petals holds the red ticket: shoot it, then duck to pay.'},
  {o:'Jumpers on the bridge: roll one too far and he falls into the canyon.',m:'Dynamite falls from above. Shoot it before it lands.',b:'Pinhead Larry: throws three sticks of dynamite at a time. Shoot them down before they land.'},
  {o:'Every outlaw in the territory.',m:'Rocks for cover and the most outlaws on screen at once.',b:"Dirty Dan: break his four armour plates. His gang never leaves his side."}];
 function jStageNotes(g,i,x,y,w){let yy=y;for(const[k,lab,col]of[['o','New outlaws','#8a3a2a'],['m','Watch for','#24406e'],['b','Boss','#5a3a1c']]){sans(g,lab,x,yy+7,12,col,'left',800);yy=para(g,JSTN[i][k],x,yy+16,w,12.5,JINK)+6}return yy}
@@ -2249,7 +2250,8 @@ function jSpreads(){const b=jBeat,S=[];const e=(id,pic,lock,why,o)=>Object.assig
  S.push({name:'Map',map:true,p:[(g,P)=>{},(g,P)=>{}]});
  S.push({name:'Power-ups',p:[(g,P)=>jStack(g,P,[e('pu_health',()=>SP.p.health),e('pu_gold',()=>SP.p.gold),e('pu_deadeye',()=>SP.p.deadeye)],'Power-ups'),(g,P)=>{jStack(g,{x:P.x,y:P.y,w:P.w,h:P.h-110},[e('pu_star',()=>SP.p.star),e('pu_time',()=>SP.p.time)]);g.fillStyle='#8a5a2b';g.fillRect(P.x+24,P.y+P.h-112,P.w-48,1);para(g,JT.pu_note.text,P.x+24,P.y+P.h-100,P.w-48,13,'#6e4420',{italic:1})}]});
  jWeaponSpreads(S);
- S.push({name:'Outlaws',p:[(g,P)=>jStack(g,P,[e('o_green',()=>SP.enemy.green.stand,0,0,{sub:'1 hit · 100 points',how:'Goes anywhere: street, doors, windows and rooftops.'}),e('o_blue',jOut('blue',1),0,0,{sub:'2 hits · 200 points · the hostage-taker',how:'Street only. Patrols or stands; he\'s the one who grabs hostages. One belt.'}),e('o_orange',jOut('orange',1),!b(1),'Beat Stage 2',{sub:'2 hits · 150 points · throws bottles',how:'Throws bottles from up high: shoot them down. One belt.'})],'Outlaws'),(g,P)=>jStack(g,P,[e('o_red',jOut('red',2),0,0,{sub:'3 hits · 300 points · the tough guy',how:'Street only. Walks up to your cover, staggers back when hit, then hits you if you pop out ("!"). Two belts.'}),e('o_yellow',()=>SP.enemy.yellow.stand,!b(2),'Beat Stage 3',{sub:'1 hit once he lands · 250 points',how:'Dives in and rolls away from your first shot, then lies on his side with his guns out.'}),e('o_hat',jHat,0,0,{title:'Ten-gallon hats'})])]});
+ S.push({name:'Outlaws',p:[(g,P)=>jStack(g,P,[e('o_green',()=>SP.enemy.green.stand,0,0,{sub:'1 hit · 100 points',how:'Goes anywhere: street, doors, windows and rooftops.'}),e('o_blue',jOut('blue',1),0,0,{sub:'2 hits · 200 points · the hostage-taker',how:'Street only. Patrols or stands; he\'s the one who grabs hostages. One belt.'}),e('o_orange',jOut('orange',1),!b(1),'Beat Stage 2',{sub:'2 hits · 150 points · throws bottles',how:'Throws bottles from up high: shoot them down. One belt.'})],'Outlaws'),(g,P)=>jStack(g,P,[e('o_red',jOut('red',2),0,0,{sub:'3 hits · 300 points · the tough guy',how:'Street only. Walks up to your cover, staggers back when hit, then hits you if you pop out ("!"). Two belts.'}),e('o_yellow',()=>SP.enemy.yellow.stand,!b(2),'Beat Stage 3',{sub:'1 hit once he lands · 250 points',how:'Dives in and rolls away from your first shot, then lies on his side with his guns out.'})])]});
+ S.push({name:null,p:[(g,P)=>jStack(g,P,[e('o_purple',()=>SP.enemy.purple.stand,!b(5),'Beat Stage 6',{sub:'Takes his type\'s hits · its bounty +100',how:'Stage 7. Each Wildcard secretly acts like one of the others: Greenhorn, Bluecoat, Bottle Slinger or Redeye. Watch what he does.'}),e('o_hat',jHat,0,0,{title:'Ten-gallon hats'})],'More outlaws'),(g,P)=>{if(typeof jBadgeLegend==='function')jBadgeLegend(g,P)}]});
  S.push({name:'Folks',p:[(g,P)=>jStack(g,P,[e('h_daisy',()=>SP.civ[0],!b(0),'Beat Stage 1'),e('h_earl',()=>SP.civ[1],!b(0),'Beat Stage 1'),e('h_gus',()=>SP.civ[2],!b(0),'Beat Stage 1')],'Folks of Dry Gulch'),(g,P)=>jStack(g,P,[e('f_store',()=>SP.shopkeep,!jEnd(),'See any ending'),e('f_inspector',()=>SP.ticket[0],!b(6),'Beat Stage 7',{how:"How it works: in Lily's fight he appears whenever you're in cover and wants a ticket. Shoot one of Lily's tickets out of the air to catch it, then duck to hand it over and he leaves (+350). Keep him waiting 5 seconds and he gets angry: each time you duck, he dashes over and steals bullets, golden ones first."})])]});
  S.push({name:'Critters',p:[(g,P)=>jStack(g,P,[e('f_lefty',()=>SP.gamblers[0],!jEnd(3),'See the Town Owner ending'),e('f_joe',()=>SP.gamblers[1],!jEnd(3),'See the Town Owner ending')]),(g,P)=>jStack(g,P,[e('c_cow',()=>SP.p.cow,!b(4),'Beat Stage 5'),e('c_crow',()=>SP.p.crowA,!b(2),'Beat Stage 3',{how:"How it works: in the Church, a crow swoops in for every power-up the moment it appears and flies off with it. Shoot the crow, or what it's carrying, to claim the power-up right away plus 50 points."})],'Critters')]});
  S.push({name:'Buildings',p:[(g,P)=>jStack(g,P,[e('c_horse',()=>SP.p.horseSide,!b(5),'Beat Stage 6',{how:"How it works: on the train chase, press S (or Dodge) to swerve away from shots and crates. When the dust meter on the right is full, press W to kick up a 3-second dust cloud that freezes every outlaw's ring. It refills 3 seconds after the dust settles."}),e('c_donkey',()=>SP.donkey,!jEnd(0),'See the Penny-Pincher ending')]),(g,P)=>jStack(g,P,[e('b_saloon',jBld('saloon'),!b(0),'Beat Stage 1',{title:'Saloon'}),e('b_bank',jBld('bank'),!b(0),'Beat Stage 1',{title:'Bank'})],'Buildings')]});
@@ -3447,9 +3449,13 @@ addEventListener('mouseup',e=>{if(e.button===0&&MODE==='play'&&G&&G.W&&curW()===
 cv.addEventListener('wheel',e=>{if(MODE==='play'&&G&&G.W&&!PAUSED&&G.W.slots.length>1){e.preventDefault();wSwitch()}},{passive:false});
 // touch: tap fires; for the bow, press draws and lifting your finger lets go
 const WT={down:false};
-cv.addEventListener('touchstart',e=>{WT.down=true;const[x,y]=tPos(e.changedTouches[0]);WT.x=x;WT.y=y},{passive:false});
+// the finger that draws the bow is tracked on its own, so a second finger can tap Pop out (or any button) without letting the string go (Dec 18)
+function wtOnBtn(x,y){try{return touchBtns().some(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h)}catch(e){return false}}
+cv.addEventListener('touchstart',e=>{for(const t of e.changedTouches){const[x,y]=tPos(t);if(wtOnBtn(x,y))continue;if(WT.id==null){WT.id=t.identifier;WT.down=true;WT.x=x;WT.y=y}}},{passive:false});
 cv.addEventListener('touchmove',e=>{if(G&&G.W&&curW()==='bow'&&G.W.bw.st==='draw'){const[x,y]=tPos(e.changedTouches[0]);mx=x;my=y}},{passive:false});
-addEventListener('touchend',e=>{WT.down=false;if(TOUCH&&MODE==='play'&&G&&G.W&&curW()==='bow'&&G.W.bw.st==='draw')bowLoose()});
+addEventListener('touchend',e=>{let mine=false;for(const t of e.changedTouches)if(t.identifier===WT.id)mine=true;if(!mine&&(WT.id!=null||(e.touches&&e.touches.length)))return;WT.down=false;WT.id=null;
+ if(TOUCH&&MODE==='play'&&G&&G.W&&curW()==='bow'&&G.W.bw.st==='draw'){const b=G.W.bw;if(!canShoot()&&G.coverTarget<0.5){b.held=true}else bowLoose()}});
+addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===WT.id){WT.id=null;WT.down=false}});
 {const _ft=fireTouch;fireTouch=function(x,y,both){if(MODE==='play'&&G&&G.W&&!PAUSED&&G.phase!=='done'&&wLong()&&!(typeof inLab==='function'&&inLab(x,y))){if(G.range&&rangeClick(x,y))return;mx=x;my=y;if(curW()==='bow'){bowStart();if(!WT.down)bowLoose()}else wFire();return}return _ft(x,y,both)}}
 {const _tb=touchBtns;touchBtns=function(){const r=_tb();if(MODE==='play'&&G&&G.W)for(const s of slotRects())r.push({id:'slot'+s.i,x:s.x,y:s.y,w:s.w,h:s.h});return r}}
 {const _tn=touchBtn;touchBtn=function(id,ident){if(id&&id.startsWith('slot')){wSwitch(+id.slice(4));return}return _tn(id,ident)}}
@@ -3469,12 +3475,12 @@ function wHUD(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();fpView(
  const px=400,py=440,pw=160,ph=52;rr(g,px,py,pw,ph,26);g.fillStyle=k==='shotgun'?'#4a4f56':'rgba(43,47,54,0.88)';g.fill();g.lineWidth=3;g.strokeStyle=k==='shotgun'?'#3a3f46':'#2b2f36';g.stroke();
  if(k==='shotgun'){const s=W.sg;for(let i=0;i<2;i++){const on=i<s.shells;g.beginPath();g.arc(px+52+i*56,py+26,17,0,7);g.fillStyle=on?'#f2c94c':'#2b2f36';g.fill();if(on){g.fillStyle='#d8a020';g.beginPath();g.arc(px+52+i*56,py+26,7,0,7);g.fill()}}if(s.rel)relBar(g,s.p)}
  else if(k==='rifle'){const r=W.rf;for(let i=0;i<5;i++){const x=px+22+i*24,on=i<r.n,off='rgba(120,110,100,0.5)';g.fillStyle=on?'#b8862a':off;g.fillRect(x,py+18,12,26);g.fillStyle=on?'#8a9098':off;g.fillRect(x,py+40,12,5);g.fillStyle=on?'#f2c94c':off;g.beginPath();g.moveTo(x,py+18);g.lineTo(x+6,py+6);g.lineTo(x+12,py+18);g.fill();if(on){g.fillStyle='#fff1b0';g.fillRect(x+4,py+10,2,6)}}if(r.rel)relBar(g,r.p);else{outlined(g,`${r.n} / 5`,px+pw/2,py-12,18,r.n?'#fff8ec':'#d6332a');if(r.bolt>0)sans(g,'Bolt…',px+pw-6,py-12,12,'#f2c94c','center',800)}}
- else{const b=W.bw;g.save();g.translate(px+pw/2,py+26);g.rotate(-0.15);g.drawImage(WART.fpSprites().arrow,-60,-5,120,10);g.restore();sans(g,b.st==='nock'?'Nocking…':b.st==='draw'?'Drawing ×'+b.lvl:'Ready',px+pw/2,py-10,12,b.st==='draw'?WCOL[b.lvl-1]:'#fff8ec','center',800);
-  // charge gauge on the right: one colour for the current level, labels sit on the lines where that level starts
-  const bs=1+Math.sin(b.full*Math.PI)*0.12,X=896,Y0=120,H0=230;g.save();g.translate(X+20,Y0+H0/2);g.scale(bs,bs);g.translate(-(X+20),-(Y0+H0/2));rr(g,X,Y0,40,H0,12);g.fillStyle='rgba(255,248,236,0.9)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
-  const ch=b.st==='draw'?b.charge:0,col=WCOL[b.lvl-1];if(ch>0){g.fillStyle=col;g.fillRect(X+6,Y0+H0-6-(H0-12)*ch,28,(H0-12)*ch)}if(b.full>0){g.fillStyle=`rgba(255,255,255,${b.full*0.6})`;g.fillRect(X+6,Y0+6,28,H0-12)}
-  [[2,1/3],[3,1]].forEach(([m,f])=>{const y=Y0+H0-6-(H0-12)*f;g.fillStyle='#3a2414';g.fillRect(X+2,y-1,36,3);const me=b.lvl===m&&b.st==='draw';g.font=(me?'900 18px ':'800 13px ')+'Inter,system-ui,sans-serif';g.textAlign='right';g.textBaseline='middle';if(me){g.lineWidth=4;g.strokeStyle='#2b1d14';g.strokeText('×'+m,X-6,y)}g.fillStyle=me?col:'#fff8ec';g.fillText('×'+m,X-6,y)});
-  sans(g,'×1',X-6,Y0+H0-14,13,'#fff8ec','right',800);g.restore()}
+ else{const b=W.bw;sans(g,b.st==='nock'?'Nocking…':b.st==='draw'?'Drawing ×'+b.lvl:'Ready',px+pw/2,py-10,12,b.st==='draw'?WCOL[b.lvl-1]:'#fff8ec','center',800);
+  // charge gauge (Dec 18): it fills the ammo pill itself, left to right, so it never covers an outlaw. Ticks mark where ×2 and ×3 start
+  const ch=b.st==='draw'?b.charge:0,col=WCOL[b.lvl-1];g.save();rr(g,px+3,py+3,pw-6,ph-6,23);g.clip();
+  if(ch>0){g.globalAlpha=0.85;g.fillStyle=col;g.fillRect(px+3,py+3,(pw-6)*ch,ph-6);g.globalAlpha=1}if(b.full>0){g.fillStyle=`rgba(255,255,255,${b.full*0.6})`;g.fillRect(px,py,pw,ph)}
+  [[2,1/3],[3,1]].forEach(([m,f])=>{const x=px+3+(pw-6)*f;if(f<1){g.fillStyle='#2b1d14';g.fillRect(x-1.5,py,3,ph)}const me=b.lvl===m&&b.st==='draw';sans(g,'×'+m,f<1?x+14:x-16,py+ph-11,me?13:11,me?'#2b1d14':'rgba(255,248,236,0.75)','center',900)});
+  g.restore();g.save();g.translate(px+pw/2,py+22);g.rotate(-0.15);g.globalAlpha=0.95;g.drawImage(WART.fpSprites().arrow,-50,-4,100,8);g.restore()}
  // touch: the reload corner is a tap zone over the weapon
  if(TOUCH&&!isPortrait()){const L=!!(SAVE.settings&&SAVE.settings.lefty),RX=L?10:698;if(k!=='bow'){rr(g,RX+60,482,132,40,20);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Reload',RX+126,502,17,'#4a2c14')}}
  return true}
@@ -3907,7 +3913,7 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
  if(H_.cover>0.01){const top=H-H_.cover*290;g.fillStyle='#6e4420';g.fillRect(40,top,880,H-top);g.fillStyle='#8a5a2b';for(let y=top;y<H;y+=26){g.fillRect(40,y,880,3)}g.fillStyle='#4a2c14';for(const x of[120,360,600,840]){g.fillRect(x,top,8,H-top)}g.fillStyle='#c9a046';for(const x of[200,480,760])g.fillRect(x-14,top+30,28,12);
   sans(g,TOUCH?'In cover · tap the screen to pop out':'In cover · W, click or S to pop out',480,top+70,15,'#f6e7c8','center',800)}
  g.restore();
- if(H_.hurtT>0){g.fillStyle=`rgba(200,20,20,${H_.hurtT*0.6})`;g.fillRect(0,0,W,H)}
+ if(H_.hurtT>0){g.fillStyle=`rgba(200,20,20,${H_.hurtT*0.6*FLASHK()})`;g.fillRect(0,0,W,H)}
  hotelHUD(g,H_);
  for(const p of H_.pops){const a=Math.min(1,(1.2-p.t)*2);sans(g,p.txt,p.x,p.y-p.t*26,15,p.col,'center',800);void a}
  if(H_.say){rr(g,240,488,480,36,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();txt(g,H_.say.txt,480,506,18,'#3a2414')}
@@ -4247,7 +4253,7 @@ function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.h
    Switch weapons in one tap, grab any power-up, and tune whatever is being tested (Knock-backs, Outlaws, Rifle, Shotgun) right there.
    Leave with ◀ Debug and come back to the same stage, with everything where you left it. */
 const TEST={on:false,G:null,place:false,spot:'auto',tier:'green',pu:false,tune:true,group:0,noShoot:true,respawn:false,last:null,btns:[],drag:null};
-const TSPOTS=[['ground','Ground'],['window','Window'],['door','Door'],['pop','Behind object'],['stand','Up high']],TTIERS=['green','blue','red','yellow','orange'];
+const TSPOTS=[['ground','Ground'],['window','Window'],['door','Door'],['pop','Behind object'],['stand','Up high']],TTIERS=['green','blue','red','yellow','orange','purple'];
 const TGROUPS=['Knock-backs','Outlaws','Rifle','Shotgun'];const TPU=[['health','Heart'],['gold','Gold bullets'],['deadeye','Dead-eye'],['star','Star'],['time','Clock']];
 function testStart(i){RUSH=null;DBG.unlocked=true;startStage(i,true,true);MODE='play';CTRL=null;G.test=true;G.enemies.length=0;G.spawnCD=9e9;G.total=9999;G.spawned=0;G.captors=0;G.pickCD=9e9;G.time=999;G.coverTarget=0;G.coverT=0;
  G.W=makeW(['shotgun','rifle']);TEST.on=true;TEST.G=G;LAB.on=false;try{musicStop(0.3)}catch(e){}}
@@ -4324,11 +4330,11 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{TEST,testStart,testPlace,testWe
 // while spawning is on, the panels fold into one thin bar in the sky strip at the top, so every building, window and door can be clicked
 {const _tp=testPanel;testPanel=function(g){if(!TEST.place||(typeof DEMO!=='undefined'&&DEMO.cur))return _tp(g);TEST.btns=[];
  const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,h,8);g.fillStyle=on?(col||'#9fd0e8'):'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,10.5,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
- const X=280,y=10;rr(g,X,y,306,46,12);g.fillStyle='rgba(20,26,34,0.9)';g.fill();
+ const X=270,y=10;rr(g,X,y,336,46,12);g.fillStyle='rgba(20,26,34,0.9)';g.fill();
  B(X+5,y+5,76,36,TOUCH?'Tap: ON':'Spawn: ON',()=>{TEST.place=false},true,'#f2c94c');
- TTIERS.forEach((t,k)=>{const bx=X+86+k*27,by=y+8;rr(g,bx,by,24,30,6);g.fillStyle=TIERS[t].shirt;g.fill();g.lineWidth=TEST.tier===t?3:1;g.strokeStyle=TEST.tier===t?'#fff8ec':'#14100c';g.stroke();TEST.btns.push({x:bx,y:by,w:24,h:30,cb:()=>{TEST.tier=t}})});
- B(X+224,y+5,38,36,'Clear',()=>{for(const e of G.enemies){e.dead=true;if(e.sp&&e.sp.busy===e)e.sp.busy=null}G.enemies=G.enemies.filter(e=>!e.dead)});B(X+265,y+5,36,36,'◀',testLeave)}}
-{const _pr=testPanelRect;testPanelRect=function(x,y){if(TEST.place&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&TEST.on&&G&&G.test)return x>=280&&x<=586&&y>=10&&y<=56;return _pr(x,y)}}
+ TTIERS.forEach((t,k)=>{const bx=X+86+k*26,by=y+8;rr(g,bx,by,23,30,6);g.fillStyle=TIERS[t].shirt;g.fill();g.lineWidth=TEST.tier===t?3:1;g.strokeStyle=TEST.tier===t?'#fff8ec':'#14100c';g.stroke();TEST.btns.push({x:bx,y:by,w:23,h:30,cb:()=>{TEST.tier=t}})});
+ B(X+246,y+5,44,36,'Clear',()=>{for(const e of G.enemies){e.dead=true;if(e.sp&&e.sp.busy===e)e.sp.busy=null}G.enemies=G.enemies.filter(e=>!e.dead)});B(X+294,y+5,37,36,'◀',testLeave)}}
+{const _pr=testPanelRect;testPanelRect=function(x,y){if(TEST.place&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&TEST.on&&G&&G.test)return x>=270&&x<=606&&y>=10&&y<=56;return _pr(x,y)}}
 
 /* ---------- Down the sights (approved Dec 14) ----------
    Shotgun and rifle: while you aim, you look down the barrel, foreshortened toward the crosshair, front sight under it,
@@ -4635,6 +4641,7 @@ const DEMOS=[
  {n:'Reloading in cover',st:0,len:9,cap:'The guns come up bigger and lower down while you reload in cover',s:[[0.2,()=>{dWeapon('shotgun');G.coverTarget=1}],[0.4,()=>{G.W.sg.shells=0;wReload()}],[4.5,()=>{dWeapon('rifle');G.coverTarget=1}],[4.7,()=>{G.W.rf.n=0;wReload()}]]},
  {n:'Bow: aim sweep and quick shots',st:0,len:8,cap:'Follows your aim across the screen; quick taps fire once the arrow is nocked',s:[[0.2,()=>{dWeapon('bow');DEMO.sweep=true}],[3.6,()=>{DEMO.sweep=false;mx=320;my=240;bowStart();bowLoose()}],[3.9,()=>{bowStart();bowLoose()}],[4.3,()=>{bowStart();bowLoose()}],[4.8,()=>{bowStart();bowLoose()}]]},
  {n:'Missed arrows: in front or behind',st:0,len:8,cap:'Misses stick in the wall, the barrel or the ground, at the right depth',s:[[0.2,()=>{dWeapon('bow');DEMO.e=dPut('green',620,470)}],[0.5,()=>{arrowFly(240,250,false);arrowFly(625,440,false);arrowFly(380,420,false);arrowFly(700,300,false)}]]},
+ {n:'Purple Wildcard',st:6,len:9,cap:'Purple, but secretly a Greenhorn, Bluecoat, Bottle Slinger or Redeye',s:[[0.3,()=>{dWeapon('six');DEMO.e=dPut('purple',360,470);DEMO.f=dPut('purple',600,470)}],[6,()=>{dHit(DEMO.e,9);dHit(DEMO.f,9)}]]},
  {n:'Chico\'s bindle swing (B)',chico:true,len:8,cap:'Chico swings the sack on its rope; green shirt, poncho flowing'}];
 function demoStart(k){const d=DEMOS[k];DEMO.cur=d;DEMO.k=k;DEMO.t=0;DEMO.i=0;DEMO.sweep=false;
  if(d.intro){DEMO.back=true;introStart();return}
@@ -4709,7 +4716,7 @@ function chicoDemo(){DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;startRange();MODE='play
 {const _ft=fireTouch;fireTouch=function(x,y,both){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&x>=14&&x<=134&&y>=128&&y<=154){demoLeave();return}return _ft(x,y,both)}}
 
 // test hooks: the final (wrapped) versions
-if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,bowAim,bowStart,bowLoose,arrowFly,makeW,curW,render,startEnding,getEnding:()=>ENDING,setRes:r=>{RESULT=r;MODE='result';PAUSED=false},startRange,beginBoss,goDbg:p=>{MODE='debug';DBG.page=p},get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
+if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,bowAim,bowStart,bowLoose,arrowFly,makeW,curW,render,WTs:()=>[WT,touchBtns().map(q=>q.id+':'+q.x+','+q.y+','+q.w+','+q.h)],startEnding,getEnding:()=>ENDING,setRes:r=>{RESULT=r;MODE='result';PAUSED=false},startRange,beginBoss,goDbg:p=>{MODE='debug';DBG.page=p},get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});
 
 /* ---------- Resume where you left off (approved Dec 15) ----------
    • The opening only plays on a real launch: if the game was open in the last 30 minutes it goes straight back.
@@ -4867,6 +4874,127 @@ function drawCredits(g){const E=ENDING,len=creditsLen(),t=creditsTime(),total=cr
 {const _st=screenTrack;screenTrack=function(){if(MODE==='ending'&&ENDING&&ENDING.scene===4)return CREDITS_SONG;return _st()}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{creditsStart,creditsEnd,CREDITS,creditsHeight});
 
+/* ---------- Purple outlaw, the Wildcard (Dec 18) ----------
+   Shows up in stage 7 (Inside the Train), never in the Lily fight. Each one secretly takes the behaviour of one of the
+   other outlaws that could use his spot: a Greenhorn, a Bluecoat, a Bottle Slinger or a Redeye (on the floor).
+   He looks purple whatever he is, so you only find out what he does when he does it. He takes that type's hits,
+   wears its belts, and pays that type's bounty plus 100. */
+const PURP={p:0.3};
+function purpleRoles(sp){const k=sp.kind;if(k==='ground')return['green','blue','orange','red'];if(k==='door'||k==='pop')return['green','blue','orange'];return['green','orange']}
+{const _mk=makeEnemy;makeEnemy=function(sp,tier,opt){let want=false;
+ if(tier==='purple'){want=true;const R=purpleRoles(sp);tier=R[Math.floor(Math.random()*R.length)]}
+ else if(G&&!G.range&&!G.test&&G.i===6&&G.phase!=='boss'&&G.phase!=='done'&&!(opt&&opt.force)&&!G.hotel&&tier!=='yellow'&&Math.random()<PURP.p){want=true;const R=purpleRoles(sp);tier=R[Math.floor(Math.random()*R.length)];if(tier==='red'&&!(sp.kind==='ground'))tier='green'}
+ const e=_mk(sp,tier,opt);if(want&&!e.jumper){e.look='purple';e.wild=true}return e}}
+// draw him purple: the sprite colour comes from the look, the behaviour from his real type
+function withLook(e,f){if(!e||!e.look)return f();const t=e.tier;e.tier=e.look;try{return f()}finally{e.tier=t}}
+{const _d=drawEnemy;drawEnemy=function(g,e){return withLook(e,()=>_d(g,e))}}
+{const _w=drawWinKO;drawWinKO=function(g,e){return withLook(e,()=>_w(g,e))}}
+// +100 for each Wildcard
+{const _k=killEnemy;killEnemy=function(e,...a){const was=e&&e.wild&&!e.dead&&e.state!=='dying';const r=_k(e,...a);if(was&&G&&(e.state==='dying'||e.dead)){G.score+=100;try{pop('+100 Wildcard',e.x,(e.footY||300)-120,'#c39bd3',14)}catch(x){}}return r}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{PURP,purpleRoles});
+
+/* ---------- Quality of life (approved Dec 18) ----------
+   Settings › More settings: countdown after pause, screen shake, flashes, auto-reload, outlaw badges,
+   battery saver, larger text, PC keys, save backup. Plus "Are you sure?" on restart and quit. */
+const QS=()=>SAVE.settings;
+function qOn(k,d){const v=QS()[k];return v===undefined?d:v}
+// 1 · countdown when you resume
+const RCD={t:0,last:false};
+{const _u=update;update=function(rdt){const was=RCD.last;RCD.last=PAUSED;
+ if(was&&!PAUSED&&MODE==='play'&&G&&!G.test&&qOn('rcd',true))RCD.t=1.5;
+ if(RCD.t>0&&!PAUSED&&MODE==='play'&&G){const t0=RCD.t;RCD.t=Math.max(0,RCD.t-rdt);if(Math.ceil(t0/0.5)!==Math.ceil(RCD.t/0.5))try{tone(RCD.t>0?660:990,0.07,'triangle',0.08)}catch(e){}_u(0);return}
+ if(RCD.t>0&&MODE!=='play')RCD.t=0;_u(rdt)}}
+{const _r=render;render=function(){_r();if(RCD.t>0&&MODE==='play'&&!PAUSED){const g=ctx,n=Math.ceil(RCD.t/0.5),f=(RCD.t%0.5)/0.5;g.save();g.fillStyle='rgba(20,12,6,0.35)';g.fillRect(0,0,W,H);g.globalAlpha=Math.min(1,f*2.5);outlined(g,String(n),480,250,110+30*f,'#f2c94c');sans(g,'Get ready',480,330,16,'#fff8ec','center',800);g.restore()}}}
+{const _l=onLeft;onLeft=function(){if(RCD.t>0&&MODE==='play'&&!PAUSED)return;return _l()}}
+{const _f=fireTouch;fireTouch=function(...a){if(RCD.t>0&&MODE==='play'&&!PAUSED)return;return _f(...a)}}
+{const _k=onKey;onKey=function(code){if(RCD.t>0&&MODE==='play'&&!PAUSED&&code!=='KeyP'&&code!=='Escape'&&code!=='KeyM')return;return _k(code)}}
+// 2 · "Are you sure?" for restart, give up and quit
+let PCONF=null;
+function pconf(q,sub,cb){return()=>{PCONF={q,sub,cb};PAUSEVIEW='confirm'}}
+{const _pm=drawPauseMenu;drawPauseMenu=function(g){if(PAUSEVIEW!=='confirm'||!PCONF)return _pm(g);g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);rr(g,280,170,400,200,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ txt(g,PCONF.q,480,214,26,'#4a2c14');sans(g,PCONF.sub,480,250,14,'#7a5a3a','center',700);
+ button(g,300,296,170,50,'Yes',()=>{const c=PCONF.cb;PCONF=null;PAUSEVIEW='main';c()},{fill:'#e8a090',size:18});button(g,490,296,170,50,'No, go back',()=>{PCONF=null;PAUSEVIEW='main'},{fill:'#f2c94c',size:17})}}
+// 4 · rebindable keys (PC)
+const KACT=[['pop','Pop out / duck','KeyW'],['depop','Dead-eye pop out / dodge','KeyS'],['left','Left gun (hold)','KeyA'],['right','Right gun (hold) / rifle scope','KeyD'],['reload','Reload','KeyR'],['deadeye','Dead-eye (hold)','Space'],['swap','Switch weapon','KeyQ'],['pause','Pause','KeyP'],['mute','Mute','KeyM']];
+const KBSYN=new WeakSet();let KWAIT=null;
+function kOf(a){const m=QS().keys||{};return m[a]||KACT.find(r=>r[0]===a)[2]}
+function kName(c){return c==='Space'?'Space':c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Arrow/,'↑→↓←'.includes(c)?'':'Arrow ')}
+function kRemap(e){if(KBSYN.has(e))return;const m=QS().keys||{};if(!Object.keys(m).length&&!KWAIT)return;
+ if(KWAIT&&e.type==='keydown'){e.preventDefault();e.stopImmediatePropagation();if(e.code!=='Escape'){const keys=Object.assign({},m);for(const a in keys)if(keys[a]===e.code)delete keys[a];for(const[a,,d]of KACT)if(a!==KWAIT&&kOf(a)===e.code)keys[a]=d===e.code?'':d;keys[KWAIT]=e.code;QS().keys=keys;persist()}KWAIT=null;return}
+ const phys=e.code;let def=null;for(const[a,,d]of KACT)if(kOf(a)===phys)def=d;
+ const isDefault=KACT.some(r=>r[2]===phys);
+ if(def&&def!==phys){e.preventDefault();e.stopImmediatePropagation();const ev=new KeyboardEvent(e.type,{code:def,key:def,repeat:e.repeat,bubbles:true,cancelable:true});KBSYN.add(ev);document.dispatchEvent(ev);return}
+ if(!def&&isDefault){e.preventDefault();e.stopImmediatePropagation()}}
+addEventListener('keydown',kRemap,true);addEventListener('keyup',kRemap,true);
+// 5 · outlaw badges: a shape per type, so you don't need colour to tell them apart
+const BADGE={green:'circle',blue:'diamond',orange:'triangle',red:'star',yellow:'square',purple:'q'};
+function drawBadge(g,kind,x,y,r){g.save();g.lineWidth=2.5;g.strokeStyle='#1a120a';g.fillStyle='#fff8ec';g.beginPath();
+ if(kind==='circle')g.arc(x,y,r,0,7);else if(kind==='diamond'){g.moveTo(x,y-r*1.2);g.lineTo(x+r,y);g.lineTo(x,y+r*1.2);g.lineTo(x-r,y);g.closePath()}
+ else if(kind==='triangle'){g.moveTo(x,y-r*1.1);g.lineTo(x+r*1.1,y+r*0.9);g.lineTo(x-r*1.1,y+r*0.9);g.closePath()}else if(kind==='square')g.rect(x-r*0.85,y-r*0.85,r*1.7,r*1.7);
+ else if(kind==='star'){for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2,rr_=q%2?r*0.5:r*1.2;g.lineTo(x+Math.cos(an)*rr_,y+Math.sin(an)*rr_)}g.closePath()}else g.arc(x,y,r,0,7);
+ g.fill();g.stroke();if(kind==='q'){g.font=`900 ${r*1.5}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#5b2c6f';g.fillText('?',x,y+0.5)}g.restore()}
+{const _dr=drawEnemyRing;drawEnemyRing=function(g,e){_dr(g,e);if(!qOn('badges',false)||e.state!=='active'&&!(e.state==='appear'&&e.rise>0.6))return;
+ let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip)y=Math.min(y,e.clip.y-14);const k=e.look?BADGE[e.look]:e.jumper?'square':BADGE[e.tier];if(k)drawBadge(g,k,e.x-26,y,6)}}
+function jBadgeLegend(g,P){const x=P.x+24,w=P.w-48;let y=P.y+40;txt(g,'Telling them apart',x,y,24,'#4a2c14','left');y+=34;
+ para(g,'Turn on Outlaw badges in Settings › More settings and each outlaw shows a shape next to his ring, so you don\'t need colours to tell them apart.',x,y,w,14,'#5a3a1c');y+=86;
+ [['circle','Greenhorn','green'],['diamond','Bluecoat','blue'],['triangle','Bottle Slinger','orange'],['star','Redeye','red'],['square','Jumper','yellow'],['q','Wildcard','purple']].forEach(([k,n,t],i)=>{const yy=y+i*44;drawBadge(g,k,x+16,yy,9);g.imageSmoothingEnabled=false;g.drawImage(SP.enemy[t].stand,x+40,yy-20,24,36);sans(g,n,x+76,yy,15,'#4a2c14','left',800)})}
+// 6 · comfort: screen shake and flashes
+function shakeK(){return[1,0.35,0][qOn('shake',0)]}
+function FLASHK(){return qOn('flash',0)===1?0.35:1}
+function comfortWrap(f){return function(g){if(!G)return f(g);const s=G.shake,h=G.hurtT;G.shake=s*shakeK();G.hurtT=h*FLASHK();try{return f(g)}finally{G.shake=s;G.hurtT=h}}}
+renderPlay=comfortWrap(renderPlay);drawRange=comfortWrap(drawRange);
+// 7 · auto-reload when a gun runs dry
+{const _u=update;update=function(rdt){_u(rdt);if(!qOn('autorl',false)||MODE!=='play'||PAUSED||!G||G.phase==='done'||G.chase||RCD.t>0)return;
+ if(G.W&&typeof curW==='function'&&wLong&&wLong()){const k=curW();if(k==='shotgun'&&!G.W.sg.shells&&!G.W.sg.rel)wReload();else if(k==='rifle'&&!G.W.rf.n&&!G.W.rf.rel&&!(G.W.rf.bolt>0))wReload();return}
+ const dry=[G.L,G.R].filter(gun=>gun&&!gun.mag.length&&!gun.reloading&&!gun.jam&&!(gun.empty>0.3));if(dry.length&&!(G.autoT>0)){G.autoT=0.25;startReload(dry)}if(G.autoT>0)G.autoT-=rdt}}
+// 9 · battery saver: 30 frames a second and a lighter screen
+let BATT_F=0;
+function battApply(){window.__kcap=qOn('batt',false)?1.25:(TOUCH?1.75:2.5);resize()}
+{const _raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=function(cb){if(!qOn('batt',false)||MODE==='intro')return _raf(cb);return _raf(t=>{BATT_F^=1;if(BATT_F)return _raf(t2=>cb(t2));cb(t)})}}
+setTimeout(battApply,0);
+// 10 · larger text for small screens
+{const _s=sans;sans=function(g,s,x,y,size,col,align,weight){if(qOn('big',false)&&size<=16&&MODE!=='journal'&&!(typeof JN!=='undefined'&&JN&&MODE==='journal'))size=Math.round(size*1.18*10)/10;return _s(g,s,x,y,size,col,align,weight)}}
+// 8 · save backup: download the save as a file, or load one back in
+function saveExport(){try{const data=JSON.stringify({game:'Too Many Outlaws',v:1,at:new Date().toISOString(),save:SAVE,stats:(()=>{try{return JSON.parse(localStorage.getItem(STATS_KEY)||'null')}catch(e){return null}})()});
+ const b=new Blob([data],{type:'application/json'}),a=document.createElement('a'),d=new Date();a.href=URL.createObjectURL(b);a.download=`too-many-outlaws-save-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);QMSG={t:'Save backed up to your downloads',at:performance.now()}}catch(e){QMSG={t:'Couldn\'t back up: '+e.message,at:performance.now()}}}
+function saveImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||o.game!=='Too Many Outlaws'||!o.save||typeof o.save!=='object')throw new Error('That file isn\'t a Too Many Outlaws save');
+  QIMP=o;QMSG={t:'Loaded backup from '+(o.at||'').slice(0,10)+'. Tap Replace to use it.',at:performance.now()}}catch(e){QMSG={t:e.message,at:performance.now()}}};r.readAsText(f)};i.click()}
+function saveReplace(){const o=QIMP;if(!o)return;try{localStorage.setItem(SK,JSON.stringify(o.save));if(o.stats)localStorage.setItem(STATS_KEY,JSON.stringify(o.stats));localStorage.removeItem('tmo_resume')}catch(e){}location.reload()}
+let QMSG=null,QIMP=null;
+// Settings › More settings (page 2) and Keys (page 3)
+let SB=[];
+function sTog(g,x,y,on){rr(g,x,y,60,30,15);g.fillStyle=on?'#e08a2b':'#c9b89a';g.fill();g.beginPath();g.arc(on?x+45:x+15,y+15,12,0,7);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke()}
+function sRow(g,x,y,lab,sub,ctl,cb){sans(g,lab,x,y,15,'#4a2c14','left',800);sans(g,sub,x,y+19,12,'#7a5a3a','left',700);if(ctl.t==='tog')sTog(g,x+300-60,y-14,ctl.on);
+ else if(ctl.t==='pick'){const n=ctl.opts.length,bw=54;ctl.opts.forEach((o,k)=>{const bx=x+300-n*(bw+4)+4+k*(bw+4);rr(g,bx,y-14,bw,28,12);g.fillStyle=ctl.v===k?'#e08a2b':'#efe2c8';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,o,bx+bw/2,y,11,ctl.v===k?'#fff8ec':'#4a2c14','center',800);SB.push({x:bx,y:y-14,w:bw,h:28,cb:()=>ctl.set(k)})});return}
+ SB.push({x:x-10,y:y-18,w:320,h:46,cb})}
+function sSet(k,v){QS()[k]=v;persist();SFX.click()}
+function drawMore(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);rr(g,120,60,720,450,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();txt(g,'More settings',480,96,28,'#4a2c14');g.fillStyle='rgba(122,75,34,0.25)';g.fillRect(479,124,2,290);
+ const L=150,R=510;
+ sRow(g,L,148,'Countdown after pause','3, 2, 1 before the action starts again',{t:'tog',on:qOn('rcd',true)},()=>sSet('rcd',!qOn('rcd',true)));
+ sRow(g,L,212,'Screen shake','When you\'re hit or things blow up',{t:'pick',opts:['Full','Low','Off'],v:qOn('shake',0),set:k=>sSet('shake',k)});
+ sRow(g,L,276,'Flashes','Red hit flashes and bright effects',{t:'pick',opts:['Full','Reduced'],v:qOn('flash',0),set:k=>sSet('flash',k)});
+ sRow(g,L,340,'Auto-reload when empty','A gun that runs dry reloads itself',{t:'tog',on:qOn('autorl',false)},()=>sSet('autorl',!qOn('autorl',false)));
+ sRow(g,R,148,'Outlaw badges','A shape on each outlaw, for colour-blind play',{t:'tog',on:qOn('badges',false)},()=>sSet('badges',!qOn('badges',false)));
+ sRow(g,R,212,'Battery saver','30 frames a second and a lighter screen',{t:'tog',on:qOn('batt',false)},()=>{sSet('batt',!qOn('batt',false));battApply()});
+ sRow(g,R,276,'Larger text','Bigger hints, menus and buttons',{t:'tog',on:qOn('big',false)},()=>sSet('big',!qOn('big',false)));
+ const bb=(x,y,w,lab,cb,fill)=>{button(g,x,y,w,40,lab,()=>{},{size:14,fill:fill||'#fff8ec'});SB.push({x,y,w,h:40,cb})};
+ if(!TOUCH)bb(R,318,140,'Keys…',()=>{SETT.page=3;SFX.click()});
+ sans(g,'Save backup',L,396,15,'#4a2c14','left',800);bb(L,412,150,'Back up save',saveExport);bb(L+160,412,150,'Load a backup',saveImport);
+ if(QIMP)bb(R,412,150,'Replace my save',saveReplace,'#e8a090');
+ if(QMSG&&performance.now()-QMSG.at<6000)sans(g,QMSG.t,480,462,13,'#9a1f18','center',700);
+ button(g,380,470,200,34,'Back',()=>{},{fill:'#f2c94c',size:16});SB.push({x:380,y:470,w:200,h:34,cb:()=>{SETT.page=1;SFX.click()}})}
+function drawKeys(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);rr(g,170,50,620,460,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Keys',480,86,28,'#4a2c14');
+ sans(g,'Click a key, then press the one you want. Esc cancels.',480,114,13,'#7a5a3a','center',700);
+ KACT.forEach(([a,lab],i)=>{const y=144+i*34;sans(g,lab,210,y,15,'#4a2c14','left',800);const k=kOf(a),wait=KWAIT===a;rr(g,560,y-14,180,28,10);g.fillStyle=wait?'#f2c94c':k!==KACT[i][2]?'#ffe1b8':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,wait?'Press a key…':(k?kName(k):'(none)'),650,y,14,'#4a2c14','center',800);SB.push({x:560,y:y-14,w:180,h:28,cb:()=>{KWAIT=a;SFX.click()}})});
+ const y=144+KACT.length*34+8;button(g,250,y,200,38,'Reset keys',()=>{},{size:14});SB.push({x:250,y,w:200,h:38,cb:()=>{QS().keys={};persist();SFX.click()}});button(g,510,y,200,38,'Back',()=>{},{fill:'#f2c94c',size:15});SB.push({x:510,y,w:200,h:38,cb:()=>{KWAIT=null;SETT.page=2;SFX.click()}});
+ sans(g,'Esc always pauses. Hints on screen still show the standard keys.',480,y+56,12,'#7a5a3a','center',700)}
+{const _d=drawSettings;drawSettings=function(g){if(SETT&&SETT.page===2)return drawMore(g);if(SETT&&SETT.page===3)return drawKeys(g);_d(g);button(g,150,430,210,46,'More settings ▸',()=>{},{size:15})}}
+{const _p=settingsPress;settingsPress=function(x,y){if(SETT&&(SETT.page===2||SETT.page===3)){for(const b of SB.slice().reverse())if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.cb();return true}return true}
+ if(x>=150&&x<=360&&y>=430&&y<=476){SETT.page=2;SFX.click();return true}return _p(x,y)}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{openSet:()=>{openSettings()},closeSet:()=>{SETT=null},setPage:p=>{SETT.page=p},pconfOpen:()=>{PAUSEVIEW='main';pconf('Restart this stage?','Everything you\'ve done in it so far is lost.',()=>{})()},RCD,pconf,KACT,kOf,BADGE,saveExport,qOn,drawBadge,setQS:(k,v)=>{QS()[k]=v}});
+// tests: hand out the final, fully wrapped versions
+if(window.__TESTMODE)Object.assign(window.__DGX,{update,render,onKey,onLeft,fireTouch,getPaused:()=>PAUSED});
+
 })();
-</script><script>window.DG_APP_VERSION='20261217-0833';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261218-0414';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

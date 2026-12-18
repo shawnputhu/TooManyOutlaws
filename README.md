@@ -2,4 +2,4 @@
 
 Installable web app build of Too Many Outlaws. Open the site, then use your browser's Install / Add to Home Screen.
 
-Built 20261215-0209.
+Built 20261218-0414.
