@@ -10,13 +10,15 @@ const SRC = join(ROOT, 'src');
 const MARK = '/*@@GAME_CODE@@*/\n';
 
 /** Engine modules, in dependency order. They are ES modules for tests and tools; the build strips import/export. */
-export const ENGINE_FILES = ['core/EventBus.js', 'core/Pipeline.js', 'core/World.js', 'core/Time.js', 'core/InputActions.js', 'core/ScreenStack.js'];
+export const ENGINE_FILES = ['core/EventBus.js', 'core/Pipeline.js', 'core/World.js', 'core/Time.js', 'core/InputActions.js', 'core/ScreenStack.js', 'components/Transform.js'];
 /** Shooter kit modules (any shooting game), in dependency order. */
-export const SHOOTER_FILES = ['components/PlayerComponents.js', 'systems/InvulnerabilitySystem.js', 'systems/PlayerBinding.js', 'data/weapons.js', 'weapons/Weapon.js', 'weapons/LongGuns.js', 'hud/HudWidget.js', 'hud/widgets.js'];
+/** Too Many Outlaws content modules (data, components, systems), in dependency order. */
+export const GAME_FILES = ['data/outlaws.js', 'components/OutlawComponents.js', 'systems/OutlawEntities.js'];
+export const SHOOTER_FILES = ['components/PlayerComponents.js', 'components/TargetComponents.js', 'systems/InvulnerabilitySystem.js', 'systems/HitTest.js', 'systems/PlayerBinding.js', 'data/weapons.js', 'weapons/Weapon.js', 'weapons/LongGuns.js', 'weapons/SixShooters.js', 'hud/HudWidget.js', 'hud/widgets.js'];
 
 /** Game files in load order: engine, then the bridge, then the game (numeric prefix order). @returns {string[]} */
 export function moduleFiles() {
-  return [...ENGINE_FILES.map(f => join(ROOT, 'engine', f)), ...SHOOTER_FILES.map(f => join(ROOT, 'shooter', f)), join(SRC, 'engine-bridge.js'),
+  return [...ENGINE_FILES.map(f => join(ROOT, 'engine', f)), ...SHOOTER_FILES.map(f => join(ROOT, 'shooter', f)), ...GAME_FILES.map(f => join(ROOT, 'game', f)), join(SRC, 'engine-bridge.js'),
     ...readdirSync(join(SRC, 'legacy')).filter(f => f.endsWith('.js')).sort().map(f => join(SRC, 'legacy', f)),
     ...readdirSync(join(SRC, 'game')).filter(f => f.endsWith('.js')).sort().map(f => join(SRC, 'game', f))];
 }
@@ -28,7 +30,7 @@ function unmodule(code) { return code.replace(/^import [^;]+;\n/gm, '').replace(
 export function buildHtml(version) {
   const shell = readFileSync(join(SRC, 'shell.html'), 'utf8');
   if (!shell.includes(MARK)) throw new Error('shell.html has lost its game-code marker');
-  const code = moduleFiles().map(f => { const c = readFileSync(f, 'utf8'); return f.startsWith(join(ROOT, 'engine')) || f.startsWith(join(ROOT, 'shooter')) ? unmodule(c) : c; }).join('');
+  const code = moduleFiles().map(f => { const c = readFileSync(f, 'utf8'); return [join(ROOT, 'engine'), join(ROOT, 'shooter'), join(ROOT, 'game')].some(d => f.startsWith(d + '/')) ? unmodule(c) : c; }).join('');
   return shell.replace(MARK, () => code).split('@@APP_VERSION@@').join(version);
 }
 

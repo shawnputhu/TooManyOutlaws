@@ -45,7 +45,7 @@ PIPES.drawJumper.around('076_the-animation-principles-approved-dec-20#179',7679,
  else if(e.landT>0){const k=Math.sin((1-e.landT/0.22)*Math.PI);sy=1-0.28*k;sx=1+0.18*k}
  if(sx===1&&sy===1)return _dj(g,e);g.save();g.translate(e.x,py);g.scale(sx,sy);g.translate(-e.x,-py);_dj(g,e);g.restore()});
 PIPES.update.after('076_the-animation-principles-approved-dec-20#180',7680,function(rdt){if(!G||MODE!=='play'||PAUSED)return;const dt=rdt;
- for(const e of G.enemies){if(e.thrT>0)e.thrT-=dt;if(e.landT>0)e.landT-=dt;if(e.jumper){if(e.state==='jump')e._jmp=1;else if(e._jmp&&e.prone){e._jmp=0;e.landT=0.22}}}
+ for(const e of G.enemies){if(e.jumper){if(e.state==='jump')e._jmp=1;else if(e._jmp&&e.prone){e._jmp=0;e.landT=0.22}}}
  if(G.civs)for(const c of G.civs)if(c.flinch>0)c.flinch-=dt;
  let w=0;for(const p of G.proj){if(!p._bw&&BOSSPK.has(p.kind)){p._bw=1;p.wind=BWIND;const u=p.update;p.update=function(d){if(this.wind>0){this.wind-=d;if(this.wind<=0)G.bossFollow=0.2;return}return u.call(this,d)}}if(p.wind>0)w=Math.max(w,p.wind)}
  G.bossWind=w;if(G.bossFollow>0)G.bossFollow-=dt});

@@ -18,4 +18,12 @@ const SHOOTER_CTX = {
   get chargeColors() { return WCOL; }, sprite: n => WART.fpSprites()[n],
 };
 ENGINE.world.provide('weapons', WEAPONS);
-if (window.__TESTMODE) Object.assign(window.__DGX, { WEAPONS, SHOOTER_CTX });
+
+/** The six-shooters and what they need from this game. */
+const SIX = new SixShootersWeapon();
+const SIX_CTX = Object.assign(Object.create(SHOOTER_CTX), {
+  onRound: (gun, gold) => G.tracers.push({ x: gun === G.L ? 200 : 760, t: 0, tx: mx, ty: my, gold }),
+  stat: k => stat(k), unjam: gun => unjam(gun), reloadOpen: () => rOpen(), modifier: k => dmod(k), reloadPowerUps: () => (G.clocks || 0),
+  roundIn: () => rIns(), reloadDone: () => rDone(), reloadCleared: () => rClear(), isLeft: gun => gun === G.L,
+  get touch() { return TOUCH; }, clamp: (v, a, b) => clamp(v, a, b) });
+if (window.__TESTMODE) Object.assign(window.__DGX, { WEAPONS, SHOOTER_CTX, SIX, SIX_CTX });

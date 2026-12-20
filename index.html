@@ -403,6 +403,8 @@ class ScreenStack {
 
   _push(id, data) { const s = this.screens.get(id); if (!s) throw new Error(`No screen named ${id}`); this.stack.push(s); s.enter(data); }
 }
+/** Where an entity is: screen x, the y of its feet (or anchor), its scale and facing. C#: Unity's Transform. */
+class Transform { constructor() { /** @type {number} */ this.x = 0; /** @type {number} */ this.y = 0; /** @type {number} */ this.scale = 1; /** @type {number} 1 right, -1 left */ this.dir = 1; } }
 /**
  * Player components for any shooting game: data only, no behaviour.
  * C#/Unity: [Serializable] classes (GameObject style) or IComponentData structs (DOTS).
@@ -423,6 +425,10 @@ class Wallet { constructor() { /** @type {number} */ this.score = 0; } }
 class Combo { constructor() { /** @type {number} */ this.count = 0; } }
 /** Weapons carried and which one is out. */
 class Loadout { constructor() { /** @type {string[]} */ this.slots = ['six']; /** @type {number} */ this.current = 0; } }
+/** Something the player can shoot. C#: a Hittable component. */
+class Hittable { constructor() { /** @type {boolean} */ this.enabled = true; } }
+/** Money paid when this target is knocked out. */
+class Bounty { constructor() { /** @type {number} */ this.points = 100; } }
 
 /** Counts down invulnerability after a hit. */
 class InvulnerabilitySystem extends GameSystem {
@@ -438,6 +444,23 @@ class InvulnerabilitySystem extends GameSystem {
 function canBeHurt(world, player) { const inv = world.get(player, Invulnerable); return !inv || inv.time <= 0; }
 /** @param {import('../../engine/core/World.js').World} world @param {number} player */
 function startInvulnerable(world, player) { const inv = world.get(player, Invulnerable); if (inv) inv.time = inv.duration; }
+/**
+ * Finds what a shot at (x, y) hits. The mode supplies `rectOf(id)` (its targets' hit boxes) and `canHit(id)`.
+ * Returns entity ids in creation order, the same order the targets were spawned.
+ * C#: a static HitTest class over a query, or Physics2D.OverlapPoint in Unity.
+ * @param {import('../../engine/core/World.js').World} world
+ * @param {(id:number) => {x:number,y:number,w:number,h:number}|null} rectOf
+ * @param {(id:number) => boolean} [canHit]
+ * @returns {number[]}
+ */
+function targetsAt(world, x, y, rectOf, canHit = () => true) {
+  const out = [];
+  for (const id of world.query(Hittable, Transform)) {
+    if (!world.get(id, Hittable).enabled || !canHit(id)) continue;
+    const r = rectOf(id); if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) out.push(id);
+  }
+  return out.sort((a, b) => a - b);
+}
 
 /**
  * Makes a player entity the single source of truth for an existing state object's fields.
@@ -622,6 +645,52 @@ const b=W.bw,ch=b.st==='draw'?b.charge:0,col=ctx.chargeColors[b.lvl-1];g.strokeS
   get drawsInCover() { return true; }
 }
 /**
+ * Two six-shooters, fired together or one at a time. Each gun is a state object { mag: ['silver'|'gold'...], reloading,
+ * rt, clearing, jam, flash, empty }. Ammo, jams, reload timing and the cylinder display live here; what a shot does
+ * (hitting, combo, stats) stays with the mode. Moved unchanged from the game (engine rebuild, stage 4).
+ * @typedef {import('./Weapon.js').ShooterContext & SixShooterContext} SixContext
+ * @typedef {object} SixShooterContext
+ * @property {(gun:object, gold:boolean) => void} onRound  a round left this gun (tracer)
+ * @property {(key:string) => void} stat   @property {(gun:object) => boolean} unjam   @property {() => void} reloadOpen
+ * @property {(name:string) => boolean} modifier   @property {() => number} reloadPowerUps
+ * @property {() => void} roundIn   @property {() => void} reloadDone   @property {() => void} reloadCleared
+ * @property {(gun:object) => boolean} isLeft   @property {boolean} touch   @property {(v:number, a:number, b:number) => number} clamp
+ */
+class SixShootersWeapon extends Weapon {
+  constructor() { super(WEAPON_DEFS.six); }
+  /**
+   * Pulls one round from each listed gun. Jammed or empty guns give their feedback and are skipped.
+   * @param {SixContext} ctx @param {object[]} guns @returns {{dmg:number, n:number}} total damage and rounds fired
+   */
+  pull(ctx, guns) { let dmg = 0, n = 0;
+    for(const gun of guns){if(gun.jam){ctx.empty();ctx.stat('jammedShots');gun.empty=0.6;ctx.hint('That gun is jammed! Click its cylinder to clear it');continue}if(!gun.mag.length){ctx.empty();ctx.stat('emptyShots');gun.empty=0.6;ctx.flashReload();continue}const b=gun.mag.pop();dmg+=b==='gold'?3:1;n++;gun.flash=0.09;ctx.onRound(gun,b==='gold')}
+    return { dmg, n }; }
+  /** Starts reloading the listed guns (unjams a jammed one instead). @param {SixContext} ctx @param {object[]} guns */
+  startReload(ctx, guns) { ctx.stat('reloads');let any=false;for(const gun of guns){if(gun.jam){ctx.unjam(gun);continue}if(gun.mag.length>=6||gun.reloading)continue;gun.reloading=true;any=true}if(any)ctx.reloadOpen() }
+  /** Reload both guns (the R key / reload button). @param {SixContext} ctx @param {object} L @param {object} R */
+  reloadAll(ctx, L, R) { let any=false;for(const gun of[L,R]){if(gun.jam){ctx.unjam(gun);continue}if(gun.reloading||gun.mag.length>=6)continue;gun.reloading=true;any=true}if(any)ctx.reloadOpen() }
+  /** Reload timers and flashes. @param {SixContext} ctx @param {object} L @param {object} R @param {number} dt */
+  update(ctx, L, R, dt) {
+ for(const gun of[L,R]){if(gun.reloading){const per=(gun.clearing?0.4:1.6/6*(ctx.modifier('rusty')?2:1))/Math.max(0.05,ctx.tune('reload'))/(1+ctx.reloadPowerUps()*ctx.tune('clockR')/100);gun.rt+=dt;while(gun.rt>=per&&gun.mag.length<6){gun.rt-=per;gun.mag.push('silver');ctx.roundIn()}if(gun.mag.length>=6){gun.reloading=false;gun.rt=0;if(gun.clearing)ctx.reloadCleared();else ctx.reloadDone();if(gun.clearing){gun.clearing=false;gun.jam=false;ctx.pop('Gun cleared!',ctx.isLeft(gun)?160:800,420,'#f2c94c',18)}}}gun.flash=Math.max(0,gun.flash-dt);gun.empty=Math.max(0,gun.empty-dt)}
+  }
+  /** One gun's cylinder, key badge, status and ammo bar. */
+  drawCylinder(g, ui, ctx, cx, cy, gun, key, held, side) {
+ g.beginPath();g.arc(cx,cy,38,0,7);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle=gun.empty>0?'#d6332a':'#7a4b22';g.stroke();
+ if(gun.flash>0){g.beginPath();g.arc(cx,cy,44,0,7);g.strokeStyle='rgba(242,201,76,0.8)';g.lineWidth=4;g.stroke()}
+ g.beginPath();g.arc(cx,cy,27,0,7);g.fillStyle='#6b727c';g.fill();
+ for(let k=0;k<6;k++){const an=-Math.PI/2+k*Math.PI/3,x=cx+Math.cos(an)*15,y=cy+Math.sin(an)*15;g.beginPath();g.arc(x,y,6.5,0,7);const b=gun.mag[k];if(b){g.fillStyle=b==='gold'?'#f2c94c':'#dfe3e8';g.fill();g.lineWidth=1.5;g.strokeStyle=b==='gold'?'#b5871f':'#9aa0a8';g.stroke()}else{g.fillStyle='#2b2b2b';g.fill()}}
+ g.beginPath();g.arc(cx,cy,3.5,0,7);g.fillStyle='#3a3f46';g.fill();
+ const bx=side<0?100:714,bw=146,by=486,kx=side<0?112:848;
+ g.beginPath();g.arc(kx,458,12,0,7);g.fillStyle=held?'#e08a2b':'#4a2c14';g.fill();ui.txt(g,ctx.touch?(side<0?'L':'R'):key,kx,459,15,'#fff8ec');
+ const gold=gun.mag.includes('gold'),lab=gun.jam?(gun.reloading?'Clearing':'Jammed!'):gun.reloading?'Reloading':gun.mag.length?(gold?'Golden':'Ready'):'Empty!';if(gun.jam){g.beginPath();g.arc(cx,cy,38,0,7);g.lineWidth=4;g.strokeStyle='#d6332a';g.stroke()}
+ ui.txt(g,lab,side<0?132:828,460,16,gun.jam?'#d6332a':gun.mag.length||gun.reloading?'#4a2c14':'#d6332a',side<0?'left':'right');
+ ui.rr(g,bx,by,bw,14,7);g.fillStyle='#efdcb8';g.fill();
+ const f=ctx.clamp((gun.mag.length+(gun.reloading?gun.rt/(gun.clearing?0.4:1.6/6):0))/6,0,1);if(f>0){ui.rr(g,bx,by,Math.max(14,bw*f),14,7);g.fillStyle=gun.reloading?'#e08a2b':gold?'#f2c94c':'#9aa0a8';g.fill()}
+ g.strokeStyle='#fff8ec';g.lineWidth=2;for(let k=1;k<6;k++){const x=bx+bw*k/6;g.beginPath();g.moveTo(x,by);g.lineTo(x,by+14);g.stroke()}
+ ui.sans(g,`${gun.mag.length} / 6`,side<0?bx:bx+bw,by+26,12,'#7a5a3a',side<0?'left':'right')
+  }
+}
+/**
  * HUD widgets: each draws one piece of the heads-up display from a plain "view" object, through a UI kit service
  * (panel, text, rounded rectangles), so the same widget works in any mode or game that fills the view.
  * C#/Unity: a UI prefab with a script that reads a view model.
@@ -681,6 +750,84 @@ class HintBanner extends HudWidget {
   constructor(o = {}) { super('hint', { x: 180, y: 132, ...o }); }
   visible(v) { return v.hintT > 0; }
   draw(g, v, ui) { g.globalAlpha = Math.min(1, v.hintT); const y = this.y; ui.rr(g, this.x, y - 16, 600, 32, 16); g.fillStyle = 'rgba(58,36,20,0.82)'; g.fill(); ui.sans(g, v.hint, this.x + 300, y, 14, '#fff8ec', 'center', 600); g.globalAlpha = 1; }
+}
+/**
+ * Outlaw recipes: every outlaw type's numbers and roles in one place. Colours and sprite art stay in the sprite
+ * builder (TIERS). C#/Unity: one OutlawDefinition ScriptableObject per type.
+ */
+const OUTLAW_TYPES = {
+  green: { id: 'green', name: 'Greenhorn', hp: 1, points: 100, timing: 1.15, where: ['window', 'roof', 'ground'], roles: [] },
+  blue: { id: 'blue', name: 'Bluecoat', hp: 2, points: 200, timing: 1, where: ['ground'], roles: ['walksToCover', 'takesHostages'], belt: true },
+  red: { id: 'red', name: 'Redeye', hp: 3, points: 300, timing: 0.85, where: ['ground'], roles: ['patrols', 'closeAttack'] },
+  orange: { id: 'orange', name: 'Bottle Slinger', hp: 2, points: 150, timing: 1.1, where: ['window', 'roof'], roles: ['throwsBottles'], belt: true },
+  yellow: { id: 'yellow', name: 'Jumper', hp: 1, points: 250, timing: 1, where: ['ground'], roles: ['jumps'] },
+  purple: { id: 'purple', name: 'Wildcard', hp: 2, points: 250, timing: 1, where: ['ground', 'window'], roles: ['randomRole'] },
+};
+/** One stat for every type, e.g. statTable('hp') -> { green: 1, blue: 2, ... }. @param {string} key */
+function statTable(key) { return Object.fromEntries(Object.values(OUTLAW_TYPES).map(t => [t.id, t[key]])); }
+/** Too Many Outlaws components (data only). C#: [Serializable] classes or IComponentData. */
+/** Which outlaw recipe this is, and the colours it wears (a Wildcard can look purple while acting like another type). */
+class OutlawType { constructor() { /** @type {string} */ this.tier = 'green'; /** @type {string|undefined} */ this.look = undefined; } }
+/** Short reaction timers, in seconds: eyes shut after a hit, follow-through after a throw, squash after a landing. */
+class Reactions { constructor() { this.blink = 0; this.throwFollow = 0; this.land = 0; } }
+/** Role tags: what this outlaw does. */
+class JumperRole {}
+class BottleThrowerRole {}
+class PatrolRole {}
+/** A boss, by its stage index. */
+class BossTag { constructor() { /** @type {number} */ this.stage = 0; } }
+
+/**
+ * Keeps one entity per outlaw and per boss. The outlaw objects the older code works with read and write these
+ * components (x -> Transform.x, hp -> Health.current, blinkT -> Reactions.blink ...), so components are the source of
+ * truth while behaviour moves into systems a piece at a time.
+ */
+const OUTLAW_FIELDS = [['x', Transform, 'x'], ['footY', Transform, 'y'], ['s', Transform, 'scale'], ['dir', Transform, 'dir'], ['hp', Health, 'current'],
+  ['tier', OutlawType, 'tier'], ['look', OutlawType, 'look'], ['blinkT', Reactions, 'blink'], ['thrT', Reactions, 'throwFollow'], ['landT', Reactions, 'land']];
+/** Fields that may be missing on an outlaw and are safe to start at the component's default (0 or undefined). */
+const OPTIONAL = new Set(['look', 'blinkT', 'thrT', 'landT']);
+const BOSS_FIELDS = [['x', Transform, 'x'], ['footY', Transform, 'y'], ['s', Transform, 'scale'], ['hp', Health, 'current']];
+
+class OutlawEntities {
+  /** @param {import('../../engine/core/World.js').World} world */
+  constructor(world) { this.world = world; /** @type {Map<object, number>} outlaw object -> entity */ this.ids = new Map(); /** @type {object|null} */ this.boss = null; this.bossId = 0; }
+
+  /** Call once a frame with the live outlaw list and the boss (or null). */
+  sync(list, boss) {
+    const live = new Set();
+    for (const e of list || []) { if (e.dead) continue; live.add(e); if (!this.ids.has(e)) this.ids.set(e, this._spawn(e)); }
+    for (const [e, id] of this.ids) if (!live.has(e)) { this.world.destroyNow(id); this.ids.delete(e); }
+    if (boss !== this.boss) {
+      if (this.bossId) this.world.destroyNow(this.bossId);
+      this.boss = boss; this.bossId = 0;
+      if (boss) { const w = this.world, id = this.bossId = w.createEntity();
+        for (const C of [Transform, Health, Hittable, BossTag]) w.add(id, new C());
+        for (const [k, C, f] of BOSS_FIELDS) if (k in boss) bindField(boss, k, w.get(id, C), f); }
+    }
+  }
+
+  /** @param {object} e @returns {number} */
+  entityOf(e) { return this.ids.get(e) || 0; }
+
+  /** Removes every entity (new stage, new mode). */
+  clear() { for (const id of this.ids.values()) this.world.destroyNow(id); this.ids.clear(); if (this.bossId) this.world.destroyNow(this.bossId); this.boss = null; this.bossId = 0; }
+
+  _spawn(e) {
+    const w = this.world, id = w.createEntity();
+    for (const C of [Transform, Health, Hittable, Bounty, OutlawType, Reactions]) w.add(id, new C());
+    for (const [k, C, f] of OUTLAW_FIELDS) if (k in e || OPTIONAL.has(k)) bindField(e, k, w.get(id, C), f);
+    const type = OUTLAW_TYPES[e.tier]; if (type) w.get(id, Bounty).points = type.points;
+    if (e.jumper) w.add(id, new JumperRole()); if (e.bottle) w.add(id, new BottleThrowerRole()); if (e.patrol) w.add(id, new PatrolRole());
+    w.get(id, Health).max = type ? type.hp : w.get(id, Health).current;
+    return id;
+  }
+}
+
+/** Counts down every outlaw's reaction timers. */
+class ReactionTimerSystem extends GameSystem {
+  constructor() { super({ order: 200, query: [Reactions] }); }
+  update(world, dt, entities) { for (const id of entities) { const r = world.get(id, Reactions);
+    if (r.blink > 0) r.blink -= dt; if (r.throwFollow > 0) r.throwFollow -= dt; if (r.land > 0) r.land -= dt; } }
 }
 /* ---------- engine bridge (generated by build/tools/wraps-to-pipelines.mjs, then kept by hand) ----------
    The engine core (World, EventBus, Pipeline, Time, InputActions, ScreenStack) is bundled above this file.
@@ -1619,7 +1766,7 @@ function bridgeFront(g,y){y=Math.max(330,y);const[L,R]=deckEdges(y),[L2,R2]=deck
 /* ---------- game state ---------- */
 let MODE='menu',G=null,PAUSED=false,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
 let RUN={deadeye:1,total:0,startStage:0,stats:[]};
-const HP={green:1,blue:2,red:3,orange:2,yellow:1,purple:2},PTS={green:100,blue:200,red:300,orange:150,yellow:250,purple:250},TM={green:1.15,blue:1,red:0.85,orange:1.1,yellow:1,purple:1};
+const HP=statTable('hp'),PTS=statTable('points'),TM=statTable('timing'); // outlaw numbers: game/data/outlaws.js
 function newGun(){return{mag:['silver','silver','silver','silver','silver','silver'],reloading:false,rt:0,flash:0,empty:0}}
 function pop(t,x,y,col,size){if(G)G.pops.push({t:0,txt:T(t),x,y,col:col||'#fff8ec',size:size||20})}
 function hint(t){if(G){G.hint=T(t);G.hintT=3.2}}
@@ -1765,15 +1912,15 @@ function fireGuns__core(guns){
  if(!canShoot()){hint('Press W to pop out of cover and shoot');return}
  let dmg=0,n=0;
  if(dbgOn('ammo'))for(const q of guns){q.jam=false;if(!q.mag.length)q.mag.push('silver')}
- for(const gun of guns){if(gun.jam){SFX.empty();stat('jammedShots');gun.empty=0.6;hint('That gun is jammed! Click its cylinder to clear it');continue}if(!gun.mag.length){SFX.empty();stat('emptyShots');gun.empty=0.6;G.flashR=1.4;continue}const b=gun.mag.pop();dmg+=b==='gold'?3:1;n++;gun.flash=0.09;G.tracers.push({x:gun===G.L?200:760,t:0,tx:mx,ty:my,gold:b==='gold'})}
+ {const r=SIX.pull(SIX_CTX,guns);dmg+=r.dmg;n+=r.n}
  if(!n){if(!guns.every(g=>g.jam)&&!guns.some(g=>g.reloading))hint(curMode()==='ca'||G.range?'Out of bullets! Press R, or hold A or D and right-click':'Out of bullets! Hold A or D and right-click to reload');return}
  if(dbgOn('ammo'))for(const q of guns){q.jam=false;q.clearing=false;while(q.mag.length<6)q.mag.unshift('silver')}
  SFX.shot();G.shots+=n;G.fx.push({k:'puff',x:mx,y:my,t:0});G.lastGuns=guns.length===2&&n===2?'both':guns[0]===G.L&&n===1&&guns.length===1?'L':guns.length===1?'R':'mix';if(G.range)rangeLesson('fire');
  G.cbk=false;if(hitAt(mx,my,dmg,n===2)){G.hits+=n;if(!G.cbk)comboHit()}else{comboBreak();if(dmod('tick')){if(G.range)G.range.time=Math.max(0,G.range.time-1);else G.time=Math.max(0,G.time-1);pop('-1s',mx,my-30,'#d6332a',18)}}}
 function onRight__core(){if(MODE!=='play'||PAUSED||G.phase==='done')return;const guns=heldGuns();if(!guns.length){hint('Hold A and/or D, then right-click to reload that gun');return}startReload(guns)}
 function unjam(gun){if(!gun.jam)return false;gun.jam=false;gun.clearing=false;gun.reloading=false;gun.rt=0;SFX.click();rClear();pop((gun===G.L?'Left':'Right')+' gun unjammed!',gun===G.L?160:800,420,'#f2c94c',18);return true}
-function reloadBoth__core(){let any=false;for(const gun of[G.L,G.R]){if(gun.jam){unjam(gun);continue}if(gun.reloading||gun.mag.length>=6)continue;gun.reloading=true;any=true}if(any)rOpen()}
-function startReload__core(guns){stat('reloads');let any=false;for(const gun of guns){if(gun.jam){unjam(gun);continue}if(gun.mag.length>=6||gun.reloading)continue;gun.reloading=true;any=true}if(any)rOpen()}
+function reloadBoth__core(){SIX.reloadAll(SIX_CTX,G.L,G.R)}
+function startReload__core(guns){SIX.startReload(SIX_CTX,guns)}
 
 /* ---------- stage flow ---------- */
 function beginBoss(){statRecord('stage','clear');if(G.rush)G.time=120;musicPlay(MUSIC_BOSS[G.i]);MODE='play';G.phase='boss';G.boss=BOSSES[G.i]();POSTER=null}
@@ -1811,7 +1958,7 @@ function update__core(rdt){rdt*=tune('speed');
  if(dbgOn('de'))RUN.deadeye=Math.max(RUN.deadeye,1);
  const dt=rdt*ts;G.t+=dt;
  if(!G.chase){const tgt=G.forceOut?0:G.coverTarget;G.coverT+=clamp(tgt-G.coverT,-rdt*6,rdt*6)}
- for(const gun of[G.L,G.R]){if(gun.reloading){const per=(gun.clearing?0.4:1.6/6*(dmod('rusty')?2:1))/Math.max(0.05,tune('reload'))/(1+(G.clocks||0)*tune('clockR')/100);gun.rt+=rdt;while(gun.rt>=per&&gun.mag.length<6){gun.rt-=per;gun.mag.push('silver');rIns()}if(gun.mag.length>=6){gun.reloading=false;gun.rt=0;if(gun.clearing)rClear();else rDone();if(gun.clearing){gun.clearing=false;gun.jam=false;pop('Gun cleared!',gun===G.L?160:800,420,'#f2c94c',18)}}}gun.flash=Math.max(0,gun.flash-rdt);gun.empty=Math.max(0,gun.empty-rdt)}
+ SIX.update(SIX_CTX,G.L,G.R,rdt);
  if(G.range){updRange(dt,rdt);return}
  if(G.phase!=='done'&&G.phase!=='wait'&&!dbgOn('inv')){G.time-=dt;if(G.time<=0){G.time=0;failStage("Time's up!");return}}
  if(G.chase){updChase(dt);if(MODE!=='play')return}
@@ -2107,20 +2254,7 @@ function renderPlay__core(g){
  if(G.tv){const d=tvDark();if(d>0){g.fillStyle=`rgba(10,6,4,${0.36*d})`;g.fillRect(0,0,W,H)}}
  drawTix(g);drawHUD(g)}
 
-function drawCyl__core(g,cx,cy,gun,key,held,side){
- g.beginPath();g.arc(cx,cy,38,0,7);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle=gun.empty>0?'#d6332a':'#7a4b22';g.stroke();
- if(gun.flash>0){g.beginPath();g.arc(cx,cy,44,0,7);g.strokeStyle='rgba(242,201,76,0.8)';g.lineWidth=4;g.stroke()}
- g.beginPath();g.arc(cx,cy,27,0,7);g.fillStyle='#6b727c';g.fill();
- for(let k=0;k<6;k++){const an=-Math.PI/2+k*Math.PI/3,x=cx+Math.cos(an)*15,y=cy+Math.sin(an)*15;g.beginPath();g.arc(x,y,6.5,0,7);const b=gun.mag[k];if(b){g.fillStyle=b==='gold'?'#f2c94c':'#dfe3e8';g.fill();g.lineWidth=1.5;g.strokeStyle=b==='gold'?'#b5871f':'#9aa0a8';g.stroke()}else{g.fillStyle='#2b2b2b';g.fill()}}
- g.beginPath();g.arc(cx,cy,3.5,0,7);g.fillStyle='#3a3f46';g.fill();
- const bx=side<0?100:714,bw=146,by=486,kx=side<0?112:848;
- g.beginPath();g.arc(kx,458,12,0,7);g.fillStyle=held?'#e08a2b':'#4a2c14';g.fill();txt(g,TOUCH?(side<0?'L':'R'):key,kx,459,15,'#fff8ec');
- const gold=gun.mag.includes('gold'),lab=gun.jam?(gun.reloading?'Clearing':'Jammed!'):gun.reloading?'Reloading':gun.mag.length?(gold?'Golden':'Ready'):'Empty!';if(gun.jam){g.beginPath();g.arc(cx,cy,38,0,7);g.lineWidth=4;g.strokeStyle='#d6332a';g.stroke()}
- txt(g,lab,side<0?132:828,460,16,gun.jam?'#d6332a':gun.mag.length||gun.reloading?'#4a2c14':'#d6332a',side<0?'left':'right');
- rr(g,bx,by,bw,14,7);g.fillStyle='#efdcb8';g.fill();
- const f=clamp((gun.mag.length+(gun.reloading?gun.rt/(gun.clearing?0.4:1.6/6):0))/6,0,1);if(f>0){rr(g,bx,by,Math.max(14,bw*f),14,7);g.fillStyle=gun.reloading?'#e08a2b':gold?'#f2c94c':'#9aa0a8';g.fill()}
- g.strokeStyle='#fff8ec';g.lineWidth=2;for(let k=1;k<6;k++){const x=bx+bw*k/6;g.beginPath();g.moveTo(x,by);g.lineTo(x,by+14);g.stroke()}
- sans(g,`${gun.mag.length} / 6`,side<0?bx:bx+bw,by+26,12,'#7a5a3a',side<0?'left':'right')}
+function drawCyl__core(g,cx,cy,gun,key,held,side){SIX.drawCylinder(g,UI_KIT,SIX_CTX,cx,cy,gun,key,held,side)}
 // big red flashing warnings: RELOAD (clicked an empty gun) and DUCK FOR COVER (hit twice in 4 seconds)
 function drawWarnFlash(g,dt){for(const[k,label,y]of[['flashR','RELOAD',200],['flashD','DUCK FOR COVER',260]]){if(!(G[k]>0))continue;G[k]-=dt;const on=(G[k]*6%2)>0.7;if(!on)continue;const a=Math.min(1,G[k]*2);g.save();g.globalAlpha=a;outlined(g,label,480,y,k==='flashR'?64:52,'#e0342a');g.restore()}}
 function healthBar(g,hp,max){heartPath(g,42,40,0.9);g.fillStyle='#d6332a';g.fill();g.lineWidth=2;g.strokeStyle='#9a1f18';g.stroke();sans(g,String(Math.max(0,hp)),42,38,20,'#ffffff','center',800);
@@ -5750,7 +5884,7 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{MEET});
 /* ---------- Outlaws squeeze their eyes shut for a moment when a shot hits them (Dec 18) ---------- */
 function drawBlink(g,x0,top,s,tier){g.fillStyle='#c98a5a';g.fillRect(x0+3*s,top+4*s,2*s,s);g.fillRect(x0+7*s,top+4*s,2*s,s)} // the eyelid colour, same as the closed eyes on a knockout
 PIPES.damageEnemy.around('072_outlaws-squeeze-their-eyes-shut-for-a-mo#160',7260,function(_d,e,...a){if(e)e.blinkT=0.35;return _d(e,...a)});
-PIPES.updEnemy.around('072_outlaws-squeeze-their-eyes-shut-for-a-mo#161',7261,function(_u,e,dt){if(e.blinkT>0)e.blinkT-=dt;return _u(e,dt)});
+// the blink timer counts down in ReactionTimerSystem (game/systems/OutlawEntities.js)
 
 /* ---------- Bottled! (Dec 20) ----------
    A bottle that reaches you smashes on you instead of jamming a gun. You're knocked back into cover, stunned:
@@ -5895,7 +6029,7 @@ PIPES.drawJumper.around('076_the-animation-principles-approved-dec-20#179',7679,
  else if(e.landT>0){const k=Math.sin((1-e.landT/0.22)*Math.PI);sy=1-0.28*k;sx=1+0.18*k}
  if(sx===1&&sy===1)return _dj(g,e);g.save();g.translate(e.x,py);g.scale(sx,sy);g.translate(-e.x,-py);_dj(g,e);g.restore()});
 PIPES.update.after('076_the-animation-principles-approved-dec-20#180',7680,function(rdt){if(!G||MODE!=='play'||PAUSED)return;const dt=rdt;
- for(const e of G.enemies){if(e.thrT>0)e.thrT-=dt;if(e.landT>0)e.landT-=dt;if(e.jumper){if(e.state==='jump')e._jmp=1;else if(e._jmp&&e.prone){e._jmp=0;e.landT=0.22}}}
+ for(const e of G.enemies){if(e.jumper){if(e.state==='jump')e._jmp=1;else if(e._jmp&&e.prone){e._jmp=0;e.landT=0.22}}}
  if(G.civs)for(const c of G.civs)if(c.flinch>0)c.flinch-=dt;
  let w=0;for(const p of G.proj){if(!p._bw&&BOSSPK.has(p.kind)){p._bw=1;p.wind=BWIND;const u=p.update;p.update=function(d){if(this.wind>0){this.wind-=d;if(this.wind<=0)G.bossFollow=0.2;return}return u.call(this,d)}}if(p.wind>0)w=Math.max(w,p.wind)}
  G.bossWind=w;if(G.bossFollow>0)G.bossFollow-=dt});
@@ -6138,7 +6272,26 @@ const SHOOTER_CTX = {
   get chargeColors() { return WCOL; }, sprite: n => WART.fpSprites()[n],
 };
 ENGINE.world.provide('weapons', WEAPONS);
-if (window.__TESTMODE) Object.assign(window.__DGX, { WEAPONS, SHOOTER_CTX });
+
+/** The six-shooters and what they need from this game. */
+const SIX = new SixShootersWeapon();
+const SIX_CTX = Object.assign(Object.create(SHOOTER_CTX), {
+  onRound: (gun, gold) => G.tracers.push({ x: gun === G.L ? 200 : 760, t: 0, tx: mx, ty: my, gold }),
+  stat: k => stat(k), unjam: gun => unjam(gun), reloadOpen: () => rOpen(), modifier: k => dmod(k), reloadPowerUps: () => (G.clocks || 0),
+  roundIn: () => rIns(), reloadDone: () => rDone(), reloadCleared: () => rClear(), isLeft: gun => gun === G.L,
+  get touch() { return TOUCH; }, clamp: (v, a, b) => clamp(v, a, b) });
+if (window.__TESTMODE) Object.assign(window.__DGX, { WEAPONS, SHOOTER_CTX, SIX, SIX_CTX });
+/* ---------- Outlaws and bosses as entities (engine rebuild, stage 4) ----------
+   Each outlaw and boss has an entity; its position, health, type and reaction timers live in components, and the
+   outlaw objects read and write them. Reaction timers count down in ReactionTimerSystem. */
+const OUTLAWS = new OutlawEntities(ENGINE.world);
+ENGINE.world.addSystem(new ReactionTimerSystem());
+{ let lastG = null;
+  PIPES.update.after('outlaw_entities', 7790, function () {
+    if (G !== lastG) { OUTLAWS.clear(); lastG = G; }
+    if (G && MODE === 'play') OUTLAWS.sync(G.enemies, G.boss || null);
+  }); }
+if (window.__TESTMODE) Object.assign(window.__DGX, { OUTLAWS, OUTLAW_TYPES, Transform, Reactions, OutlawType, Bounty, targetsAt, Hittable });
 })();
-</script><script>window.DG_APP_VERSION='20261220-1418';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-1557';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

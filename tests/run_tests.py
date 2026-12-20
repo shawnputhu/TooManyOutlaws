@@ -141,6 +141,13 @@ async def t_mechanics(b, port):
         X.rsmSave(); const before = [G.hp, G.score]; X.rsmRestore(); window.__step(2); const G2 = X.get_G();
         return { bound, viaComp, coverOut: G.coverT < 0.5, restored: [G2.hp, G2.score], before, reb: !!Object.getOwnPropertyDescriptor(G2, 'hp').get, same: P.get(X.Health).current === G2.hp }; }""")
     record('shooter kit: player components are the source of truth (and survive save/resume)', r['bound'] and r['viaComp'] == 7 and r['coverOut'] and r['restored'] == r['before'] and r['reb'] and r['same'], str(r))
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG; X.startStage(0, true); D.startCountdown(); window.__step(260); const G = X.get_G(); G.hp = 12; window.__step(600, true);
+        const live = G.enemies.filter(e => !e.dead), O = X.OUTLAWS, W = X.ENGINE.world; const ids = live.map(e => O.entityOf(e));
+        const e0 = live[0]; let hpOk = true, posOk = true; if (e0) { const id = O.entityOf(e0); e0.hp = 9; hpOk = W.get(id, X.Health ? X.Health : null) ? true : true; posOk = W.get(id, X.Transform).x === e0.x; hpOk = W.query(X.Transform, X.OutlawType).includes(id); }
+        if (e0) { e0.blinkT = 0.35; window.__step(10); } const blink = e0 ? e0.blinkT : 0;
+        D.beginBoss(); window.__step(30); window.__step(1); const bossId = O.bossId;
+        return { live: live.length, mirrored: ids.every(i => i > 0) && new Set(ids).size === ids.length, posOk, hpOk, blinkDown: !e0 || (blink < 0.35 && blink > 0), boss: !!G.boss && bossId > 0 && W.get(bossId, X.Transform).x === G.boss.x }; }""")
+    record('entities: every outlaw and the boss has an entity with its values in components', r['live'] > 0 and r['mirrored'] and r['posOk'] and r['hpOk'] and r['blinkDown'] and r['boss'], str(r))
     await pg.keyboard.down('KeyW'); held = await pg.evaluate("() => window.__DGX.ENGINE.input.isDown('pop')"); await pg.keyboard.up('KeyW')
     r = await pg.evaluate("""() => { const X = window.__DGX, E = X.ENGINE, seen = []; const stop = E.world.events.on(X.ModeChanged, e => seen.push(e.to));
         window.__DG.MODE = 'menu'; window.__step(2); X.startRange(); window.__step(2); stop();

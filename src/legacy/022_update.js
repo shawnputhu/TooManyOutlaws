@@ -19,7 +19,7 @@ function update__core(rdt){rdt*=tune('speed');
  if(dbgOn('de'))RUN.deadeye=Math.max(RUN.deadeye,1);
  const dt=rdt*ts;G.t+=dt;
  if(!G.chase){const tgt=G.forceOut?0:G.coverTarget;G.coverT+=clamp(tgt-G.coverT,-rdt*6,rdt*6)}
- for(const gun of[G.L,G.R]){if(gun.reloading){const per=(gun.clearing?0.4:1.6/6*(dmod('rusty')?2:1))/Math.max(0.05,tune('reload'))/(1+(G.clocks||0)*tune('clockR')/100);gun.rt+=rdt;while(gun.rt>=per&&gun.mag.length<6){gun.rt-=per;gun.mag.push('silver');rIns()}if(gun.mag.length>=6){gun.reloading=false;gun.rt=0;if(gun.clearing)rClear();else rDone();if(gun.clearing){gun.clearing=false;gun.jam=false;pop('Gun cleared!',gun===G.L?160:800,420,'#f2c94c',18)}}}gun.flash=Math.max(0,gun.flash-rdt);gun.empty=Math.max(0,gun.empty-rdt)}
+ SIX.update(SIX_CTX,G.L,G.R,rdt);
  if(G.range){updRange(dt,rdt);return}
  if(G.phase!=='done'&&G.phase!=='wait'&&!dbgOn('inv')){G.time-=dt;if(G.time<=0){G.time=0;failStage("Time's up!");return}}
  if(G.chase){updChase(dt);if(MODE!=='play')return}

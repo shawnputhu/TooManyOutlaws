@@ -1,7 +1,7 @@
 /* ---------- game state ---------- */
 let MODE='menu',G=null,PAUSED=false,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
 let RUN={deadeye:1,total:0,startStage:0,stats:[]};
-const HP={green:1,blue:2,red:3,orange:2,yellow:1,purple:2},PTS={green:100,blue:200,red:300,orange:150,yellow:250,purple:250},TM={green:1.15,blue:1,red:0.85,orange:1.1,yellow:1,purple:1};
+const HP=statTable('hp'),PTS=statTable('points'),TM=statTable('timing'); // outlaw numbers: game/data/outlaws.js
 function newGun(){return{mag:['silver','silver','silver','silver','silver','silver'],reloading:false,rt:0,flash:0,empty:0}}
 function pop(t,x,y,col,size){if(G)G.pops.push({t:0,txt:T(t),x,y,col:col||'#fff8ec',size:size||20})}
 function hint(t){if(G){G.hint=T(t);G.hintT=3.2}}

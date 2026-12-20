@@ -78,3 +78,28 @@ test('Bow: draws from cover, charges through ×2 to ×3, nocks the next arrow', 
   W.bw.st = 'loose'; W.bw.loose = 0; for (let i = 0; i < 200; i++) bw.update(ctx, W.bw, 1 / 60); assert.equal(W.bw.st, 'ready');
   bw.reload(ctx, W.bw, W); assert.ok(ctx.log.some(l => l[0] === 'hint'));
 });
+
+import { SixShootersWeapon } from '../../shooter/weapons/SixShooters.js';
+import { targetsAt } from '../../shooter/systems/HitTest.js';
+import { Transform } from '../../engine/components/Transform.js';
+import { Hittable } from '../../shooter/components/TargetComponents.js';
+
+test('Six-shooters: fire both, gold does triple, jams and empties are skipped, reload refills', () => {
+  const rounds = [], ctx = { ...fakeCtx(), onRound: (g, gold) => rounds.push(gold), stat: () => {}, unjam: g => { g.jam = false; return true; }, reloadOpen: () => {},
+    modifier: () => false, reloadPowerUps: () => 0, roundIn: () => {}, reloadDone: () => {}, reloadCleared: () => {}, isLeft: () => true, touch: false, clamp: (v, a, b) => Math.max(a, Math.min(b, v)) };
+  const gun = m => ({ mag: m, reloading: false, rt: 0, clearing: false, jam: false, flash: 0, empty: 0 });
+  const six = new SixShootersWeapon(), L = gun(['silver', 'silver', 'gold']), R = gun(['silver']);
+  assert.deepEqual(six.pull(ctx, [L, R]), { dmg: 4, n: 2 }); assert.deepEqual(rounds, [true, false]);
+  assert.deepEqual(six.pull(ctx, [L, R]), { dmg: 1, n: 1 }); assert.ok(R.empty > 0);
+  L.jam = true; assert.deepEqual(six.pull(ctx, [L]), { dmg: 0, n: 0 });
+  six.startReload(ctx, [L, R]); assert.ok(!L.jam); assert.ok(R.reloading);
+  for (let i = 0; i < 120; i++) six.update(ctx, L, R, 1 / 60); assert.equal(R.mag.length, 6); assert.ok(!R.reloading);
+});
+
+test('HitTest: finds hittable entities under a point, in spawn order', () => {
+  const w = new World(); const mk = (x) => { const id = w.createEntity(); Object.assign(w.add(id, new Transform()), { x }); w.add(id, new Hittable()); return id; };
+  const a = mk(10), b = mk(12), c = mk(100); w.get(b, Hittable).enabled = true;
+  const rect = id => { const t = w.get(id, Transform); return { x: t.x - 5, y: 0, w: 10, h: 10 }; };
+  assert.deepEqual(targetsAt(w, 11, 5, rect), [a, b]); assert.deepEqual(targetsAt(w, 100, 5, rect), [c]);
+  w.get(a, Hittable).enabled = false; assert.deepEqual(targetsAt(w, 11, 5, rect), [b]);
+});

@@ -115,20 +115,7 @@ function renderPlay__core(g){
  if(G.tv){const d=tvDark();if(d>0){g.fillStyle=`rgba(10,6,4,${0.36*d})`;g.fillRect(0,0,W,H)}}
  drawTix(g);drawHUD(g)}
 
-function drawCyl__core(g,cx,cy,gun,key,held,side){
- g.beginPath();g.arc(cx,cy,38,0,7);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle=gun.empty>0?'#d6332a':'#7a4b22';g.stroke();
- if(gun.flash>0){g.beginPath();g.arc(cx,cy,44,0,7);g.strokeStyle='rgba(242,201,76,0.8)';g.lineWidth=4;g.stroke()}
- g.beginPath();g.arc(cx,cy,27,0,7);g.fillStyle='#6b727c';g.fill();
- for(let k=0;k<6;k++){const an=-Math.PI/2+k*Math.PI/3,x=cx+Math.cos(an)*15,y=cy+Math.sin(an)*15;g.beginPath();g.arc(x,y,6.5,0,7);const b=gun.mag[k];if(b){g.fillStyle=b==='gold'?'#f2c94c':'#dfe3e8';g.fill();g.lineWidth=1.5;g.strokeStyle=b==='gold'?'#b5871f':'#9aa0a8';g.stroke()}else{g.fillStyle='#2b2b2b';g.fill()}}
- g.beginPath();g.arc(cx,cy,3.5,0,7);g.fillStyle='#3a3f46';g.fill();
- const bx=side<0?100:714,bw=146,by=486,kx=side<0?112:848;
- g.beginPath();g.arc(kx,458,12,0,7);g.fillStyle=held?'#e08a2b':'#4a2c14';g.fill();txt(g,TOUCH?(side<0?'L':'R'):key,kx,459,15,'#fff8ec');
- const gold=gun.mag.includes('gold'),lab=gun.jam?(gun.reloading?'Clearing':'Jammed!'):gun.reloading?'Reloading':gun.mag.length?(gold?'Golden':'Ready'):'Empty!';if(gun.jam){g.beginPath();g.arc(cx,cy,38,0,7);g.lineWidth=4;g.strokeStyle='#d6332a';g.stroke()}
- txt(g,lab,side<0?132:828,460,16,gun.jam?'#d6332a':gun.mag.length||gun.reloading?'#4a2c14':'#d6332a',side<0?'left':'right');
- rr(g,bx,by,bw,14,7);g.fillStyle='#efdcb8';g.fill();
- const f=clamp((gun.mag.length+(gun.reloading?gun.rt/(gun.clearing?0.4:1.6/6):0))/6,0,1);if(f>0){rr(g,bx,by,Math.max(14,bw*f),14,7);g.fillStyle=gun.reloading?'#e08a2b':gold?'#f2c94c':'#9aa0a8';g.fill()}
- g.strokeStyle='#fff8ec';g.lineWidth=2;for(let k=1;k<6;k++){const x=bx+bw*k/6;g.beginPath();g.moveTo(x,by);g.lineTo(x,by+14);g.stroke()}
- sans(g,`${gun.mag.length} / 6`,side<0?bx:bx+bw,by+26,12,'#7a5a3a',side<0?'left':'right')}
+function drawCyl__core(g,cx,cy,gun,key,held,side){SIX.drawCylinder(g,UI_KIT,SIX_CTX,cx,cy,gun,key,held,side)}
 // big red flashing warnings: RELOAD (clicked an empty gun) and DUCK FOR COVER (hit twice in 4 seconds)
 function drawWarnFlash(g,dt){for(const[k,label,y]of[['flashR','RELOAD',200],['flashD','DUCK FOR COVER',260]]){if(!(G[k]>0))continue;G[k]-=dt;const on=(G[k]*6%2)>0.7;if(!on)continue;const a=Math.min(1,G[k]*2);g.save();g.globalAlpha=a;outlined(g,label,480,y,k==='flashR'?64:52,'#e0342a');g.restore()}}
 function healthBar(g,hp,max){heartPath(g,42,40,0.9);g.fillStyle='#d6332a';g.fill();g.lineWidth=2;g.strokeStyle='#9a1f18';g.stroke();sans(g,String(Math.max(0,hp)),42,38,20,'#ffffff','center',800);
