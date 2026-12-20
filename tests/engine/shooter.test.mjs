@@ -39,3 +39,42 @@ test('Weapon data: every long gun is defined with a capacity', () => {
   for (const k of LONG_GUNS) { assert.ok(WEAPON_DEFS[k]); assert.ok(WEAPON_DEFS[k].capacity > 0); }
   assert.equal(WEAPON_DEFS.six.capacity, 6);
 });
+
+import { ShotgunWeapon, RifleWeapon, BowWeapon } from '../../shooter/weapons/LongGuns.js';
+/** A tiny stand-in mode: no Too Many Outlaws code at all. */
+function fakeCtx(over = {}) {
+  const log = [], queued = [];
+  const ctx = { log, queued, aimX: () => 100, aimY: () => 50, canShoot: () => true, tune: k => ({ sgCd: 0.3, sgRel: 1, rfDmg: 3, rfBolt: 1.5, rfRel: 1, bwDraw: 1, bwNock: 1, bwNockP: 0, sgR: 72 })[k] ?? 1,
+    reloadMul: () => 1, shotgunHit: (x, y) => { log.push(['blast', x, y]); return 2; }, pierce: (x, y, d) => { log.push(['pierce', x, y, d]); return { n: 1, list: [1] }; },
+    sound: (w, a) => log.push(['sound', w, a]), empty: () => log.push(['empty']), tone: () => {}, hint: t => log.push(['hint', t]), pop: () => {}, flashReload: () => log.push(['flash']),
+    shotFx: () => log.push(['fx']), later: (fn, ms) => queued.push(fn), isCurrent: () => true, reload: () => log.push(['autoReload']), lastWeapon: () => {},
+    flag: () => false, value: () => 0, hitStop: () => {}, particle: () => {}, rand: (a, b) => a, bowStart: () => log.push(['bowStart']), bowLoose: () => log.push(['bowLoose']),
+    bowFullTime: () => 1.6, chargeColors: ['#a', '#b', '#c'], sprite: () => null, ...over };
+  return ctx;
+}
+const freshW = () => ({ sg: { shells: 2, cd: 0, rel: false, p: 0, need: 0 }, rf: { n: 5, bolt: 0, rel: false, p: 0, need: 0 }, bw: { st: 'ready', charge: 0, lvl: 1, t: 0, pop: 0, full: 0, held: false, loose: 0 } });
+
+test('Shotgun: fires at the aim, empties, reloads over time, outside any game', () => {
+  const ctx = fakeCtx(), W = freshW(), sg = new ShotgunWeapon();
+  sg.fire(ctx, W.sg, W); assert.equal(W.sg.shells, 1); assert.deepEqual(ctx.log.find(l => l[0] === 'blast'), ['blast', 100, 50]);
+  sg.fire(ctx, W.sg, W); assert.equal(W.sg.shells, 1, 'cooldown blocks a second shot');
+  sg.update(ctx, W.sg, 0.5); sg.fire(ctx, W.sg, W); assert.equal(W.sg.shells, 0); ctx.queued.forEach(f => f()); assert.ok(ctx.log.some(l => l[0] === 'autoReload'));
+  sg.reload(ctx, W.sg, W); assert.ok(W.sg.rel); for (let i = 0; i < 200; i++) sg.update(ctx, W.sg, 1 / 60); assert.equal(W.sg.shells, 2); assert.ok(!W.sg.rel);
+});
+
+test('Rifle: pierces, works the bolt, reload clip refills five', () => {
+  const ctx = fakeCtx(), W = freshW(), rf = new RifleWeapon();
+  rf.fire(ctx, W.rf, W); assert.equal(W.rf.n, 4); assert.ok(W.rf.bolt > 0); assert.equal(ctx.log.find(l => l[0] === 'pierce')[3], 3);
+  rf.fire(ctx, W.rf, W); assert.equal(W.rf.n, 4, 'bolt not worked yet');
+  for (let i = 0; i < 120; i++) rf.update(ctx, W.rf, 1 / 60); assert.equal(W.rf.bolt, 0);
+  rf.reload(ctx, W.rf, W); for (let i = 0; i < 400; i++) rf.update(ctx, W.rf, 1 / 60); assert.equal(W.rf.n, 5);
+  assert.equal(RifleWeapon.reloadLength(2), 0.8 + 0.76 + 0.35);
+});
+
+test('Bow: draws from cover, charges through ×2 to ×3, nocks the next arrow', () => {
+  const ctx = fakeCtx(), W = freshW(), bw = new BowWeapon(); assert.ok(bw.drawsInCover);
+  bw.fire(ctx, W.bw, W); assert.ok(ctx.log.some(l => l[0] === 'bowStart'));
+  W.bw.st = 'draw'; for (let i = 0; i < 120; i++) bw.update(ctx, W.bw, 1 / 60); assert.equal(W.bw.lvl, 3); assert.equal(W.bw.charge, 1);
+  W.bw.st = 'loose'; W.bw.loose = 0; for (let i = 0; i < 200; i++) bw.update(ctx, W.bw, 1 / 60); assert.equal(W.bw.st, 'ready');
+  bw.reload(ctx, W.bw, W); assert.ok(ctx.log.some(l => l[0] === 'hint'));
+});

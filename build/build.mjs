@@ -12,7 +12,7 @@ const MARK = '/*@@GAME_CODE@@*/\n';
 /** Engine modules, in dependency order. They are ES modules for tests and tools; the build strips import/export. */
 export const ENGINE_FILES = ['core/EventBus.js', 'core/Pipeline.js', 'core/World.js', 'core/Time.js', 'core/InputActions.js', 'core/ScreenStack.js'];
 /** Shooter kit modules (any shooting game), in dependency order. */
-export const SHOOTER_FILES = ['components/PlayerComponents.js', 'systems/InvulnerabilitySystem.js', 'systems/PlayerBinding.js', 'data/weapons.js', 'weapons/Weapon.js', 'hud/HudWidget.js', 'hud/widgets.js'];
+export const SHOOTER_FILES = ['components/PlayerComponents.js', 'systems/InvulnerabilitySystem.js', 'systems/PlayerBinding.js', 'data/weapons.js', 'weapons/Weapon.js', 'weapons/LongGuns.js', 'hud/HudWidget.js', 'hud/widgets.js'];
 
 /** Game files in load order: engine, then the bridge, then the game (numeric prefix order). @returns {string[]} */
 export function moduleFiles() {

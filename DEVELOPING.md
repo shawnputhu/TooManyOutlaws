@@ -5,6 +5,7 @@ The game you play is `index.html`. It is **built** from the source in `src/`; ne
 | Folder | What it holds |
 | --- | --- |
 | `engine/core/` | Engine core for any game: World (entities, components, systems), EventBus, Pipeline, Time, InputActions, ScreenStack |
+| `shooter/` | Shooter kit for any shooting game: player components, invulnerability, HUD widgets, weapon data, weapon classes (shotgun, rifle, bow) |
 | `src/engine-bridge.js` | Creates `ENGINE` and one Pipeline per game function that other code extends |
 | `src/game/` | New structured game code (services, input actions); loads after `src/legacy/` |
 | `src/shell.html` | The page around the game: head, styles, canvas, and the marker where the game code goes |
@@ -37,6 +38,13 @@ PIPES.onKey.around('weapon_keys', 4810, function (next, code) { if (...) return;
 
 `order` places it: lower = closer to the core function. By convention it is the file number × 100 plus its position.
 In the browser console (test builds), `__DGX.ENGINE.pipes.get('update').list()` shows the systems in run order.
+
+## Weapons
+
+A weapon is a class in `shooter/weapons/` with `fire`, `reload`, `update`, `drawAmmo` and `drawCrosshair`. It only talks to the
+game through a **ShooterContext** (aim point, hit tests, sounds, hints, timers). `src/game/020_weapons.js` is this game's context;
+another mode gives the same weapons its own context. The unit tests in `tests/engine/shooter.test.mjs` run the weapons with a
+tiny fake context, with no game at all.
 
 ## Where this is going
 

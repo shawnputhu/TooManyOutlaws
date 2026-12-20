@@ -24,9 +24,8 @@ function wReady(){return G.W.swap<=0}
 function wShotFx__core(hit,kick,shake){const W=G.W;W.kick=kick;W.flash=0.08;G.shots++;G.fx.push({k:'puff',x:mx,y:my,t:0});G.tracers.push({x:760,t:0,tx:mx,ty:my,gold:false});
  if(typeof fOn==='function'){if(fOn('recoil')){FX.rec=Math.min(40,FX.rec+fV('recPx')*kick);FX.recX+=rand(-3,3)}shakeBy(fV('shShot')*shake);vib(fV('vibShot'))}
  G.cbk=false;if(hit){G.hits++;if(!G.cbk)comboHit();if(typeof mark==='function')mark(mx,my,false);vib&&vib(fV('vibHit'))}else{comboBreak();if(dmod('tick')){G.time=Math.max(0,G.time-1);pop('-1s',mx,my-30,'#d6332a',18)}if(typeof surfaceAt==='function'&&fOn('miss')){const s=surfaceAt(mx,my);if(s==='wood'){parts(mx,my,'wood',6);FX.holes.push({x:mx,y:my,t:0})}else if(s)parts(mx,my,s==='metal'?'spark':s,5)}}}
-function wFire__core(){const W=G.W,k=curW();if(k==='bow'){bowStart();return}if(!canShoot()){if(typeof FX!=='undefined'&&fOn('buffer')&&G.coverTarget<0.5){FX.wbuf=performance.now()}else hint('Press W to pop out of cover and shoot');return}if(!wReady())return;
- if(k==='shotgun'){const s=W.sg;if(s.rel||s.cd>0)return;if(!s.shells){SFX.empty();G.flashR=1.4;hint('Out of shells! Right-click or R to reload');return}s.shells--;s.cd=tune('sgCd');wSnd('shotgun','fire');const n=sgHit(mx,my);if(n>1)pop(n+' at once!',mx,my-40,'#f2c94c',18);wShotFx(n>0,2.2,3);if(!s.shells)setTimeout(()=>{if(G&&G.W===W&&!s.shells&&!s.rel)wReload()},350)}
- else if(k==='rifle'){const r=W.rf;if(r.rel||r.bolt>0)return;if(!r.n){SFX.empty();G.flashR=1.4;hint('Out of rounds! Right-click or R to reload');return}r.n--;wSnd('rifle','fire');LASTW='rifle';const hl=pierceAt(mx,my,tune('rfDmg')),hit=hl.n>0;if(hl.list.length>1)pop(hl.list.length+' in a line!',mx,my-40,'#f2c94c',18);if(hit&&fOn('wStop'))hitStop(fV('hsRifle'));if(fOn('casings'))FX.parts.push({x:700,y:420,vx:rand(80,160),vy:-rand(200,300),t:-0.25,life:0.9,kind:'casing',r:0,vr:rand(10,20)});wShotFx(hit,1.6,2);if(r.n>0){r.bolt=1;setTimeout(()=>wSnd('rifle','reload'),180)}else setTimeout(()=>{if(G&&G.W===W&&!r.n&&!r.rel)wReload()},400)}
+function wFire__core(){const W=G.W,k=curW();{const wp=WEAPONS.find(k);if(wp&&wp.drawsInCover){wp.fire(SHOOTER_CTX,W[wp.stateKey],W);return}}if(!canShoot()){if(typeof FX!=='undefined'&&fOn('buffer')&&G.coverTarget<0.5){FX.wbuf=performance.now()}else hint('Press W to pop out of cover and shoot');return}if(!wReady())return;
+ {const wp=WEAPONS.get(k);wp.fire(SHOOTER_CTX,W[wp.stateKey],W)}
 }
 function sgIn(r,x,y,R){const cx=clamp(x,r.x,r.x+r.w),cy=clamp(y,r.y,r.y+r.h);return Math.hypot(cx-x,cy-y)<=R?{x:cx,y:cy}:null}
 // shooting range: the spread hits every bottle, can and hand inside the circle (one hit each)
@@ -49,11 +48,9 @@ function bowLoose__core(){const b=G.W.bw;if(b.st!=='draw')return;if(!canShoot())
  // fix A: the first line is where ×2 starts; anything below it is a normal ×1 shot
  wSnd('bow','fire');LASTW='bow';let hit;if(mult===3){const hl=pierceAt(mx,my,tune('bwDmg')*mult);hit=hl.n>0;stunAll(hl.list,tune('bwStun3'));if(hl.list.length>1)pop(hl.list.length+' pierced!',mx,my-60,'#f2c94c',18);if(hit&&fOn('wStop'))hitStop(fV('hsBow'))}else{const b4=snapHP();hit=hitAt(mx,my,tune('bwDmg')*mult,false);if(mult===2)stunAll(changed(b4),tune('bwStun2'))}arrowFly(mx,my,hit);if(hit&&mult>1)pop('×'+mult,mx,my-40,mult===3?'#f2c94c':'#e8862a',22);wShotFx(hit,1,1);b.st='loose';b.loose=0;b.charge=0}
 function wReload__core(){const W=G.W,k=curW();if(!W||!wReady())return;
- if(k==='shotgun'){const s=W.sg;if(s.rel||s.shells>=2)return;s.rel=true;s.p=0;s.need=2-s.shells;wSnd('shotgun','reload')}
- else if(k==='rifle'){const r=W.rf;if(r.rel||r.n>=5)return;r.rel=true;r.p=0;r.need=5-r.n;r.bolt=0;wSnd('rifle','reload')}
- else hint('The bow reloads by itself between arrows')}
+ {const wp=WEAPONS.get(k);wp.reload(SHOOTER_CTX,W[wp.stateKey],W)}}
 // rifle full-reload clip of time: open the bolt, one round at a time, close it
-function rfRelLen(m){return 0.8+0.38*m+0.35}
+function rfRelLen(m){return RifleWeapon.reloadLength(m)}
 function rfRelT(tau,m){if(tau<0.8)return tau;if(tau<0.8+0.38*m)return 0.8+0.38*(5-m)+(tau-0.8);return 2.7+(tau-0.8-0.38*m)}
 
 // which weapon landed the last hit (knock-outs can match it)
@@ -85,13 +82,7 @@ function arrowFar(x,y){if(!G||G.chase||(G.st&&G.st.type==='interior'))return nul
 /* ---- per-frame ---- */
 PIPES.update.after('048_weapon-system-carry-two-weapons-into-a-s#30',4830,function(rdt){if(MODE!=='play'||PAUSED||!G||!G.W)return;const W=G.W,dt=rdt*(typeof FX!=='undefined'&&FX.stop>0?0.04:1);
  W.swap=Math.max(0,W.swap-dt);W.kick=Math.max(0,W.kick-dt*6);W.flash=Math.max(0,W.flash-dt);
- const s=W.sg;s.cd=Math.max(0,s.cd-dt);if(s.rel){s.p+=dt*tune('sgRel')*rMul()/1.8;const want=s.need===2?(s.p>=1?2:s.p>=0.5?1:0):(s.p>=1?1:0);const now=2-s.need+want;if(now>s.shells){s.shells=now;tone(2600,0.03,'triangle',0.08)}if(s.p>=1){s.rel=false;s.shells=2;tone(260,0.06,'square',0.2)}}
- const r=W.rf;if(r.bolt>0){r.bolt-=dt*tune('rfBolt')/1.5;if(r.bolt<0)r.bolt=0}
- if(r.rel){const L=rfRelLen(r.need);const before=r.p*L;r.p+=dt*tune('rfRel')*rMul()/L;const tau=r.p*L,ins=k=>0.8+0.38*(k+1);for(let k=0;k<r.need;k++)if(before<ins(k)&&tau>=ins(k)){r.n=Math.min(5,r.n+1);tone(900,0.03,'square',0.1)}if(r.p>=1){r.rel=false;r.n=5}}
- const b=W.bw;b.pop=Math.max(0,b.pop-dt*3.2);b.full=Math.max(0,b.full-dt*3);
- if(b.st==='draw'){const was=b.charge;b.charge=Math.min(1,b.charge+dt/bowFull());const nl=b.charge>=1?3:b.charge>=1/3?2:1;if(nl!==b.lvl){b.lvl=nl;b.pop=1;tone(nl===3?1500:1100,0.06,'triangle',0.1)}if(was<1&&b.charge>=1)b.full=1;if(b.held&&canShoot())bowLoose()}
- else if(b.st==='loose'){b.loose+=dt;if(b.loose>0.4){b.st='nock';b.t=0;wSnd('bow','reload')}}
- else if(b.st==='nock'){b.t+=dt*tune('bwNock')*rMul()*1.75*1.75*1.75*Math.max(0.05,1+tune('bwNockP')/100)/1.15;if(b.t>=1){b.st='ready';b.t=0}}
+ for(const id of LONG_GUNS){const wp=WEAPONS.get(id);wp.update(SHOOTER_CTX,W[wp.stateKey],dt)}
  if(FX&&FX.wbuf){if(performance.now()-FX.wbuf>fV('bufMs')+400||G.coverTarget>0.5)FX.wbuf=null;else if(canShoot()){FX.wbuf=null;wFire()}}});
 
 /* ---- input ---- */
@@ -131,15 +122,8 @@ const SS01=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 const WCOL=['#d6332a','#e8862a','#f2c94c'];
 function wHUD__core(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();fpView(g);
  // ammo pill, bottom middle
- const px=400,py=440,pw=160,ph=52;rr(g,px,py,pw,ph,26);g.fillStyle=k==='shotgun'?'#4a4f56':'rgba(43,47,54,0.88)';g.fill();g.lineWidth=3;g.strokeStyle=k==='shotgun'?'#3a3f46':'#2b2f36';g.stroke();
- if(k==='shotgun'){const s=W.sg;for(let i=0;i<2;i++){const on=i<s.shells;g.beginPath();g.arc(px+52+i*56,py+26,17,0,7);g.fillStyle=on?'#f2c94c':'#2b2f36';g.fill();if(on){g.fillStyle='#d8a020';g.beginPath();g.arc(px+52+i*56,py+26,7,0,7);g.fill()}}if(s.rel)relBar(g,s.p)}
- else if(k==='rifle'){const r=W.rf;for(let i=0;i<5;i++){const x=px+22+i*24,on=i<r.n,off='rgba(120,110,100,0.5)';g.fillStyle=on?'#b8862a':off;g.fillRect(x,py+18,12,26);g.fillStyle=on?'#8a9098':off;g.fillRect(x,py+40,12,5);g.fillStyle=on?'#f2c94c':off;g.beginPath();g.moveTo(x,py+18);g.lineTo(x+6,py+6);g.lineTo(x+12,py+18);g.fill();if(on){g.fillStyle='#fff1b0';g.fillRect(x+4,py+10,2,6)}}if(r.rel)relBar(g,r.p);else{outlined(g,`${r.n} / 5`,px+pw/2,py-12,18,r.n?'#fff8ec':'#d6332a');if(r.bolt>0)sans(g,'Bolt…',px+pw-6,py-12,12,'#f2c94c','center',800)}}
- else{const b=W.bw;sans(g,b.st==='nock'?'Nocking…':b.st==='draw'?(b.lvl===3?'Full draw ×3 · pierces!':'Drawing ×'+b.lvl):'Ready',px+pw/2,py-10,12,b.st==='draw'?WCOL[b.lvl-1]:'#fff8ec','center',800);
-  // charge gauge (Dec 18): it fills the ammo pill itself, left to right, so it never covers an outlaw. Ticks mark where ×2 and ×3 start
-  const ch=b.st==='draw'?b.charge:0,col=WCOL[b.lvl-1];g.save();rr(g,px+3,py+3,pw-6,ph-6,23);g.clip();
-  if(ch>0){g.globalAlpha=0.85;g.fillStyle=col;g.fillRect(px+3,py+3,(pw-6)*ch,ph-6);g.globalAlpha=1}if(b.full>0){g.fillStyle=`rgba(255,255,255,${b.full*0.6})`;g.fillRect(px,py,pw,ph)}
-  [[2,1/3],[3,1]].forEach(([m,f])=>{const x=px+3+(pw-6)*f;if(f<1){g.fillStyle='#2b1d14';g.fillRect(x-1.5,py,3,ph)}const me=b.lvl===m&&b.st==='draw';sans(g,'×'+m,f<1?x+14:x-16,py+ph-11,me?13:11,me?'#2b1d14':'rgba(255,248,236,0.75)','center',900)});
-  g.restore();g.save();g.translate(px+pw/2,py+22);g.rotate(-0.15);g.globalAlpha=0.95;g.drawImage(WART.fpSprites().arrow,-50,-4,100,8);g.restore()}
+ const px=400,py=440,pw=160,ph=52,wp=WEAPONS.get(k);rr(g,px,py,pw,ph,26);g.fillStyle=wp.pill.fill;g.fill();g.lineWidth=3;g.strokeStyle=wp.pill.stroke;g.stroke();
+ wp.drawAmmo(g,UI_KIT,SHOOTER_CTX,W,px,py,pw,ph)
  // touch: the reload corner is a tap zone over the weapon
  if(TOUCH&&!isPortrait()){const L=!!(SAVE.settings&&SAVE.settings.lefty),RX=L?10:698;if(k!=='bow'){rr(g,RX+60,482,132,40,20);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Reload',RX+126,502,17,'#4a2c14')}}
  return true}
@@ -152,11 +136,7 @@ function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fil
 PIPES.drawHUD.around('048_weapon-system-carry-two-weapons-into-a-s#38',4838,function(_h,g){_h(g);if(G&&G.W)drawSlots(g)});
 // the crosshair changes with the weapon
 PIPES.drawCrosshair.around('048_weapon-system-carry-two-weapons-into-a-s#39',4839,function(_c,g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow')return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
- if(k==='shotgun'){const R=tune('sgR');g.setLineDash([8,6]);for(const[c,w]of[['#2b1d14',4],['#fff8ec',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(mx,my,R,0,7);g.stroke()}g.setLineDash([]);g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4)}
- else if(k==='rifle'){for(const[c,w]of[['rgba(255,248,236,0.55)',5],['#111',2.5]]){g.strokeStyle=c;g.lineWidth=w;g.lineCap='butt';g.beginPath();g.moveTo(mx-30,my);g.lineTo(mx-12,my);g.moveTo(mx+12,my);g.lineTo(mx+30,my);g.moveTo(mx,my-30);g.lineTo(mx,my-12);g.moveTo(mx,my+12);g.lineTo(mx,my+30);g.stroke()}if(W.rf.bolt>0){g.strokeStyle='#f2c94c';g.lineWidth=4;g.beginPath();g.arc(mx,my,36,-Math.PI/2,-Math.PI/2+(1-W.rf.bolt)*Math.PI*2);g.stroke()}}
- else{const b=W.bw,ch=b.st==='draw'?b.charge:0,col=WCOL[b.lvl-1];g.strokeStyle='rgba(255,248,236,0.55)';g.lineWidth=6;g.beginPath();g.arc(mx,my,30,0,7);g.stroke();if(ch>0){g.strokeStyle=col;g.beginPath();g.arc(mx,my,30,-Math.PI/2,-Math.PI/2+ch*Math.PI*2);g.stroke()}
-  [1/3].forEach(k2=>{const a=-Math.PI/2+k2*Math.PI*2;g.fillStyle='#3a2414';g.fillRect(mx+Math.cos(a)*30-3,my+Math.sin(a)*30-3,6,6)});g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4);
-  if(b.st==='draw'){const ps=1+b.pop*0.7;g.translate(mx,my+50);g.scale(ps,ps);g.font='900 26px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#2b1d14';g.strokeText('×'+b.lvl,0,0);g.fillStyle=col;g.fillText('×'+b.lvl,0,0);if(b.lvl===3){g.font='900 14px Inter,system-ui,sans-serif';g.lineWidth=4;g.strokeText('PIERCES',0,22);g.fillStyle='#fff8ec';g.fillText('PIERCES',0,22);g.strokeStyle='#fff8ec';g.lineWidth=2.5;g.beginPath();g.moveTo(-48,22);g.lineTo(-38,22);g.moveTo(38,22);g.lineTo(50,22);g.lineTo(45,18);g.moveTo(50,22);g.lineTo(45,26);g.stroke()}}}
+ WEAPONS.get(k).drawCrosshair(g,SHOOTER_CTX,W,mx,my);
  g.restore()});
 // touch has no cursor, so draw the bow ring at the finger while drawing
 PIPES.renderPlay.around('048_weapon-system-carry-two-weapons-into-a-s#3',4801,function(_rp,g){_rp(g);if(TOUCH&&G&&G.W&&curW()==='bow'&&G.W.bw.st==='draw'&&MODE==='play'&&!PAUSED){const T=TOUCH;TOUCH=false;try{drawCrosshair(g)}finally{TOUCH=T}}});

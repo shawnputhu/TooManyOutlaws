@@ -8,7 +8,7 @@
 
 /** The UI kit service the shooter kit's widgets draw with. */
 const UI_KIT = ENGINE.world.provide('ui', { panel: (...a) => panel(...a), rr: (...a) => rr(...a), txt: (...a) => txt(...a), sans: (...a) => sans(...a),
-  outlined: (...a) => outlined(...a), heartPath: (...a) => heartPath(...a), money: (...a) => money(...a) });
+  outlined: (...a) => outlined(...a), heartPath: (...a) => heartPath(...a), money: (...a) => money(...a), relBar: (...a) => relBar(...a) });
 
 ENGINE.player = new PlayerBinding(ENGINE.world);
 ENGINE.world.addSystem(new InvulnerabilitySystem());
