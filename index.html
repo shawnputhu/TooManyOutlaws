@@ -899,7 +899,7 @@ function eTop(e){if(e.prone)return e.footY-7.5*e.s;return e.footY-18*e.s+(1-e.ri
 function enemyRect(e){if(e.prone)return proneRect(e);const top=eTop(e);let r={x:e.x-5*e.s,y:top,w:10*e.s,h:e.footY-top};if(e.clip){const x0=Math.max(r.x,e.clip.x),y0=Math.max(r.y,e.clip.y),x1=Math.min(r.x+r.w,e.clip.x+e.clip.w),y1=Math.min(r.y+r.h,e.clip.y+e.clip.h);r={x:x0,y:y0,w:x1-x0,h:y1-y0}}if(e.occl!=null)r.h=Math.min(r.h,e.occl-r.y);return r}
 function hittable(e){return(e.state==='active'||((e.state==='appear'||e.state==='hide')&&e.rise>0.5))&&!e.dead}
 function updEnemy(e,dt){if(e.sp.dyn)Object.assign(e,geom(e.sp));e.t+=dt;if(e.state==='jump'){updJump(e,dt);return}if(e.state==='fall'){updFall(e,dt);return}if(e.state==='airdie'){updAirDie(e,dt);return}
- if(e.state==='appear'){e.rise=Math.min(1,e.rise+dt/0.35);if(e.rise>=1){e.state='active';if(chaseDust()){const n=G.enemies.filter(q=>q!==e&&q.state==='active'&&!q.dead&&!q.held).length;e.held=n>=2||dustHold()}}}
+ if(e.state==='appear'){e.rise=Math.min(1,e.rise+dt/(0.35*(RISEK[e.tier]||1)));if(e.rise>=1){e.state='active';if(chaseDust()){const n=G.enemies.filter(q=>q!==e&&q.state==='active'&&!q.dead&&!q.held).length;e.held=n>=2||dustHold()}}}
  else if(e.state==='active'&&e.stun>0){e.stun-=dt}
  else if(e.state==='active'){if(e.patrol){const p=e.sp.path,lo=G.phase==='boss'?Math.max(p[0],100+6*e.s):p[0];e.x+=e.dir*e.s*11*dt;if(e.x<lo){e.x=lo;e.dir=1}if(e.x>p[1]){e.x=p[1];e.dir=-1}e.frT+=dt;if(e.frT>0.18){e.frT=0;e.fr^=1}}
   if(!e.held)e.timer-=dt;if(e.timer<=0){enemyFire(e);if(e.kind==='window'||e.kind==='pop')e.state='hide';else e.tmax=e.timer=tune('ring')*(e.jumper?3:rand(2.6,3.6)*TM[e.tier])*(G.chase?1.4:1)*(dmod('quick')?0.75:1)}}
@@ -1337,7 +1337,7 @@ function renderPlay(g){
   else if(f.k==='puff'){g.fillStyle=`rgba(240,230,210,${0.7*(1-k)})`;g.beginPath();g.arc(f.x,f.y,(f.big?30:8)+k*(f.big?30:14),0,7);g.fill()}
   else if(f.k==='boom'){const q=f.t/0.6;g.fillStyle=`rgba(242,154,43,${1-q})`;g.beginPath();g.arc(f.x,f.y,20+q*120,0,7);g.fill();g.fillStyle=`rgba(255,241,176,${1-q})`;g.beginPath();g.arc(f.x,f.y,10+q*60,0,7);g.fill()}}
  for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=t.thin?2:3;const y0=t.y0==null?H:t.y0;g.beginPath();g.moveTo(t.x,y0);g.lineTo(lerp(t.x,t.tx,0.85),lerp(y0,t.ty,0.85));g.stroke()}
- for(const p of G.pops){const a=1-p.t/1.3;g.globalAlpha=Math.max(0,a);outlined(g,p.txt,p.x,p.y-p.t*40,p.size,p.col);g.globalAlpha=1}
+ for(const p of G.pops)popDraw(g,p)
  g.restore();
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
  if(G.hurtT>0){const gr=g.createRadialGradient(480,270,160,480,270,560);gr.addColorStop(0,'rgba(214,51,42,0)');gr.addColorStop(1,`rgba(214,51,42,${G.hurtT*1.2})`);g.fillStyle=gr;g.fillRect(0,0,W,H)}
@@ -1976,7 +1976,7 @@ function drawRange(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-
  if(G.coverT>0.01){const top=H-G.coverT*300;for(let r=0;r<3;r++)for(let k=-1;k<10;k++)g.drawImage(SP.p.crate,k*100+(r%2)*50,top+r*100,100,100)}
  for(const f of G.fx){const k=f.t/0.35;if(f.k==='flash'){g.fillStyle=`rgba(255,230,120,${1-k})`;const r=16*(1-k)+4;g.beginPath();for(let a=0;a<8;a++){const rad=a%2?r*0.4:r,an=a*Math.PI/4;g.lineTo(f.x+Math.cos(an)*rad,f.y+Math.sin(an)*rad)}g.fill()}else if(f.k==='puff'){g.fillStyle=`rgba(240,230,210,${0.7*(1-k)})`;g.beginPath();g.arc(f.x,f.y,(f.big?30:8)+k*(f.big?30:14),0,7);g.fill()}}
  for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
- for(const p of G.pops){const a=1-p.t/1.3;g.globalAlpha=Math.max(0,a);outlined(g,p.txt,p.x,p.y-p.t*40,p.size,p.col);g.globalAlpha=1}
+ for(const p of G.pops)popDraw(g,p)
  g.restore();
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
  if(G.hurtT>0){const gr=g.createRadialGradient(480,270,160,480,270,560);gr.addColorStop(0,'rgba(214,51,42,0)');gr.addColorStop(1,`rgba(214,51,42,${G.hurtT*1.2})`);g.fillStyle=gr;g.fillRect(0,0,W,H)}
@@ -2378,8 +2378,8 @@ function jWText(k){const t=(v,d)=>(+v).toFixed(d==null?1:d).replace(/\.0$/,''),t
   ['Controls',tc?'Tap to fire (no gun choice needed). Tap the reload corner to reload.':'Click to fire (no A or D needed). Right-click or R reloads.']]};
  if(k==='rifle')return{name:'Bolt-action rifle',sub:'5 rounds · Gunsmith $'+tune('wPrice'),lines:[
   ['Ammo','5 rounds.'],['Reload',`About ${t(rfRelLen(5)/Math.max(0.05,tune('rfRel')))} s for a full reload, one round at a time. Working the bolt between shots takes ${t(1.5/Math.max(0.05,tune('rfBolt')))} s.`],
-  ['Use',`${tune('rfDmg')} damage, and the bullet goes through: every outlaw lined up behind your aim gets hit, and each extra one pays a Collateral bonus and some gold. A ${tc?'tap':'click'} fires straight away. For the scope, ${tc?'hold Scope, drag to correct your aim and let go to fire':'press D, move the mouse to correct your aim and click to fire'}; it sways, and the sway grows the longer you hold it.`],
-  ['Controls',tc?'Tap to fire. Hold Scope to aim through the scope, let go to fire. Tap the reload corner to reload.':'Click to fire. D raises or lowers the scope. Right-click or R reloads.']]};
+  ['Use',`${tune('rfDmg')} damage, and the bullet goes through: every outlaw lined up behind your aim gets hit, and each extra one pays a Collateral bonus and some gold. A ${tc?'tap':'click'} fires straight away. For the scope, ${tc?'hold your finger down, drag to correct your aim and let go to fire':'hold the mouse button (or press D), move the mouse to correct your aim and let go (or click) to fire'}; it sways, and the sway grows the longer you hold it.`],
+  ['Controls',tc?'Tap to fire. Hold to aim through the scope, drag, let go to fire. Tap the reload corner to reload.':'Click to fire. Hold the mouse button to scope, let go to fire. D also raises or lowers the scope. Right-click or R reloads.']]};
  const nock=0.4+1.15/(Math.max(0.05,tune('bwNock'))*5.359*Math.max(0.05,1+tune('bwNockP')/100));
  return{name:'Bow and arrow',sub:'1 arrow at a time · Gunsmith $'+tune('wPrice'),lines:[
   ['Ammo','Unlimited arrows, one on the string at a time.'],['Reload',`Nocks the next arrow in about ${t(nock)} s. Drawing to full power takes about ${t(1.6/Math.max(0.05,tune('bwDraw')))} s.`],
@@ -3494,7 +3494,7 @@ function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fil
 // the crosshair changes with the weapon
 {const _c=drawCrosshair;drawCrosshair=function(g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow')return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
  if(k==='shotgun'){const R=tune('sgR');g.setLineDash([8,6]);for(const[c,w]of[['#2b1d14',4],['#fff8ec',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(mx,my,R,0,7);g.stroke()}g.setLineDash([]);g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4)}
- else if(k==='rifle'){for(const[c,w]of[['#2b1d14',4],['#fff8ec',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(mx,my,15,0,7);g.moveTo(mx-24,my);g.lineTo(mx-6,my);g.moveTo(mx+6,my);g.lineTo(mx+24,my);g.moveTo(mx,my-24);g.lineTo(mx,my-6);g.moveTo(mx,my+6);g.lineTo(mx,my+24);g.stroke()}if(W.rf.bolt>0){g.strokeStyle='#f2c94c';g.lineWidth=4;g.beginPath();g.arc(mx,my,36,-Math.PI/2,-Math.PI/2+(1-W.rf.bolt)*Math.PI*2);g.stroke()}}
+ else if(k==='rifle'){for(const[c,w]of[['rgba(255,248,236,0.55)',5],['#111',2.5]]){g.strokeStyle=c;g.lineWidth=w;g.lineCap='butt';g.beginPath();g.moveTo(mx-30,my);g.lineTo(mx-12,my);g.moveTo(mx+12,my);g.lineTo(mx+30,my);g.moveTo(mx,my-30);g.lineTo(mx,my-12);g.moveTo(mx,my+12);g.lineTo(mx,my+30);g.stroke()}if(W.rf.bolt>0){g.strokeStyle='#f2c94c';g.lineWidth=4;g.beginPath();g.arc(mx,my,36,-Math.PI/2,-Math.PI/2+(1-W.rf.bolt)*Math.PI*2);g.stroke()}}
  else{const b=W.bw,ch=b.st==='draw'?b.charge:0,col=WCOL[b.lvl-1];g.strokeStyle='rgba(255,248,236,0.55)';g.lineWidth=6;g.beginPath();g.arc(mx,my,30,0,7);g.stroke();if(ch>0){g.strokeStyle=col;g.beginPath();g.arc(mx,my,30,-Math.PI/2,-Math.PI/2+ch*Math.PI*2);g.stroke()}
   [1/3].forEach(k2=>{const a=-Math.PI/2+k2*Math.PI*2;g.fillStyle='#3a2414';g.fillRect(mx+Math.cos(a)*30-3,my+Math.sin(a)*30-3,6,6)});g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4);
   if(b.st==='draw'){const ps=1+b.pop*0.7;g.translate(mx,my+50);g.scale(ps,ps);g.font='900 26px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#2b1d14';g.strokeText('×'+b.lvl,0,0);g.fillStyle=col;g.fillText('×'+b.lvl,0,0);if(b.lvl===3){g.font='900 14px Inter,system-ui,sans-serif';g.lineWidth=4;g.strokeText('PIERCES',0,22);g.fillStyle='#fff8ec';g.fillText('PIERCES',0,22);g.strokeStyle='#fff8ec';g.lineWidth=2.5;g.beginPath();g.moveTo(-48,22);g.lineTo(-38,22);g.moveTo(38,22);g.lineTo(50,22);g.lineTo(45,18);g.moveTo(50,22);g.lineTo(45,26);g.stroke()}}}
@@ -4983,7 +4983,8 @@ function drawMore(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);
  sRow(g,R,212,'Battery saver','30 frames a second and a lighter screen',{t:'tog',on:qOn('batt',false)},()=>{sSet('batt',!qOn('batt',false));battApply()});
  sRow(g,R,276,'Larger text','Bigger hints, menus and buttons',{t:'tog',on:qOn('big',false)},()=>sSet('big',!qOn('big',false)));
  const bb=(x,y,w,lab,cb,fill)=>{button(g,x,y,w,40,lab,()=>{},{size:14,fill:fill||'#fff8ec'});SB.push({x,y,w,h:40,cb})};
- if(!TOUCH)bb(R,318,140,'Keys…',()=>{SETT.page=3;SFX.click()});
+ sRow(g,R,340,'Lighting effects','Shadows, warm light and heat haze',{t:'tog',on:qOn('light',true)},()=>{sSet('light',!qOn('light',true));if(G&&G.st&&G.st.type!=='chase'&&!G.range){try{G.bg=renderBg(G.st,true)}catch(e){}}});
+ if(!TOUCH)bb(R+170,412,140,'Keys…',()=>{SETT.page=3;SFX.click()});
  sans(g,'Save backup',L,396,15,'#4a2c14','left',800);bb(L,412,150,'Back up save',saveExport);bb(L+160,412,150,'Load a backup',saveImport);
  if(QIMP)bb(R,412,150,'Replace my save',saveReplace,'#e8a090');
  if(QMSG&&performance.now()-QMSG.at<6000)sans(g,QMSG.t,480,462,13,'#9a1f18','center',700);
@@ -4998,27 +4999,29 @@ function drawKeys(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);
  if(x>=150&&x<=360&&y>=430&&y<=476){SETT.page=2;SFX.click();return true}return _p(x,y)}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{openSet:()=>{openSettings()},closeSet:()=>{SETT=null},setPage:p=>{SETT.page=p},pconfOpen:()=>{PAUSEVIEW='main';pconf('Restart this stage?','Everything you\'ve done in it so far is lost.',()=>{})()},RCD,pconf,KACT,kOf,BADGE,saveExport,qOn,drawBadge,setQS:(k,v)=>{QS()[k]=v}});
 
-/* ---------- Rifle scope, approved Dec 18 ----------
-   A click or tap always fires straight away. PC: D raises or lowers the scope; the mouse steers it, a click fires through it.
-   Mobile: hold the Scope button (above Hide, only with the rifle out of cover) to raise it; drag that finger to correct
-   your aim (or touch the spot with another finger); let go to fire. A quick press and release is a quickscope. */
-const SCP={id:null,lx:0,ly:0,t0:0};
-function scpShow(){return TOUCH&&G&&MODE==='play'&&!PAUSED&&G.W&&curW()==='rifle'&&!G.chase&&G.phase!=='done'&&G.coverTarget<0.5&&!isPortrait()}
-function scpRect(){const a=touchBtns().find(q=>q.id==='scope');return a}
-{const _tb=touchBtns;touchBtns=function(){const L=_tb();if(scpShow()&&!L.some(q=>q.id==='scope')){const a=L.find(q=>q.id==='act');if(a)L.push({id:'scope',x:a.x,y:a.y-58,w:a.w,h:50})}return L}}
-{const _t=touchBtn;touchBtn=function(id,ident){if(id==='scope')return;return _t(id,ident)}}
-cv.addEventListener('touchstart',e=>{if(!scpShow()||SCP.id!=null)return;const a=scpRect();if(!a)return;for(const t of e.changedTouches){const[x,y]=tPos(t);if(x>=a.x&&x<=a.x+a.w&&y>=a.y&&y<=a.y+a.h){SCP.id=t.identifier;SCP.lx=x;SCP.ly=y;SCP.t0=performance.now();
-  const ax=(mx>0&&mx<W)?mx:480,ay=(my>0&&my<H)?my:250;if(!rsRaise(ax,ay)){const r=G.W.rf;hint(r.n?'Wait for the bolt':'Out of rounds! Reload first');SCP.id=null}break}}},{capture:true,passive:true});
-cv.addEventListener('touchmove',e=>{if(SCP.id==null)return;for(const t of e.changedTouches)if(t.identifier===SCP.id&&RS.on){const[x,y]=tPos(t);RS.cx=clamp(RS.cx+(x-SCP.lx)*1.6,10,W-10);RS.cy=clamp(RS.cy+(y-SCP.ly)*1.6,10,H-10);SCP.lx=x;SCP.ly=y}},{capture:true,passive:true});
-function scpEnd(e,fire){for(const t of e.changedTouches)if(t.identifier===SCP.id){SCP.id=null;if(fire&&RS.on&&MODE==='play'&&!PAUSED&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else rsLower()}else rsLower()}}
-addEventListener('touchend',e=>scpEnd(e,true),true);addEventListener('touchcancel',e=>scpEnd(e,false),true);
-// while the button is held, another finger's touch moves the scope there instead of firing
-{const _f=fireTouch;fireTouch=function(x,y,...a){if(SCP.id!=null&&RS.on){RS.cx=x;RS.cy=y;return}return _f(x,y,...a)}}
-{const _d=drawTouchHUD;drawTouchHUD=function(g){_d(g);if(!scpShow())return;const a=scpRect();if(!a)return;const on=RS.on&&SCP.id!=null;
- rr(g,a.x,a.y,a.w,a.h,18);g.fillStyle=on?'#9fd0e8':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#24406e';g.stroke();
- const cx=a.x+28,cy=a.y+a.h/2;g.strokeStyle='#24406e';g.lineWidth=2.5;g.beginPath();g.arc(cx,cy,9,0,7);g.moveTo(cx-15,cy);g.lineTo(cx-4,cy);g.moveTo(cx+4,cy);g.lineTo(cx+15,cy);g.moveTo(cx,cy-15);g.lineTo(cx,cy-4);g.moveTo(cx,cy+4);g.lineTo(cx,cy+15);g.stroke();
- txt(g,on?'Let go to fire':'Scope',a.x+a.w/2+12,a.y+a.h/2-6,20,'#24406e');sans(g,on?'Drag to correct your aim':'Hold to aim, let go to fire',a.x+a.w/2+12,a.y+a.h/2+14,11,'#24406e','center',700)}}
-if(window.__TESTMODE)Object.assign(window.__DGX,{SCP,RS,rsRaise});
+/* ---------- Rifle: hold to scope (Dec 20, replaces the Scope button) ----------
+   A quick tap or click fires straight away. Hold your finger (or the mouse button) down for a moment and the scope
+   comes up where you're pointing; drag to correct your aim, let go to fire. If the rifle can't fire when you let go
+   (the bolt, the sway giving out), the scope just lowers. PC: D still raises or lowers the scope too. */
+const RH={id:null,x:0,y:0,lx:0,ly:0,t0:0,raised:false,mouse:false,down:0};const RHOLD=0.2;
+function rhOK(){return G&&MODE==='play'&&!PAUSED&&G.W&&curW()==='rifle'&&!G.chase&&G.phase!=='done'&&G.coverTarget<0.5&&!G.bottled&&!G.range&&fOn('rfSteady')&&!RS.on&&rsReady()}
+function rhInBtn(x,y){return touchBtns().some(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h)||(x>680&&y>420)}
+function rhRelease(fire){const was=RH.raised;RH.id=null;RH.mouse=false;RH.raised=false;if(!was){fire();return}if(RS.on&&MODE==='play'&&!PAUSED&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else rsLower()}}
+cv.addEventListener('touchstart',e=>{if(RH.id!=null||!TOUCH||!rhOK())return;const t=e.changedTouches[0],[x,y]=tPos(t);if(rhInBtn(x,y))return;
+ RH.id=t.identifier;RH.x=RH.lx=x;RH.y=RH.ly=y;RH.t0=performance.now();RH.raised=false;mx=x;my=y;e.preventDefault();e.stopImmediatePropagation()},{capture:true,passive:false});
+cv.addEventListener('touchmove',e=>{if(RH.id==null)return;for(const t of e.changedTouches)if(t.identifier===RH.id){const[x,y]=tPos(t);
+ if(RH.raised&&RS.on){RS.cx=clamp(RS.cx+(x-RH.lx)*1.6,10,W-10);RS.cy=clamp(RS.cy+(y-RH.ly)*1.6,10,H-10)}else{RH.x=x;RH.y=y;mx=x;my=y}RH.lx=x;RH.ly=y}},{capture:true,passive:true});
+addEventListener('touchend',e=>{if(RH.id==null)return;for(const t of e.changedTouches)if(t.identifier===RH.id){const x=RH.x,y=RH.y;rhRelease(()=>fireTouch(x,y))}},true);
+addEventListener('touchcancel',e=>{if(RH.id==null)return;for(const t of e.changedTouches)if(t.identifier===RH.id){RH.id=null;RH.raised=false;rsLower()}},true);
+// mouse: only a real button press starts a hold (code calling onLeft fires at once, as before)
+cv.addEventListener('mousedown',e=>{if(e.button===0)RH.down=performance.now()},true);
+{const _ol=onLeft;onLeft=function(...a){if(!TOUCH&&performance.now()-RH.down<60&&!RH.mouse&&rhOK()){RH.mouse=true;RH.t0=performance.now();RH.raised=false;RH.fire=()=>_ol.apply(this,a);return}return _ol.apply(this,a)}}
+addEventListener('mouseup',e=>{if(e.button!==0||!RH.mouse)return;rhRelease(RH.fire||(()=>{}))},true);
+{const _u=update;update=function(rdt){_u(rdt);if((RH.id==null&&!RH.mouse)||RH.raised)return;if(!G||MODE!=='play'||PAUSED)return;
+ if(performance.now()-RH.t0>=RHOLD*1000){if(rsRaise(RH.mouse?mx:RH.x,RH.mouse?my:RH.y))RH.raised=true;else{RH.id=null;RH.mouse=false}}}}
+// while a hold is building, a small ring fills round the finger or cursor
+{const _d=drawTouchHUD;drawTouchHUD=function(g){_d(g);if(RH.id==null||RH.raised)return;const f=Math.min(1,(performance.now()-RH.t0)/(RHOLD*1000));if(f<0.25)return;
+ g.strokeStyle='rgba(17,17,17,0.7)';g.lineWidth=3;g.beginPath();g.arc(RH.x,RH.y,22,-Math.PI/2,-Math.PI/2+f*Math.PI*2);g.stroke()}}
 
 /* ---------- Casual Pilgrim: meet each new outlaw on his own (Dec 18) ----------
    On Casual, a stage that brings in a new kind of outlaw opens with just that one. Nobody else shows up
@@ -5035,7 +5038,7 @@ function meetOn(){return G&&!G.range&&!G.test&&!G.daily&&!G.hotel&&!G.rush&&type
  if(!e)return _sn();e.opener=true;G.openHold=true;G.enemies.push(e);G.spawned++;hint('New outlaw: '+name+'. '+tip[0].toUpperCase()+tip.slice(1)+'.');return true}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{MEET});
 /* ---------- Outlaws squeeze their eyes shut for a moment when a shot hits them (Dec 18) ---------- */
-function drawBlink(g,x0,top,s,tier){const sk=(TIERS[tier]&&TIERS[tier].skin)||'#e8b48a';g.fillStyle=sk;g.fillRect(x0+4*s,top+4*s,s,s);g.fillRect(x0+7*s,top+4*s,s,s);g.fillStyle='#7a4a2a';g.fillRect(x0+3.5*s,top+4.35*s,1.8*s,0.45*s);g.fillRect(x0+6.7*s,top+4.35*s,1.8*s,0.45*s)}
+function drawBlink(g,x0,top,s,tier){g.fillStyle='#c98a5a';g.fillRect(x0+3*s,top+4*s,2*s,s);g.fillRect(x0+7*s,top+4*s,2*s,s)} // the eyelid colour, same as the closed eyes on a knockout
 {const _d=damageEnemy;damageEnemy=function(e,...a){if(e)e.blinkT=0.35;return _d(e,...a)}}
 {const _u=updEnemy;updEnemy=function(e,dt){if(e.blinkT>0)e.blinkT-=dt;return _u(e,dt)}}
 
@@ -5104,9 +5107,141 @@ function heroRider(g,x,seatY,s,noHat,sil){const T=performance.now()/1000,k=s/4,f
 // the tiny hat sits on his hair, which is a touch taller than the old sprite's head
 {const _dm=drawMount;drawMount=function(...a){const r=_dm(...a);if(r&&r.rs&&r.headTop!=null)r.headTop-=1.5*r.rs;return r}}
 
+/* ---------- Opening: posters in the wind, bullet holes in the sign (approved Dec 20) ----------
+   The posters' top edges stay nailed; the lower part ripples and lifts off the board, catching the light as it turns,
+   with gusts that come and go so they don't all move together. The bare wood of the sign has bullet holes. */
+// a poster cached to a canvas, then drawn in thin rows: the top stays nailed, the lower part ripples and lifts off the sign
+const I15PC={};
+function i15posterCan(w,h,seed){const k=w+'x'+h+'x'+seed;if(I15PC[k])return I15PC[k];const c=document.createElement('canvas');c.width=Math.ceil(w)+4;c.height=Math.ceil(h)+4;const g=c.getContext('2d');g.translate(c.width/2,c.height/2);
+ i3poster(g,0,0,w,h,0,seed,0,0);I15PC[k]=c;return c}
+function i15poster(g,x,y,w,h,rot,seed,t,wind){const c=i15posterCan(w,h,seed),rows=Math.max(10,Math.round(h/2)),rh=c.height/rows;g.save();g.translate(x,y);g.rotate(rot);
+ const gust=0.55+0.45*Math.sin(t*0.9+seed*1.7),A=wind*gust;
+ // shadow on the sign under the lifted part
+ g.fillStyle='rgba(40,20,5,0.22)';g.fillRect(-w/2+3,-h/2+4,w,h);
+ let yy=-c.height/2;for(let r=0;r<rows;r++){const v=r/rows,lift=Math.pow(v,1.7)*A,dx=Math.sin(t*6.5-v*4+seed)*lift*w*0.16+lift*w*0.1,sx=1-lift*0.08,sh=rh*(1-lift*0.32);
+  g.drawImage(c,0,r*rh,c.width,rh,-c.width/2*sx+dx,yy,c.width*sx,sh+0.6);
+  const tilt=Math.cos(t*6.5-v*4+seed)*lift;if(Math.abs(tilt)>0.02){g.fillStyle=tilt>0?`rgba(255,250,230,${Math.min(0.35,tilt*0.5)})`:`rgba(60,35,10,${Math.min(0.3,-tilt*0.45)})`;g.fillRect(-c.width/2*sx+dx+2,yy,c.width*sx-4,sh+0.6)}
+  yy+=sh}
+ g.fillStyle='#7a7a80';g.beginPath();g.arc(0,-h/2+5,2.2,0,7);g.fill();g.restore()}
+const I15HOLES=[[-246,-302],[-196,-309],[-92,-304],[18,-310],[96,-301],[188,-306],[244,-296],[-250,-248],[252,-244],[-236,-290],[236,-282],[-226,-14],[234,-28],[-232,-120],[226,-160]];
+function i15hole(g,x,y,r){g.fillStyle='#a8743f';g.beginPath();g.arc(x+0.6,y+0.6,r+1.6,0,7);g.fill();g.fillStyle='#1a0e06';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle='rgba(255,230,180,0.35)';g.fillRect(x-r-1,y-r-1,1.5,1.5);
+ g.strokeStyle='rgba(40,20,8,0.55)';g.lineWidth=1;g.beginPath();for(let k=0;k<4;k++){const a=k*1.7+x*0.13;g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r);g.lineTo(x+Math.cos(a)*(r+4),y+Math.sin(a)*(r+4))}g.stroke()}
+{const _s=i3sign;i3sign=function(g,cx,baseY,sc,t,front){if(!front)return _s(g,cx,baseY,sc,t,front);g.save();g.translate(cx,baseY);g.scale(sc,sc);
+ const post=(x)=>{g.fillStyle='#5a3418';g.fillRect(x-14,-300,28,300);g.fillStyle='#6e4420';g.fillRect(x-14,-300,8,300);g.fillStyle='#4a2a12';for(let y=-290;y<0;y+=22)g.fillRect(x-6,y,2,12)};
+ post(-230);post(230);
+ g.fillStyle='#6e4420';g.fillRect(-262,-318,524,92);g.fillStyle='#8a5a2b';g.fillRect(-262,-318,524,10);g.fillStyle='#4a2c14';g.fillRect(-262,-236,524,10);g.fillStyle='rgba(60,30,10,0.4)';for(let y=-300;y<-236;y+=16)g.fillRect(-258,y,516,2);
+ g.fillStyle='#3a2414';g.fillRect(-150,-226,4,40);g.fillRect(146,-226,4,40);
+ I15HOLES.forEach(([x,y],k)=>i15hole(g,x,y,2.2+(k%3)*0.6));
+ g.font=`50px ${RYE}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.strokeStyle='#2b1d14';g.strokeText('DRY GULCH',0,-270);g.fillStyle='#f0dfb4';g.fillText('DRY GULCH',0,-270);
+ g.fillStyle='rgba(110,68,32,0.5)';for(let k=0;k<14;k++)g.fillRect(-150+k*23,-292+(k*7)%40,4,3);
+ const wind=1;for(const p of I3SIGN){if(p.post!=null)i15poster(g,(p.post?230:-230)+p.dx,-262+p.y*36+60,p.w*0.7,p.h*0.7,p.rot,p.seed,t,0.55*wind)}
+ for(const p of I3SIGN){if(p.bx!=null)i15poster(g,p.bx,-272+p.by,p.w*0.66,p.h*0.66,p.rot,p.seed,t,(p.by>20?1:0.6)*wind)}
+ g.restore()}}
+
+/* ---------- The animation principles approved Dec 20 ----------
+   Squash and stretch · anticipation · slow in and slow out · secondary action · timing. */
+const AE={out:t=>1-Math.pow(1-t,3),inOut:t=>t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2,back:(t,c)=>{const c3=c+1;return 1+c3*Math.pow(t-1,3)+c*Math.pow(t-1,2)}};
+// TIMING: each outlaw type rises at its own pace. Greenhorns snap up, Redeyes heave themselves up, Jumpers spring.
+const RISEK={green:0.6,red:1.45,yellow:0.85,blue:1,orange:1,purple:1};
+// SLOW IN / SLOW OUT: rising and ducking are eased (a small overshoot on the way up) instead of moving at one speed
+function riseCurve(e){const r=Math.max(0,Math.min(1,e.rise));if(e.state==='hide')return r*r*(3-2*r);
+ if(e.tier==='red')return AE.inOut(r);if(e.tier==='green')return AE.out(r);if(e.tier==='yellow')return AE.back(r,2.2);return AE.back(r,1.1)}
+{const _t=eTop;eTop=function(e){if(e.prone||!(e.state==='appear'||e.state==='hide')||!e.hideDist)return _t(e);const r=e.rise;e.rise=riseCurve(e);try{return _t(e)}finally{e.rise=r}}}
+// floating score text pops in with a little overshoot, glides up and slows, then fades
+function popDraw(g,p){const t=p.t,a=t<1?1:Math.max(0,1-(t-1)/0.3),sc=t<0.18?AE.back(t/0.18,2.4):1,dy=AE.out(Math.min(1,t/1.3))*46;
+ g.globalAlpha=a;g.save();g.translate(p.x,p.y-dy);g.scale(sc,sc);outlined(g,p.txt,0,0,p.size,p.col);g.restore();g.globalAlpha=1}
+// ANTICIPATION: the Bottle Slinger raises the bottle over his head and leans back before he throws, with a glint
+const THSPR=new Map();
+function throwSpr(base){let c=THSPR.get(base);if(c)return c;c=document.createElement('canvas');c.width=12;c.height=18;const g=c.getContext('2d');g.drawImage(base,0,0);
+ const px=(x,y)=>{const d=g.getImageData(x,y,1,1).data;return d[3]?`rgb(${d[0]},${d[1]},${d[2]})`:null};const sl=px(9,7)||'#6e4420',sk=px(9,10)||'#e8b48a';
+ g.clearRect(9,6,3,5);g.fillStyle=sl;g.fillRect(9,2,1,4);g.fillStyle=sk;g.fillRect(9,1,1,1);g.fillStyle='#3a8a3a';g.fillRect(10,0,1,3);g.fillStyle='#c9e8c0';g.fillRect(10,0,1,1);THSPR.set(base,c);return c}
+const WIND_E=0.45;
+{const _de=drawEnemy;drawEnemy=function(g,e){
+ if(e.jumper&&(e.prone||e.state==='jump'||e.state==='fall'))return _de(g,e);
+ const lean0=e.lean;let swap=null,glint=false;
+ const winding=e.bottle&&e.state==='active'&&!e.held&&!e.patrol&&!e.walking&&e.timer>0&&e.timer<WIND_E&&!(e.stun>0);
+ if(winding){const f=1-e.timer/WIND_E,tbl=(e.tall?SP.enemyBNH:SP.enemyB)[e.tier];if(tbl&&tbl.aim){swap=[tbl,tbl.aim];tbl.aim=throwSpr(tbl.aim)}e.lean=(lean0||0)-0.13*AE.out(f)*(e.dir<0?-1:1);glint=e.timer<0.22}
+ if(e.thrT>0)e.lean=(lean0||0)+0.12*(e.thrT/0.25)*(e.dir<0?-1:1);
+ // SECONDARY ACTION: outlaws standing their ground breathe
+ const idle=e.state==='active'&&!e.patrol&&!e.walking&&!e.prone,br=idle?Math.sin(performance.now()/1000*2.4+(e.x||0)*0.05)*0.018:0;
+ try{if(br){g.save();g.translate(e.x,e.footY);g.scale(1-br*0.4,1+br);g.translate(-e.x,-e.footY);_de(g,e);g.restore()}else _de(g,e)}finally{e.lean=lean0;if(swap)swap[0].aim=swap[1]}
+ if(glint){const bx=e.x+(e.dir<0?-4.5:4.5)*e.s,by=eTop(e)+0.5*e.s,k=0.6+0.4*Math.sin(performance.now()/40);g.fillStyle='#fffbe8';g.beginPath();for(let q=0;q<8;q++){const a=q*Math.PI/4,r=(q%2?2:7)*k;g.lineTo(bx+Math.cos(a)*r,by+Math.sin(a)*r)}g.closePath();g.fill()}}}
+{const _tb=throwBottle;throwBottle=function(e){if(e)e.thrT=0.25;return _tb(e)}}
+// bosses wind up too: anything a boss throws is held for a beat (he stretches up, a glint flashes), then let fly
+const BOSSPK=new Set(['lasso','card','danBundle','danDyn','larryDyn','ticket','crate']),BWIND=0.35;
+{const _db=drawBoss;drawBoss=function(g,b,spr,o){const w=G&&G.bossWind||0,fl=G&&G.bossFollow||0;if(!(w>0||fl>0)||!b)return _db(g,b,spr,o);
+ const fy=b.footY+(b.dy||0);let sx=1,sy=1;if(w>0){const f=1-w/BWIND;sy=1+0.07*AE.out(f);sx=1-0.035*AE.out(f)}else{const k=Math.sin((1-fl/0.2)*Math.PI);sy=1-0.07*k;sx=1+0.05*k}
+ g.save();g.translate(b.x,fy);g.scale(sx,sy);g.translate(-b.x,-fy);const r=_db(g,b,spr,o);g.restore();
+ if(w>0&&w<BWIND*0.6){const hx=b.x+7*b.s,hy=b.footY-21*b.s+(b.dy||0);g.fillStyle='#fffbe8';g.beginPath();for(let q=0;q<8;q++){const a=q*Math.PI/4,rr2=(q%2?2.5:9);g.lineTo(hx+Math.cos(a)*rr2,hy+Math.sin(a)*rr2)}g.closePath();g.fill()}return r}}
+// SECONDARY ACTION: townsfolk flinch when you fire
+function civFlinch(){if(!G||!G.civs)return;for(const c of G.civs)if(!c.cow&&(c.state==='walk'||c.state==='free'||c.state==='idle'||c.state==='stand'||!c.state)&&!(c.flinch>0.15))c.flinch=0.4}
+{const _f=fireGuns;fireGuns=function(guns){const r=_f(guns);civFlinch();return r}}
+{const _w=wFire;wFire=function(...a){const r=_w.apply(this,a);civFlinch();return r}}
+{const _dc=drawCiv;drawCiv=function(g,c){if(!(c.flinch>0))return _dc(g,c);const k=Math.sin((0.4-c.flinch)/0.4*Math.PI);g.save();g.translate(c.x,c.footY);g.scale(1+0.06*k,1-0.08*k);g.translate(-c.x,-c.footY-k*3*c.s);_dc(g,c);g.restore();
+ if(k>0.3){g.globalAlpha=Math.min(1,k*1.5);outlined(g,'!',c.x,c.footY-20*c.s-k*3*c.s,22,'#d6332a');g.globalAlpha=1}}}
+// SQUASH AND STRETCH: the Jumper stretches through his leap and squashes flat when he lands
+{const _dj=drawJumper;drawJumper=function(g,e){let sx=1,sy=1,py=e.footY;
+ if(e.state==='jump'){const f=Math.min(1,e.jt/e.jd),v=Math.cos(f*Math.PI);sy=1+0.17*v*v;sx=1/Math.sqrt(sy);py=e.footY-5.6*e.s-e.jy}
+ else if(e.landT>0){const k=Math.sin((1-e.landT/0.22)*Math.PI);sy=1-0.28*k;sx=1+0.18*k}
+ if(sx===1&&sy===1)return _dj(g,e);g.save();g.translate(e.x,py);g.scale(sx,sy);g.translate(-e.x,-py);_dj(g,e);g.restore()}}
+{const _u=update;update=function(rdt){_u(rdt);if(!G||MODE!=='play'||PAUSED)return;const dt=rdt;
+ for(const e of G.enemies){if(e.thrT>0)e.thrT-=dt;if(e.landT>0)e.landT-=dt;if(e.jumper){if(e.state==='jump')e._jmp=1;else if(e._jmp&&e.prone){e._jmp=0;e.landT=0.22}}}
+ if(G.civs)for(const c of G.civs)if(c.flinch>0)c.flinch-=dt;
+ let w=0;for(const p of G.proj){if(!p._bw&&BOSSPK.has(p.kind)){p._bw=1;p.wind=BWIND;const u=p.update;p.update=function(d){if(this.wind>0){this.wind-=d;if(this.wind<=0)G.bossFollow=0.2;return}return u.call(this,d)}}if(p.wind>0)w=Math.max(w,p.wind)}
+ G.bossWind=w;if(G.bossFollow>0)G.bossFollow-=dt}}
+
+/* ---------- Light: cast shadows and the shader pass (approved Dec 20) ----------
+   The sun sits high on the right of the sky in the daytime stages, so buildings and outlaws throw shadows down and to
+   the left, and the walls darken on their left sides. Baked into the stage background once; outlaws' shadows are drawn
+   live from their own sprites, so they move with them. */
+const SUNDIR={skew:0.55,sq:0.3};
+function lightOn(st){return st&&(st.type==='town'||st.type==='bridge')}
+const SILC=new Map();function silOf(spr){let c=SILC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#2a1408';g.fillRect(0,0,c.width,c.height);SILC.set(spr,c);return c}
+const SHADEC=new Map();function shadeOf(spr){let c=SHADEC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';
+ const gr=g.createLinearGradient(0,0,c.width,0);gr.addColorStop(0,'rgba(30,14,4,0.34)');gr.addColorStop(0.45,'rgba(30,14,4,0.08)');gr.addColorStop(0.6,'rgba(255,240,200,0)');gr.addColorStop(1,'rgba(255,236,190,0.12)');g.fillStyle=gr;g.fillRect(0,0,c.width,c.height);SHADEC.set(spr,c);return c}
+{const _rb=renderBg;renderBg=function(st,live){const c=_rb(st,live);if(!lightOn(st)||!qOn('light',true)||!st.bld||!st.bld.length)return c;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+ // cast shadows on the street in front of each building, then the shaded walls
+ for(const[k,bx,by,s]of st.bld){const b=BLD[k];if(!b)continue;const w=b.w*s,h=b.h*s,base=by+h,d=Math.min(70,h*0.2),sk=d*1.1;g.fillStyle='rgba(50,24,8,0.2)';g.beginPath();g.moveTo(bx+6,base);g.lineTo(bx+w-6,base);g.lineTo(bx+w-6-sk,base+d);g.lineTo(bx+6-sk,base+d);g.closePath();g.fill()}
+ for(const[k,bx,by,s]of st.bld){const b=BLD[k];if(!b||!SP.bld[k])continue;g.drawImage(shadeOf(SP.bld[k]),bx,by,b.w*s,b.h*s)}
+ return c}}
+// outlaws standing on the ground cast a stretched shadow from their own sprite
+function eSpr(e){const pose=(e.patrol||e.walking)&&(e.state==='active'||e.state==='flee')?(e.fr?'walk1':'walk2'):(e.state==='active'&&e.timer<0.6?'aim':'stand');const t=(e.tall?(e.bottle?SP.enemyBNH:SP.enemyNH):(e.bottle?SP.enemyB:SP.enemy))[e.tier];return t&&t[pose]}
+{const _de=drawEnemy;drawEnemy=function(g,e){if(G&&lightOn(G.st)&&!e.clip&&!e.prone&&!e.jumper&&(e.state==='active'||e.state==='flee'||e.state==='appear'||e.state==='hide')&&!(e.hideDist>0&&e.rise<0.98)&&qOn('light',true)){const spr=eSpr(e);if(spr){
+  g.save();g.globalAlpha=0.24;g.translate(e.x,e.footY);g.transform(1,0,SUNDIR.skew,-SUNDIR.sq,0,0);if(e.dir<0)g.scale(-1,1);g.imageSmoothingEnabled=false;g.drawImage(silOf(spr),-6*e.s,-18*e.s,12*e.s,18*e.s);g.restore()}}
+ return _de(g,e)}}
+
+/* ---- the shader pass: a WebGL copy of each finished frame laid over the game canvas ----
+   Warm colour grade, a soft glow round the sun, soft vignette and light film grain; heat haze shimmers above the
+   ground only on the sunny desert stages. Off in menus' Settings › More settings › Lighting effects, and with battery saver. */
+const SHD={cv:null,gl:null,ok:null,u:{},tex:null,t0:performance.now()};
+function shdWanted(){return qOn('light',true)&&!qOn('batt',false)&&MODE!=='intro'}
+function shdInit(){if(SHD.ok!==null)return SHD.ok;try{const c=document.createElement('canvas');c.style.cssText='position:fixed;pointer-events:none;image-rendering:pixelated;display:none';(cv.parentNode||document.body).insertBefore(c,cv.nextSibling);
+ const gl=c.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false});if(!gl){SHD.ok=false;c.remove();return false}
+ const vs='attribute vec2 p;varying vec2 v;void main(){v=p*0.5+0.5;v.y=1.0-v.y;gl_Position=vec4(p,0,1);}';
+ const fs='precision mediump float;varying vec2 v;uniform sampler2D s;uniform float t,haze;uniform vec2 sun,res;float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}'+
+  'void main(){vec2 uv=v;float band=smoothstep(0.28,0.44,uv.y)*(1.0-smoothstep(0.5,0.62,uv.y));uv.x+=sin(uv.y*140.0+t*4.0)*0.0016*band*haze;'+
+  'vec3 c=texture2D(s,uv).rgb;c=c*vec3(1.05,1.0,0.9)+vec3(0.02,0.008,-0.015);float l=dot(c,vec3(0.3,0.59,0.11));c=mix(vec3(l),c,1.08);'+
+  'float g=exp(-length((v-sun)*vec2(1.0,res.y/res.x*1.8))*7.0);c+=vec3(1.0,0.82,0.5)*g*0.22*haze;'+
+  'float vg=smoothstep(0.95,0.3,length((v-0.5)*vec2(1.0,0.9)));c*=mix(0.86,1.0,vg);c+=(h(floor(v*res)+fract(t))-0.5)*0.028;gl_FragColor=vec4(c,1.0);}';
+ const mk=(ty,sr)=>{const sh=gl.createShader(ty);gl.shaderSource(sh,sr);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh};
+ const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,vs));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error('link');gl.useProgram(pr);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ for(const k of['t','haze','sun','res'])SHD.u[k]=gl.getUniformLocation(pr,k);
+ c.addEventListener('webglcontextlost',e=>{e.preventDefault();SHD.ok=false;c.style.display='none'});
+ Object.assign(SHD,{cv:c,gl,tex:tx,ok:true});return true}catch(e){SHD.ok=false;return false}}
+function shdHaze(){if(!G||MODE!=='play')return 0;const st=G.st;if(!st)return 0;if(st.type==='chase'||st.type==='bridge'||st.type==='town')return 1;return 0}
+function shdFrame(){const want=shdWanted();if(!want){if(SHD.cv)SHD.cv.style.display='none';return}if(!shdInit())return;const c=SHD.cv,gl=SHD.gl;
+ const r=cv.getBoundingClientRect();if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height;gl.viewport(0,0,c.width,c.height)}
+ const st=c.style,L=r.left+'px',T=r.top+'px',Wd=r.width+'px',Hd=r.height+'px';if(st.left!==L)st.left=L;if(st.top!==T)st.top=T;if(st.width!==Wd)st.width=Wd;if(st.height!==Hd)st.height=Hd;
+ try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,cv)}catch(e){SHD.ok=false;c.style.display='none';return}
+ const hz=shdHaze();gl.uniform1f(SHD.u.t,(performance.now()-SHD.t0)/1000);gl.uniform1f(SHD.u.haze,hz);gl.uniform2f(SHD.u.sun,G&&G.st&&G.st.type==='chase'?0.79:0.75,G&&G.st&&G.st.type==='chase'?0.17:0.2);gl.uniform2f(SHD.u.res,c.width,c.height);
+ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(st.display!=='block')st.display='block'}
+{const _r=render;render=function(){_r();try{shdFrame()}catch(e){}}}
+
 // tests only: hand out the final, fully wrapped versions (this file is concatenated last)
-if(window.__TESTMODE)Object.assign(window.__DGX,{update,render,onKey,onLeft,fireTouch,drawCrosshair,bottled,bottledTap,touchBtn,dbgEnding,throwBottle,getEnding:()=>ENDING,getMode:()=>MODE,getPaused:()=>PAUSED});
+if(window.__TESTMODE)Object.assign(window.__DGX,{update,render,onKey,onLeft,fireTouch,drawCrosshair,bottled,bottledTap,touchBtn,dbgEnding,throwBottle,getEnding:()=>ENDING,getMode:()=>MODE,getPaused:()=>PAUSED,RH,RS,rsRaise,i3sign,throwSpr,SPx:()=>SP});
 
 })();
-</script><script>window.DG_APP_VERSION='20261220-0935';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-1109';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
