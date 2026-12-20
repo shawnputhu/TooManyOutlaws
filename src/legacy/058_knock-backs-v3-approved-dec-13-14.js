@@ -3,7 +3,7 @@
    shed dust), break barrels, crates, hay, troughs and sandbags (the wreck stays; some drop a power-up that floats up), and knock into other
    outlaws (1 damage, off their feet). High-up outlaws fall and land with a dust cloud. Hit-stop, shake and a matching sound on every impact. */
 let KBW={w:null};
-{const _bl=bowLoose;bowLoose=function(){const lv=G&&G.W&&G.W.bw?G.W.bw.lvl:0;_bl();KBW.w=lv===3?'bow3':'bow'}}
+PIPES.bowLoose.around('058_knock-backs-v3-approved-dec-13-14#79',5879,function(_bl){const lv=G&&G.W&&G.W.bw?G.W.bw.lvl:0;_bl();KBW.w=lv===3?'bow3':'bow'});
 const kbSnd={thump(b){if(!fOn('kbSnd'))return;tone(b?70:110,b?0.26:0.16,'sine',b?0.32:0.2,38);noise(b?0.2:0.12,b?380:500,b?0.32:0.2)},
  crack(){if(!fOn('kbSnd'))return;noise(0.2,2600,0.24);tone(240,0.08,'square',0.05,110);setTimeout(()=>noise(0.12,1400,0.12),60)},
  hay(){if(fOn('kbSnd'))noise(0.45,1500,0.14)},splash(){if(!fOn('kbSnd'))return;noise(0.45,900,0.16);tone(520,0.22,'sine',0.05,180)},
@@ -12,7 +12,7 @@ const KB_BREAK={barrel:1,crate:1,crateStack:1,hay:1,trough:1,sandbags:1};
 function kbImpact(big){hitStop(fV('kbHS'));G.shake=Math.max(G.shake||0,fV('kbShake')*(big?1:0.6))}
 // ---- the town buildings on their own layer, so they can jolt
 function stageBlds(){if(!G.kbB){G.kbB=(G.st.bld||[]).map(([k,bx,by,s])=>({k,bx,by,s,w:BLD[k].w*s,h:BLD[k].h*s,base:by+BLD[k].h*s,jolt:0,wob:0}))}return G.kbB}
-function drawStageBg(g){if(!G.st.bld||!G.st.bld.length||G.st.type==='interior'||!stageBlds().some(b=>b.jolt>0||b.wob>0)){g.drawImage(G.bg,0,0);return}
+function drawStageBg__core(g){if(!G.st.bld||!G.st.bld.length||G.st.type==='interior'||!stageBlds().some(b=>b.jolt>0||b.wob>0)){g.drawImage(G.bg,0,0);return}
  if(!G.bgNB)G.bgNB=renderBg(Object.assign({},G.st,{bld:[]}),true);g.drawImage(G.bgNB,0,0);const t=performance.now()/1000;
  for(const b of stageBlds()){g.save();g.translate(b.bx+b.w/2+Math.sin(t*70)*b.jolt*5,b.base);if(b.wob)g.rotate(Math.sin(t*11)*b.wob*0.035);g.drawImage(SP.bld[b.k],-b.w/2,-b.h,b.w,b.h);drawSign(g,BLD[b.k],-b.w/2,-b.h,b.s);g.restore()}}
 // ---- props: a wreck that stays; jolts for the ones that don't break
@@ -22,7 +22,7 @@ function kbWreck(g,k,x,y,sc){const s=SP.p[k];if(!s)return;const w=s.width*sc,h=s
  if(k==='sandbags'){g.drawImage(s,0,s.height*0.45,s.width,s.height*0.55,x,y-h*0.55,w,h*0.55);g.fillStyle='#c9b48a';g.beginPath();g.ellipse(x+w*0.55,y,w*0.35,3*sc*0.4,0,0,7);g.fill();return}
  const keep=k==='crateStack'?0.5:0.42,top=y-h*keep;g.save();g.beginPath();g.moveTo(x-2,y+2);g.lineTo(x-2,top);for(let i=0;i<=8;i++)g.lineTo(x+w*i/8,top-((i*5)%3)*sc*0.8);g.lineTo(x+w+2,y+2);g.closePath();g.clip();g.drawImage(s,x,y-h,w,h);g.restore();
  for(let i=0;i<5;i++){const px=x-w*0.3+((i*53)%100)/100*w*1.6,py=y-((i*7)%3)*sc*0.6,pw=Math.max(2,s.width/3)*sc,ph=Math.max(2,s.height/4)*sc;g.save();g.translate(px,py);g.rotate(((i*41)%10)/10*3-1.5);g.drawImage(s,(i*3)%Math.max(1,s.width-2),(i*2)%Math.max(1,s.height-2),Math.max(2,s.width/3),Math.max(2,s.height/4),-pw/2,-ph/2,pw*0.8,ph*0.7);g.restore()}}
-{const _dp=drawProp;drawProp=function(g,p){const j=p.kbJ||0;if(p.broken){kbWreck(g,p[0],p[1]+(p.kbDx||0),p[2],p[3]);return}if(!j&&!p.kbDx)return _dp(g,p);const r=propRect(p),t=performance.now()/1000;g.save();g.translate((p.kbDx||0)+Math.sin(t*80)*j*3,0);if(j){g.translate(r.x+r.w/2,p[2]);g.rotate(Math.sin(t*40)*j*0.08);g.translate(-(r.x+r.w/2),-p[2])}_dp(g,p);g.restore()}}
+PIPES.drawProp.around('058_knock-backs-v3-approved-dec-13-14#80',5880,function(_dp,g,p){const j=p.kbJ||0;if(p.broken){kbWreck(g,p[0],p[1]+(p.kbDx||0),p[2],p[3]);return}if(!j&&!p.kbDx)return _dp(g,p);const r=propRect(p),t=performance.now()/1000;g.save();g.translate((p.kbDx||0)+Math.sin(t*80)*j*3,0);if(j){g.translate(r.x+r.w/2,p[2]);g.rotate(Math.sin(t*40)*j*0.08);g.translate(-(r.x+r.w/2),-p[2])}_dp(g,p);g.restore()});
 function kbBreak(p,o){const s=SP.p[p[0]],r=propRect(p),sc=p[3];p.broken=true;kbSnd.crack();kbImpact(true);G.kbP=G.kbP||[];
  for(let i=0;i<10;i++)G.fx.push({k:'puff',x:r.x+rand(0,r.w),y:p[2]-rand(0,r.h*0.6),t:rand(-0.1,0)});
  if(p[0]==='hay'){kbSnd.hay();for(let i=0;i<46;i++)G.kbP.push({k:'straw',x:r.x+Math.random()*r.w,y:p[2]-Math.random()*r.h,vx:(Math.random()-0.3)*260,vy:-120-Math.random()*240,rot:Math.random()*6,vr:(Math.random()-0.5)*16,floor:p[2]+Math.random()*10-4,l:0})}
@@ -40,7 +40,7 @@ function kbStart(e,push,hitX){const ground=e.sp.kind==='ground'||e.sp.kind==='po
  if(ground)e.kb={vx:clamp((e.x-hitX)*1.5,-60,60)+(Math.random()-0.5)*20,vy:-(330+Math.random()*80)*push,vz:(190+Math.random()*50)*push,z:0,rot:0,vr:(Math.random()<0.5?-1:1)*(1+Math.random())*push,a:1,st:'fly'};
  else if(e.sp.kind==='stand'&&fOn('kbFall')){const gy=e.footY>=340?e.footY:360;e.kb={vx:(e.x<480?-1:1)*(60+Math.random()*60),vy:0,vz:120*push,z:gy-e.footY,rot:0,vr:(e.x<480?-1:1)*2.6,a:1,st:'fly',wall:true,high:true};e.footY=gy}
  else{e.kb={vx:0,vy:0,vz:0,z:0,rot:0,vr:0,a:1,st:'room',shrink:1}}}
-{const _k=killEnemy;killEnemy=function(e){_k(e);if(e.state!=='dying'||!kbOk(e))return;const w=kbWeapon();if(!w)return;kbStart(e,w[1],mx)}}
+PIPES.killEnemy.around('058_knock-backs-v3-approved-dec-13-14#81',5881,function(_k,e){_k(e);if(e.state!=='dying'||!kbOk(e))return;const w=kbWeapon();if(!w)return;kbStart(e,w[1],mx)});
 // ---- physics
 function kbStepE(e,dt){const k=e.kb;if(k.st==='room'){k.shrink=Math.max(0.7,k.shrink-dt*0.5);k.a=Math.max(0,k.a-dt*1.6);if(k.a<=0)kbDone(e);return}
  const s=e.s;
@@ -64,24 +64,24 @@ function kbStepE(e,dt){const k=e.kb;if(k.st==='room'){k.shrink=Math.max(0.7,k.sh
   if(!k.wall&&!k.high&&e.footY<fV('kbFade'))k.a=Math.max(0,k.a-dt*1.8);if(k.a<=0)kbDone(e)}
  else if(k.st==='down'){k.dt+=dt;k.rot+=((k.rot>=0?1.45:-1.45)-k.rot)*Math.min(1,dt*8);if(k.dt>1.4)k.a=Math.max(0,k.a-dt*1.5);if(k.a<=0)kbDone(e)}}
 function kbDone(e){e.dead=true;e.state='dying';if(e.sp.busy===e)e.sp.busy=null}
-{const _u=updEnemy;updEnemy=function(e,dt){if(e.state==='kb'&&e.kb){e.t+=dt;kbStepE(e,dt);return}return _u(e,dt)}}
+PIPES.updEnemy.around('058_knock-backs-v3-approved-dec-13-14#82',5882,function(_u,e,dt){if(e.state==='kb'&&e.kb){e.t+=dt;kbStepE(e,dt);return}return _u(e,dt)});
 // building jolts, prop jolts and loose bits
-{const _up=update;update=function(rdt){_up(rdt);if(!G||MODE!=='play')return;const dt=Math.min(0.05,rdt);
+PIPES.update.after('058_knock-backs-v3-approved-dec-13-14#83',5883,function(rdt){if(!G||MODE!=='play')return;const dt=Math.min(0.05,rdt);
  for(const b of G.kbB||[]){b.jolt=Math.max(0,b.jolt-dt*3.2);b.wob=Math.max(0,b.wob-dt*0.9)}for(const p of G.props||[])if(p.kbJ)p.kbJ=Math.max(0,p.kbJ-dt*4);
  for(const p of G.kbP||[]){p.l+=dt;if(p.k==='shard'){p.vy+=950*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt;if(p.y>p.floor){p.y=p.floor;p.vy*=-0.25;p.vx*=0.55;p.vr*=0.5;if(Math.abs(p.vy)<30)p.vy=0}}
   else if(p.k==='straw'){if(p.y<p.floor){p.vy+=420*dt;p.vx*=Math.exp(-2*dt);p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt;if(p.vy>60)p.vy=60+Math.sin(p.l*9)*10}else p.y=p.floor}
   else if(p.k==='drop'){if(p.y<p.floor){p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}}else if(p.k==='grit'){p.y+=p.vy*dt}}
- if(G.kbP)G.kbP=G.kbP.filter(p=>p.k==='shard'?p.l<12:p.k==='grit'?p.l<1.1:p.l<6)}}
+ if(G.kbP)G.kbP=G.kbP.filter(p=>p.k==='shard'?p.l<12:p.k==='grit'?p.l<1.1:p.l<6)});
 // ---- drawing: flying, sliding, lying; shards and straw over the street
-{const _d=drawEnemy;drawEnemy=function(g,e){if(!(e.state==='kb'&&e.kb))return _d(g,e);const k=e.kb;if(k.a<=0)return;const s=e.s,spr=(e.tall?SP.enemyNH:SP.enemy)[e.tier].stand;g.save();g.globalAlpha=k.a;
+PIPES.drawEnemy.around('058_knock-backs-v3-approved-dec-13-14#84',5884,function(_d,g,e){if(!(e.state==='kb'&&e.kb))return _d(g,e);const k=e.kb;if(k.a<=0)return;const s=e.s,spr=(e.tall?SP.enemyNH:SP.enemy)[e.tier].stand;g.save();g.globalAlpha=k.a;
  if(k.st==='room'){if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}const sc=s*k.shrink;drawSpr(g,spr,e.x-6*sc,e.footY-18*sc-(1-k.shrink)*30,12*sc,18*sc,true);g.restore();return}
  g.fillStyle='rgba(60,30,10,0.25)';g.beginPath();g.ellipse(e.x,e.footY,Math.max(0.5,Math.abs(6*s*(1-Math.min(0.6,k.z/300)))),Math.max(0.5,Math.abs(1.6*s)),0,0,7);g.fill();
- g.translate(e.x,e.footY-k.z-9*s);g.rotate(k.rot);drawSpr(g,spr,-6*s,-9*s,12*s,18*s,true);g.restore()}}
-{const _dc=drawCover;drawCover=function(g,GG){if(GG===G&&G&&G.kbP&&G.kbP.length){g.save();
+ g.translate(e.x,e.footY-k.z-9*s);g.rotate(k.rot);drawSpr(g,spr,-6*s,-9*s,12*s,18*s,true);g.restore()});
+PIPES.drawCover.around('058_knock-backs-v3-approved-dec-13-14#85',5885,function(_dc,g,GG){if(GG===G&&G&&G.kbP&&G.kbP.length){g.save();
  for(const p of G.kbP){if(p.k==='shard'){g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.imageSmoothingEnabled=false;g.drawImage(p.img,p.sx,p.sy,p.sw,p.sh,-p.sw*p.sc/2,-p.sh*p.sc/2,p.sw*p.sc,p.sh*p.sc);g.restore()}
   else if(p.k==='straw'){g.strokeStyle='#e8c860';g.lineWidth=2;g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.beginPath();g.moveTo(-5,0);g.lineTo(5,0);g.stroke();g.restore()}
   else if(p.k==='drop'){g.fillStyle=p.y<p.floor?'rgba(111,176,216,0.9)':'rgba(111,176,216,0.4)';g.fillRect(p.x,p.y,3,p.y<p.floor?4:2)}
-  else if(p.k==='grit'){g.fillStyle=`rgba(150,110,70,${0.7*(1-p.l/1.1)})`;g.fillRect(p.x,p.y,3,3)}}g.restore()}return _dc(g,GG)}}
+  else if(p.k==='grit'){g.fillStyle=`rgba(150,110,70,${0.7*(1-p.l/1.1)})`;g.fillRect(p.x,p.y,3,3)}}g.restore()}return _dc(g,GG)});
 // new stage: fresh buildings and props state
-{const _ss=startStage;startStage=function(...a){const r=_ss(...a);if(G){G.kbB=null;G.bgNB=null;G.kbP=[];G.props=(G.props||[]).map(p=>p.slice())}return r}}
+PIPES.startStage.around('058_knock-backs-v3-approved-dec-13-14#86',5886,function(_ss,...a){const r=_ss(...a);if(G){G.kbB=null;G.bgNB=null;G.kbP=[];G.props=(G.props||[]).map(p=>p.slice())}return r});
 

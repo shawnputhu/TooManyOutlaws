@@ -12,17 +12,17 @@ function bottled(tx){if(!G||G.phase==='done')return;const was=!!G.bottled;
  pop('Bottled!',480,250,'#d6332a',30)}
 function bottledTap(){const B=G.bottled;if(!B)return false;B.n++;B.tap=0.18;B.wob+=0.6;tone(300+B.n*90,0.06,'square',0.05);noise(0.05,1800,0.06);
  if(B.n>=B.need){G.bottled=null;G.coverTarget=0;G.stunGrace=0.4;pop('Shook it off!',480,300,'#3a8a3a',24);tone(880,0.08,'triangle',0.06);setTimeout(()=>tone(1320,0.1,'triangle',0.05),70)}return true}
-{const _c=canShoot;canShoot=function(){if(G&&G.bottled)return false;return _c()}}
-{const _f=fireGuns;fireGuns=function(guns){if(G&&G.bottled){hint(TOUCH?'Stunned! Tap Pop out to shake it off':'Stunned! Press '+kName(kOf('pop'))+' to shake it off');G.bottled.wob+=0.15;return}return _f(guns)}}
-{const _k=onKey;onKey=function(code){if(MODE==='play'&&G&&G.stunGrace>0&&code==='KeyW')return;if(MODE==='play'&&G&&G.bottled&&!PAUSED&&!G.range){if(code==='KeyW'){bottledTap();return}if(code==='KeyS'){hint('Stunned! Press '+kName(kOf('pop'))+' to shake it off');return}}return _k(code)}}
-{const _t=touchBtn;touchBtn=function(id,ident){if(G&&G.stunGrace>0&&id==='act')return;if(G&&G.bottled&&MODE==='play'&&!PAUSED){if(id==='act'){bottledTap();return}if(id==='dep'||id==='scope')return}return _t(id,ident)}}
-{const _u=update;update=function(rdt){_u(rdt);if(!G||MODE!=='play'||PAUSED)return;const B=G.bottled;if(G.stunGrace>0)G.stunGrace-=rdt;
+PIPES.canShoot.around('073_bottled-dec-20#162',7362,function(_c){if(G&&G.bottled)return false;return _c()});
+PIPES.fireGuns.around('073_bottled-dec-20#163',7363,function(_f,guns){if(G&&G.bottled){hint(TOUCH?'Stunned! Tap Pop out to shake it off':'Stunned! Press '+kName(kOf('pop'))+' to shake it off');G.bottled.wob+=0.15;return}return _f(guns)});
+PIPES.onKey.around('073_bottled-dec-20#164',7364,function(_k,code){if(MODE==='play'&&G&&G.stunGrace>0&&code==='KeyW')return;if(MODE==='play'&&G&&G.bottled&&!PAUSED&&!G.range){if(code==='KeyW'){bottledTap();return}if(code==='KeyS'){hint('Stunned! Press '+kName(kOf('pop'))+' to shake it off');return}}return _k(code)});
+PIPES.touchBtn.around('073_bottled-dec-20#165',7365,function(_t,id,ident){if(G&&G.stunGrace>0&&id==='act')return;if(G&&G.bottled&&MODE==='play'&&!PAUSED){if(id==='act'){bottledTap();return}if(id==='dep'||id==='scope')return}return _t(id,ident)});
+PIPES.update.after('073_bottled-dec-20#166',7366,function(rdt){if(!G||MODE!=='play'||PAUSED)return;const B=G.bottled;if(G.stunGrace>0)G.stunGrace-=rdt;
  if(B){B.t+=rdt;B.tap=Math.max(0,B.tap-rdt);B.wob=Math.max(0,B.wob-rdt*1.5);if(!G.forceOut)G.coverTarget=1;if(G.phase==='done'||G.chase)G.bottled=null}
- const L=G.glass;if(L){L.t+=rdt;for(const s of L.sh){s.x+=s.vx*rdt;s.y+=s.vy*rdt;s.vy+=900*rdt;s.r+=s.vr*rdt}if(L.t>1.1)G.glass=null}}}
+ const L=G.glass;if(L){L.t+=rdt;for(const s of L.sh){s.x+=s.vx*rdt;s.y+=s.vy*rdt;s.vy+=900*rdt;s.r+=s.vr*rdt}if(L.t>1.1)G.glass=null}});
 // the woozy sway: the world (not the HUD) tilts a little, more right after each tap; scaled by the screen-shake comfort setting
 function bottledSway(g){const B=G.bottled,T=performance.now()/1000,k=(typeof shakeK==='function'?shakeK():1),sway=(Math.sin(T*2.1)*0.012*(1+B.wob)+Math.sin(B.t*13)*0.012*B.tap/0.18)*k;g.translate(480,540);g.rotate(sway);g.scale(1+0.03*k,1+0.03*k);g.translate(-480,-540)}
 // stars, the splash and the "shake it off" counter
-{const _r=render;render=function(){const on=MODE==='play'&&G&&(G.bottled||G.glass);if(!on){_r();return}const B=G.bottled,g=ctx,T=performance.now()/1000;
+PIPES.render.around('073_bottled-dec-20#167',7367,function(_r){const on=MODE==='play'&&G&&(G.bottled||G.glass);if(!on){_r();return}const B=G.bottled,g=ctx,T=performance.now()/1000;
  _r();
  g.save();if(typeof K!=='undefined')g.setTransform(K,0,0,K,0,0);
  const L=G.glass;if(L){for(const q of L.sh){g.save();g.translate(q.x,q.y);g.rotate(q.r);g.globalAlpha=Math.max(0,1-L.t/1.1);g.fillStyle=q.c;g.fillRect(-4,-3,8,6);g.restore()}g.globalAlpha=1}
@@ -33,9 +33,9 @@ function bottledSway(g){const B=G.bottled,T=performance.now()/1000,k=(typeof sha
   const bx=480,by=200,pw=26,tot=B.need,w=tot*pw+20,sq=1+B.tap*1.6;g.save();g.translate(bx,by);g.scale(sq,2-sq);rr(g,-w/2,-22,w,44,22);g.fillStyle='rgba(43,29,20,0.82)';g.fill();
   for(let k=0;k<tot;k++){g.beginPath();g.arc(-w/2+20+k*pw+3,0,8,0,7);g.fillStyle=k<B.n?'#f2c94c':'rgba(255,248,236,0.3)';g.fill()}g.restore();
   outlined(g,TOUCH?'Shake it off! Tap Pop out':'Shake it off! Press '+kName(kOf('pop')),480,244,18,'#fff8ec')}
- g.restore()}}
+ g.restore()});
 // mobile: the Pop out button reads "Shake it off!" while you're stunned
-{const _d=drawTouchHUD;drawTouchHUD=function(g){_d(g);if(!G||!G.bottled)return;const a=touchBtns().find(q=>q.id==='act');if(!a)return;const B=G.bottled,sq=B.tap*0.35;
+PIPES.drawTouchHUD.around('073_bottled-dec-20#168',7368,function(_d,g){_d(g);if(!G||!G.bottled)return;const a=touchBtns().find(q=>q.id==='act');if(!a)return;const B=G.bottled,sq=B.tap*0.35;
  g.save();g.translate(a.x+a.w/2,a.y+a.h/2);g.scale(1+sq*0.3,1-sq*0.2);rr(g,-a.w/2,-a.h/2,a.w,a.h,18);g.fillStyle='#f2c94c';g.fill();g.lineWidth=3;g.strokeStyle='#4a2c14';g.stroke();
- txt(g,'Shake it off!',0,-12,26,'#4a2c14');sans(g,`Tap fast · ${B.n}/${B.need}`,0,18,14,'#4a2c14','center',700);g.restore()}}
+ txt(g,'Shake it off!',0,-12,26,'#4a2c14');sans(g,`Tap fast · ${B.n}/${B.need}`,0,18,14,'#4a2c14','center',700);g.restore()});
 

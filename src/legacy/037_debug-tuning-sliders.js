@@ -55,7 +55,7 @@ let TUNE=Object.assign({},TDEF);
 let TUDEF=Object.assign({},TDEF);try{const t=JSON.parse(localStorage.getItem('dryGulch_tdef')||'null');if(t)for(const k in t)if(k in TDEF)TUDEF[k]=t[k]}catch(e){}
 try{const t=JSON.parse(localStorage.getItem('dryGulch_tune')||'null');if(t)for(const k in t)if(k in TDEF)TUNE[k]=t[k]}catch(e){}
 function tuneSave(){try{localStorage.setItem('dryGulch_tune',JSON.stringify(TUNE))}catch(e){}}
-function tune(k){return DBG.unlocked?TUNE[k]:TDEF[k]}
+function tune__core(k){return DBG.unlocked?TUNE[k]:TDEF[k]}
 function tuned(){return DBG.unlocked&&TROWS.some(r=>Math.abs(TUNE[r[0]]-r[5])>1e-6)}
 function tuneReset(k){if(k)TUNE[k]=TUDEF[k];else TUNE=Object.assign({},TUDEF);tuneSave()}
 function tuneSaveDefaults(){TUDEF=Object.assign({},TUNE);try{localStorage.setItem('dryGulch_tdef',JSON.stringify(TUDEF))}catch(e){}}
@@ -65,7 +65,7 @@ function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v')return String(v);if(r[7]=
 const TL={tx:168,tw:170},TDRAG={k:null};let TPAGE=0;const TPER=22;
 function tRow(i){i=i%TPER;const col=i<11?0:1;return{x:col?492:28,y:84+(i%11)*36}}
 function tuneSet(k,px){const r=TROWS.find(q=>q[0]===k),{x}=tRow(TROWS.indexOf(r)),f=clamp((px-(x+TL.tx))/TL.tw,0,1);TUNE[k]=Math.round((r[2]+f*(r[3]-r[2]))/r[4])*r[4];TUNE[k]=+TUNE[k].toFixed(3);tuneSave()}
-function drawTuning(g){const pages=Math.ceil(TROWS.length/TPER);TPAGE=Math.min(TPAGE,pages-1);TROWS.forEach((r,i)=>{if(Math.floor(i/TPER)!==TPAGE)return;const{x,y}=tRow(i),v=TUNE[r[0]],f=(v-r[2])/(r[3]-r[2]),off=tuneOff(r[0]),fd=(TUDEF[r[0]]-r[2])/(r[3]-r[2]),mine=Math.abs(TUDEF[r[0]]-r[5])>1e-6;
+function drawTuning__core(g){const pages=Math.ceil(TROWS.length/TPER);TPAGE=Math.min(TPAGE,pages-1);TROWS.forEach((r,i)=>{if(Math.floor(i/TPER)!==TPAGE)return;const{x,y}=tRow(i),v=TUNE[r[0]],f=(v-r[2])/(r[3]-r[2]),off=tuneOff(r[0]),fd=(TUDEF[r[0]]-r[2])/(r[3]-r[2]),mine=Math.abs(TUDEF[r[0]]-r[5])>1e-6;
   if(off){rr(g,x-8,y-15,442,33,8);g.fillStyle='rgba(224,138,43,0.16)';g.fill();sans(g,'default '+tuneLabelV(r,TUDEF[r[0]])+'  →  now '+tuneLabel(r),x+TL.tx,y+13,10,'#f2c94c','left',700)}else if(mine)sans(g,'★ your default (built-in '+tuneLabelV(r,r[5])+')',x+TL.tx,y+13,10,'#9fd0e8','left',600);
   sans(g,(off?'● ':'')+r[1],x,y-(off||mine?3:0),13,off?'#f2c94c':'#f6e7c8','left',700);
   const X=x+TL.tx;rr(g,X,y-4,TL.tw,8,4);g.fillStyle='#3a4a5a';g.fill();g.fillStyle='rgba(159,208,232,0.5)';g.fillRect(X+TL.tw*fd-1,y-8,2,16);

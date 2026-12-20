@@ -20,7 +20,7 @@ window.TMO_TEXT={start(){TRREC=true;return'recording'},stop(){TRREC=false;return
 /* ---- the picker, in Settings ---- */
 let LANGPICK=false;
 function langRows(){const L=LANGS.slice();if(DBG.unlocked)L.push(['xx','Test layout (long text)','debug']);return L}
-{const _ds=drawSettings;drawSettings=function(g){_ds(g);
+PIPES.drawSettings.around('054_languages-step-1-picker-string-tables-an#67',5467,function(_ds,g){_ds(g);
   const cur=curLang(),name=(langRows().find(l=>l[0]===cur)||LANGS[0])[1];
   sans(g,'Language',SRX,330,15,'#4a2c14','left',800);sans(g,name,SRX,350,12,'#7a5a3a','left',700);
   rr(g,SRX+SRW-96,316,96,30,15);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,'Change ▸',SRX+SRW-48,331,13,'#4a2c14','center',800);
@@ -31,12 +31,12 @@ function langRows(){const L=LANGS.slice();if(DBG.unlocked)L.push(['xx','Test lay
    g.save();g.font='800 15px system-ui,-apple-system,Segoe UI,sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle=ok?'#3a2414':'#9a8a74';
    // native names are drawn without translation
    TRLOCK=true;g.fillText(nat,336,y+16);TRLOCK=false;g.restore();
-   sans(g,ok?(on?'✓':''):'coming soon',624,y+16,12,ok?'#2e6b2e':'#9a8a74','right',700)})}}
+   sans(g,ok?(on?'✓':''):'coming soon',624,y+16,12,ok?'#2e6b2e':'#9a8a74','right',700)})});
 let TRLOCK=false;
 {const _tr=tr;tr=function(s){return TRLOCK?s:_tr(s)}}
-{const _sp=settingsPress;settingsPress=function(x,y){
+PIPES.settingsPress.around('054_languages-step-1-picker-string-tables-an#68',5468,function(_sp,x,y){
   if(LANGPICK){const R=langRows(),h=70+R.length*38,y0=(H-h)/2;R.forEach(([c],i)=>{const yy=y0+56+i*38;if(x>=320&&x<=640&&y>=yy&&y<=yy+32){if(langReady(c)||c==='xx'){SAVE.settings.lang=c;persist();SFX.click()}}});LANGPICK=false;return true}
   if(x>=SRX+SRW-96&&x<=SRX+SRW&&y>=316&&y<=346){LANGPICK=true;SFX.click();return true}
-  return _sp(x,y)}}
+  return _sp(x,y)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{tr,LANGS,I18N,get LANGPICK(){return LANGPICK},curLang});
 

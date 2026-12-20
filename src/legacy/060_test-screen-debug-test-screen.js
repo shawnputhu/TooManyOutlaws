@@ -27,11 +27,11 @@ function testPlace(x,y){if(TEST.spot==='auto'||!TEST.spot){const sp=testSpotAt(x
  if(TEST.tier!=='yellow'&&e.tier!==TEST.tier)setTier(e,TEST.tier);if(e.tier==='red'&&kind==='ground'&&!e.tough&&fOn('redTough')){/* a red on the ground is always the tough guy */}
  G.enemies.push(e);TEST.last={kind,tier:TEST.tier,x,y};SFX.click()}
 // outlaws hold their fire while that box is ticked; respawn the same one after a KO if asked
-{const _ef=enemyFire;enemyFire=function(e){if(G&&G.test&&TEST.noShoot){e.timer=e.tmax=2;return}return _ef(e)}}
-{const _k=killEnemy;killEnemy=function(e){_k(e);if(G&&G.test&&TEST.respawn&&TEST.last){const L=TEST.last;setTimeout(()=>{if(G&&G.test&&MODE==='play'){const s=TEST.spot,t=TEST.tier;TEST.spot=L.kind;TEST.tier=L.tier;testPlace(L.x,L.y);TEST.spot=s;TEST.tier=t}},1400)}}}
-{const _up=update;update=function(rdt){_up(rdt);if(G&&G.test&&MODE==='play'){G.time=999;G.spawnCD=9e9;G.hint=null;G.hintT=0;if(G.phase!=='clear'&&G.phase!=='boss')G.phase='clear'}}}
+PIPES.enemyFire.around('060_test-screen-debug-test-screen#95',6095,function(_ef,e){if(G&&G.test&&TEST.noShoot){e.timer=e.tmax=2;return}return _ef(e)});
+PIPES.killEnemy.around('060_test-screen-debug-test-screen#96',6096,function(_k,e){_k(e);if(G&&G.test&&TEST.respawn&&TEST.last){const L=TEST.last;setTimeout(()=>{if(G&&G.test&&MODE==='play'){const s=TEST.spot,t=TEST.tier;TEST.spot=L.kind;TEST.tier=L.tier;testPlace(L.x,L.y);TEST.spot=s;TEST.tier=t}},1400)}});
+PIPES.update.after('060_test-screen-debug-test-screen#97',6097,function(rdt){if(G&&G.test&&MODE==='play'){G.time=999;G.spawnCD=9e9;G.hint=null;G.hintT=0;if(G.phase!=='clear'&&G.phase!=='boss')G.phase='clear'}});
 // two panels, clear of the HUD: tools on the left (under the Dead-eye bar), tuners on the right (under the money panel)
-function testPanel(g){TEST.btns=[];const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,h,8);g.fillStyle=on?(col||'#9fd0e8'):'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,11,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
+function testPanel__core(g){TEST.btns=[];const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,h,8);g.fillStyle=on?(col||'#9fd0e8'):'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,11,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
  const box=(x,yy,lab,on,cb,bw)=>{rr(g,x,yy,14,14,3);g.fillStyle=on?'#9fd0e8':'#3a4a5a';g.fill();g.strokeStyle='#fff8ec';g.lineWidth=1.5;g.stroke();if(on){g.strokeStyle='#1f2a36';g.lineWidth=2.5;g.beginPath();g.moveTo(x+3,yy+7);g.lineTo(x+6,yy+11);g.lineTo(x+11,yy+3);g.stroke()}sans(g,lab,x+20,yy+7,10.5,'#f6e7c8','left',600);TEST.btns.push({x,y:yy-2,w:bw||96,h:18,cb})};
  let X=10,w=210,y=128;rr(g,X,y,w,300,12);g.fillStyle='rgba(20,26,34,0.9)';g.fill();sans(g,'TEST · '+G.st.name,X+10,y+14,12,'#9fd0e8','left',800);B(X+w-66,y+4,60,20,'◀ Debug',testLeave);y+=30;
  TTIERS.forEach((t,k)=>{const bx=X+8+k*39;rr(g,bx,y,35,22,6);g.fillStyle=TIERS[t].shirt;g.fill();g.lineWidth=TEST.tier===t?3:1;g.strokeStyle=TEST.tier===t?'#fff8ec':'#14100c';g.stroke();TEST.btns.push({x:bx,y,w:35,h:22,cb:()=>{TEST.tier=t}})});y+=28;
@@ -60,29 +60,29 @@ function testPanel(g){TEST.btns=[];const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,
  B(X+8,92+336-28,96,22,'Save as defaults',()=>{feelSaveDefaults();pop('Saved',X+60,380,'#9fd0e8',16)});B(X+108,92+336-28,94,22,'Reset group',()=>{for(const r of rows){FEEL.on[r[0]]=FUDEF.on[r[0]];for(const p of r[3])FEEL.v[p[0]]=FUDEF.v[p[0]]}feelSave()})}
 function testSlide(b,x){const{k,p,sx,sw}=b.slider,f=clamp((x-sx)/sw,0,1);FEEL.v[k]=+(Math.round((p[2]+f*(p[3]-p[2]))/p[4])*p[4]).toFixed(3);feelSave()}
 function testHit(x,y){return TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED?TEST.btns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h):null}
-function testPanelRect(x,y){return TEST.on&&G&&G.test&&((x>=10&&x<=220&&y>=128&&y<=428)||(TEST.tune&&x>=742&&x<=952&&y>=92&&y<=428)||(TEST.pu&&x>=226&&x<=322&&y>=220&&y<=390))}
-{const _ol=onLeft;onLeft=function(){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(mx,my);if(b){if(b.slider){TEST.drag=b;testSlide(b,mx)}else{b.cb();SFX.click()}return}if(testPanelRect(mx,my))return;if(TEST.place){testPlace(mx,my);return}}return _ol()}}
-{const _ft=fireTouch;fireTouch=function(x,y,both){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(x,y);if(b){if(b.slider)testSlide(b,x);else{b.cb();SFX.click()}return}if(testPanelRect(x,y))return;if(TEST.place){testPlace(x,y);return}}return _ft(x,y,both)}}
+function testPanelRect__core(x,y){return TEST.on&&G&&G.test&&((x>=10&&x<=220&&y>=128&&y<=428)||(TEST.tune&&x>=742&&x<=952&&y>=92&&y<=428)||(TEST.pu&&x>=226&&x<=322&&y>=220&&y<=390))}
+PIPES.onLeft.around('060_test-screen-debug-test-screen#98',6098,function(_ol){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(mx,my);if(b){if(b.slider){TEST.drag=b;testSlide(b,mx)}else{b.cb();SFX.click()}return}if(testPanelRect(mx,my))return;if(TEST.place){testPlace(mx,my);return}}return _ol()});
+PIPES.fireTouch.around('060_test-screen-debug-test-screen#99',6099,function(_ft,x,y,both){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(x,y);if(b){if(b.slider)testSlide(b,x);else{b.cb();SFX.click()}return}if(testPanelRect(x,y))return;if(TEST.place){testPlace(x,y);return}}return _ft(x,y,both)});
 addEventListener('mousemove',()=>{if(TEST.drag)testSlide(TEST.drag,mx)});addEventListener('mouseup',()=>{TEST.drag=null});
-{const _r=render;render=function(){_r();if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){testPanel(ctx);if(TEST.place){outlined(ctx,(TOUCH?'Tap':'Click')+' where you want a '+TEST.tier+' outlaw',480,100,14,'#f2c94c')}}if(G&&G.test&&MODE==='play'&&LAB.boxes&&!LAB.on)labOverlays(ctx)}}
+PIPES.render.after('060_test-screen-debug-test-screen#100',6000,function(){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){testPanel(ctx);if(TEST.place){outlined(ctx,(TOUCH?'Tap':'Click')+' where you want a '+TEST.tier+' outlaw',480,100,14,'#f2c94c')}}if(G&&G.test&&MODE==='play'&&LAB.boxes&&!LAB.on)labOverlays(ctx)});
 // slow motion in the test screen uses the lab's speed
-{const _up=update;update=function(rdt){if(G&&G.test&&MODE==='play'&&LAB.speed!==1)rdt*=LAB.speed;return _up(rdt)}}
+PIPES.update.around('060_test-screen-debug-test-screen#101',6098,function(_up,rdt){if(G&&G.test&&MODE==='play'&&LAB.speed!==1)rdt*=LAB.speed;return _up(rdt)});
 // Debug › Test screen: pick a stage, or go back to the one you left
-{const _dd=drawDebug;drawDebug=function(g){if(DBG.page==='main'){_dd(g);button(g,380,494,200,40,'Test screen',()=>{DBG.page='test'},{size:17,fill:'#9fd0e8'});return}
+PIPES.drawDebug.around('060_test-screen-debug-test-screen#102',6002,function(_dd,g){if(DBG.page==='main'){_dd(g);button(g,380,494,200,40,'Test screen',()=>{DBG.page='test'},{size:17,fill:'#9fd0e8'});return}
  if(DBG.page!=='test')return _dd(g);g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);outlined(g,'Test screen',480,40,36,'#9fd0e8');
  sans(g,'No timer, no waves. Place outlaws where you click, switch weapons, grab power-ups and tune what you\'re testing.',480,78,13,'#9fd0e8');
  if(TEST.G){button(g,300,96,360,44,'Back to '+TEST.G.st.name+' (as you left it)',testResume,{size:16,fill:'#f2c94c'})}
  for(let i=0;i<9;i++){const x=i%3,yy=Math.floor(i/3);button(g,90+x*270,160+yy*80,250,60,`${i+1} · ${STAGES[i].name}`,()=>testStart(i),{size:16,fill:'#fff8ec'})}
- button(g,380,494,200,40,'Back',()=>{DBG.page='main'},{size:16})}}
+ button(g,380,494,200,40,'Back',()=>{DBG.page='main'},{size:16})});
 // makeEnemy: in the test screen, put him exactly where asked (no window/ground colour swaps)
-{const _mk=makeEnemy;makeEnemy=function(sp,tier,opt){const e=_mk(sp,tier,opt);if(opt&&opt.test&&G&&G.test&&tier!=='yellow'&&e.tier!==tier){setTier(e,tier);if(tier==='red'&&sp.kind==='ground'&&fOn('redTough')){e.tough=true;e.patrol=false;e.stand=true;e.rt='walk';e.stride=0;e.k=1;e.cd=0;e.tx=clamp(lerp(e.x,480,0.35),240,720);e.ty=fV('redNear');e.spd=Math.hypot(e.tx-e.x,e.ty-e.footY)/Math.max(7,fV('redWalk'))}}return e}}
+PIPES.makeEnemy.around('060_test-screen-debug-test-screen#103',6003,function(_mk,sp,tier,opt){const e=_mk(sp,tier,opt);if(opt&&opt.test&&G&&G.test&&tier!=='yellow'&&e.tier!==tier){setTier(e,tier);if(tier==='red'&&sp.kind==='ground'&&fOn('redTough')){e.tough=true;e.patrol=false;e.stand=true;e.rt='walk';e.stride=0;e.k=1;e.cd=0;e.tx=clamp(lerp(e.x,480,0.35),240,720);e.ty=fV('redNear');e.spd=Math.hypot(e.tx-e.x,e.ty-e.footY)/Math.max(7,fV('redWalk'))}}return e});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TEST,testStart,testPlace,testWeapon,testLeave,testResume,testPanel});
 // while spawning is on, the panels fold into one thin bar in the sky strip at the top, so every building, window and door can be clicked
-{const _tp=testPanel;testPanel=function(g){if(!TEST.place||(typeof DEMO!=='undefined'&&DEMO.cur))return _tp(g);TEST.btns=[];
+PIPES.testPanel.around('060_test-screen-debug-test-screen#104',6004,function(_tp,g){if(!TEST.place||(typeof DEMO!=='undefined'&&DEMO.cur))return _tp(g);TEST.btns=[];
  const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,h,8);g.fillStyle=on?(col||'#9fd0e8'):'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,10.5,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
  const X=270,y=10;rr(g,X,y,336,46,12);g.fillStyle='rgba(20,26,34,0.9)';g.fill();
  B(X+5,y+5,76,36,TOUCH?'Tap: ON':'Spawn: ON',()=>{TEST.place=false},true,'#f2c94c');
  TTIERS.forEach((t,k)=>{const bx=X+86+k*26,by=y+8;rr(g,bx,by,23,30,6);g.fillStyle=TIERS[t].shirt;g.fill();g.lineWidth=TEST.tier===t?3:1;g.strokeStyle=TEST.tier===t?'#fff8ec':'#14100c';g.stroke();TEST.btns.push({x:bx,y:by,w:23,h:30,cb:()=>{TEST.tier=t}})});
- B(X+246,y+5,44,36,'Clear',()=>{for(const e of G.enemies){e.dead=true;if(e.sp&&e.sp.busy===e)e.sp.busy=null}G.enemies=G.enemies.filter(e=>!e.dead)});B(X+294,y+5,37,36,'◀',testLeave)}}
-{const _pr=testPanelRect;testPanelRect=function(x,y){if(TEST.place&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&TEST.on&&G&&G.test)return x>=270&&x<=606&&y>=10&&y<=56;return _pr(x,y)}}
+ B(X+246,y+5,44,36,'Clear',()=>{for(const e of G.enemies){e.dead=true;if(e.sp&&e.sp.busy===e)e.sp.busy=null}G.enemies=G.enemies.filter(e=>!e.dead)});B(X+294,y+5,37,36,'◀',testLeave)});
+PIPES.testPanelRect.around('060_test-screen-debug-test-screen#105',6005,function(_pr,x,y){if(TEST.place&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&TEST.on&&G&&G.test)return x>=270&&x<=606&&y>=10&&y<=56;return _pr(x,y)});
 

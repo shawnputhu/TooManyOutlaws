@@ -24,6 +24,6 @@ function labOverlays(g){g.save();g.lineWidth=1.5;
  g.restore()}
 // clicks on the lab panel don't fire the guns
 function inLab(x,y){if(OVB&&G&&MODE==='play'&&!PAUSED&&x>=OVB.x&&x<=OVB.x+OVB.w&&y>=OVB.y&&y<=OVB.y+OVB.h)return OVB;return LAB.on&&DBG.unlocked&&G&&MODE==='play'&&!PAUSED&&LAB.btns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
-{const _ol=onLeft;onLeft=function(){const b=inLab(mx,my);if(b){b.cb();SFX.click();return}if(MODE==='play'&&PAUSED&&PAUSEVIEW!=='main'&&PAUSEVIEW!=='controls'){clickUI();return}return _ol()}}
-{const _ft=fireTouch;fireTouch=function(x,y,both){const b=inLab(x,y);if(b){b.cb();SFX.click();return}return _ft(x,y,both)}}
+PIPES.onLeft.around('043_test-lab-spawn-outlaws-run-bosses-contro#18',4318,function(_ol){const b=inLab(mx,my);if(b){b.cb();SFX.click();return}if(MODE==='play'&&PAUSED&&PAUSEVIEW!=='main'&&PAUSEVIEW!=='controls'){clickUI();return}return _ol()});
+PIPES.fireTouch.around('043_test-lab-spawn-outlaws-run-bosses-contro#19',4319,function(_ft,x,y,both){const b=inLab(x,y);if(b){b.cb();SFX.click();return}return _ft(x,y,both)});
 

@@ -3,10 +3,10 @@
    left hand on the fore-end, right hand on the grip. Reloads (and swaps, and cover) show the side view as before. */
 const ADS={f:0,last:0,M:null};const ADC=document.createElement('canvas');ADC.width=240;ADC.height=135;const ADG=ADC.getContext('2d');
 function adsWanted(k){const W=G.W;if(!fOn('ads')||W.swap>0||RS.on)return false;if(k==='rifle'&&W.rf.bolt>0)return false;if(k==='shotgun'&&W.sg.rel)return false;if(k==='rifle'&&W.rf.rel)return false;return (G.coverT||0)<0.3}
-{const _fv=fpView;fpView=function(g){const k=curW();if((k!=='shotgun'&&k!=='rifle')||!fOn('ads')||RS.on){ADS.f=0;ADS.M=null;return _fv(g)}
+PIPES.fpView.around('061_down-the-sights-approved-dec-14#106',6106,function(_fv,g){const k=curW();if((k!=='shotgun'&&k!=='rifle')||!fOn('ads')||RS.on){ADS.f=0;ADS.M=null;return _fv(g)}
  const now=performance.now(),dt=Math.min(0.05,(now-(ADS.last||now))/1000);ADS.last=now;ADS.f+=((adsWanted(k)?1:0)-ADS.f)*Math.min(1,dt*fV('adsBlend'));const f=ADS.f*ADS.f*(3-2*ADS.f);
  if(f<0.99){g.save();g.translate(0,f*260);_fv(g);g.restore()}
- if(f>0.01)adsDraw(g,k,f,G.W);else ADS.M=null}}
+ if(f>0.01)adsDraw(g,k,f,G.W);else ADS.M=null});
 function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.kick||0,rise=(1-f)*60;
  const C={x:mx/4,y:my/4},B={x:C.x*0.5+90+kick*4,y:150+rise+kick*6},M={x:B.x+(C.x-B.x)*0.56,y:B.y+(C.y-B.y)*0.56+kick*3};const dx=M.x-B.x,dy=M.y-B.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
  const P=(t,side,w)=>[B.x+dx*t+nx*side*w/2,B.y+dy*t+ny*side*w/2];
@@ -23,5 +23,5 @@ function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.ki
  if(kick>0.3){q.fillStyle='rgba(255,220,120,0.9)';q.beginPath();q.arc(M.x,M.y-1,4+kick*5,0,7);q.fill();q.fillStyle='#fffbe8';q.beginPath();q.arc(M.x,M.y-1,2+kick*2,0,7);q.fill()}
  g.save();g.imageSmoothingEnabled=false;g.globalAlpha=Math.min(1,f*1.6);g.drawImage(ADC,0,0,W,H);g.restore();ADS.M={x:M.x*4,y:(M.y-1)*4}}
 // shot lines start at the muzzle while you're looking down the barrel
-{const _fx=wShotFx;wShotFx=function(hit,kick,shake){const n0=G.tracers.length;_fx(hit,kick,shake);if(ADS.f>0.5&&ADS.M)for(let i=n0;i<G.tracers.length;i++){const t=G.tracers[i];if(t&&t.t===0){t.x=ADS.M.x;t.y0=ADS.M.y}}if(ADS.f>0.5&&ADS.M)for(const t of G.tracers)if(t.t===0&&t.y0==null){t.x=ADS.M.x;t.y0=ADS.M.y}}}
+PIPES.wShotFx.around('061_down-the-sights-approved-dec-14#107',6107,function(_fx,hit,kick,shake){const n0=G.tracers.length;_fx(hit,kick,shake);if(ADS.f>0.5&&ADS.M)for(let i=n0;i<G.tracers.length;i++){const t=G.tracers[i];if(t&&t.t===0){t.x=ADS.M.x;t.y0=ADS.M.y}}if(ADS.f>0.5&&ADS.M)for(const t of G.tracers)if(t.t===0&&t.y0==null){t.x=ADS.M.x;t.y0=ADS.M.y}});
 

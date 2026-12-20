@@ -36,8 +36,8 @@ function draw(g){if(!active()||!fOn('sixReload'))return;BG.clearRect(0,0,160,120
  // low in the middle while you're out; up at eye level in the middle when you're in cover
  const cv=fOn('coverView')?SS(G.coverT||0):0,sc=3+(fV('cvScale')+0.6-3)*cv,cx=480,cy=380+(300-380)*cv;g.save();g.imageSmoothingEnabled=false;g.drawImage(B,cx-80*sc,cy-52*sc,160*sc,120*sc);g.restore()}
 return{tick,draw,VS}})();
-{const _u=update;update=function(rdt){_u(rdt);if(MODE==='play'&&G)SIXFP.tick(Math.min(0.05,rdt))}}
-{const _h=drawHUD;drawHUD=function(g){if(G&&!(G.W&&curW()!=='six'))SIXFP.draw(g);_h(g)}}
-{const _rh=drawRangeHUD;drawRangeHUD=function(g){if(G&&!(G.W&&curW()!=='six'))SIXFP.draw(g);_rh(g)}}
+PIPES.update.after('052_six-shooter-reload-approved-dec-9-option#63',5263,function(rdt){if(MODE==='play'&&G)SIXFP.tick(Math.min(0.05,rdt))});
+PIPES.drawHUD.around('052_six-shooter-reload-approved-dec-9-option#64',5264,function(_h,g){if(G&&!(G.W&&curW()!=='six'))SIXFP.draw(g);_h(g)});
+PIPES.drawRangeHUD.around('052_six-shooter-reload-approved-dec-9-option#65',5265,function(_rh,g){if(G&&!(G.W&&curW()!=='six'))SIXFP.draw(g);_rh(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{SIXFP,reloadBoth,startReload,update});
 

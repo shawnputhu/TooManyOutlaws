@@ -1,6 +1,6 @@
 /* ---------- stats overlay ---------- */
-{const _render=render;render=function(){const t0=now_();_render();const dt=t0-(ST.lastR||t0);ST.lastR=t0;ST.fr.push(dt);if(ST.fr.length>90)ST.fr.shift();ST.ren.push(now_()-t0);if(ST.ren.length>90)ST.ren.shift();
- OVB=null;if(DBG.unlocked&&(DBG.ovPerf||DBG.ovDmg||DBG.ovAnim)&&G&&(MODE==='play'||MODE==='countdown'))drawOverlay(ctx);if(DBG.unlocked&&LAB.on&&G&&MODE==='play'&&!PAUSED)drawLab(ctx)}}
+PIPES.render.around('042_stats-overlay#17',4217,function(_render){const t0=now_();_render();const dt=t0-(ST.lastR||t0);ST.lastR=t0;ST.fr.push(dt);if(ST.fr.length>90)ST.fr.shift();ST.ren.push(now_()-t0);if(ST.ren.length>90)ST.ren.shift();
+ OVB=null;if(DBG.unlocked&&(DBG.ovPerf||DBG.ovDmg||DBG.ovAnim)&&G&&(MODE==='play'||MODE==='countdown'))drawOverlay(ctx);if(DBG.unlocked&&LAB.on&&G&&MODE==='play'&&!PAUSED)drawLab(ctx)});
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 function drawOverlay(g){const lines=[];
  if(DBG.ovPerf){const fa=avg(ST.fr),fmax=Math.max(0,...ST.fr);lines.push(['PERFORMANCE','#9fd0e8'],[`FPS ${fa?Math.round(1000/fa):0}  ·  frame ${fa.toFixed(1)}ms (worst ${fmax.toFixed(0)})`],[`update ${avg(ST.upd).toFixed(2)}ms  ·  draw ${avg(ST.ren).toFixed(2)}ms`],[`outlaws ${G.enemies.length}  fx ${G.fx.length}  proj ${G.proj.length}  bits ${FX.parts.length}`]);if(performance.memory)lines.push([`memory ${(performance.memory.usedJSHeapSize/1048576).toFixed(0)} MB`])}

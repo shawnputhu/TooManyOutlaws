@@ -1,7 +1,7 @@
 /* ---------- stage flow ---------- */
 function beginBoss(){statRecord('stage','clear');if(G.rush)G.time=120;musicPlay(MUSIC_BOSS[G.i]);MODE='play';G.phase='boss';G.boss=BOSSES[G.i]();POSTER=null}
-function failStage(reason){if(MODE!=='play')return;statRecord(G.phase==='boss'?'boss':'stage','fail',reason);if(G.rush){G.forceOut=false;rushEnd(false,reason);return}histAdd(false);musicStop(2.5);MODE='fail';FAIL={reason,t:0,laughAt:0.8,daily:G.daily?dailyRecord(G.score,false):null};G.forceOut=false}
-function completeStage(){statRecord('boss','clear');RUN.clocks=G.clocks||0;
+function failStage__core(reason){if(MODE!=='play')return;statRecord(G.phase==='boss'?'boss':'stage','fail',reason);if(G.rush){G.forceOut=false;rushEnd(false,reason);return}histAdd(false);musicStop(2.5);MODE='fail';FAIL={reason,t:0,laughAt:0.8,daily:G.daily?dailyRecord(G.score,false):null};G.forceOut=false}
+function completeStage__core(){statRecord('boss','clear');RUN.clocks=G.clocks||0;
  if(G.rush){rushNext();return}
  const acc=G.shots?G.hits/G.shots:0,timeBonus=Math.floor(G.time)*10,accBonus=Math.round(acc*1000),hpBonus=Math.max(0,G.hp)*100,starPct=(G.stars||0)*tune('starP'),starBonus=Math.round(Math.max(0,G.score+timeBonus+accBonus+hpBonus)*starPct/100),total=Math.max(0,G.score+timeBonus+accBonus+hpBonus+starBonus);
  const r={stage:G.i,score:Math.max(0,G.score),timeBonus,accBonus,hpBonus,starBonus,starPct,stars:G.stars||0,total,acc,time:Math.floor(G.time),saved:G.saved,cows:G.cowsHit,t:0,newHigh:false};

@@ -1,5 +1,5 @@
 /* ---------- input actions ---------- */
-function onKey(code){if(typeof ACCT_OPEN!=='undefined'&&ACCT_OPEN)return;
+function onKey__core(code){if(typeof ACCT_OPEN!=='undefined'&&ACCT_OPEN)return;
  if(SPLASH){splashGo();return}
  if(SETT){if(code==='Escape'||code==='Enter')closeSettings();return}
  if(CTRL||TCONF)return;
@@ -19,7 +19,7 @@ function kickDust(){if(!chaseDust()||G.phase==='done'||G.dustT>0)return;if(G.dus
 function dustHold(){return G.dustT>0}
 function chaseDodge(){if(!G||!G.chase||G.phase==='done'||G.dodgeCD>0)return;G.dodge=0.55*tune('dodge');stat('dodges');G.dodgeCD=1.1;G.dodgeDir=pick([-1,1]);neigh()}
 function heldGuns(){const a=[];if(keys.KeyA)a.push(G.L);if(keys.KeyD)a.push(G.R);return a}
-function onLeft(){
+function onLeft__core(){
  if(MODE!=='play'){clickUI();return}
  if(DBG.from&&!PAUSED&&inDebugBack(mx,my)){debugBack();return}
  if(PAUSED){if(clickUI())return;PAUSED=false;return}
@@ -30,7 +30,7 @@ function onLeft(){
  const guns=heldGuns();
  if(!guns.length){hint('Hold A (left gun) or D (right gun) while you click to fire');SFX.empty();return}
  fireGuns(guns)}
-function fireGuns(guns){
+function fireGuns__core(guns){
  if(!canShoot()){hint('Press W to pop out of cover and shoot');return}
  let dmg=0,n=0;
  if(dbgOn('ammo'))for(const q of guns){q.jam=false;if(!q.mag.length)q.mag.push('silver')}
@@ -39,8 +39,8 @@ function fireGuns(guns){
  if(dbgOn('ammo'))for(const q of guns){q.jam=false;q.clearing=false;while(q.mag.length<6)q.mag.unshift('silver')}
  SFX.shot();G.shots+=n;G.fx.push({k:'puff',x:mx,y:my,t:0});G.lastGuns=guns.length===2&&n===2?'both':guns[0]===G.L&&n===1&&guns.length===1?'L':guns.length===1?'R':'mix';if(G.range)rangeLesson('fire');
  G.cbk=false;if(hitAt(mx,my,dmg,n===2)){G.hits+=n;if(!G.cbk)comboHit()}else{comboBreak();if(dmod('tick')){if(G.range)G.range.time=Math.max(0,G.range.time-1);else G.time=Math.max(0,G.time-1);pop('-1s',mx,my-30,'#d6332a',18)}}}
-function onRight(){if(MODE!=='play'||PAUSED||G.phase==='done')return;const guns=heldGuns();if(!guns.length){hint('Hold A and/or D, then right-click to reload that gun');return}startReload(guns)}
+function onRight__core(){if(MODE!=='play'||PAUSED||G.phase==='done')return;const guns=heldGuns();if(!guns.length){hint('Hold A and/or D, then right-click to reload that gun');return}startReload(guns)}
 function unjam(gun){if(!gun.jam)return false;gun.jam=false;gun.clearing=false;gun.reloading=false;gun.rt=0;SFX.click();rClear();pop((gun===G.L?'Left':'Right')+' gun unjammed!',gun===G.L?160:800,420,'#f2c94c',18);return true}
-function reloadBoth(){let any=false;for(const gun of[G.L,G.R]){if(gun.jam){unjam(gun);continue}if(gun.reloading||gun.mag.length>=6)continue;gun.reloading=true;any=true}if(any)rOpen()}
-function startReload(guns){stat('reloads');let any=false;for(const gun of guns){if(gun.jam){unjam(gun);continue}if(gun.mag.length>=6||gun.reloading)continue;gun.reloading=true;any=true}if(any)rOpen()}
+function reloadBoth__core(){let any=false;for(const gun of[G.L,G.R]){if(gun.jam){unjam(gun);continue}if(gun.reloading||gun.mag.length>=6)continue;gun.reloading=true;any=true}if(any)rOpen()}
+function startReload__core(guns){stat('reloads');let any=false;for(const gun of guns){if(gun.jam){unjam(gun);continue}if(gun.mag.length>=6||gun.reloading)continue;gun.reloading=true;any=true}if(any)rOpen()}
 

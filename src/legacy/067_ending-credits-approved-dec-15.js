@@ -55,8 +55,8 @@ function drawCredits(g){const E=ENDING,len=creditsLen(),t=creditsTime(),total=cr
  const fade=(a,b)=>{const gg=g.createLinearGradient(0,a,0,b);gg.addColorStop(0,'#1c120a');gg.addColorStop(1,'rgba(28,18,10,0)');return gg};g.fillStyle=fade(0,60);g.fillRect(0,0,W,60);
  g.save();g.translate(0,H);g.scale(1,-1);g.fillStyle=fade(0,60);g.fillRect(0,0,W,60);g.restore();
  button(g,850,488,96,36,'Skip',creditsEnd,{size:15});if(t>=len-0.05)creditsEnd()}
-{const _u=updEnding;updEnding=function(rdt){const E=ENDING;if(E&&E.scene===4){E.cT+=rdt;return}return _u(rdt)}}
-{const _d=drawEnding;drawEnding=function(g){const E=ENDING;if(E&&E.scene===4){drawCredits(g);return}_d(g)}}
-{const _st=screenTrack;screenTrack=function(){if(MODE==='ending'&&ENDING&&ENDING.scene===4)return CREDITS_SONG;return _st()}}
+PIPES.updEnding.around('067_ending-credits-approved-dec-15#138',6738,function(_u,rdt){const E=ENDING;if(E&&E.scene===4){E.cT+=rdt;return}return _u(rdt)});
+PIPES.drawEnding.around('067_ending-credits-approved-dec-15#139',6739,function(_d,g){const E=ENDING;if(E&&E.scene===4){drawCredits(g);return}_d(g)});
+PIPES.screenTrack.around('067_ending-credits-approved-dec-15#140',6740,function(_st){if(MODE==='ending'&&ENDING&&ENDING.scene===4)return CREDITS_SONG;return _st()});
 if(window.__TESTMODE)Object.assign(window.__DGX,{creditsStart,creditsEnd,CREDITS,creditsHeight});
 

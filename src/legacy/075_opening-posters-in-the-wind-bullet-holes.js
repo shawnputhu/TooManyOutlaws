@@ -17,7 +17,7 @@ function i15poster(g,x,y,w,h,rot,seed,t,wind){const c=i15posterCan(w,h,seed),row
 const I15HOLES=[[-246,-302],[-196,-309],[-92,-304],[18,-310],[96,-301],[188,-306],[244,-296],[-250,-248],[252,-244],[-236,-290],[236,-282],[-226,-14],[234,-28],[-232,-120],[226,-160]];
 function i15hole(g,x,y,r){g.fillStyle='#a8743f';g.beginPath();g.arc(x+0.6,y+0.6,r+1.6,0,7);g.fill();g.fillStyle='#1a0e06';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle='rgba(255,230,180,0.35)';g.fillRect(x-r-1,y-r-1,1.5,1.5);
  g.strokeStyle='rgba(40,20,8,0.55)';g.lineWidth=1;g.beginPath();for(let k=0;k<4;k++){const a=k*1.7+x*0.13;g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r);g.lineTo(x+Math.cos(a)*(r+4),y+Math.sin(a)*(r+4))}g.stroke()}
-{const _s=i3sign;i3sign=function(g,cx,baseY,sc,t,front){if(!front)return _s(g,cx,baseY,sc,t,front);g.save();g.translate(cx,baseY);g.scale(sc,sc);
+PIPES.i3sign.around('075_opening-posters-in-the-wind-bullet-holes#171',7571,function(_s,g,cx,baseY,sc,t,front){if(!front)return _s(g,cx,baseY,sc,t,front);g.save();g.translate(cx,baseY);g.scale(sc,sc);
  const post=(x)=>{g.fillStyle='#5a3418';g.fillRect(x-14,-300,28,300);g.fillStyle='#6e4420';g.fillRect(x-14,-300,8,300);g.fillStyle='#4a2a12';for(let y=-290;y<0;y+=22)g.fillRect(x-6,y,2,12)};
  post(-230);post(230);
  g.fillStyle='#6e4420';g.fillRect(-262,-318,524,92);g.fillStyle='#8a5a2b';g.fillRect(-262,-318,524,10);g.fillStyle='#4a2c14';g.fillRect(-262,-236,524,10);g.fillStyle='rgba(60,30,10,0.4)';for(let y=-300;y<-236;y+=16)g.fillRect(-258,y,516,2);
@@ -27,5 +27,5 @@ function i15hole(g,x,y,r){g.fillStyle='#a8743f';g.beginPath();g.arc(x+0.6,y+0.6,
  g.fillStyle='rgba(110,68,32,0.5)';for(let k=0;k<14;k++)g.fillRect(-150+k*23,-292+(k*7)%40,4,3);
  const wind=1;for(const p of I3SIGN){if(p.post!=null)i15poster(g,(p.post?230:-230)+p.dx,-262+p.y*36+60,p.w*0.7,p.h*0.7,p.rot,p.seed,t,0.55*wind)}
  for(const p of I3SIGN){if(p.bx!=null)i15poster(g,p.bx,-272+p.by,p.w*0.66,p.h*0.66,p.rot,p.seed,t,(p.by>20?1:0.6)*wind)}
- g.restore()}}
+ g.restore()});
 

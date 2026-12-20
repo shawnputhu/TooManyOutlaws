@@ -5,13 +5,13 @@ function drawBank(g,x,y,w){w=w||186;rr(g,x,y,w,40,20);g.fillStyle='rgba(255,248,
  g.beginPath();g.arc(x+22,y+20,12,0,7);g.fillStyle='#f2c94c';g.fill();g.lineWidth=2;g.strokeStyle='#b5871f';g.stroke();sans(g,'$',x+22,y+21,14,'#7a4b22','center',900);
  sans(g,'Bank',x+42,y+13,11,'#7a5a3a','left',800);txt(g,money(bank()),x+42,y+29,17,'#4a2c14','left')}
 // stage cleared: the stage's earnings go into the bank (scored daily runs too; practice runs don't)
-{const _cs=completeStage;completeStage=function(){_cs.apply(this,arguments);const r=RESULT;if(!r||r.banked||G&&G.range)return;let n=r.total||0;if(r.daily)n=r.daily.practice?0:(r.daily.final||n);r.banked=n;bankAdd(n)}}
-{const _fs=failStage;failStage=function(reason){const was=MODE;_fs(reason);if(was==='play'&&MODE==='fail'&&FAIL&&G&&!G.range){const keep=Math.round(Math.max(0,G.score)*tune('bankKeep')/100);if(keep&&!(G.daily&&FAIL.daily&&FAIL.daily.practice)){FAIL.kept=keep;bankAdd(keep)}}}}
+PIPES.completeStage.around('049_money-the-bank-the-gunsmith-and-the-load#40',4940,function(_cs){_cs.apply(this,arguments);const r=RESULT;if(!r||r.banked||G&&G.range)return;let n=r.total||0;if(r.daily)n=r.daily.practice?0:(r.daily.final||n);r.banked=n;bankAdd(n)});
+PIPES.failStage.around('049_money-the-bank-the-gunsmith-and-the-load#41',4941,function(_fs,reason){const was=MODE;_fs(reason);if(was==='play'&&MODE==='fail'&&FAIL&&G&&!G.range){const keep=Math.round(Math.max(0,G.score)*tune('bankKeep')/100);if(keep&&!(G.daily&&FAIL.daily&&FAIL.daily.practice)){FAIL.kept=keep;bankAdd(keep)}}});
 // the difficulty and bank badges sit in their own row along the top of the card, inside it (Dec 15)
-{const _dr=drawResult;drawResult=function(g){_dr(g);const r=RESULT;if(!r||r._top==null)return;const y=r._top+10;
+PIPES.drawResult.around('049_money-the-bank-the-gunsmith-and-the-load#42',4942,function(_dr,g){_dr(g);const r=RESULT;if(!r||r._top==null)return;const y=r._top+10;
  if(r.casual){rr(g,248,y,140,24,12);g.fillStyle='#3f7a3a';g.fill();sans(g,'Casual Pilgrim',318,y+12,11,'#fff8ec','center',800)}
  if(r.banked!=null){const a=r.banked?'Banked +'+money(r.banked):'Practice: nothing banked',b='Bank '+money(bank());g.save();g.font='800 12px system-ui,-apple-system,Segoe UI,sans-serif';const w=Math.min(318,g.measureText(a).width+g.measureText(b).width+48);g.restore();
-  const x=712-w;rr(g,x,y,w,24,12);g.fillStyle='#2b1d14';g.fill();sans(g,a,x+14,y+12,12,'#f2c94c','left',800);sans(g,b,x+w-14,y+12,12,'#fff8ec','right',800)}}}
+  const x=712-w;rr(g,x,y,w,24,12);g.fillStyle='#2b1d14';g.fill();sans(g,a,x+14,y+12,12,'#f2c94c','left',800);sans(g,b,x+w-14,y+12,12,'#fff8ec','right',800)}});
 
 /* ---- the Gunsmith ---- */
 let GS=null;
@@ -58,11 +58,11 @@ function wControlsOn(){return wUnlocked()&&(DBG.unlocked||Object.values(SAVE.wea
 const WCTRL_PC=[['Click','Shotgun / rifle: fire (no A or D needed)'],['Hold click, let go','Bow: draw, then fire. ×2 freezes, ×3 pierces'],['Right-click or R','Reload the shotgun or rifle'],['Swap button · Q · wheel','Swap between your two weapons'],['S then W','Bow: draw in cover, pop out still holding, let go to fire']];
 const WCTRL_MB=[['Tap','Shotgun / rifle: fire'],['Press, then lift','Bow: draw, then fire'],['Reload corner','Reload the shotgun or rifle'],['Swap button','Tap to swap weapons']];
 // home screen: a weapons strip under the controls card
-{const _dm=drawMenu;drawMenu=function(g){_dm(g);if(!wControlsOn())return;const L=TOUCH?WCTRL_MB:WCTRL_PC;rr(g,90,476,780,TOUCH?40:56,14);g.fillStyle='rgba(43,29,20,0.88)';g.fill();sans(g,'WEAPONS',108,TOUCH?496:490,11,'#f2c94c','left',900);
- L.forEach((r,k)=>{const col=k%2,row=Math.floor(k/2),x=190+col*340,y=(TOUCH?490:487)+row*16;sans(g,r[0],x,y,11,'#f6e7c8','left',800);sans(g,r[1],x+118,y,11,'#e7d6bc','left',600)})}}
+PIPES.drawMenu.around('049_money-the-bank-the-gunsmith-and-the-load#43',4943,function(_dm,g){_dm(g);if(!wControlsOn())return;const L=TOUCH?WCTRL_MB:WCTRL_PC;rr(g,90,476,780,TOUCH?40:56,14);g.fillStyle='rgba(43,29,20,0.88)';g.fill();sans(g,'WEAPONS',108,TOUCH?496:490,11,'#f2c94c','left',900);
+ L.forEach((r,k)=>{const col=k%2,row=Math.floor(k/2),x=190+col*340,y=(TOUCH?490:487)+row*16;sans(g,r[0],x,y,11,'#f6e7c8','left',800);sans(g,r[1],x+118,y,11,'#e7d6bc','left',600)})});
 // pause menu: a Weapon controls page
-{const _pm=drawPauseMenu;drawPauseMenu=function(g){if(PAUSEVIEW==='wctrl'){g.fillStyle='rgba(30,18,10,0.55)';g.fillRect(0,0,W,H);rr(g,180,90,600,360,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Weapon controls',480,128,28,'#4a2c14');
+PIPES.drawPauseMenu.around('049_money-the-bank-the-gunsmith-and-the-load#44',4944,function(_pm,g){if(PAUSEVIEW==='wctrl'){g.fillStyle='rgba(30,18,10,0.55)';g.fillRect(0,0,W,H);rr(g,180,90,600,360,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Weapon controls',480,128,28,'#4a2c14');
  (TOUCH?WCTRL_MB:WCTRL_PC).forEach((r,k)=>{sans(g,r[0],210,176+k*34,15,'#4a2c14','left',800);sans(g,r[1],400,176+k*34,15,'#7a5a3a','left')});sans(g,'Six-shooters work as before: hold A / D to pick the gun.',480,370,13,'#7a5a3a','center',700);
  button(g,380,392,200,44,'Back',()=>{PAUSEVIEW='main'},{fill:'#f2c94c'});return}
- _pm(g);if(PAUSEVIEW==='main'&&wControlsOn()&&MODE==='play')button(g,380,490,200,40,'Weapon controls',()=>{PAUSEVIEW='wctrl'},{size:15,fill:'#c9a46a'})}}
+ _pm(g);if(PAUSEVIEW==='main'&&wControlsOn()&&MODE==='play')button(g,380,490,200,40,'Weapon controls',()=>{PAUSEVIEW='wctrl'},{size:15,fill:'#c9a46a'})});
 

@@ -4,6 +4,9 @@ The game you play is `index.html`. It is **built** from the source in `src/`; ne
 
 | Folder | What it holds |
 | --- | --- |
+| `engine/core/` | Engine core for any game: World (entities, components, systems), EventBus, Pipeline, Time, InputActions, ScreenStack |
+| `src/engine-bridge.js` | Creates `ENGINE` and one Pipeline per game function that other code extends |
+| `src/game/` | New structured game code (services, input actions); loads after `src/legacy/` |
 | `src/shell.html` | The page around the game: head, styles, canvas, and the marker where the game code goes |
 | `src/legacy/` | The game code, one file per section, loaded in file-name order (000 first) |
 | `build/build.mjs` | Joins `src/` into `index.html` and stamps the version into `index.html` and `sw.js` |
@@ -15,12 +18,25 @@ The game you play is `index.html`. It is **built** from the source in `src/`; ne
 ```
 node build/build.mjs            # build index.html + sw.js with a new version stamp
 node build/build.mjs --check    # confirm src/ rebuilds the current index.html exactly
+npm run test:engine             # engine unit tests (Node)
 python3 tests/run_tests.py      # run all tests (needs Python, Playwright and Chrome)
 python3 tests/run_tests.py --update   # accept new screenshots as the baseline after an intended visual change
 python3 tests/run_tests.py smoke      # run only tests whose name contains "smoke"
 ```
 
 The tests run the game with a fixed clock and seeded random numbers, so the same build draws the same frames.
+
+## Adding to a game function: pipelines, not wraps
+
+Never extend a function by reassigning it (`{const _u=update; update=function(...){...}}`). Add a named system to its pipeline:
+
+```
+PIPES.update.after('bottle_stun_timer', 7350, function (rdt) { ... });        // runs after the inner work
+PIPES.onKey.around('weapon_keys', 4810, function (next, code) { if (...) return; return next(code); });
+```
+
+`order` places it: lower = closer to the core function. By convention it is the file number × 100 plus its position.
+In the browser console (test builds), `__DGX.ENGINE.pipes.get('update').list()` shows the systems in run order.
 
 ## Where this is going
 

@@ -11,7 +11,7 @@ let UISHOT=-1;function uiShot(){let k;do k=Math.floor(Math.random()*5);while(k==
  if(k===0){noise(0.25,1800,0.5);tone(120,0.15,'square',0.2,50)}else if(k===1){noise(0.38,850,0.6);tone(85,0.28,'sine',0.45,38)}else if(k===2){noise(0.16,3200,0.42);tone(230,0.08,'square',0.16,80)}
  else if(k===3){noise(0.28,1500,0.45);tone(110,0.12,'square',0.15,50);setTimeout(()=>tone(2500,0.38,'sine',0.06,800),60)}else{noise(0.3,1100,0.5);tone(100,0.2,'sine',0.35,45);setTimeout(()=>noise(0.4,700,0.16),190)}}
 function rOpen(){tone(1700,0.035,'square',0.07,1200);noise(0.07,5200,0.14)}
-function rIns(){tone(2400+Math.random()*500,0.05,'triangle',0.08,1900);noise(0.03,6000,0.06)}
+function rIns__core(){tone(2400+Math.random()*500,0.05,'triangle',0.08,1900);noise(0.03,6000,0.06)}
 function rDone(){for(let k=0;k<5;k++)setTimeout(()=>tone(3000-k*180,0.02,'square',0.04),k*38);setTimeout(()=>{tone(900,0.05,'square',0.1,500);noise(0.06,3500,0.2)},210)}
 function rClear(){tone(160,0.14,'square',0.16,90);noise(0.1,1500,0.25)}
 const SFX={

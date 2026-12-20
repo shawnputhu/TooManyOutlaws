@@ -15,7 +15,7 @@ const DMODS=[
  {id:'rusty',name:'Rusty Cylinders',desc:'Reloading takes twice as long.',on:['stage','range']},
  {id:'tick',name:'Ticking Clock',desc:'Every miss costs 1 second.',on:['stage','range']},
  {id:'tough',name:'Tough Hides',desc:'Outlaws take one extra hit.',on:['stage']}];
-function dailyFor(key){const r=seeded(hashStr('drygulch-'+key)),tot=DMODES.reduce((a,m)=>a+m.w,0);let x=r()*tot,mode=DMODES[0];for(const m of DMODES){if((x-=m.w)<0){mode=m;break}}
+function dailyFor__core(key){const r=seeded(hashStr('drygulch-'+key)),tot=DMODES.reduce((a,m)=>a+m.w,0);let x=r()*tot,mode=DMODES[0];for(const m of DMODES){if((x-=m.w)<0){mode=m;break}}
  const stage=Math.floor(r()*9),pool=DMODS.filter(m=>m.on.includes(mode.id));for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
  return{key,mode:mode.id,stage,mods:pool.slice(0,2).map(m=>m.id)}}
 function dmod(id){return !!(G&&G.daily&&G.daily.mods.includes(id))}
@@ -23,7 +23,7 @@ function dailyRun(key){return SAVE.daily.runs[key||dayKey()]}
 function dailyStreak(){const d=SAVE.daily,k=dayKey();return d.last===k||d.last===prevKey(k)?d.streak:0}
 let DAILYV=null,DAILYPREV=null;
 function openDaily(){if(G&&G.daily&&DAILYPREV!==undefined){RUN=DAILYPREV;DAILYPREV=undefined}G=null;MODE='daily';DAILYV={t:0,d:dailyFor(dayKey())}}
-function startDaily(){const d=dailyFor(dayKey()),scored=!dailyRun(d.key)&&!tuned();if(DAILYPREV===undefined||DAILYPREV===null)DAILYPREV=RUN;
+function startDaily__core(){const d=dailyFor(dayKey()),scored=!dailyRun(d.key)&&!tuned();if(DAILYPREV===undefined||DAILYPREV===null)DAILYPREV=RUN;
  if(d.mode==='range'){startRange();G.range.lesson=-1;rangeTrial()}else startStage(d.stage,true,true);
  G.daily={key:d.key,mode:d.mode,mods:d.mods,scored,done:false};
  if(dmod('glass'))G.hp=6;if(dmod('gold'))[G.L,G.R].forEach(q=>q.mag=['gold','gold','gold','gold','gold','gold']);if(dmod('hotstart'))G.combo=5;if(dmod('nodeadeye'))RUN.deadeye=0;

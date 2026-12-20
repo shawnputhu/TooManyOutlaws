@@ -19,7 +19,7 @@ function dbgClaimed(i){dbgBossReady(i);G.boss.hp=0;G.phase='done';musicStop(0.3)
 function dbgEnding(tier,full){endSprites();startStage(8,true,true);startEnding();ENDING.tier=tier;ENDING.sum=[30000,80000,120000,180000][tier];ENDING.unlocked=false;ENDING.debug=true;if(!full){ENDING.scene=2;ENDING.st=0}}
 function dbgToggle(g,x,y,k,label){const on=DBG[k];button(g,x,y,250,44,`${label}: ${on?'On':'Off'}`,()=>{DBG[k]=!DBG[k];dbgSave()},{fill:on?'#9fd0e8':'#fff8ec',size:16})}
 function dbgNums(g,x,y,cb,n,lab){for(let k=0;k<n;k++)button(g,x+k*58,y,50,40,lab?lab[k]:String(k+1),()=>cb(k),{size:16,r:10})}
-function drawDebug(g){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);g.strokeStyle='rgba(159,208,232,0.12)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+function drawDebug__core(g){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);g.strokeStyle='rgba(159,208,232,0.12)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
  outlined(g,'Debug',480,40,40,'#9fd0e8');const back=()=>{DBG.page='main'};
  if(DBG.page==='main'){dbgToggle(g,60,90,'inv','Invincible');dbgToggle(g,355,90,'ammo','Infinite ammo');dbgToggle(g,650,90,'de','Infinite Dead-eye');
   button(g,180,170,280,56,'Stages',()=>{DBG.page='stages'},{size:20,fill:'#f2c94c'});button(g,500,170,280,56,'Screens',()=>{DBG.page='screens'},{size:20,fill:'#f2c94c'});button(g,180,240,280,56,'Animations',()=>{DBG.page='anims'},{size:20,fill:'#f2c94c'});button(g,500,240,280,56,'Unlock everything',()=>{SAVE.unlocked=9;SAVE.won=true;persist();SFX.coin()},{size:18});

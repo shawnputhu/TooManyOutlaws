@@ -31,22 +31,22 @@ function demoStart(k){const d=DEMOS[k];DEMO.cur=d;DEMO.k=k;DEMO.t=0;DEMO.i=0;DEM
  testStart(d.st);TEST.place=false;TEST.noShoot=false;DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;DBG.inv=true;DBG.ammo=true;dClear()}
 function demoLeave(){if(DEMO.cur&&!DEMO.cur.intro){DBG.inv=DEMO.inv;DBG.ammo=DEMO.ammo;FEEL.on.rfSteady=FDEF.on.rfSteady}DEMO.cur=null;TEST.on=false;TEST.G=null;if(G&&G.range)G.range=null;MODE='debug';DBG.page='newanim';RS.on=false;try{musicStop(0.3)}catch(e){}}
 function demoReplay(){const k=DEMO.k;if(DEMOS[k].chico){demoStart(k);return}dClear();for(const p of G.props)p.broken=false;G.props=(G.st.props||[]).map(p=>p.slice());G.kbP=[];DEMO.t=0;DEMO.i=0;G.coverTarget=0;G.coverT=0}
-{const _ie=introEnd;introEnd=function(){_ie();if(DEMO.back){DEMO.back=false;DEMO.cur=null;MODE='debug';DBG.page='newanim'}}}
-{const _u=update;update=function(rdt){_u(rdt);const d=DEMO.cur;if(!d||d.intro||d.chico||MODE!=='play'||!G||!G.test||PAUSED)return;DEMO.t+=Math.min(0.05,rdt)*(LAB.speed||1);
+PIPES.introEnd.around('063_debug-animations-new-animations#118',6318,function(_ie){_ie();if(DEMO.back){DEMO.back=false;DEMO.cur=null;MODE='debug';DBG.page='newanim'}});
+PIPES.update.after('063_debug-animations-new-animations#119',6319,function(rdt){const d=DEMO.cur;if(!d||d.intro||d.chico||MODE!=='play'||!G||!G.test||PAUSED)return;DEMO.t+=Math.min(0.05,rdt)*(LAB.speed||1);
  while(DEMO.i<d.s.length&&DEMO.t>=d.s[DEMO.i][0]){try{d.s[DEMO.i][1]()}catch(e){console.warn(e)}DEMO.i++}
  if(DEMO.sweep){const u=DEMO.t*0.9;mx=480+Math.sin(u)*450;my=220+Math.cos(u*1.3)*150}
- if(DEMO.t>=d.len)demoReplay()}}
+ if(DEMO.t>=d.len)demoReplay()});
 // while a demo runs, its own bar replaces the Test panels
-{const _tp=testPanel;testPanel=function(g){if(!DEMO.cur||!G||!G.test)return _tp(g);TEST.btns=[];const B=(x,y,w,h,lab,cb,col)=>{rr(g,x,y,w,h,8);g.fillStyle=col||'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,12,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
+PIPES.testPanel.around('063_debug-animations-new-animations#120',6320,function(_tp,g){if(!DEMO.cur||!G||!G.test)return _tp(g);TEST.btns=[];const B=(x,y,w,h,lab,cb,col)=>{rr(g,x,y,w,h,8);g.fillStyle=col||'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,12,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
  rr(g,240,92,480,62,12);g.fillStyle='rgba(20,26,34,0.88)';g.fill();sans(g,DEMO.cur.n,480,108,14,'#f2c94c','center',800);sans(g,DEMO.cur.cap,480,128,11,'#f6e7c8','center',600);
 
- B(14,128,120,26,'◀ Animations',demoLeave,'#9fd0e8');B(14,160,120,26,'Replay',demoReplay);B(14,192,120,26,LAB.speed!==1?'Slow-mo: on':'Slow-mo: off',()=>{LAB.speed=LAB.speed===1?0.35:1},LAB.speed!==1?'#9fd0e8':null)}}
-{const _pr=testPanelRect;testPanelRect=function(x,y){if(DEMO.cur&&G&&G.test)return x>=14&&x<=134&&y>=128&&y<=218;return _pr(x,y)}}
+ B(14,128,120,26,'◀ Animations',demoLeave,'#9fd0e8');B(14,160,120,26,'Replay',demoReplay);B(14,192,120,26,LAB.speed!==1?'Slow-mo: on':'Slow-mo: off',()=>{LAB.speed=LAB.speed===1?0.35:1},LAB.speed!==1?'#9fd0e8':null)});
+PIPES.testPanelRect.around('063_debug-animations-new-animations#121',6321,function(_pr,x,y){if(DEMO.cur&&G&&G.test)return x>=14&&x<=134&&y>=128&&y<=218;return _pr(x,y)});
 // the list
-{const _dd=drawDebug;drawDebug=function(g){if(DBG.page==='anims'){_dd(g);button(g,300,370,360,48,'New animations ▶',()=>{DBG.page='newanim'},{size:18,fill:'#f2c94c'});return}
+PIPES.drawDebug.around('063_debug-animations-new-animations#122',6322,function(_dd,g){if(DBG.page==='anims'){_dd(g);button(g,300,370,360,48,'New animations ▶',()=>{DBG.page='newanim'},{size:18,fill:'#f2c94c'});return}
  if(DBG.page!=='newanim')return _dd(g);g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);outlined(g,'New animations',480,40,34,'#f2c94c');
  sans(g,'Each one plays for real in a stage, on a loop. You can\'t be hurt and the guns don\'t run dry.',480,76,13,'#9fd0e8');
  DEMOS.forEach((d,k)=>{const c=k%2,r=Math.floor(k/2),x=90+c*400,y=96+r*54;button(g,x,y,380,44,d.n,()=>demoStart(k),{size:15,fill:d.intro||d.chico?'#f6d68a':'#fff8ec',r:10})});
- button(g,380,494,200,40,'Back',()=>{DBG.page='anims'},{size:16})}}
+ button(g,380,494,200,40,'Back',()=>{DBG.page='anims'},{size:16})});
 if(window.__TESTMODE)Object.assign(window.__DGX,{DEMOS,DEMO,demoStart,demoLeave,demoReplay});
 

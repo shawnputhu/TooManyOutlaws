@@ -24,7 +24,7 @@ function rangeSprites(){trampSprites();if(SP.rBottle)return;
   rr(g,24,214,150,40,8);g.fillStyle='#8a5a2b';g.fill();g.fillStyle='#6e4420';g.fillRect(44,254,8,30);g.fillRect(146,254,8,30);txt(g,'Shooting Range',99,234,15,'#fff1b0');
   return c})()}
 const RPU=['deadeye','gold','star','time'];function newRangeBottle(){return{}}
-function startRange(){rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:[]};RUN.deadeye=Math.max(RUN.deadeye||0,1);musicStop(0.8);
+function startRange__core(){rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:[]};RUN.deadeye=Math.max(RUN.deadeye||0,1);musicStop(0.8);
  const first=!SAVE.rangeSeen;
  G={i:-1,st:{name:'Shooting Range',type:'range'},range:null,enemies:[],civs:[],cows:[],pickups:[],proj:[],crows:[],fx:[],pops:[],tracers:[],props:[],
   hp:12,score:0,kills:0,shots:0,hits:0,coverT:0,coverTarget:0,L:newGun(),R:newGun(),boss:null,phase:'range',shake:0,hurtT:0,hint:'',hintT:0,t:0,forceOut:false,chase:null,slow:false,smokes:null};
@@ -47,7 +47,7 @@ function rangeLesson(ev){const R=G.range;if(!R||R.lesson<0)return;const L=R.less
  else if(L===7&&ev==='combo')rangeLessonDone()}
 function shatter(x,y,col){noise(0.22,4200,0.28);tone(2600,0.07,'triangle',0.05,1800);for(let k=0;k<9;k++)G.range.shards.push({x:x+rand(-8,8),y:y+rand(-20,10),vx:rand(-200,200),vy:rand(-340,-80),r:rand(0,6),vr:rand(-12,12),t:0,c:k%3?(col||'#3a8a3a'):'#9fd89a'})}
 const RBTN={les:284,wpn:386,exit:488,y:20,w:96,h:32};
-function rangeClick(x,y){const R=G.range;if(!R)return false;
+function rangeClick__core(x,y){const R=G.range;if(!R)return false;
  if(R.over&&R.over.t>0.8&&G.daily){openDaily();return true}
  if(R.over&&R.over.t>0.8){R.over=null;R.mode='practice';G.score=0;return true}
  if(R.lesson>=0&&!R.cans.some(c=>c.state==='air')&&x>=676&&x<=772&&y>=134&&y<=156){rangeLessonDone(true);SFX.click();return true}
@@ -92,7 +92,7 @@ function updRange(dt,rdt){const R=G.range;updFenceBreak(dt);updChico(dt);
  for(const c of R.cans){if(c.state==='air'){c.vy+=880*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;c.r+=dt*(c.vx>0?9:-9);if(c.x<40){c.x=40;c.vx=Math.abs(c.vx)}if(c.x>920){c.x=920;c.vx=-Math.abs(c.vx)}if(c.y<70){c.y=70;c.vy=Math.abs(c.vy)*0.3}
   if(c.y>=RGROUND&&c.vy>0){c.y=RGROUND;c.state='ground';c.t=0;tone(300,0.12,'square',0.08,200);if(!R.cans.some(q=>q.state==='air')){if(R.mult>=2)pop(`Combo ×${R.mult} ended`,c.x,c.y-50,'#fff8ec',18);R.mult=0;R.lastCan=null}}}
  else if(c.state==='ground'){c.t+=dt;if(c.t>1.2){G.fx.push({k:'puff',x:c.post.x,y:c.post.top-14,t:0,big:1});Object.assign(c,{state:'post',x:c.post.x,y:c.post.top,vx:0,vy:0,r:0})}}}}
-function drawRange(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
+function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
  g.drawImage(SP.rangeBg,0,0);
  // can post (behind the can)
  for(const P of[RPOST,RPOST2]){g.fillStyle='#7a4b22';g.fillRect(P.x-7,P.top,14,RGROUND-P.top+8);g.fillStyle='#5a3418';g.fillRect(P.x+3,P.top,4,RGROUND-P.top+8)}
@@ -122,7 +122,7 @@ function drawRange(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
  if(G.hurtT>0){const gr=g.createRadialGradient(480,270,160,480,270,560);gr.addColorStop(0,'rgba(214,51,42,0)');gr.addColorStop(1,`rgba(214,51,42,${G.hurtT*1.2})`);g.fillStyle=gr;g.fillRect(0,0,W,H)}
  drawChicoFront(g);drawRangeHUD(g)}
-function drawRangeHUD(g){const R=G.range,trial=R.mode==='trial'||R.mode==='count';
+function drawRangeHUD__core(g){const R=G.range,trial=R.mode==='trial'||R.mode==='count';
  panel(g,10,10,262,58);if(trial)healthBar(g,R.lives,3);else if(R.chico)healthBar(g,R.chico.php,CH_HEARTS);else{txt(g,'Practice',141,32,20,'#4a2c14');sans(g,'Take your time',141,52,12,'#7a5a3a','center',600)}
  panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
  txt(g,G.slow?'Dead-eye!':TOUCH?'Dead-eye · tap':'Dead-eye',56,88,15,'#2f5a94','left');const[n,fr]=deVals(RUN.deadeye);

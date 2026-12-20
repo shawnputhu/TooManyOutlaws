@@ -9,16 +9,24 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src');
 const MARK = '/*@@GAME_CODE@@*/\n';
 
-/** Module files in load order (their numeric prefix). @returns {string[]} */
+/** Engine modules, in dependency order. They are ES modules for tests and tools; the build strips import/export. */
+export const ENGINE_FILES = ['core/EventBus.js', 'core/Pipeline.js', 'core/World.js', 'core/Time.js', 'core/InputActions.js', 'core/ScreenStack.js'];
+
+/** Game files in load order: engine, then the bridge, then the game (numeric prefix order). @returns {string[]} */
 export function moduleFiles() {
-  return readdirSync(join(SRC, 'legacy')).filter(f => f.endsWith('.js')).sort().map(f => join(SRC, 'legacy', f));
+  return [...ENGINE_FILES.map(f => join(ROOT, 'engine', f)), join(SRC, 'engine-bridge.js'),
+    ...readdirSync(join(SRC, 'legacy')).filter(f => f.endsWith('.js')).sort().map(f => join(SRC, 'legacy', f)),
+    ...readdirSync(join(SRC, 'game')).filter(f => f.endsWith('.js')).sort().map(f => join(SRC, 'game', f))];
 }
+
+/** An ES module as plain script: drops import lines and the export keyword. @param {string} code */
+function unmodule(code) { return code.replace(/^import [^;]+;\n/gm, '').replace(/^export (default )?/gm, ''); }
 
 /** @param {string} version e.g. 20261220-1530  @returns {string} the whole index.html */
 export function buildHtml(version) {
   const shell = readFileSync(join(SRC, 'shell.html'), 'utf8');
   if (!shell.includes(MARK)) throw new Error('shell.html has lost its game-code marker');
-  const code = moduleFiles().map(f => readFileSync(f, 'utf8')).join('');
+  const code = moduleFiles().map(f => { const c = readFileSync(f, 'utf8'); return f.includes(`${join(ROOT, 'engine')}`) ? unmodule(c) : c; }).join('');
   return shell.replace(MARK, () => code).split('@@APP_VERSION@@').join(version);
 }
 

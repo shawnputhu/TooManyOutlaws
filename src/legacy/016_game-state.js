@@ -13,7 +13,7 @@ function geom(sp){const T=trainGeo(),ts=T.ts,top=T.base-(sp.car===3?42:38)*ts,X=
  return{x:X,footY:top+sp.ly*ts+ts,s:ts*0.85,clip:null,hideDist:0,occl:null}}
 function onScreen(sp){const g=geom(sp);return g.x>90&&g.x<870}
 
-function startStage(i,fresh,skipTitle){
+function startStage__core(i,fresh,skipTitle){
  if(fresh)RUN={deadeye:1,total:0,startStage:i,stats:[]};
  const st=STAGES[i];
  G={i,st,bg:null,spawns:[],enemies:[],civs:[],cows:[],pickups:[],proj:[],crows:[],fx:[],pops:[],tracers:[],

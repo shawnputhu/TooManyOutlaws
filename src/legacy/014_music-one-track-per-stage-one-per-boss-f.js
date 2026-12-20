@@ -43,7 +43,7 @@ function musicPlay(name){if(MUS.cur===name&&MUS.el)return;musicStop(0.8);MLIVE.f
 function musicStop(dur){const a=MUS.el;if(!a)return;MUS.el=null;MUS.cur=null;const d=dur==null?2.5:dur;fadeEl(a,0,d,()=>musicKill(a));setTimeout(()=>{if(MUS.el!==a)musicKill(a)},d*1000+400)} // the timer stops it even if the fade stalls (e.g. while the screen switches to full screen)
 document.addEventListener('fullscreenchange',()=>setTimeout(musicSweep,50));document.addEventListener('webkitfullscreenchange',()=>setTimeout(musicSweep,50));document.addEventListener('visibilitychange',()=>setTimeout(musicSweep,50));
 function musicDuck(v,dur){if(MUS.el)fadeEl(MUS.el,MUS.el._g?v:v*SAVE.settings.music,dur||0.6)}
-function screenTrack(){if(MODE==='menu'||MODE==='journal'||MODE==='daily')return'screen-menu';if(MODE==='title'||MODE==='trail')return'screen-map';if(MODE==='result')return'screen-victory';if(MODE==='fail')return'screen-loss';if(MODE==='shop'||MODE==='gunsmith')return'screen-shop';if(MODE==='loadout')return'screen-map';if(MODE==='ending')return'screen-ending';
+function screenTrack__core(){if(MODE==='menu'||MODE==='journal'||MODE==='daily')return'screen-menu';if(MODE==='title'||MODE==='trail')return'screen-map';if(MODE==='result')return'screen-victory';if(MODE==='fail')return'screen-loss';if(MODE==='shop'||MODE==='gunsmith')return'screen-shop';if(MODE==='loadout')return'screen-map';if(MODE==='ending')return'screen-ending';
  if(MODE==='rushResult')return RUSHRES&&RUSHRES.won?'screen-victory':'screen-loss';
  if(MODE==='play'&&G&&G.range){if(G.range.chico)return'range-trial';const m=G.range.mode;return m==='trial'||m==='count'?'range-trial':m==='over'?null:'range-practice'}return undefined}
 setInterval(()=>{try{musicSweep()}catch(e){}},2000);

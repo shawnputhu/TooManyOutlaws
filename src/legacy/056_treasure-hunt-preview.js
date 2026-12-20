@@ -129,7 +129,7 @@ function drawTreasure(g){if(!TR){MODE='menu';return}drawTreasureMap(g);
  if(TR.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,150,70,660,400,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Treasure Hunt',480,112,30,'#4a2c14');
   let yy=140;for(const l of['Each boss you beat gives up one clue. Together the seven clues point to exactly one square on the map.','Mark squares as you work it out: X where you think it is, Rule out to grey a square, ? for maybe. Tap a mark again to clear it.','Then pick Dig and tap a square. The first dig is free; every wrong dig after that costs more ($50, $100, $150…).','"Steps" count squares, and diagonals count unless a clue says walking. The river and the canyon can\'t be dug.','In this preview you get all seven clues at once.'])yy=para(g,l,190,yy,580,15,'#3a2414')+10;
   button(g,380,400,200,48,'Start',()=>{TR.intro=false},{size:20,fill:'#f2c94c'});button(g,600,408,120,34,'Back',()=>{TR=null;MODE='menu'},{size:14})}}
-{const _l=onLeft;onLeft=function(){if(MODE==='treasure'&&TR&&!SETT){if(tmClick())return}return _l()}}
-{const _k=onKey;onKey=function(code){if(MODE==='treasure'&&TR){const m={KeyD:'dig',KeyX:'x',KeyG:'grey',KeyQ:'q'}[code];if(m)TR.tool=m;if(code==='Escape'){TR=null;MODE='menu'}return}return _k(code)}}
+PIPES.onLeft.around('056_treasure-hunt-preview#73',5673,function(_l){if(MODE==='treasure'&&TR&&!SETT){if(tmClick())return}return _l()});
+PIPES.onKey.around('056_treasure-hunt-preview#74',5674,function(_k,code){if(MODE==='treasure'&&TR){const m={KeyD:'dig',KeyX:'x',KeyG:'grey',KeyQ:'q'}[code];if(m)TR.tool=m;if(code==='Escape'){TR=null;MODE='menu'}return}return _k(code)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startTreasure,trGet:()=>TR,tmMake,tmClick,onLeft,onKey});
 

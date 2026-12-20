@@ -78,29 +78,29 @@ function parts(x,y,kind,n){for(let i=0;i<n;i++){const a=rand(-Math.PI,0),sp=rand
 function surfaceAt(x,y){if(G.chase)return'metal';const w=(G.spawns||[]).find(sp=>(sp.kind==='window')&&sp.rect&&inR(x,y,sp.rect));if(w)return'glass';if(y>392)return'dust';const b=G.st?(G.st.bld||G.st.buildings||[]):[];if(b.some&&b.some(q=>q&&q.x!=null&&x>=q.x&&x<=q.x+(q.w||0)&&y>=(q.y||0)))return'wood';return y>300?'wood':null}
 
 // ---- shooting ----
-{const _fire=fireGuns;fireGuns=function(guns){
+PIPES.fireGuns.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,function(_fire,guns){
  if(!G.chase&&!canShoot()&&fOn('buffer')&&G.coverTarget<0.5){FX.buf={guns,x:mx,y:my,t:now_()};return} // still popping out: fire the moment we can
  const s0=G.shots,h0=G.hits;const before=guns.map(q=>q.mag.length);_fire(guns);const n=G.shots-s0;if(n<=0)return;
  if(fOn('recoil')){FX.rec=Math.min(40,FX.rec+fV('recPx')*n);FX.recX+=rand(-2,2)*n}
  shakeBy(fV('shShot')*n);vib(fV('vibShot'));
  guns.forEach((q,i)=>{if(before[i]>q.mag.length){const side=q===G.L?'L':'R';const c=cylPos(side);FX.parts.push({x:c.x,y:c.y,vx:(side==='L'?-1:1)*rand(60,140),vy:-rand(160,260),t:0,life:0.7,kind:'round',r:0,vr:rand(10,20)});if(fOn('ammoCue')&&q.mag.length===0)tone(80,0.16,'sine',0.3,50)}});
  if(G.hits>h0){mark(mx,my,false);vib(fV('vibHit'))}
- else if(fOn('miss')){const s=surfaceAt(mx,my);if(s==='wood'){parts(mx,my,'wood',6);FX.holes.push({x:mx,y:my,t:0})}else if(s==='glass')parts(mx,my,'glass',7);else if(s==='dust')parts(mx,my,'dust',5);else if(s==='metal')parts(mx,my,'spark',5);if(FX.holes.length>40)FX.holes.shift()}}}
+ else if(fOn('miss')){const s=surfaceAt(mx,my);if(s==='wood'){parts(mx,my,'wood',6);FX.holes.push({x:mx,y:my,t:0})}else if(s==='glass')parts(mx,my,'glass',7);else if(s==='dust')parts(mx,my,'dust',5);else if(s==='metal')parts(mx,my,'spark',5);if(FX.holes.length>40)FX.holes.shift()}});
 function cylPos(side){const lefty=!!(SAVE.settings&&SAVE.settings.lefty);if(TOUCH&&!isPortrait()){const px=lefty?10:698;return{x:px+(side==='L'?44:208),y:482}}return{x:side==='L'?58:902,y:482}}
 
 // ---- hits and knock-outs ----
-{const _dmg=damageEnemy;damageEnemy=function(e,dmg,x,y){const hp0=e.hp;_dmg(e,dmg,x,y);if(e.hp<hp0){ST.dmgOut+=hp0-Math.max(0,e.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,e.hp)});if(fOn('flash'))e.flashT=fV('flashMs')/1000;if(e.hp>0)hitStop(fV('hsHit'))}}}
-{const _kill=killEnemy;killEnemy=function(e){_kill(e);hitStop(fV('hsKO'));shakeBy(fV('shKO'));mark(mx,my,true);
+PIPES.damageEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#2',4102,function(_dmg,e,dmg,x,y){const hp0=e.hp;_dmg(e,dmg,x,y);if(e.hp<hp0){ST.dmgOut+=hp0-Math.max(0,e.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,e.hp)});if(fOn('flash'))e.flashT=fV('flashMs')/1000;if(e.hp>0)hitStop(fV('hsHit'))}});
+PIPES.killEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#3',4103,function(_kill,e){_kill(e);hitStop(fV('hsKO'));shakeBy(fV('shKO'));mark(mx,my,true);
  if(fOn('koDing')){const m=typeof cm==='function'?cm():1;tone(880*Math.pow(1.12,Math.min(12,(G.combo||0))),0.09,'triangle',0.12*fV('dingVol')*2);if(m>1)tone(1320*Math.pow(1.12,Math.min(12,G.combo||0)),0.07,'sine',0.06*fV('dingVol')*2)}
- if(fOn('lastSlow')&&G.phase==='clear'&&G.kills>=G.total)FX.slowT=fV('lsDur')}}
+ if(fOn('lastSlow')&&G.phase==='clear'&&G.kills>=G.total)FX.slowT=fV('lsDur')});
 if(typeof bossDamage==='function'){const _bd=bossDamage;bossDamage=function(b,dmg,x,y){const hp0=b.hp;const r=_bd(b,dmg,x,y);if(b.hp<hp0){ST.dmgOut+=hp0-Math.max(0,b.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,b.hp)});hitStop(b.hp<=0?fV('hsKO')*2:fV('hsHit'));mark(x,y,b.hp<=0);if(b.hp<=0)shakeBy(fV('shKO')*2)}return r}}
 
 // ---- generous hit areas ----
 hitAt=function(x,y,dmg,both){HITPAD=fOn('pad')?(TOUCH?fV('padTouch'):fV('padPC')):0;try{return hitAt0(x,y,dmg,both)}finally{HITPAD=0}};
 
 // ---- late-duck grace ----
-{const _pe=playerExposed;playerExposed=function(){if(!G.chase&&fOn('grace')&&G.coverTarget>0.5&&(now_()-FX.duckAt)<fV('graceMs')+16)return false;return _pe()}}
-{const _ric=ricochet;ricochet=function(){_ric();if(fOn('duckFx')&&!G.chase&&G.coverT>0.5){const f0=rand(2200,3000);tone(f0,0.18,'sine',0.05,f0*0.35)}}}
+PIPES.playerExposed.around('041_game-feel-juice-stats-overlay-and-test-l#4',4104,function(_pe){if(!G.chase&&fOn('grace')&&G.coverTarget>0.5&&(now_()-FX.duckAt)<fV('graceMs')+16)return false;return _pe()});
+PIPES.ricochet.around('041_game-feel-juice-stats-overlay-and-test-l#5',4105,function(_ric){_ric();if(fOn('duckFx')&&!G.chase&&G.coverT>0.5){const f0=rand(2200,3000);tone(f0,0.18,'sine',0.05,f0*0.35)}});
 
 // ---- reloads: casings, active reload, cylinder pop ----
 function rPer(){return(1.6/6*(typeof dmod==='function'&&dmod('rusty')?2:1))/Math.max(0.05,tune('reload'))/(1+((G&&G.clocks)||0)*tune('clockR')/100)}
@@ -109,12 +109,12 @@ function arCheck(q){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)retur
  else{q.rt-=fV('arFumble');FX.ar.fumble++;const c=cylPos(q===G.L?'L':'R');pop('Fumble',c.x,c.y-70,'#d6332a',18);noise(0.1,500,0.18)}return true}
 function arStart(q){q.arTried=false}
 function spill(q){if(!fOn('casings'))return;const n=Math.min(fV('casN'),6-q.mag.length);const c=cylPos(q===G.L?'L':'R');for(let i=0;i<n;i++)FX.parts.push({x:c.x+rand(-8,8),y:c.y-10,vx:rand(-70,70),vy:-rand(60,180),t:-i*0.03,life:0.9,kind:'casing',r:rand(0,6),vr:rand(-16,16)});if(n>0)setTimeout(()=>{for(let i=0;i<Math.min(3,n);i++)setTimeout(()=>tone(3200+rand(0,600),0.03,'triangle',0.05),i*70)},120)}
-{const _sr=startReload;startReload=function(guns){let tried=false;for(const q of guns)if(q.reloading)tried=arCheck(q)||tried;const was=guns.map(q=>q.reloading);_sr(guns);guns.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})}}
-{const _rb=reloadBoth;reloadBoth=function(){const gs=[G.L,G.R];for(const q of gs)if(q.reloading)arCheck(q);const was=gs.map(q=>q.reloading);_rb();gs.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})}}
-{const _ri=rIns;rIns=function(){_ri();if(G){for(const s of['L','R']){const q=s==='L'?G.L:G.R;if(q&&q.reloading)FX.cylPop[s]=Math.max(FX.cylPop[s],0.6)}}}}
+PIPES.startReload.around('041_game-feel-juice-stats-overlay-and-test-l#6',4106,function(_sr,guns){let tried=false;for(const q of guns)if(q.reloading)tried=arCheck(q)||tried;const was=guns.map(q=>q.reloading);_sr(guns);guns.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})});
+PIPES.reloadBoth.around('041_game-feel-juice-stats-overlay-and-test-l#7',4107,function(_rb){const gs=[G.L,G.R];for(const q of gs)if(q.reloading)arCheck(q);const was=gs.map(q=>q.reloading);_rb();gs.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})});
+PIPES.rIns.around('041_game-feel-juice-stats-overlay-and-test-l#8',4108,function(_ri){_ri();if(G){for(const s of['L','R']){const q=s==='L'?G.L:G.R;if(q&&q.reloading)FX.cylPop[s]=Math.max(FX.cylPop[s],0.6)}}});
 
 // ---- update: hit-stop, slow motion, buffered shots, danger ticks, duck detection, lab speed ----
-{const _upd=update;update=function(rdt){const t0=now_();
+PIPES.update.around('041_game-feel-juice-stats-overlay-and-test-l#9',4109,function(_upd,rdt){const t0=now_();
  if(MODE==='play'&&G&&!PAUSED){
   if(LAB.pause){if(LAB.step){LAB.step=false;rdt=1/60}else rdt=0}
   rdt*=LAB.speed;
@@ -139,19 +139,19 @@ function spill(q){if(!fOn('casings'))return;const n=Math.min(fV('casN'),6-q.mag.
  for(const p of FX.parts){p.t+=d;if(p.t<0)continue;p.vy+=700*d;p.x+=p.vx*d;p.y+=p.vy*d;p.r+=p.vr*d}FX.parts=FX.parts.filter(p=>p.t<p.life);
  if(G&&G.enemies)for(const e of G.enemies)if(e.flashT>0)e.flashT-=d;
  if(G){const tgt=Math.max(0,G.score);if(!fOn('numJuice'))FX.scoreShown=tgt;else FX.scoreShown+=(tgt-FX.scoreShown)*Math.min(1,d*fV('scoreRate'));if(Math.abs(tgt-FX.scoreShown)<1)FX.scoreShown=tgt}
- ST.upd.push(now_()-t0);if(ST.upd.length>90)ST.upd.shift()}}
-{const _hurt=hurt;hurt=function(n,src){const hp0=G&&G.hp;_hurt(n,src);if(G&&G.hp<hp0){G.shake=fOn('hurtFx')?fV('hurtPx'):0;if(fOn('numJuice'))FX.heart=1;vib(60)}}}
-{const _ss=startStage;startStage=function(...a){FX.holes=[];FX.parts=[];FX.marks=[];FX.buf=null;FX.stop=0;FX.slowT=0;FX.ar={perfect:0,fumble:0};ST.dmgOut=0;ST.hitsLog=[];const r=_ss.apply(this,a);if(G)FX.scoreShown=Math.max(0,G.score||0);
- if(fOn('preload')&&G&&typeof MUSIC_BOSS!=='undefined'){try{const n=MUSIC_BOSS[G.i];const a2=new Audio();a2.preload='auto';a2.src=(typeof musicSrc==='function'?musicSrc(n):'audio/'+n+'.mp3')}catch(e){}}return r}}
+ ST.upd.push(now_()-t0);if(ST.upd.length>90)ST.upd.shift()});
+PIPES.hurt.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,function(_hurt,n,src){const hp0=G&&G.hp;_hurt(n,src);if(G&&G.hp<hp0){G.shake=fOn('hurtFx')?fV('hurtPx'):0;if(fOn('numJuice'))FX.heart=1;vib(60)}});
+PIPES.startStage.around('041_game-feel-juice-stats-overlay-and-test-l#10',4110,function(_ss,...a){FX.holes=[];FX.parts=[];FX.marks=[];FX.buf=null;FX.stop=0;FX.slowT=0;FX.ar={perfect:0,fumble:0};ST.dmgOut=0;ST.hitsLog=[];const r=_ss.apply(this,a);if(G)FX.scoreShown=Math.max(0,G.score||0);
+ if(fOn('preload')&&G&&typeof MUSIC_BOSS!=='undefined'){try{const n=MUSIC_BOSS[G.i];const a2=new Audio();a2.preload='auto';a2.src=(typeof musicSrc==='function'?musicSrc(n):'audio/'+n+'.mp3')}catch(e){}}return r});
 
 // ---- drawing ----
-{const _de=drawEnemy;drawEnemy=function(g,e){_de(g,e);if(e.flashT>0&&g.filter!==undefined){g.save();g.globalAlpha=Math.min(1,e.flashT/0.03)*0.85;g.filter='brightness(0) invert(1)';_de(g,e);g.restore()}}}
-{const _hp=heartPath;heartPath=function(g,cx,cy,s){if(FX.heart>0&&cx===42&&cy===40&&MODE==='play'){const k=FX.heart;cx+=Math.sin(k*40)*4*k;cy+=Math.cos(k*33)*2*k;s*=1+k*0.25}return _hp(g,cx,cy,s)}}
-{const _cyl=drawCyl;drawCyl=function(g,cx,cy,gun,key,held,side){const s=gun===G.L?'L':'R',p=fOn('numJuice')?FX.cylPop[s]:0;if(p>0){g.save();g.translate(cx,cy);g.scale(1+p*0.12,1+p*0.12);g.translate(-cx,-cy)}_cyl(g,cx,cy,gun,key,held,side);if(p>0)g.restore();arDraw(g,gun,side<0?100:714,486,146)}}
+PIPES.drawEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#11',4111,function(_de,g,e){_de(g,e);if(e.flashT>0&&g.filter!==undefined){g.save();g.globalAlpha=Math.min(1,e.flashT/0.03)*0.85;g.filter='brightness(0) invert(1)';_de(g,e);g.restore()}});
+PIPES.heartPath.around('041_game-feel-juice-stats-overlay-and-test-l#12',4112,function(_hp,g,cx,cy,s){if(FX.heart>0&&cx===42&&cy===40&&MODE==='play'){const k=FX.heart;cx+=Math.sin(k*40)*4*k;cy+=Math.cos(k*33)*2*k;s*=1+k*0.25}return _hp(g,cx,cy,s)});
+PIPES.drawCyl.around('041_game-feel-juice-stats-overlay-and-test-l#13',4113,function(_cyl,g,cx,cy,gun,key,held,side){const s=gun===G.L?'L':'R',p=fOn('numJuice')?FX.cylPop[s]:0;if(p>0){g.save();g.translate(cx,cy);g.scale(1+p*0.12,1+p*0.12);g.translate(-cx,-cy)}_cyl(g,cx,cy,gun,key,held,side);if(p>0)g.restore();arDraw(g,gun,side<0?100:714,486,146)});
 function arDraw(g,q,bx,by,bw){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)return;const a=fV('arPos'),b=a+fV('arSize');g.save();g.fillStyle='rgba(63,122,58,0.75)';rr(g,bx+bw*a,by-3,bw*(b-a),20,5);g.fill();g.restore()}
-{const _cb=drawComboBadge;drawComboBadge=function(g,cx,cy){if(fOn('numJuice')&&G&&(G.combo||0)>0){const m=cm();g.save();g.translate(cx,cy);g.rotate(Math.sin(now_()/1000*(6+m*2))*0.025*m);g.translate(-cx,-cy);_cb(g,cx,cy);g.restore()}else _cb(g,cx,cy)}}
-{const _hud=drawHUD;drawHUD=function(g){const real=G.score;if(fOn('numJuice'))G.score=Math.round(FX.scoreShown);try{_hud(g)}finally{G.score=real}}}
-{const _rp=renderPlay;renderPlay=function(g){const dip=fOn('duckFx')?Math.sin(FX.dip*Math.PI)*fV('dipPx'):0;if(dip){g.save();g.translate(0,dip)}
+PIPES.drawComboBadge.around('041_game-feel-juice-stats-overlay-and-test-l#14',4114,function(_cb,g,cx,cy){if(fOn('numJuice')&&G&&(G.combo||0)>0){const m=cm();g.save();g.translate(cx,cy);g.rotate(Math.sin(now_()/1000*(6+m*2))*0.025*m);g.translate(-cx,-cy);_cb(g,cx,cy);g.restore()}else _cb(g,cx,cy)});
+PIPES.drawHUD.around('041_game-feel-juice-stats-overlay-and-test-l#15',4115,function(_hud,g){const real=G.score;if(fOn('numJuice'))G.score=Math.round(FX.scoreShown);try{_hud(g)}finally{G.score=real}});
+PIPES.renderPlay.around('041_game-feel-juice-stats-overlay-and-test-l#2',4102,function(_rp,g){const dip=fOn('duckFx')?Math.sin(FX.dip*Math.PI)*fV('dipPx'):0;if(dip){g.save();g.translate(0,dip)}
  _rp(g);if(dip)g.restore();if(!G||G.range)return;
  // holes and particles over the world
  for(const h of FX.holes){const a=Math.min(1,(fV('holeT')-h.t)/1);g.globalAlpha=a;g.fillStyle='#1a120c';g.beginPath();g.arc(h.x,h.y,2.6,0,7);g.fill();g.fillStyle='rgba(255,240,210,0.5)';g.fillRect(h.x-3,h.y-3,1.5,1.5);g.globalAlpha=1}
@@ -161,7 +161,7 @@ function arDraw(g,q,bx,by,bw){if(!fOn('active')||!q.reloading||q.clearing||q.arT
  g.globalAlpha=1;
  for(const m of FX.marks){const k=m.t/0.28,s=fV('mkSize')*(m.big?1.5:1)*(1+k*0.4),i=s*0.45;g.save();g.globalAlpha=1-k;g.lineCap='round';for(const[c,w]of[['#2b1d14',5],[m.big?'#d6332a':'#fff8ec',2.5]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(m.x-s,m.y-s);g.lineTo(m.x-i,m.y-i);g.moveTo(m.x+s,m.y-s);g.lineTo(m.x+i,m.y-i);g.moveTo(m.x-s,m.y+s);g.lineTo(m.x-i,m.y+i);g.moveTo(m.x+s,m.y+s);g.lineTo(m.x+i,m.y+i);g.stroke()}g.restore()}
  if(FX.glow>0.01){const a=FX.glow*fV('dgGlow');for(const[x0,y0,x1,y1,w,h]of[[0,0,40,0,40,H],[W,0,W-40,0,40,H]]){const gr=g.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,`rgba(214,51,42,${a})`);gr.addColorStop(1,'rgba(214,51,42,0)');g.fillStyle=gr;g.fillRect(Math.min(x0,x1),0,40,H)}const gt=g.createLinearGradient(0,0,0,40);gt.addColorStop(0,`rgba(214,51,42,${a*0.8})`);gt.addColorStop(1,'rgba(214,51,42,0)');g.fillStyle=gt;g.fillRect(0,0,W,40)}
- if(LAB.on&&DBG.unlocked)labOverlays(g)}}
+ if(LAB.on&&DBG.unlocked)labOverlays(g)});
 // recoil: the crosshair kicks up and settles
-{const _ch=drawCrosshair;drawCrosshair=function(g){if(FX.rec>0.3&&MODE==='play'&&!PAUSED){const ox=mx,oy=my;mx+=FX.recX;my-=FX.rec;try{_ch(g)}finally{mx=ox;my=oy}}else _ch(g)}}
+PIPES.drawCrosshair.around('041_game-feel-juice-stats-overlay-and-test-l#16',4116,function(_ch,g){if(FX.rec>0.3&&MODE==='play'&&!PAUSED){const ox=mx,oy=my;mx+=FX.recX;my-=FX.rec;try{_ch(g)}finally{mx=ox;my=oy}}else _ch(g)});
 

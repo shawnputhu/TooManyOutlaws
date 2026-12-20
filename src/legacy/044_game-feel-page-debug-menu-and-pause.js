@@ -23,8 +23,8 @@ cv.addEventListener('touchmove',e=>{if(!FDRAG.k||typeof tPos!=='function')return
 addEventListener('touchend',()=>{FDRAG.k=null});
 
 // debug menu pages + pause views
-{const _dd=drawDebug;drawDebug=function(g){if(DBG.page==='feel'){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);drawFeel(g,false);return}if(DBG.page==='lab'){_dd(g);return}_dd(g)}}
-{const _pm=drawPauseMenu;drawPauseMenu=function(g){if(PAUSEVIEW==='feel'){drawFeel(g,true);return}if(PAUSEVIEW==='tune'){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H);outlined(g,'Tuning',480,40,34,'#9fd0e8');drawTuning(g);return}if(PAUSEVIEW==='overlay'){drawOvPick(g);return}_pm(g)}}
+PIPES.drawDebug.around('044_game-feel-page-debug-menu-and-pause#20',4420,function(_dd,g){if(DBG.page==='feel'){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);drawFeel(g,false);return}if(DBG.page==='lab'){_dd(g);return}_dd(g)});
+PIPES.drawPauseMenu.around('044_game-feel-page-debug-menu-and-pause#21',4421,function(_pm,g){if(PAUSEVIEW==='feel'){drawFeel(g,true);return}if(PAUSEVIEW==='tune'){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H);outlined(g,'Tuning',480,40,34,'#9fd0e8');drawTuning(g);return}if(PAUSEVIEW==='overlay'){drawOvPick(g);return}_pm(g)});
 function ovToggles(g,x,y){[['ovPerf','Performance'],['ovDmg','Damage'],['ovAnim','Animation']].forEach(([k,l],i)=>{const on=!!DBG[k];button(g,x+i*210,y,196,42,`${l}: ${on?'On':'Off'}`,()=>{DBG[k]=!DBG[k];dbgSave()},{fill:on?'#9fd0e8':'#fff8ec',size:15})})}
 function drawOvPick(g){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H);outlined(g,'Stats overlay',480,90,34,'#9fd0e8');sans(g,'Shows at the top right while you play.',480,130,14,'#9fd0e8');ovToggles(g,170,170);
  button(g,170,240,300,44,LAB.on?'Test lab: On':'Test lab: Off',()=>{LAB.on=!LAB.on;dbgSave()},{fill:LAB.on?'#9fd0e8':'#fff8ec',size:16});button(g,490,240,300,44,'Back to game',()=>{PAUSEVIEW='main';PAUSED=false},{size:16,fill:'#f2c94c'})}
@@ -32,8 +32,8 @@ function drawOvPick(g){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H);out
 {const _ds=dbgSave;dbgSave=function(){_ds();try{localStorage.setItem('tmo_dbg2',JSON.stringify({ovPerf:!!DBG.ovPerf,ovDmg:!!DBG.ovDmg,ovAnim:!!DBG.ovAnim,lab:LAB.on}))}catch(e){}}
  try{const d=JSON.parse(localStorage.getItem('tmo_dbg2')||'null');if(d){DBG.ovPerf=d.ovPerf;DBG.ovDmg=d.ovDmg;DBG.ovAnim=d.ovAnim;LAB.on=!!d.lab}}catch(e){}}
 // backtick opens the lab panel / pauses into Game feel
-{const _ok=onKey;onKey=function(code){if(code==='Backquote'&&DBG.unlocked&&MODE==='play'&&G){LAB.on=!LAB.on;LAB.open=true;dbgSave();return}if(code==='Period'&&LAB.on&&DBG.unlocked&&MODE==='play'){LAB.pause=true;LAB.step=true;return}return _ok(code)}}
+PIPES.onKey.around('044_game-feel-page-debug-menu-and-pause#22',4422,function(_ok,code){if(code==='Backquote'&&DBG.unlocked&&MODE==='play'&&G){LAB.on=!LAB.on;LAB.open=true;dbgSave();return}if(code==='Period'&&LAB.on&&DBG.unlocked&&MODE==='play'){LAB.pause=true;LAB.step=true;return}return _ok(code)});
 if(window.__TESTMODE){Object.defineProperty(window.__DGX,'PAUSED',{get:()=>PAUSED,set:v=>{PAUSED=v}});Object.defineProperty(window.__DGX,'PV',{get:()=>PAUSEVIEW,set:v=>{PAUSEVIEW=v}});Object.defineProperty(window.__DGX,'SETT',{get:()=>SETT});Object.assign(window.__DGX,{openSettings,FEEL,FX,LAB,ST,fOn,fV,feelItems,arCheck,drawFeel,labSpawn,labBoss,cylPos})}
 
-{const _dt=drawTuning;drawTuning=function(g){_dt(g);drawToastT(g)}}
+PIPES.drawTuning.around('044_game-feel-page-debug-menu-and-pause#23',4423,function(_dt,g){_dt(g);drawToastT(g)});
 

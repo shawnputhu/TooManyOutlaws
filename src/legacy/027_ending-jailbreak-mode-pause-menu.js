@@ -8,7 +8,7 @@ const TIERNAME=['The Penny-Pincher Ending','The Sunset Ending','The Saloon Owner
 function startEnding(){endSprites();const sum=SAVE.high.reduce((a,b)=>a+(b||0),0);SAVE.endSeen=SAVE.endSeen||[];if(!SAVE.endSeen.includes(endTier(sum)))SAVE.endSeen.push(endTier(sum));const first=!SAVE.won;SAVE.won=true;persist();ENDING={scene:0,st:0,sum,tier:endTier(sum),unlocked:first,ev:{},coins:[],ct:0};MODE='ending';musicStop(1)}
 function sceneDur(){const T=ENDING.tier;return[10.8,6.5,T===3?19:T===2?10.5:T===0?20:15][ENDING.scene]}
 function once(k,f){if(!ENDING.ev[k]){ENDING.ev[k]=1;f()}}
-function updEnding(rdt){const E=ENDING;if(E.scene>=3){if(E.replay){E.replay=false;BUBS=[];MODE='journal';musicStop(0.6)}return}E.st+=rdt;const t=E.st;
+function updEnding__core(rdt){const E=ENDING;if(E.scene>=3){if(E.replay){E.replay=false;BUBS=[];MODE='journal';musicStop(0.6)}return}E.st+=rdt;const t=E.st;
  if(E.scene===0){JAIL.forEach((j,k)=>{if(t>jailT(k))once('jail'+k,()=>{bossGrunt(k);if(k===0)for(let q=0;q<4;q++)setTimeout(()=>tone(200,0.06,'square',0.1,120),q*90);if(k===4)mooHappy();if(k===5)for(let q=0;q<4;q++)setTimeout(()=>tone(2200,0.02,'square',0.04),q*250);if(k===8)setTimeout(()=>noise(0.25,900,0.25),150)})})}
  if(E.scene===1){const fill=Math.min(1,E.sum/160000);E.ct-=rdt;if(t<4.6&&E.ct<=0){E.ct=0.12-0.09*fill;E.coins.push({x:480+rand(-60,60),y:-20,vy:rand(260,380),r:rand(0,6)});if(Math.random()<0.4)tone(rand(1500,2200),0.06,'square',0.03)}for(const c of E.coins){c.y+=c.vy*rdt;c.vy+=600*rdt}E.coins=E.coins.filter(c=>c.y<390)}
  if(E.scene===2){const T=E.tier;
@@ -22,7 +22,7 @@ function jailT(k){return 0.7+k*1.1}
 function speech(g,tx,x,y){g.font=`14px ${RYE}`;const w=g.measureText(tx).width+24,bx=clamp(x-w/2,6,W-w-6);rr(g,bx,y-15,w,30,14);g.fillStyle='#fff';g.fill();g.lineWidth=2;g.strokeStyle='#3a2414';g.stroke();g.beginPath();g.moveTo(x-7,y+14);g.lineTo(x,y+26);g.lineTo(x+6,y+14);g.closePath();g.fill();g.beginPath();g.moveTo(x-7,y+15);g.lineTo(x,y+26);g.lineTo(x+6,y+15);g.stroke();txt(g,tx,bx+w/2,y+1,14,'#3a2414','center')}
 function rye(g,s,x,y,size,col,align){txt(g,s,x,y,size+1,col,align)}
 function endCaption(g,s,y){outlined(g,s,480,y||40,26,'#f6e7c8')}
-function riderUpper(g,spr,x,y,s){g.drawImage(spr,0,0,16,13,x-8*s,y-13*s,16*s,13*s)}
+function riderUpper__core(g,spr,x,y,s){g.drawImage(spr,0,0,16,13,x-8*s,y-13*s,16*s,13*s)}
 const PXF={A:['.#.','#.#','###','#.#','#.#'],K:['#.#','##.','#..','##.','#.#'],Q:['.#.','#.#','#.#','##.','.##'],'2':['##.','..#','.#.','#..','###'],'3':['##.','..#','.#.','..#','##.'],'4':['#.#','#.#','###','..#','..#'],'7':['###','..#','.#.','.#.','.#.'],'8':['.#.','#.#','.#.','#.#','.#.']};
 const SUIT={S:['..#..','.###.','#####','..#..','.###.'],H:['.#.#.','#####','#####','.###.','..#..'],D:['..#..','.###.','#####','.###.','..#..'],C:['.###.','#####','#####','..#..','.###.']};
 function pat(R,x,y,rows,c){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='#')R(x+i,y+j,1,1,c)})}
@@ -47,7 +47,7 @@ function endPix(){if(SP.sack)return;
  bgs.desert=mkS(96,54,R=>{for(let y=0;y<34;y++)R(0,y,96,1,y<12?'#f0d8a8':y<24?'#ecca90':'#e8c088');R(0,22,20,12,'#c0703a');R(4,19,12,3,'#c0703a');R(34,24,26,10,'#b8603a');R(40,21,12,3,'#b8603a');R(70,25,26,9,'#c0703a');R(0,33,96,21,'#d9b77e');for(let y=36;y<54;y+=4)for(let x=(y*5)%9;x<96;x+=13)R(x,y,4,1,'#c49a5e')});
  SP.endBg=bgs}
 function pixSun(g){}
-function drawMount(g,kind,x,fy,t,sc,sil){const bob=-Math.abs(Math.sin(t*9))*(kind==='donkey'?5:7),tilt=Math.sin(t*9)*0.05;g.save();g.translate(x,fy+bob);g.rotate(tilt);
+function drawMount__core(g,kind,x,fy,t,sc,sil){const bob=-Math.abs(Math.sin(t*9))*(kind==='donkey'?5:7),tilt=Math.sin(t*9)*0.05;g.save();g.translate(x,fy+bob);g.rotate(tilt);
  if(kind==='donkey'){const d=sc;g.drawImage(sil?blackOf(SP.donkey):SP.donkey,-8*d,-12*d,16*d,12*d);const rs=d*0.72,sy=-8*d;riderUpper(g,sil?blackOf(SP.playerNoHat):SP.playerNoHat,-4,sy+2,rs);return{headTop:fy+bob+sy+2-13*rs+5*rs,hx:x-4,rs,bob}}
  const d=sc;g.drawImage(sil?blackOf(SP.p.horseSide):SP.p.horseSide,-11*d,-14*d,22*d,14*d);riderUpper(g,sil?blackOf(SP.player):SP.player,-1*d,-11*d+3*d,d);g.restore();return{bob}}
 function drawPurchase(g,T,t){const B=SP.endBg;g.drawImage(B.store,0,0,960,540);const big=T===1;
@@ -60,7 +60,7 @@ function drawPurchase(g,T,t){const B=SP.endBg;g.drawImage(B.store,0,0,960,540);c
   const items=big?[['1 Horse, fine','$900'],['1 Hat, proper','$25']]:[['1 Donkey, small','$40'],['1 Hat, tiny','$2']];items.forEach(([a,p],k)=>{sans(g,a,rx+22,ry+84+k*36,13,'#3a2414','left',600);sans(g,p,rx+196,ry+84+k*36,13,'#3a2414','right',700)});
   sans(g,'Total',rx+22,ry+243,14,'#3a2414','left',800);sans(g,big?'$925':'$42',rx+196,ry+243,14,'#9a1f18','right',800);if(t>3.2){g.save();g.translate(rx+150,ry+172);g.rotate(-0.25);g.drawImage(SP.stamp,-52,-20,104,40);txt(g,'PAID',0,1,20,'#fff8ec');g.restore()}}
  endCaption(g,big?'A new horse and a proper hat.':'All you could afford...')}
-function drawEnding(g){endPix();const E=ENDING,t=E.st;g.imageSmoothingEnabled=false;
+function drawEnding__core(g){endPix();const E=ENDING,t=E.st;g.imageSmoothingEnabled=false;
  if(E.scene===0){g.fillStyle='#5a564f';g.fillRect(0,0,W,H);g.fillStyle='#6a665e';for(let y=0;y<380;y+=40)for(let x=(y/40%2)*40;x<W;x+=80)g.fillRect(x,y,76,36);g.fillStyle='#6e4420';g.fillRect(0,440,W,100);g.fillStyle='#5a3a1c';for(let x=0;x<W;x+=60)g.fillRect(x,440,2,100);
   const cells=[[80,[0,1,2]],[360,[3,4,5]],[640,[6,7,8]]],s=6.4,fy=440,bub=[];
   for(const[cx,ids]of cells){g.fillStyle='#3a3630';g.fillRect(cx,150,240,290);
@@ -156,7 +156,7 @@ function drawRushRes(g){const r=RUSHRES,info=r.won?null:failInfo(r.reason,r.dmg,
  else{button(g,260,370,210,48,'Try again',startRush,{fill:'#f2c94c'});button(g,490,370,210,48,'Main menu',()=>{MODE='menu';G=null;RUSH=null})}}
 
 /* pause menu */
-function drawPauseMenu(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);
+function drawPauseMenu__core(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);
  if(PAUSEVIEW==='controls'){rr(g,200,70,560,400,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Controls',480,108,30,'#4a2c14');
   const rows=TOUCH?TOUCHROWS:[['Mouse','Aim'],['Hold A + left-click','Fire left gun'],['Hold D + left-click','Fire right gun'],['A + D + left-click','Fire both, double damage'],['A or D + right-click','Reload that gun (Casual Pilgrim: R reloads both)'],['W','Pop out of cover or duck back in / speed up the horse'],['S','Pop out with Dead-eye on / dodge on the horse'],['Hold Space','Dead-eye slow motion'],['P or Esc','Pause'],['M','Mute']];
   rows.forEach((r,k)=>{sans(g,r[0],240,146+k*26,14,'#4a2c14','left',700);sans(g,r[1],480,146+k*26,14,'#7a5a3a','left')});button(g,380,412,200,44,'Back',()=>{PAUSEVIEW='main'},{fill:'#f2c94c'});return}

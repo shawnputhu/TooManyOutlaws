@@ -2,11 +2,11 @@
 const DIFF={gs:{name:'Expert Gunslinger',short:'Gunslinger'},ca:{name:'Casual Pilgrim',short:'Pilgrim'}};
 function isCasual(){return curMode()==='ca'}
 // Casual: longer aim rings
-{const _t=tune;tune=function(k){const v=_t(k);if(k==='ring'&&G&&!G.range&&isCasual())return v*_t('caRing');return v}}
+PIPES.tune.around('050_difficulty-casual-pilgrim-default-or-exp#45',5045,function(_t,k){const v=_t(k);if(k==='ring'&&G&&!G.range&&isCasual())return v*_t('caRing');return v});
 // Casual: lose during the boss and you retry just the boss
-{const _f=failStage;failStage=function(reason){const boss=G&&G.phase==='boss';_f(reason);if(MODE==='fail'&&FAIL&&isCasual())FAIL.bossRetry=boss}}
+PIPES.failStage.around('050_difficulty-casual-pilgrim-default-or-exp#46',5046,function(_f,reason){const boss=G&&G.phase==='boss';_f(reason);if(MODE==='fail'&&FAIL&&isCasual())FAIL.bossRetry=boss});
 // Casual: smaller payout to the bank (stage bests, best run and the ending are Gunslinger only)
-{const _cs=completeStage;completeStage=function(){const casual=isCasual(),b0=bank();_cs.apply(this,arguments);if(casual&&RESULT&&RESULT.banked){const pay=Math.round(RESULT.banked*tune('caPay')/100);SAVE.bank=b0+pay;RESULT.banked=pay;RESULT.casual=true;persist()}}}
+PIPES.completeStage.around('050_difficulty-casual-pilgrim-default-or-exp#47',5047,function(_cs){const casual=isCasual(),b0=bank();_cs.apply(this,arguments);if(casual&&RESULT&&RESULT.banked){const pay=Math.round(RESULT.banked*tune('caPay')/100);SAVE.bank=b0+pay;RESULT.banked=pay;RESULT.casual=true;persist()}});
 // map: mode switch with a ? that explains the difference
 let DHELP=false;
 function drawDiffSwitch(g){const x=360,y=472;rr(g,x,y,372,52,26);g.fillStyle='rgba(255,248,236,0.94)';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();
@@ -19,24 +19,24 @@ function drawDiffHelp(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{DHELP=false},quiet:t
  col(490,'gs','#9a1f18',['The full challenge: normal aim rings.','Lose and you start the stage over.','Stage bests, the best full run and the ending only count here.','Full bounty goes to your bank.','Six-shooters reload only by holding A or D and right-clicking. R won\'t reload them (it still reloads the shotgun and rifle).']);
  col(150,'ca','#3f7a3a',['A gentler ride: outlaws take '+Math.round((tune('caRing')-1)*100)+'% longer to aim.','The timer stays the same.','Lose to the boss and you retry just the boss. Lose before that and you retry the stage.','You keep '+tune('caPay')+'% of the bounty. No stage bests or best run.','R reloads both six-shooters at once. A or D + right-click works too.']);
  button(g,405,430,150,40,'Got it',()=>{DHELP=false},{size:17,fill:'#f2c94c'})}
-{const _dt=drawTrail;drawTrail=function(g){_dt(g);if(TRAIL&&TRAIL.pop==null){drawDiffSwitch(g);if(DHELP)drawDiffHelp(g)}}}
+PIPES.drawTrail.around('050_difficulty-casual-pilgrim-default-or-exp#48',5048,function(_dt,g){_dt(g);if(TRAIL&&TRAIL.pop==null){drawDiffSwitch(g);if(DHELP)drawDiffHelp(g)}});
 // the stage pop-up says which mode you'll ride in
-{const _dp=drawTrailPop;drawTrailPop=function(g,k){_dp(g,k);if(k<SAVE.unlocked){const m=SAVE.mode==='gs'?'gs':'ca';rr(g,166,40,150,26,13);g.fillStyle=m==='gs'?'#9a1f18':'#3f7a3a';g.fill();sans(g,DIFF[m].name,241,53,11,'#fff8ec','center',800)}}}
+PIPES.drawTrailPop.around('050_difficulty-casual-pilgrim-default-or-exp#49',5049,function(_dp,g,k){_dp(g,k);if(k<SAVE.unlocked){const m=SAVE.mode==='gs'?'gs':'ca';rr(g,166,40,150,26,13);g.fillStyle=m==='gs'?'#9a1f18':'#3f7a3a';g.fill();sans(g,DIFF[m].name,241,53,11,'#fff8ec','center',800)}});
 // shooting range: carry your chosen weapons
-{const _sr=startRange;startRange=function(){_sr.apply(this,arguments);if(G&&wUnlocked())G.W=makeW(wLoadout())}}
+PIPES.startRange.around('050_difficulty-casual-pilgrim-default-or-exp#50',5050,function(_sr){_sr.apply(this,arguments);if(G&&wUnlocked())G.W=makeW(wLoadout())});
 // results show the mode
 // (the Casual Pilgrim badge is drawn with the bank badge, inside the results card: see 22_shop.js)
 if(window.__TESTMODE){Object.assign(window.__DGX,{isCasual,startRange,drawDiffHelp});Object.defineProperty(window.__DGX,'DHELP',{set:v=>{DHELP=v}})}
-{const _rh=drawRangeHUD;drawRangeHUD=function(g){_rh(g);if(G&&G.W)drawSlots(g)}}
+PIPES.drawRangeHUD.around('050_difficulty-casual-pilgrim-default-or-exp#51',5051,function(_rh,g){_rh(g);if(G&&G.W)drawSlots(g)});
 
 // R key: always reloads the shotgun / rifle. Six-shooters: Casual Pilgrim (and the range) yes, Expert Gunslinger no — A/D + right-click only
-{const _ok=onKey;onKey=function(code){if(code==='KeyR'&&MODE==='play'&&G&&!PAUSED&&G.phase!=='done'&&!G.chase){if(G.W&&wLong()){wReload();return}
-  if(curMode()==='gs'&&!G.range){hint('Expert Gunslinger: hold A or D and right-click to reload. R won\'t reload six-shooters.');return}reloadBoth();return}return _ok(code)}}
+PIPES.onKey.around('050_difficulty-casual-pilgrim-default-or-exp#52',5052,function(_ok,code){if(code==='KeyR'&&MODE==='play'&&G&&!PAUSED&&G.phase!=='done'&&!G.chase){if(G.W&&wLong()){wReload();return}
+  if(curMode()==='gs'&&!G.range){hint('Expert Gunslinger: hold A or D and right-click to reload. R won\'t reload six-shooters.');return}reloadBoth();return}return _ok(code)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{onKey});
 // shooting range: a Weapons button under Lessons / Exit lets you change your weapon pair
 function rangeWOk(){return G&&G.range&&!G.daily&&!G.range.chico&&wUnlocked()&&WLONG.filter(wOwned).length>0}
 function rangeWOn(){return rangeWOk()&&G.range.mode==='practice'&&!G.range.over}
-{const _rh=drawRangeHUD;drawRangeHUD=function(g){_rh(g);if(rangeWOk()&&!G.range.over){const on=rangeWOn(),x=RBTN.wpn,y=RBTN.y,hov=on&&!TOUCH&&mx>=x&&mx<=x+RBTN.w&&my>=y&&my<=y+RBTN.h;g.save();if(!on)g.globalAlpha=0.45;rr(g,x,y,RBTN.w,RBTN.h,16);g.fillStyle=hov?'#f2c94c':on?'#fff8ec':'#d8ccb4';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Weapons',x+RBTN.w/2,y+RBTN.h/2,15,'#4a2c14');g.restore()}}}
-{const _rc=rangeClick;rangeClick=function(x,y){if(rangeWOk()&&!G.range.over&&!rangeWOn()&&x>=RBTN.wpn&&x<=RBTN.wpn+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){hint('Weapons can only be changed in practice');return true}if(rangeWOn()&&x>=RBTN.wpn&&x<=RBTN.wpn+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){SFX.click();openLoadout(startRange);return true}return _rc(x,y)}}
+PIPES.drawRangeHUD.around('050_difficulty-casual-pilgrim-default-or-exp#53',5053,function(_rh,g){_rh(g);if(rangeWOk()&&!G.range.over){const on=rangeWOn(),x=RBTN.wpn,y=RBTN.y,hov=on&&!TOUCH&&mx>=x&&mx<=x+RBTN.w&&my>=y&&my<=y+RBTN.h;g.save();if(!on)g.globalAlpha=0.45;rr(g,x,y,RBTN.w,RBTN.h,16);g.fillStyle=hov?'#f2c94c':on?'#fff8ec':'#d8ccb4';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Weapons',x+RBTN.w/2,y+RBTN.h/2,15,'#4a2c14');g.restore()}});
+PIPES.rangeClick.around('050_difficulty-casual-pilgrim-default-or-exp#54',5054,function(_rc,x,y){if(rangeWOk()&&!G.range.over&&!rangeWOn()&&x>=RBTN.wpn&&x<=RBTN.wpn+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){hint('Weapons can only be changed in practice');return true}if(rangeWOn()&&x>=RBTN.wpn&&x<=RBTN.wpn+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){SFX.click();openLoadout(startRange);return true}return _rc(x,y)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{rangeClick});
 

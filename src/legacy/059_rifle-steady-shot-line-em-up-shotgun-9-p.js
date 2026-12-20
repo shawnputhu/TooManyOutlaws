@@ -9,17 +9,17 @@ function rsReady(){const r=G.W&&G.W.rf;return r&&!r.rel&&r.bolt<=0&&r.n>0&&wRead
 function rsRaise(x,y){if(!rsReady())return false;RS.on=true;RS.cx=x;RS.cy=y;RS.t=0;noise(0.08,900,0.08);return true}
 function rsLower(msg){if(!RS.on)return;RS.on=false;if(msg)pop(msg,RS.cx,RS.cy-40,'#ff8a6a',18)}
 function rsUnder(x,y){return G.enemies.filter(e=>hittable(e)&&!e.dead).filter(e=>{const r=enemyRect(e);return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h}).length}
-{const _f=wFire;wFire=function(){if(!G||!G.W||curW()!=='rifle'||!fOn('rfSteady'))return rifleLine(_f);
+PIPES.wFire.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#87',5987,function(_f){if(!G||!G.W||curW()!=='rifle'||!fOn('rfSteady'))return rifleLine(_f);
  if(!RS.on)return rifleLine(_f);
- const a=rsAim(),ox=mx,oy=my;RS.on=false;mx=a.x;my=a.y;try{rifleLine(_f)}finally{mx=ox;my=oy}}}
+ const a=rsAim(),ox=mx,oy=my;RS.on=false;mx=a.x;my=a.y;try{rifleLine(_f)}finally{mx=ox;my=oy}});
 // line 'em up: every extra outlaw one bullet drops pays a bonus and a little gold
 function rifleLine(fire){if(!G||curW()!=='rifle'||!fOn('rfLine'))return fire();const k0=G.kills;fire();const n=G.kills-k0;if(n>=2){const b=(n-1)*fV('rfLineB')*cm();G.score+=b;stat&&stat('collaterals');pop('Collateral ×'+n+'! +$'+b,mx,my-60,'#f2c94c',24);G.pickups.push({type:'gold',x:mx,y:my-20,t:0,life:7,float:true})}}
-{const _k=onKey;onKey=function(code){if(code==='KeyD'&&MODE==='play'&&G&&G.W&&curW()==='rifle'&&fOn('rfSteady')&&!PAUSED){if(RS.on)rsLower();else rsRaise(mx,my);return}return _k(code)}}
-{const _up=update;update=function(rdt){_up(rdt);if(!RS.on)return;if(!G||MODE!=='play'||!G.W||curW()!=='rifle'||!canShoot()){RS.on=false;return}const dt=Math.min(0.05,rdt);RS.t+=dt;
- if(!TOUCH){RS.cx+=(mx-RS.cx)*Math.min(1,dt*7);RS.cy+=(my-RS.cy)*Math.min(1,dt*7)}if(!fOn('rfNoLimit')&&RS.t>fV('rfLimit'))rsLower(T('Arms gave out'))}}
+PIPES.onKey.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#88',5988,function(_k,code){if(code==='KeyD'&&MODE==='play'&&G&&G.W&&curW()==='rifle'&&fOn('rfSteady')&&!PAUSED){if(RS.on)rsLower();else rsRaise(mx,my);return}return _k(code)});
+PIPES.update.after('059_rifle-steady-shot-line-em-up-shotgun-9-p#89',5989,function(rdt){if(!RS.on)return;if(!G||MODE!=='play'||!G.W||curW()!=='rifle'||!canShoot()){RS.on=false;return}const dt=Math.min(0.05,rdt);RS.t+=dt;
+ if(!TOUCH){RS.cx+=(mx-RS.cx)*Math.min(1,dt*7);RS.cy+=(my-RS.cy)*Math.min(1,dt*7)}if(!fOn('rfNoLimit')&&RS.t>fV('rfLimit'))rsLower(T('Arms gave out'))});
 // the scope: the world under it is a zoomed copy of this frame; the gun and normal crosshair are hidden while it's up
 const RSC=document.createElement('canvas'),RSG=RSC.getContext('2d');
-{const _fv=fpView;fpView=function(g){if(RS.on)return;return _fv(g)}}
+PIPES.fpView.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#90',5990,function(_fv,g){if(RS.on)return;return _fv(g)});
 function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.height){RSC.width=cv.width;RSC.height=cv.height}RSG.setTransform(1,0,0,1,0,0);RSG.drawImage(cv,0,0);
   const m=g.getTransform(),a=rsAim(),R=150,sx=clamp(RS.cx,R+10,W-R-10),sy=clamp(RS.cy,R+10,H-R-10),k=Math.min(1,RS.t/0.2),rr2=R*(0.7+0.3*k),Z=fV('rfZoom');
   g.save();g.fillStyle='rgba(10,6,2,0.62)';g.beginPath();g.rect(0,0,W,H);g.moveTo(sx+rr2,sy);g.arc(sx,sy,rr2,0,Math.PI*2,true);g.fill('evenodd');
@@ -32,17 +32,17 @@ function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.h
   const n=fOn('rfLine')?rsUnder(a.x,a.y):0;if(n>=2)outlined(g,'×'+n,sx+30,sy-26,20,'#f2c94c','left');
   outlined(g,T(steady?'Steady…':f>0.45?'Breathing':'Arms tiring!'),sx,sy+rr2+42,15,'#fff8ec');
 }
-{const _h=drawHUD;drawHUD=function(g){if(RS.on&&MODE==='play'&&G&&G.W){rsScope(g);
+PIPES.drawHUD.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#91',5991,function(_h,g){if(RS.on&&MODE==='play'&&G&&G.W){rsScope(g);
   const ox=mx,oy=my;mx=-9999;my=-9999;try{_h(g)}finally{mx=ox;my=oy}return}
  _h(g);
  // line 'em up hint on the normal crosshair (mouse only)
- if(MODE==='play'&&G&&G.W&&!TOUCH&&curW()==='rifle'&&fOn('rfLine')&&canShoot()){const n=rsUnder(mx,my);if(n>=2){g.save();g.strokeStyle='#f2c94c';g.lineWidth=3;g.beginPath();g.arc(mx,my,34,0,7);g.stroke();g.restore();outlined(g,'×'+n,mx+40,my-24,20,'#f2c94c','left')}}}}
-{const _r=wReload;wReload=function(){rsLower();return _r()}}
+ if(MODE==='play'&&G&&G.W&&!TOUCH&&curW()==='rifle'&&fOn('rfLine')&&canShoot()){const n=rsUnder(mx,my);if(n>=2){g.save();g.strokeStyle='#f2c94c';g.lineWidth=3;g.beginPath();g.arc(mx,my,34,0,7);g.stroke();g.restore();outlined(g,'×'+n,mx+40,my-24,20,'#f2c94c','left')}}});
+PIPES.wReload.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#92',5992,function(_r){rsLower();return _r()});
 // shotgun: the blast as 9 pellet lines in an even pattern inside the big crosshair, each with a puff where it lands
-{const _fx=wShotFx;wShotFx=function(hit,kick,shake){_fx(hit,kick,shake);if(!G||curW()!=='shotgun'||!fOn('sgSpread'))return;G.tracers.pop();const R=tune('sgR');
+PIPES.wShotFx.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#93',5993,function(_fx,hit,kick,shake){_fx(hit,kick,shake);if(!G||curW()!=='shotgun'||!fOn('sgSpread'))return;G.tracers.pop();const R=tune('sgR');
  const pts=[[mx,my]];for(let i=0;i<8;i++){const a=i/8*Math.PI*2+0.2,r=R*(i%2?0.55:0.85);pts.push([mx+Math.cos(a)*r,my+Math.sin(a)*r])}
- for(const[x,y]of pts){G.tracers.push({x:760,t:0,tx:x,ty:y,gold:false,thin:true});G.fx.push({k:'puff',x,y,t:0})}}}
+ for(const[x,y]of pts){G.tracers.push({x:760,t:0,tx:x,ty:y,gold:false,thin:true});G.fx.push({k:'puff',x,y,t:0})}});
 
 // the shooting range draws its own HUD: put the scope up there too
-{const _w=wHUD;wHUD=function(g){if(G&&G.range&&RS.on&&G.W){rsScope(g);const ox=mx,oy=my;mx=-9999;my=-9999;try{return _w(g)}finally{mx=ox;my=oy}}return _w(g)}}
+PIPES.wHUD.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#94',5994,function(_w,g){if(G&&G.range&&RS.on&&G.W){rsScope(g);const ox=mx,oy=my;mx=-9999;my=-9999;try{return _w(g)}finally{mx=ox;my=oy}}return _w(g)});
 

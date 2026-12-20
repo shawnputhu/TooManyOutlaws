@@ -1,0 +1,30 @@
+{
+  "name": "toomanyoutlaws",
+  "version": "1.0.0",
+  "description": "Installable web app build of Too Many Outlaws. Open the site, then use your browser's Install / Add to Home Screen.",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "node build/build.mjs",
+    "check": "node build/build.mjs --check",
+    "test:engine": "node --test tests/engine/**/*.test.mjs",
+    "test:game": "python3 tests/run_tests.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shawnputhu/toomanyoutlaws.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/shawnputhu/toomanyoutlaws/issues"
+  },
+  "homepage": "https://github.com/shawnputhu/toomanyoutlaws#readme",
+  "devDependencies": {
+    "acorn": "^8.19.2"
+  },
+  "type": "module",
+  "private": true
+}

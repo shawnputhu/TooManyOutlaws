@@ -129,6 +129,11 @@ async def t_mechanics(b, port):
     await pg.mouse.down(); await pg.evaluate("() => window.__step(20)"); on = await pg.evaluate("() => window.__DGX.RS.on")
     await pg.mouse.up(); n2 = await pg.evaluate("() => window.__DGX.get_G().W.rf.n")
     record('mechanic: rifle hold to scope, release fires', on and n2 == r - 1, f'scope={on} rounds {r}->{n2}')
+    await pg.keyboard.down('KeyW'); held = await pg.evaluate("() => window.__DGX.ENGINE.input.isDown('pop')"); await pg.keyboard.up('KeyW')
+    r = await pg.evaluate("""() => { const X = window.__DGX, E = X.ENGINE, seen = []; const stop = E.world.events.on(X.ModeChanged, e => seen.push(e.to));
+        window.__DG.MODE = 'menu'; window.__step(2); X.startRange(); window.__step(2); stop();
+        return { modes: seen, update: E.pipes.get('update').list().length, render: E.pipes.get('render').list().length, pipes: E.pipes.names().length }; }""")
+    record('engine: input actions, screen events, pipelines', held and 'play' in r['modes'] and r['update'] >= 22 and r['pipes'] >= 80, f'held={held} {r}')
     await pg.context.close()
     tp = await new_page(b, port, touch=True)
     await tp.evaluate("() => { const D = window.__DG, X = window.__DGX; X.startStage(0, true); D.startCountdown(); window.__step(260); const G = X.get_G(); G.coverTarget = 0; G.coverT = 0; window.__step(30); }")

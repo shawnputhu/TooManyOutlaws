@@ -3,7 +3,7 @@ function bossBase(i){const d=BOSSDEF[i];return{inv:0,i,name:d.name,bounty:d.boun
 function whiteOf(spr){if(!spr._w){const c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#ffffff';g.fillRect(0,0,c.width,c.height);spr._w=c}return spr._w}
 function bossFlash(b){return b.inv>0&&Math.floor(b.inv*10)%2===0}
 function bossRect(b){return{x:b.x-6*b.s,y:b.footY-18*b.s+b.dy,w:12*b.s,h:18*b.s}}
-function drawBoss(g,b,spr,o){o=o||{};const s=b.s,x0=b.x-8*s,y0=b.footY-20*s+b.dy;g.save();if(o.clip){g.beginPath();g.rect(o.clip.x,o.clip.y,o.clip.w,o.clip.h);g.clip()}if(o.alpha!=null)g.globalAlpha=o.alpha;if(b.flip){g.translate(b.x*2,0);g.scale(-1,1)}g.drawImage(bossFlash(b)?whiteOf(spr||SP.boss[b.i]):(spr||SP.boss[b.i]),x0,y0,16*s,20*s);g.restore()}
+function drawBoss__core(g,b,spr,o){o=o||{};const s=b.s,x0=b.x-8*s,y0=b.footY-20*s+b.dy;g.save();if(o.clip){g.beginPath();g.rect(o.clip.x,o.clip.y,o.clip.w,o.clip.h);g.clip()}if(o.alpha!=null)g.globalAlpha=o.alpha;if(b.flip){g.translate(b.x*2,0);g.scale(-1,1)}g.drawImage(bossFlash(b)?whiteOf(spr||SP.boss[b.i]):(spr||SP.boss[b.i]),x0,y0,16*s,20*s);g.restore()}
 function bossRing(g,b,frac,num,x,y,grey){if(!grey){b._rT=G.t;b._rF=frac}ring(g,x!=null?x:b.x,y!=null?y:b.footY-18*b.s+b.dy-18,13,frac,num,grey)}
 function bigText(g,s,col,y,size){g.save();g.font=`${size||64}px ${RYE}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.strokeStyle='#3a2414';g.lineJoin='round';g.strokeText(s,480,y||200);g.fillStyle=col;g.fillText(s,480,y||200);g.restore()}
 // a hit jolts the boss: his red ring gets 1 more second (never past a full ring)

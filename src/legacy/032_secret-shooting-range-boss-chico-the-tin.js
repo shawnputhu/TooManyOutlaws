@@ -59,7 +59,7 @@ function drawChicoMid(g){const C=G.range.chico;if(!C)return;
  for(const b of C.bots){if(b.t<0)continue;const p=chicoBotPos(b);g.save();g.translate(p.x,p.y);g.rotate(b.t*b.rot);g.drawImage(SP.rBottle,-p.sz*0.22,-p.sz*0.5,p.sz*0.44,p.sz);g.restore()}
  for(const c of C.cans){g.save();g.translate(c.x,c.y);g.rotate(c.r);g.drawImage(SP.rCan,-16,-20,32,40);g.restore()}
 }
-function drawChicoFront(g){const C=G.range.chico;if(!C)return;
+function drawChicoFront__core(g){const C=G.range.chico;if(!C)return;
  if(C.state==='aim')ring(g,C.x,chicoTop()-40,15,C.ring/C.ringMax,Math.ceil(C.ring),false);
  if(C.state==='aim'&&C.atk==='bindle')outlined(g,'DUCK!',C.x,chicoTop()-78,24,'#e0342a');
  if(C.state==='swing'&&C.t>0.15&&C.t<0.45){const f=(C.t-0.15)/0.3;g.save();g.globalAlpha=1-f*0.6;g.translate(480,300);g.scale(0.6+f*2.6,0.6+f*2.6);g.fillStyle='#c0392b';g.beginPath();g.arc(0,0,40,0,7);g.fill();g.fillStyle='#fff8ec';[[-15,-10],[10,-20],[15,10],[-10,18]].forEach(([u,v])=>g.fillRect(u,v,8,8));g.restore()}

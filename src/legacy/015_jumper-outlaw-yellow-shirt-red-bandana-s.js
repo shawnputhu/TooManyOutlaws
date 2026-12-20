@@ -50,7 +50,7 @@ function drawProne(g,e,a){const s=e.s,o=TIERS.yellow;g.save();g.globalAlpha=a;g.
   const gw=2.4,gh=2,cy=hy+0.5;R(hx-gw/2,cy-gh/2,gw,gh,'#3a3a3a');R(hx-gw/2,cy-gh/2,gw,0.35,'#5a5f66');R(hx-0.75,cy-0.75,1.5,1.5,'#555c66');R(hx-0.45,cy-0.45,0.9,0.9,'#22262c');R(hx-0.25,cy-0.25,0.5,0.5,'#000')}
  g.restore()}
 function drawTuck(g,e,y,a){const s=e.s;g.save();g.globalAlpha=a;g.translate(e.x,y);g.rotate(e.dir*e.jt*14);g.scale(0.9,0.62);g.drawImage(SP.enemy.yellow.stand,-6*s,-9*s,12*s,18*s);g.restore()}
-function drawJumper(g,e){if(e.state==='jump'||e.state==='airdie'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);return}
+function drawJumper__core(g,e){if(e.state==='jump'||e.state==='airdie'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);return}
  if(e.state==='fall'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);if(G.st.type==='bridge'&&G.bg)bridgeFront(g,e.footY);return}
  drawProne(g,e,e.state==='dying'?Math.max(0,1-e.t/0.7):1)}
 function proneRect(e){const s=e.s;return e.dir>0?{x:e.x-9*s,y:e.footY-7.5*s,w:24*s,h:7.5*s}:{x:e.x-15*s,y:e.footY-7.5*s,w:24*s,h:7.5*s}}

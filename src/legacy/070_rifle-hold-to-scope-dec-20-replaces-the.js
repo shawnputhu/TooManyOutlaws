@@ -14,11 +14,11 @@ addEventListener('touchend',e=>{if(RH.id==null)return;for(const t of e.changedTo
 addEventListener('touchcancel',e=>{if(RH.id==null)return;for(const t of e.changedTouches)if(t.identifier===RH.id){RH.id=null;RH.raised=false;rsLower()}},true);
 // mouse: only a real button press starts a hold (code calling onLeft fires at once, as before)
 cv.addEventListener('mousedown',e=>{if(e.button===0)RH.down=performance.now()},true);
-{const _ol=onLeft;onLeft=function(...a){if(!TOUCH&&performance.now()-RH.down<60&&!RH.mouse&&rhOK()){RH.mouse=true;RH.t0=performance.now();RH.raised=false;RH.fire=()=>_ol.apply(this,a);return}return _ol.apply(this,a)}}
+PIPES.onLeft.around('070_rifle-hold-to-scope-dec-20-replaces-the#156',7056,function(_ol,...a){if(!TOUCH&&performance.now()-RH.down<60&&!RH.mouse&&rhOK()){RH.mouse=true;RH.t0=performance.now();RH.raised=false;RH.fire=()=>_ol.apply(this,a);return}return _ol.apply(this,a)});
 addEventListener('mouseup',e=>{if(e.button!==0||!RH.mouse)return;rhRelease(RH.fire||(()=>{}))},true);
-{const _u=update;update=function(rdt){_u(rdt);if((RH.id==null&&!RH.mouse)||RH.raised)return;if(!G||MODE!=='play'||PAUSED)return;
- if(performance.now()-RH.t0>=RHOLD*1000){if(rsRaise(RH.mouse?mx:RH.x,RH.mouse?my:RH.y))RH.raised=true;else{RH.id=null;RH.mouse=false}}}}
+PIPES.update.after('070_rifle-hold-to-scope-dec-20-replaces-the#157',7057,function(rdt){if((RH.id==null&&!RH.mouse)||RH.raised)return;if(!G||MODE!=='play'||PAUSED)return;
+ if(performance.now()-RH.t0>=RHOLD*1000){if(rsRaise(RH.mouse?mx:RH.x,RH.mouse?my:RH.y))RH.raised=true;else{RH.id=null;RH.mouse=false}}});
 // while a hold is building, a small ring fills round the finger or cursor
-{const _d=drawTouchHUD;drawTouchHUD=function(g){_d(g);if(RH.id==null||RH.raised)return;const f=Math.min(1,(performance.now()-RH.t0)/(RHOLD*1000));if(f<0.25)return;
- g.strokeStyle='rgba(17,17,17,0.7)';g.lineWidth=3;g.beginPath();g.arc(RH.x,RH.y,22,-Math.PI/2,-Math.PI/2+f*Math.PI*2);g.stroke()}}
+PIPES.drawTouchHUD.around('070_rifle-hold-to-scope-dec-20-replaces-the#158',7058,function(_d,g){_d(g);if(RH.id==null||RH.raised)return;const f=Math.min(1,(performance.now()-RH.t0)/(RHOLD*1000));if(f<0.25)return;
+ g.strokeStyle='rgba(17,17,17,0.7)';g.lineWidth=3;g.beginPath();g.arc(RH.x,RH.y,22,-Math.PI/2,-Math.PI/2+f*Math.PI*2);g.stroke()});
 

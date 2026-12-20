@@ -46,18 +46,18 @@ function rsmHide(){if(rsmActive()&&!PAUSED){PAUSED=true;PAUSEVIEW='main'}rsmSave
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rsmHide();else wlSync()});
 addEventListener('pagehide',rsmHide);addEventListener('freeze',rsmHide,{capture:true});addEventListener('blur',()=>{if(TOUCH)rsmHide()});
 // keep saving while playing; forget the save once you leave the stage
-{const _u=update;update=function(rdt){_u(rdt);const now=performance.now();if(now-RSM.t>RSM.iv*1000){RSM.t=now;try{if(!document.hidden)localStorage.setItem(RSM.last,String(Date.now()))}catch(e){}
-  if(rsmActive())rsmSave();else if(MODE!=='intro'&&!(MODE==='play'||MODE==='countdown'))rsmClear();wlSync()}}}
+PIPES.update.after('065_resume-where-you-left-off-approved-dec-1#128',6528,function(rdt){const now=performance.now();if(now-RSM.t>RSM.iv*1000){RSM.t=now;try{if(!document.hidden)localStorage.setItem(RSM.last,String(Date.now()))}catch(e){}
+  if(rsmActive())rsmSave();else if(MODE!=='intro'&&!(MODE==='play'||MODE==='countdown'))rsmClear();wlSync()}});
 // screen wake lock
 const WL={lock:null,want:false,busy:false};
 function wlSync(){const want=!document.hidden&&(MODE==='intro'||MODE==='play'||MODE==='countdown');WL.want=want;
  if(want&&!WL.lock&&!WL.busy&&navigator.wakeLock&&navigator.wakeLock.request){WL.busy=true;navigator.wakeLock.request('screen').then(l=>{WL.lock=l;WL.busy=false;l.addEventListener('release',()=>{if(WL.lock===l)WL.lock=null});if(!WL.want){try{l.release()}catch(e){}}}).catch(()=>{WL.busy=false})}
  else if(!want&&WL.lock){const l=WL.lock;WL.lock=null;try{l.release()}catch(e){}}}
-{const _is=introStart;introStart=function(){_is();wlSync()}}
+PIPES.introStart.around('065_resume-where-you-left-off-approved-dec-1#129',6529,function(_is){_is();wlSync()});
 // the wake lock needs a user gesture on some phones: ask again on every press until it holds
 for(const ty of['pointerdown','touchend','keydown'])addEventListener(ty,()=>{if(WL.want&&!WL.lock)wlSync()},{capture:true,passive:true});
 // on launch: bring back a saved game (after the opening, if it plays)
-{const _ie=introEnd;introEnd=function(){_ie();if(!window.__TESTMODE)setTimeout(()=>{if(MODE==='menu')rsmRestore()},500)}}
+PIPES.introEnd.around('065_resume-where-you-left-off-approved-dec-1#130',6530,function(_ie){_ie();if(!window.__TESTMODE)setTimeout(()=>{if(MODE==='menu')rsmRestore()},500)});
 if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search))setTimeout(()=>{if(MODE==='menu'&&!G)rsmRestore()},300);
 setTimeout(wlSync,500);
 if(window.__TESTMODE)Object.assign(window.__DGX,{rsmSave,rsmRestore,rsmClear,rsmSer,rsmDes,introShouldPlay,WL,RSM,rsmHide});

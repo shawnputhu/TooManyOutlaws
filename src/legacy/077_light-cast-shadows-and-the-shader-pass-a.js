@@ -7,16 +7,16 @@ function lightOn(st){return st&&(st.type==='town'||st.type==='bridge')}
 const SILC=new Map();function silOf(spr){let c=SILC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#2a1408';g.fillRect(0,0,c.width,c.height);SILC.set(spr,c);return c}
 const SHADEC=new Map();function shadeOf(spr){let c=SHADEC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';
  const gr=g.createLinearGradient(0,0,c.width,0);gr.addColorStop(0,'rgba(30,14,4,0.34)');gr.addColorStop(0.45,'rgba(30,14,4,0.08)');gr.addColorStop(0.6,'rgba(255,240,200,0)');gr.addColorStop(1,'rgba(255,236,190,0.12)');g.fillStyle=gr;g.fillRect(0,0,c.width,c.height);SHADEC.set(spr,c);return c}
-{const _rb=renderBg;renderBg=function(st,live){const c=_rb(st,live);if(!lightOn(st)||!qOn('light',true)||!st.bld||!st.bld.length)return c;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+PIPES.renderBg.around('077_light-cast-shadows-and-the-shader-pass-a#181',7781,function(_rb,st,live){const c=_rb(st,live);if(!lightOn(st)||!qOn('light',true)||!st.bld||!st.bld.length)return c;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  // cast shadows on the street in front of each building, then the shaded walls
  for(const[k,bx,by,s]of st.bld){const b=BLD[k];if(!b)continue;const w=b.w*s,h=b.h*s,base=by+h,d=Math.min(70,h*0.2),sk=d*1.1;g.fillStyle='rgba(50,24,8,0.2)';g.beginPath();g.moveTo(bx+6,base);g.lineTo(bx+w-6,base);g.lineTo(bx+w-6-sk,base+d);g.lineTo(bx+6-sk,base+d);g.closePath();g.fill()}
  for(const[k,bx,by,s]of st.bld){const b=BLD[k];if(!b||!SP.bld[k])continue;g.drawImage(shadeOf(SP.bld[k]),bx,by,b.w*s,b.h*s)}
- return c}}
+ return c});
 // outlaws standing on the ground cast a stretched shadow from their own sprite
 function eSpr(e){const pose=(e.patrol||e.walking)&&(e.state==='active'||e.state==='flee')?(e.fr?'walk1':'walk2'):(e.state==='active'&&e.timer<0.6?'aim':'stand');const t=(e.tall?(e.bottle?SP.enemyBNH:SP.enemyNH):(e.bottle?SP.enemyB:SP.enemy))[e.tier];return t&&t[pose]}
-{const _de=drawEnemy;drawEnemy=function(g,e){if(G&&lightOn(G.st)&&!e.clip&&!e.prone&&!e.jumper&&(e.state==='active'||e.state==='flee'||e.state==='appear'||e.state==='hide')&&!(e.hideDist>0&&e.rise<0.98)&&qOn('light',true)){const spr=eSpr(e);if(spr){
+PIPES.drawEnemy.around('077_light-cast-shadows-and-the-shader-pass-a#182',7782,function(_de,g,e){if(G&&lightOn(G.st)&&!e.clip&&!e.prone&&!e.jumper&&(e.state==='active'||e.state==='flee'||e.state==='appear'||e.state==='hide')&&!(e.hideDist>0&&e.rise<0.98)&&qOn('light',true)){const spr=eSpr(e);if(spr){
   g.save();g.globalAlpha=0.24;g.translate(e.x,e.footY);g.transform(1,0,SUNDIR.skew,-SUNDIR.sq,0,0);if(e.dir<0)g.scale(-1,1);g.imageSmoothingEnabled=false;g.drawImage(silOf(spr),-6*e.s,-18*e.s,12*e.s,18*e.s);g.restore()}}
- return _de(g,e)}}
+ return _de(g,e)});
 
 /* ---- the shader pass: a WebGL copy of each finished frame laid over the game canvas ----
    Warm colour grade, a soft glow round the sun, soft vignette and light film grain; heat haze shimmers above the
@@ -45,6 +45,6 @@ function shdFrame(){const want=shdWanted();if(!want){if(SHD.cv)SHD.cv.style.disp
  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,cv)}catch(e){SHD.ok=false;c.style.display='none';return}
  const hz=shdHaze();gl.uniform1f(SHD.u.t,(performance.now()-SHD.t0)/1000);gl.uniform1f(SHD.u.haze,hz);gl.uniform2f(SHD.u.sun,G&&G.st&&G.st.type==='chase'?0.79:0.75,G&&G.st&&G.st.type==='chase'?0.17:0.2);gl.uniform2f(SHD.u.res,c.width,c.height);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(st.display!=='block')st.display='block'}
-{const _r=render;render=function(){_r();try{shdFrame()}catch(e){}}}
+PIPES.render.after('077_light-cast-shadows-and-the-shader-pass-a#183',7783,function(){try{shdFrame()}catch(e){}});
 
 

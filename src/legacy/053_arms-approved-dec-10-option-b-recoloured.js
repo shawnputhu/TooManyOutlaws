@@ -33,5 +33,5 @@ function fpArms(g){if(!ARMREC.length||curW()==='bow')return;g.save();g.setTransf
   g.fillStyle=ARMC.cuff;g.fillRect(Math.round(r.x+ux*3)-4,Math.round(r.y+uy*3)-4,8,8)}
  g.restore()}
 if(window.__TESTMODE)Object.assign(window.__DGX,{gloveSpr,ARMREC});
-{const _f=fpView;fpView=function(g){gloveSpr();return _f(g)}}
+PIPES.fpView.around('053_arms-approved-dec-10-option-b-recoloured#66',5366,function(_f,g){gloveSpr();return _f(g)});
 

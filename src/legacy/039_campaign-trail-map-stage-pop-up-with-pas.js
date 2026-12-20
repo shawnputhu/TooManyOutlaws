@@ -20,12 +20,12 @@ function fmtDay(d,yr){try{return new Date(d).toLocaleDateString(undefined,yr?{mo
 let TRAIL=null;
 function trailNext(){return Math.min(8,Math.max(0,SAVE.unlocked-1))}
 function openTrail(pop){TRAIL={t:0,pop:pop==null?null:pop,filter:'',wf:'',page:0};MODE='trail';acctPull()}
-function drawTrail(g){TRAIL.t+=1/60;const cur=trailNext();drawMapBase(g,cur,TRAIL.t);
+function drawTrail__core(g){TRAIL.t+=1/60;const cur=trailNext();drawMapBase(g,cur,TRAIL.t);
  MAPPTS.forEach((p,k)=>BTNS.push({x:p[0]-44,y:p[1]-44,w:88,h:92,cb:()=>{TRAIL.pop=k;TRAIL.page=0},quiet:true}));
  rr(g,24,486,320,34,17);g.fillStyle='rgba(255,248,236,0.92)';g.fill();sans(g,(typeof TOUCH!=='undefined'&&TOUCH?'Tap':'Click')+' a stage to start the level and see past results',184,503,12,'#5a3a1c','center',700);
  button(g,800,478,130,44,'Menu',()=>{MODE='menu';TRAIL=null},{size:18});
  if(TRAIL&&TRAIL.pop!=null)drawTrailPop(g,TRAIL.pop)}
-function drawTrailPop(g,k){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillStyle='rgba(20,10,4,0.55)';g.fillRect(0,0,W,H);
+function drawTrailPop__core(g,k){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillStyle='rgba(20,10,4,0.55)';g.fillRect(0,0,W,H);
  const X=150,Y=24,PW=660,PH=492,locked=k>=SAVE.unlocked,bd=BOSSDEF[k];rr(g,X,Y,PW,PH,18);g.fillStyle='#f6e7c8';g.fill();g.lineWidth=4;g.strokeStyle='#5a3518';g.stroke();
  txt(g,`${k+1} · ${STAGES[k].name}`,480,Y+40,32,'#3a2414');sans(g,bd?'Boss: '+bd.name:'',480,Y+70,14,'#7a5a3a','center',600);
  const close=()=>{TRAIL.pop=null};
@@ -50,7 +50,7 @@ function drawTrailPop(g,k){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.f
  button(g,300,Y+PH-56,170,44,'Close',close,{size:18});button(g,490,Y+PH-56,170,44,'Start',()=>{TRAIL=null;openLoadout(()=>startStage(k,true,true))},{size:20,fill:'#f2c94c'})}
 
 /* ---- home screen ---- */
-function drawMenu(g){
+function drawMenu__core(g){
  if(MENUBG)g.drawImage(MENUBG,0,0);g.fillStyle='rgba(43,29,20,0.45)';g.fillRect(0,0,W,H);
  outlined(g,'Too Many Outlaws',480,82,54,'#f6e7c8');txt(g,'A dual six-shooter showdown',480,122,18,'#f2c94c');
  if(DBG.unlocked)button(g,14,12,186,48,'Turn debug off',()=>{DBG.unlocked=false;DBG.inv=DBG.ammo=DBG.de=false;dbgSave()},{size:16,fill:'#e7c9a0',sub:'Debug is on · all unlocked'});

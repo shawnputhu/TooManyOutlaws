@@ -1,5 +1,5 @@
 /* ---------- update ---------- */
-function update(rdt){rdt*=tune('speed');
+function update__core(rdt){rdt*=tune('speed');
  if(G&&G.tv&&MODE==='play'&&!PAUSED&&!CTRL)tvUpdate(rdt*(G.slow?0.35:1));
  if(G&&G.phase==='done'&&G.boss&&G.boss.dead){G.coverTarget=0;G.dodge=0}
  musicTick();

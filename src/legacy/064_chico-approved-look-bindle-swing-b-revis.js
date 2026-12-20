@@ -36,14 +36,14 @@ drawChicoBack=function(g){const C=G.range.chico;if(!C)return;if(C.inv>0&&C.state
  g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();drawChicoFig(g,C);g.restore();
  if(C.state==='aim'&&C.atk==='bindle'||C.state==='swing'){if(C.state==='aim'&&C.t<0.05&&C.sk)C.sk.reset=true;const{ang,sc}=chico2Ang(C);g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();const[hx,hy]=chico2Hands(g,C,ang);g.restore();chico2Bindle(g,C,hx,hy,ang,sc)}};
 // the old zooming polka-dot sack is replaced by the real sack coming at you
-{const _f=drawChicoFront;drawChicoFront=function(g){const C=G.range&&G.range.chico;if(!C||C.state!=='swing')return _f(g);const st=C.state;C.state='swing0';try{_f(g)}finally{C.state=st}}}
+PIPES.drawChicoFront.around('064_chico-approved-look-bindle-swing-b-revis#123',6423,function(_f,g){const C=G.range&&G.range.chico;if(!C||C.state!=='swing')return _f(g);const st=C.state;C.state='swing0';try{_f(g)}finally{C.state=st}});
 // Debug › New animations: Chico in the range, swinging on a loop
 function chicoDemo(){DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;startRange();MODE='play';G.test=false;TEST.on=false;DEMO.cur=DEMOS.find(d=>d.chico);DEMO.t=0;DBG.inv=true;chicoStart();const C=G.range.chico;C.footY=CH_UP;C.state='up';C.bindleT=0.8;C.say=null;G.range.lesson=-1}
-{const _u=update;update=function(rdt){_u(rdt);if(!DEMO.cur||!DEMO.cur.chico||!G||!G.range)return;const C=G.range.chico;if(!C){chicoStart();return}C.php=CH_HEARTS;C.hp=CH_HP;if(C.state==='up'&&C.bindleT>1.6)C.bindleT=1.2;C.thr=9;G.range.lesson=-1;G.hint=null;G.hintT=0}}
-{const _r=render;render=function(){_r();if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&G&&G.range){const g=ctx;TEST.btns=[];rr(g,14,128,120,26,8);g.fillStyle='#9fd0e8';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,'◀ Animations',74,141,12,'#1f2a36','center',800);TEST.btns.push({x:14,y:128,w:120,h:26,cb:demoLeave});
-  outlined(g,DEMO.cur.n,144,141,14,'#f2c94c','left')}}}
-{const _ol=onLeft;onLeft=function(){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&mx>=14&&mx<=134&&my>=128&&my<=154){demoLeave();return}return _ol()}}
-{const _ft=fireTouch;fireTouch=function(x,y,both){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&x>=14&&x<=134&&y>=128&&y<=154){demoLeave();return}return _ft(x,y,both)}}
+PIPES.update.after('064_chico-approved-look-bindle-swing-b-revis#124',6424,function(rdt){if(!DEMO.cur||!DEMO.cur.chico||!G||!G.range)return;const C=G.range.chico;if(!C){chicoStart();return}C.php=CH_HEARTS;C.hp=CH_HP;if(C.state==='up'&&C.bindleT>1.6)C.bindleT=1.2;C.thr=9;G.range.lesson=-1;G.hint=null;G.hintT=0});
+PIPES.render.after('064_chico-approved-look-bindle-swing-b-revis#125',6425,function(){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&G&&G.range){const g=ctx;TEST.btns=[];rr(g,14,128,120,26,8);g.fillStyle='#9fd0e8';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,'◀ Animations',74,141,12,'#1f2a36','center',800);TEST.btns.push({x:14,y:128,w:120,h:26,cb:demoLeave});
+  outlined(g,DEMO.cur.n,144,141,14,'#f2c94c','left')}});
+PIPES.onLeft.around('064_chico-approved-look-bindle-swing-b-revis#126',6426,function(_ol){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&mx>=14&&mx<=134&&my>=128&&my<=154){demoLeave();return}return _ol()});
+PIPES.fireTouch.around('064_chico-approved-look-bindle-swing-b-revis#127',6427,function(_ft,x,y,both){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&x>=14&&x<=134&&y>=128&&y<=154){demoLeave();return}return _ft(x,y,both)});
 
 // test hooks: the final (wrapped) versions
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,killEnemy,startStage,wFire,wReload,makeEnemy,damageEnemy,hitAt,updEnemy,drawEnemy,RS,rsAim,kbStart,stageBlds,setTier,bowAim,bowStart,bowLoose,arrowFly,makeW,curW,render,WTs:()=>[WT,touchBtns().map(q=>q.id+':'+q.x+','+q.y+','+q.w+','+q.h)],startEnding,getEnding:()=>ENDING,setRes:r=>{RESULT=r;MODE='result';PAUSED=false},startRange,beginBoss,goDbg:p=>{MODE='debug';DBG.page=p},get_G:()=>G,getMX:()=>[mx,my],setMX:(x,y)=>{mx=x;my=y}});

@@ -27,7 +27,7 @@ function buildSpawns(st,i){
 }
 function drawGround(g,top){g.fillStyle='#d9b77e';g.fillRect(0,top,W,H-top);g.fillStyle='#c49a5e';for(let y=top+18;y<H;y+=26){for(let x=(y*7)%40;x<W;x+=60)g.fillRect(x,y,28,3)}g.fillStyle='#e6c792';for(let y=top+30;y<H;y+=34){for(let x=(y*13)%50;x<W;x+=90)g.fillRect(x,y,6,3)}}
 function drawSign(g,b,bx,by,s){if(!b.sign)return;const[x,y,w,h,t,c]=b.sign;let fs=Math.round(h*s*0.62);g.font=`${fs}px ${RYE}`;while(g.measureText(t).width>w*s-6&&fs>8){fs--;g.font=`${fs}px ${RYE}`}g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.fillText(t,bx+(x+w/2)*s,by+(y+h/2)*s+1)}
-function renderBg(st,live){
+function renderBg__core(st,live){
  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  g.fillStyle='#f8e4bc';g.fillRect(0,0,W,H);
  if(st.type==='interior'){g.drawImage(SP.p.interior,0,0,960,528);if(live)TV_WIN.forEach(w=>g.clearRect(w.x,w.y,w.w,w.h));else drawTrainView(g,3,0);g.fillStyle='#5a3a1c';g.fillRect(0,528,W,12);g.fillStyle='#7a1c16';g.fillRect(120,440,720,100);g.fillStyle='#8a2a20';for(let x=130;x<840;x+=40)g.fillRect(x,450,20,4);return c}
@@ -43,11 +43,11 @@ function renderBg(st,live){
  if(st.deco!=='fence'&&st.deco!=='cliff'){g.drawImage(SP.p.cactus,2,300,30,48)}
  return c;
 }
-function drawProp(g,p){const s=SP.p[p[0]];g.drawImage(s,p[1],p[2]-s.height*p[3],s.width*p[3],s.height*p[3])}
+function drawProp__core(g,p){const s=SP.p[p[0]];g.drawImage(s,p[1],p[2]-s.height*p[3],s.width*p[3],s.height*p[3])}
 function drawInteriorBench(g,x){g.drawImage(SP.p.interior,(x-24)/12+2,26,14,10,x,312,168,120)}
 
 /* foreground cover */
-function drawCover(g,G){
+function drawCover__core(g,G){
  const t=G.coverT,type=G.st.cover;
  if(t>0.01){g.fillStyle=`rgba(40,25,15,${0.28*t})`;g.fillRect(0,0,W,H)}
  const top=468-t*250;
