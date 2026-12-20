@@ -5048,8 +5048,8 @@ function bottledNeed(){return curMode()==='ca'?4:6}
 function bottled(tx){if(!G||G.phase==='done')return;const was=!!G.bottled;
  G.bottled={n:0,need:bottledNeed(),t:0,wob:0,tap:0,fresh:was?G.bottled.fresh:1};if(!G.forceOut)G.coverTarget=1;
  G.shake=Math.max(G.shake||0,12);G.hurtT=0.4;stat('bottled');try{grunt(120,1)}catch(e){}noise(0.3,4200,0.34);tone(2600,0.08,'triangle',0.05,1600);
- // glass: shards fly out from where it struck, a green splash and a few cracks that fade
- const cx=tx||480,cy=300;G.glass={t:0,x:cx,y:cy,sh:Array.from({length:16},(_,k)=>{const a=k/16*6.28+rand(-0.2,0.2),v=rand(260,620);return{x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-160,r:rand(0,6),vr:rand(-12,12),s:rand(6,15),c:k%3?'#3a8a3a':'#c9e8c0'}}),cr:Array.from({length:7},(_,k)=>{const a=k/7*6.28+rand(-0.3,0.3),pts=[[cx,cy]];let x=cx,y=cy;for(let q=0;q<4;q++){x+=Math.cos(a+rand(-0.5,0.5))*rand(40,80);y+=Math.sin(a+rand(-0.5,0.5))*rand(40,80);pts.push([x,y])}return pts})};
+ // the bottle breaks low on the screen where it struck: a few small shards, no overlay
+ const cx=Math.max(60,Math.min(900,tx||480));G.glass={t:0,sh:Array.from({length:9},(_,k)=>({x:cx+rand(-14,14),y:525,vx:rand(-220,220),vy:rand(-420,-160),r:rand(0,6),vr:rand(-12,12),c:k%3?'#3a8a3a':'#c9e8c0'}))};
  pop('Bottled!',480,250,'#d6332a',30)}
 function bottledTap(){const B=G.bottled;if(!B)return false;B.n++;B.tap=0.18;B.wob+=0.6;tone(300+B.n*90,0.06,'square',0.05);noise(0.05,1800,0.06);
  if(B.n>=B.need){G.bottled=null;G.coverTarget=0;G.stunGrace=0.4;pop('Shook it off!',480,300,'#3a8a3a',24);tone(880,0.08,'triangle',0.06);setTimeout(()=>tone(1320,0.1,'triangle',0.05),70)}return true}
@@ -5059,17 +5059,15 @@ function bottledTap(){const B=G.bottled;if(!B)return false;B.n++;B.tap=0.18;B.wo
 {const _t=touchBtn;touchBtn=function(id,ident){if(G&&G.stunGrace>0&&id==='act')return;if(G&&G.bottled&&MODE==='play'&&!PAUSED){if(id==='act'){bottledTap();return}if(id==='dep'||id==='scope')return}return _t(id,ident)}}
 {const _u=update;update=function(rdt){_u(rdt);if(!G||MODE!=='play'||PAUSED)return;const B=G.bottled;if(G.stunGrace>0)G.stunGrace-=rdt;
  if(B){B.t+=rdt;B.tap=Math.max(0,B.tap-rdt);B.wob=Math.max(0,B.wob-rdt*1.5);if(!G.forceOut)G.coverTarget=1;if(G.phase==='done'||G.chase)G.bottled=null}
- const L=G.glass;if(L){L.t+=rdt;for(const s of L.sh){s.x+=s.vx*rdt;s.y+=s.vy*rdt;s.vy+=900*rdt;s.r+=s.vr*rdt}if(L.t>1.6)G.glass=null}}}
+ const L=G.glass;if(L){L.t+=rdt;for(const s of L.sh){s.x+=s.vx*rdt;s.y+=s.vy*rdt;s.vy+=900*rdt;s.r+=s.vr*rdt}if(L.t>1.1)G.glass=null}}}
 // the woozy sway: the world (not the HUD) tilts a little, more right after each tap; scaled by the screen-shake comfort setting
 function bottledSway(g){const B=G.bottled,T=performance.now()/1000,k=(typeof shakeK==='function'?shakeK():1),sway=(Math.sin(T*2.1)*0.012*(1+B.wob)+Math.sin(B.t*13)*0.012*B.tap/0.18)*k;g.translate(480,540);g.rotate(sway);g.scale(1+0.03*k,1+0.03*k);g.translate(-480,-540)}
 // stars, the splash and the "shake it off" counter
 {const _r=render;render=function(){const on=MODE==='play'&&G&&(G.bottled||G.glass);if(!on){_r();return}const B=G.bottled,g=ctx,T=performance.now()/1000;
  _r();
  g.save();if(typeof K!=='undefined')g.setTransform(K,0,0,K,0,0);
- const L=G.glass;if(L){const f=Math.min(1,L.t/1.6);g.globalAlpha=(1-f)*0.35;g.fillStyle='#7fbf6a';g.beginPath();g.ellipse(L.x,L.y,140+f*60,90+f*40,0,0,7);g.fill();
-  g.globalAlpha=Math.max(0,1-f*1.2);g.strokeStyle='#e8f6e0';g.lineWidth=2;for(const c of L.cr){g.beginPath();c.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
-  g.globalAlpha=1;for(const s of L.sh){g.save();g.translate(s.x,s.y);g.rotate(s.r);g.fillStyle=s.c;g.beginPath();g.moveTo(-s.s/2,-s.s/3);g.lineTo(s.s/2,0);g.lineTo(-s.s/4,s.s/2);g.closePath();g.fill();g.restore()}}
- if(B){const in1=Math.min(1,B.t/0.25);g.globalAlpha=0.28*in1;const vg=g.createRadialGradient(480,270,180,480,270,560);vg.addColorStop(0,'rgba(60,90,40,0)');vg.addColorStop(1,'rgba(40,70,30,1)');g.fillStyle=vg;g.fillRect(0,0,960,540);g.globalAlpha=1;
+ const L=G.glass;if(L){for(const q of L.sh){g.save();g.translate(q.x,q.y);g.rotate(q.r);g.globalAlpha=Math.max(0,1-L.t/1.1);g.fillStyle=q.c;g.fillRect(-4,-3,8,6);g.restore()}g.globalAlpha=1}
+ if(B){const in1=Math.min(1,B.t/0.25);g.globalAlpha=0.22*in1;const vg=g.createRadialGradient(480,270,220,480,270,560);vg.addColorStop(0,'rgba(30,20,10,0)');vg.addColorStop(1,'rgba(30,20,10,1)');g.fillStyle=vg;g.fillRect(0,0,960,540);g.globalAlpha=1;
   // stars circling across the top of the view
   for(let k=0;k<5;k++){const a=T*3+k*6.28/5,sx=480+Math.cos(a)*120,sy=120+Math.sin(a)*24,sz=(10+Math.sin(a)*4)*in1;g.fillStyle=k%2?'#f2c94c':'#fff1b0';g.beginPath();for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2+T*2,r=q%2?sz*0.45:sz;g.lineTo(sx+Math.cos(an)*r,sy+Math.sin(an)*r)}g.closePath();g.fill()}
   // the counter: one pip per tap, bounces on each tap
@@ -5110,5 +5108,5 @@ function heroRider(g,x,seatY,s,noHat,sil){const T=performance.now()/1000,k=s/4,f
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,render,onKey,onLeft,fireTouch,drawCrosshair,bottled,bottledTap,touchBtn,dbgEnding,throwBottle,getEnding:()=>ENDING,getMode:()=>MODE,getPaused:()=>PAUSED});
 
 })();
-</script><script>window.DG_APP_VERSION='20261220-0729';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-0935';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
