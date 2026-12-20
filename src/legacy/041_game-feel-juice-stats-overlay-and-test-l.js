@@ -1,0 +1,167 @@
+/* ---------- game feel ("juice"), stats overlay and test lab ---------- */
+// Every feature has an on/off box and sliders on the Game feel page (debug menu, or pause › Debug › Game feel).
+// Like the other tuners, changes only apply while debug is unlocked; players get the defaults below.
+// row: key, label, group, [param key, label, min, max, step, default, unit]...
+const FROWS=[
+ ['hitstop','Hit-stop (short freeze on hits)','Shooting',[['hsHit','On a hit',0,120,5,40,'ms'],['hsKO','On a knock-out',0,200,5,80,'ms']]],
+ ['flash','Hit flash (outlaw flashes white)','Shooting',[['flashMs','Length',0,200,10,60,'ms']]],
+ ['shake','Screen shake','Shooting',[['shShot','Per shot',0,10,0.5,1.5,'px'],['shKO','Knock-out',0,16,0.5,4,'px']]],
+ ['recoil','Cursor recoil','Shooting',[['recPx','Kick',0,24,1,7,'px'],['recBack','Settle speed',2,40,1,16,'']]],
+ ['marker','Hit markers','Shooting',[['mkSize','Size',4,30,1,11,'px']]],
+ ['miss','Miss impacts + bullet holes','Shooting',[['holeT','Hole fade time',0,12,0.5,5,'s']]],
+ ['lastSlow','Slow motion on the last outlaw','Shooting',[['lsDur','Length',0.1,1.5,0.05,0.45,'s'],['lsScale','Speed',0.1,0.8,0.05,0.3,'×']]],
+ ['sndvar','Sound pitch variety','Sound',[['pitchVar','Variation',0,20,1,5,'%']]],
+ ['koDing','Knock-out ding (rises with combo)','Sound',[['dingVol','Volume',0,1,0.05,0.35,'']]],
+ ['ammoCue','Heavier last bullet','Sound',[]],
+ ['casings','Casings fall out on reload','Reload',[['casN','Most casings',1,6,1,6,'']]],
+ ['active','Active reload (tap reload again in the sweet spot)','Reload',[['arPos','Sweet spot position',0.15,0.8,0.05,0.45,''],['arSize','Sweet spot size',0.05,0.4,0.01,0.16,''],['arFumble','Fumble delay',0,1.5,0.05,0.45,'s']]],
+ ['numJuice','Score count-up, heart shake, cylinder pop, combo wobble','UI',[['scoreRate','Count-up speed',1,20,1,9,'']]],
+ ['buffer','Input buffering (early presses still count)','Input',[['bufMs','Window',0,300,10,150,'ms']]],
+ ['pad','Generous hit areas','Input',[['padPC','Mouse',0,16,1,3,'px'],['padTouch','Touch',0,24,1,10,'px']]],
+ ['grace','Late-duck grace','Input',[['graceMs','Window',0,200,10,80,'ms']]],
+ ['preload','Load the boss music while the stage plays','Input',[]],
+ ['vibe','Phone vibration (Android)','Input',[['vibShot','Shot',0,60,5,12,'ms'],['vibHit','Hit',0,80,5,25,'ms']]],
+ ['danger','Danger tick + red edge glow','Danger',[['dgVol','Tick volume',0,1,0.05,0.35,''],['dgGlow','Glow strength',0,1,0.05,0.45,'']]],
+ ['duckFx','Duck dip, whoosh and bullets whizzing over cover','Danger',[['dipPx','Dip',0,20,1,7,'px']]],
+ ['hurtFx','Screen shake when you get hit','Danger',[['hurtPx','Shake',0,24,1,11,'px']]],
+ ['wStop','Hit-stop for rifle, shotgun and ×3 bow hits','Shooting',[['hsRifle','Rifle',0,200,5,70,'ms'],['hsShot','Shotgun',0,200,5,80,'ms'],['hsBow','Bow ×3',0,200,5,90,'ms']]],
+ ['flinch','Outlaws flinch when a hit doesn\'t knock them out','Animation',[['flDur','Length',0,0.6,0.02,0.22,'s'],['flAng','Lean',0,0.4,0.01,0.14,'']]],
+ ['winKO','Window knock-outs: slump over the sill or fall back inside','Animation',[['winSpd','Speed',0.4,2.5,0.05,1,'×']]],
+ ['wKO','Knock-out matches the weapon','Animation',[['wKOp','How often',0,1,0.05,0.7,'']]],
+ ['sway','Weapon sway in your hands','Animation',[['swayPx','Sway',0,6,0.5,1.5,'px']]],
+ ['coverView','Weapon comes up to eye level in cover','Animation',[['cvScale','Size',2,5,0.1,3.6,'×']]],
+ ['arrows','Arrows fly to the target and stick','Animation',[['arrowT','Stick time',0,10,0.5,4,'s']]],
+ ['sixReload','Six-shooter reload animation','Animation',[]],
+ ['sixTwirl','Twirl after a six-shooter reload','Animation',[['sixTwSpd','Turn + twirl speed',0.5,2.5,0.05,1,'×']]],
+ ['ads','Shotgun/rifle: look down the barrel when aiming (reloads show from the side)','Animation',[['adsBlend','Switch speed',4,30,1,12,'']]],
+ ['cvLow','Shotgun/rifle reload sits low in cover','Animation',[['cvLowY','Lower by',0,200,5,80,'px'],['cvLowX','Move right by',0,300,5,190,'px'],['cvLongK','Gun size in cover',1,2,0.05,1.4,'×']]],
+ ['smoothDepth','Smooth scaling as outlaws move toward or away from you','Outlaws',[]],
+ ['redTough','Red: the tough guy walks to your cover','Outlaws',[['redWalk','Walk time to your cover (at least)',7,20,0.5,7,'s'],['redNear','Where he stops (screen y)',500,620,5,560,'px'],['redLoom','Extra size at your cover',0,1,0.05,0.5,'×'],['redStagT','Stagger time',0.2,1.5,0.05,0.6,'s'],['redPush','Stagger push back',0,60,2,26,'px'],['redWind','Wind-up before he hits again',0.5,3,0.1,1.3,'s']]],
+ ['orWin','Orange in windows and up high','Outlaws',[['orWinP','Chance (from stage 3)',0,1,0.05,0.35,'']]],
+ ['knock','Knock-backs: shotgun, rifle and full-charge bow blow them away from you','Knock-backs',[['kbShot','Shotgun push',0.3,2,0.05,1,'×'],['kbRifle','Rifle push',0.3,2,0.05,0.9,'×'],['kbBow','Full bow push',0.3,2,0.05,0.85,'×'],['kbBounce','Bounce',0,0.8,0.05,0.3,''],['kbGrav','Gravity',400,2000,50,1100,''],['kbFade','Fade-out line (screen y)',300,360,2,348,'px'],['kbHS','Hit-stop on impact',0,150,5,70,'ms'],['kbShake','Shake on impact',0,20,1,8,'px']]],
+ ['kbBld','Buildings jolt when hit, dust off the roof','Knock-backs',[]],
+ ['kbProps','Props break: wreck stays, power-up floats up','Knock-backs',[['kbDrop','Power-up chance',0,1,0.05,0.35,'']]],
+ ['kbOut','Outlaws knock into each other','Knock-backs',[]],
+ ['kbFall','High-up outlaws fall to the ground','Knock-backs',[]],
+ ['kbSnd','Impact sounds (thump, crack, straw, splash)','Knock-backs',[]],
+ ['rfSteady','Rifle: steady shot (scope, sway, squeeze)','Rifle',[['rfSettle','Sway as you raise it',0,80,2,30,'px'],['rfSway','Sway while steady',0,30,0.5,5,'px'],['rfCalm','Steady time',0.3,4,0.1,1.4,'s'],['rfTire','Sway growth after that',0,80,2,24,'px'],['rfLimit','Time before you lower it',1.5,10,0.1,3.6,'s'],['rfZoom','Zoom',1.5,4,0.1,2.3,'×']]],
+ ['rfNoLimit','Rifle: no time limit on the scope (sway stays steady)','Rifle',[]],
+ ['rfLine','Rifle: line \'em up (collateral bonus)','Rifle',[['rfLineB','Bonus per extra outlaw',0,1000,50,250,'']]],
+ ['sgSpread','Shotgun: 9 pellet lines and puffs','Shotgun',[]]];
+const FDEF={on:{},v:{}};FROWS.forEach(r=>{FDEF.on[r[0]]=true;r[3].forEach(p=>FDEF.v[p[0]]=p[5])});FDEF.on.rfNoLimit=false;
+let FEEL=JSON.parse(JSON.stringify(FDEF));
+let FUDEF=JSON.parse(JSON.stringify(FDEF));try{const t=JSON.parse(localStorage.getItem('tmo_fdef')||'null');if(t){Object.assign(FUDEF.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FUDEF.v[k]=t.v[k]}}catch(e){}
+function feelSaveDefaults(){FUDEF=JSON.parse(JSON.stringify(FEEL));try{localStorage.setItem('tmo_fdef',JSON.stringify(FUDEF))}catch(e){}}
+function fOffOn(k){return FEEL.on[k]!==FUDEF.on[k]}function fOffV(k){return Math.abs(FEEL.v[k]-FUDEF.v[k])>1e-6}
+try{const t=JSON.parse(localStorage.getItem('tmo_feel')||'null');if(t){Object.assign(FEEL.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FEEL.v[k]=t.v[k]}}catch(e){}
+function feelSave(){try{localStorage.setItem('tmo_feel',JSON.stringify(FEEL))}catch(e){}}
+function fOn(k){return DBG.unlocked?!!FEEL.on[k]:FDEF.on[k]}
+function fV(k){return DBG.unlocked?FEEL.v[k]:FDEF.v[k]}
+function feeled(){return DBG.unlocked&&(Object.keys(FDEF.on).some(k=>FEEL.on[k]!==FDEF.on[k])||Object.keys(FDEF.v).some(k=>Math.abs(FEEL.v[k]-FDEF.v[k])>1e-6))}
+
+// ---- runtime state ----
+const FX={stop:0,slowT:0,rec:0,recX:0,marks:[],holes:[],parts:[],buf:null,scoreShown:0,heart:0,cylPop:{L:0,R:0},dip:0,lastCT:0,duckAt:-9,tickT:0,glow:0,ar:{perfect:0,fumble:0},hsCount:0};
+const ST={fr:[],upd:[],ren:[],dmgOut:0,hitsLog:[],lastFrame:performance.now()};
+const now_=()=>performance.now();
+function vib(ms){if(TOUCH&&fOn('vibe')&&ms>0&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}}
+function hitStop(ms){if(!fOn('hitstop')||ms<=0)return;FX.stop=Math.max(FX.stop,ms/1000);FX.hsCount++}
+function shakeBy(px){if(!fOn('shake')||!G)return;G.shake=Math.max(G.shake||0,px)}
+function mark(x,y,big){if(fOn('marker'))FX.marks.push({x,y,t:0,big})}
+function parts(x,y,kind,n){for(let i=0;i<n;i++){const a=rand(-Math.PI,0),sp=rand(80,260);FX.parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0,life:rand(0.3,0.6),kind,r:rand(0,6),vr:rand(-18,18)})}}
+
+// ---- sound pitch variety: every synth sound is nudged a little ----
+{const _tone=tone,_noise=noise;
+ tone=function(freq,dur,type,vol,to){if(fOn('sndvar')&&MODE==='play'){const v=fV('pitchVar')/100,k=1+rand(-v,v);freq*=k;if(to)to*=k}return _tone(freq,dur,type,vol,to)};
+ noise=function(dur,freq,vol){if(fOn('sndvar')&&MODE==='play'){const v=fV('pitchVar')/100;freq*=1+rand(-v,v)}return _noise(dur,freq,vol)}}
+
+// ---- what counts as the surface behind a miss ----
+function surfaceAt(x,y){if(G.chase)return'metal';const w=(G.spawns||[]).find(sp=>(sp.kind==='window')&&sp.rect&&inR(x,y,sp.rect));if(w)return'glass';if(y>392)return'dust';const b=G.st?(G.st.bld||G.st.buildings||[]):[];if(b.some&&b.some(q=>q&&q.x!=null&&x>=q.x&&x<=q.x+(q.w||0)&&y>=(q.y||0)))return'wood';return y>300?'wood':null}
+
+// ---- shooting ----
+{const _fire=fireGuns;fireGuns=function(guns){
+ if(!G.chase&&!canShoot()&&fOn('buffer')&&G.coverTarget<0.5){FX.buf={guns,x:mx,y:my,t:now_()};return} // still popping out: fire the moment we can
+ const s0=G.shots,h0=G.hits;const before=guns.map(q=>q.mag.length);_fire(guns);const n=G.shots-s0;if(n<=0)return;
+ if(fOn('recoil')){FX.rec=Math.min(40,FX.rec+fV('recPx')*n);FX.recX+=rand(-2,2)*n}
+ shakeBy(fV('shShot')*n);vib(fV('vibShot'));
+ guns.forEach((q,i)=>{if(before[i]>q.mag.length){const side=q===G.L?'L':'R';const c=cylPos(side);FX.parts.push({x:c.x,y:c.y,vx:(side==='L'?-1:1)*rand(60,140),vy:-rand(160,260),t:0,life:0.7,kind:'round',r:0,vr:rand(10,20)});if(fOn('ammoCue')&&q.mag.length===0)tone(80,0.16,'sine',0.3,50)}});
+ if(G.hits>h0){mark(mx,my,false);vib(fV('vibHit'))}
+ else if(fOn('miss')){const s=surfaceAt(mx,my);if(s==='wood'){parts(mx,my,'wood',6);FX.holes.push({x:mx,y:my,t:0})}else if(s==='glass')parts(mx,my,'glass',7);else if(s==='dust')parts(mx,my,'dust',5);else if(s==='metal')parts(mx,my,'spark',5);if(FX.holes.length>40)FX.holes.shift()}}}
+function cylPos(side){const lefty=!!(SAVE.settings&&SAVE.settings.lefty);if(TOUCH&&!isPortrait()){const px=lefty?10:698;return{x:px+(side==='L'?44:208),y:482}}return{x:side==='L'?58:902,y:482}}
+
+// ---- hits and knock-outs ----
+{const _dmg=damageEnemy;damageEnemy=function(e,dmg,x,y){const hp0=e.hp;_dmg(e,dmg,x,y);if(e.hp<hp0){ST.dmgOut+=hp0-Math.max(0,e.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,e.hp)});if(fOn('flash'))e.flashT=fV('flashMs')/1000;if(e.hp>0)hitStop(fV('hsHit'))}}}
+{const _kill=killEnemy;killEnemy=function(e){_kill(e);hitStop(fV('hsKO'));shakeBy(fV('shKO'));mark(mx,my,true);
+ if(fOn('koDing')){const m=typeof cm==='function'?cm():1;tone(880*Math.pow(1.12,Math.min(12,(G.combo||0))),0.09,'triangle',0.12*fV('dingVol')*2);if(m>1)tone(1320*Math.pow(1.12,Math.min(12,G.combo||0)),0.07,'sine',0.06*fV('dingVol')*2)}
+ if(fOn('lastSlow')&&G.phase==='clear'&&G.kills>=G.total)FX.slowT=fV('lsDur')}}
+if(typeof bossDamage==='function'){const _bd=bossDamage;bossDamage=function(b,dmg,x,y){const hp0=b.hp;const r=_bd(b,dmg,x,y);if(b.hp<hp0){ST.dmgOut+=hp0-Math.max(0,b.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,b.hp)});hitStop(b.hp<=0?fV('hsKO')*2:fV('hsHit'));mark(x,y,b.hp<=0);if(b.hp<=0)shakeBy(fV('shKO')*2)}return r}}
+
+// ---- generous hit areas ----
+hitAt=function(x,y,dmg,both){HITPAD=fOn('pad')?(TOUCH?fV('padTouch'):fV('padPC')):0;try{return hitAt0(x,y,dmg,both)}finally{HITPAD=0}};
+
+// ---- late-duck grace ----
+{const _pe=playerExposed;playerExposed=function(){if(!G.chase&&fOn('grace')&&G.coverTarget>0.5&&(now_()-FX.duckAt)<fV('graceMs')+16)return false;return _pe()}}
+{const _ric=ricochet;ricochet=function(){_ric();if(fOn('duckFx')&&!G.chase&&G.coverT>0.5){const f0=rand(2200,3000);tone(f0,0.18,'sine',0.05,f0*0.35)}}}
+
+// ---- reloads: casings, active reload, cylinder pop ----
+function rPer(){return(1.6/6*(typeof dmod==='function'&&dmod('rusty')?2:1))/Math.max(0.05,tune('reload'))/(1+((G&&G.clocks)||0)*tune('clockR')/100)}
+function arCheck(q){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)return false;q.arTried=true;const per=rPer(),p=(q.mag.length+Math.max(0,q.rt)/per)/6,a=fV('arPos'),b=a+fV('arSize');
+ if(p>=a&&p<=b){while(q.mag.length<6)q.mag.push('silver');q.reloading=false;q.rt=0;rDone();FX.ar.perfect++;stat&&stat('arPerfect');const c=cylPos(q===G.L?'L':'R');pop('Perfect!',c.x,c.y-70,'#f2c94c',20);tone(1500,0.08,'triangle',0.12);tone(2000,0.1,'triangle',0.1);FX.cylPop[q===G.L?'L':'R']=1}
+ else{q.rt-=fV('arFumble');FX.ar.fumble++;const c=cylPos(q===G.L?'L':'R');pop('Fumble',c.x,c.y-70,'#d6332a',18);noise(0.1,500,0.18)}return true}
+function arStart(q){q.arTried=false}
+function spill(q){if(!fOn('casings'))return;const n=Math.min(fV('casN'),6-q.mag.length);const c=cylPos(q===G.L?'L':'R');for(let i=0;i<n;i++)FX.parts.push({x:c.x+rand(-8,8),y:c.y-10,vx:rand(-70,70),vy:-rand(60,180),t:-i*0.03,life:0.9,kind:'casing',r:rand(0,6),vr:rand(-16,16)});if(n>0)setTimeout(()=>{for(let i=0;i<Math.min(3,n);i++)setTimeout(()=>tone(3200+rand(0,600),0.03,'triangle',0.05),i*70)},120)}
+{const _sr=startReload;startReload=function(guns){let tried=false;for(const q of guns)if(q.reloading)tried=arCheck(q)||tried;const was=guns.map(q=>q.reloading);_sr(guns);guns.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})}}
+{const _rb=reloadBoth;reloadBoth=function(){const gs=[G.L,G.R];for(const q of gs)if(q.reloading)arCheck(q);const was=gs.map(q=>q.reloading);_rb();gs.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})}}
+{const _ri=rIns;rIns=function(){_ri();if(G){for(const s of['L','R']){const q=s==='L'?G.L:G.R;if(q&&q.reloading)FX.cylPop[s]=Math.max(FX.cylPop[s],0.6)}}}}
+
+// ---- update: hit-stop, slow motion, buffered shots, danger ticks, duck detection, lab speed ----
+{const _upd=update;update=function(rdt){const t0=now_();
+ if(MODE==='play'&&G&&!PAUSED){
+  if(LAB.pause){if(LAB.step){LAB.step=false;rdt=1/60}else rdt=0}
+  rdt*=LAB.speed;
+  if(FX.stop>0){FX.stop-=rdt;rdt*=0.04}
+  if(FX.slowT>0){FX.slowT-=rdt;rdt*=fV('lsScale')}
+  // duck started this frame?
+  if(G.coverTarget>0.5&&FX.lastCT<=0.5){FX.duckAt=now_();if(fOn('duckFx')&&!G.chase){FX.dip=1;noise(0.16,900,0.07)}}FX.lastCT=G.coverTarget;
+  if(FX.buf){if(now_()-FX.buf.t>fV('bufMs')+400||G.coverTarget>0.5)FX.buf=null;else if(canShoot()){const b=FX.buf;FX.buf=null;const ox=mx,oy=my;mx=b.x;my=b.y;fireGuns(b.guns);mx=ox;my=oy}}
+  // danger: the outlaw closest to firing
+  let worst=1;for(const e of G.enemies)if(e.state==='active'&&e.tmax>0&&!e.dead)worst=Math.min(worst,e.timer/e.tmax);
+  const exp=playerExposed();FX.glow+=((fOn('danger')&&exp&&worst<0.35?(1-worst/0.35):0)-FX.glow)*Math.min(1,rdt*10+0.0001);
+  if(fOn('danger')&&worst<0.5&&exp){FX.tickT-=rdt;if(FX.tickT<=0){FX.tickT=0.06+worst*0.6;tone(1500,0.025,'square',0.05*fV('dgVol')*2)}}else FX.tickT=0;
+  if(LAB.freeze)for(const e of G.enemies)if(e.state==='active')e.timer=Math.max(e.timer,0.5);
+ }
+ const real=rdt;_upd(rdt);
+ // effects run in real time so they keep moving through hit-stop
+ const d=Math.min(0.05,(t0-ST.lastFrame)/1000);ST.lastFrame=t0;
+ FX.rec=Math.max(0,FX.rec-FX.rec*Math.min(1,d*fV('recBack'))-d*4);FX.recX*=Math.max(0,1-d*fV('recBack'));FX.heart=Math.max(0,FX.heart-d*2.5);FX.dip=Math.max(0,FX.dip-d*4);
+ for(const s of['L','R'])FX.cylPop[s]=Math.max(0,FX.cylPop[s]-d*4);
+ for(const m of FX.marks)m.t+=d;FX.marks=FX.marks.filter(m=>m.t<0.28);
+ for(const h of FX.holes)h.t+=d;FX.holes=FX.holes.filter(h=>h.t<fV('holeT'));
+ for(const p of FX.parts){p.t+=d;if(p.t<0)continue;p.vy+=700*d;p.x+=p.vx*d;p.y+=p.vy*d;p.r+=p.vr*d}FX.parts=FX.parts.filter(p=>p.t<p.life);
+ if(G&&G.enemies)for(const e of G.enemies)if(e.flashT>0)e.flashT-=d;
+ if(G){const tgt=Math.max(0,G.score);if(!fOn('numJuice'))FX.scoreShown=tgt;else FX.scoreShown+=(tgt-FX.scoreShown)*Math.min(1,d*fV('scoreRate'));if(Math.abs(tgt-FX.scoreShown)<1)FX.scoreShown=tgt}
+ ST.upd.push(now_()-t0);if(ST.upd.length>90)ST.upd.shift()}}
+{const _hurt=hurt;hurt=function(n,src){const hp0=G&&G.hp;_hurt(n,src);if(G&&G.hp<hp0){G.shake=fOn('hurtFx')?fV('hurtPx'):0;if(fOn('numJuice'))FX.heart=1;vib(60)}}}
+{const _ss=startStage;startStage=function(...a){FX.holes=[];FX.parts=[];FX.marks=[];FX.buf=null;FX.stop=0;FX.slowT=0;FX.ar={perfect:0,fumble:0};ST.dmgOut=0;ST.hitsLog=[];const r=_ss.apply(this,a);if(G)FX.scoreShown=Math.max(0,G.score||0);
+ if(fOn('preload')&&G&&typeof MUSIC_BOSS!=='undefined'){try{const n=MUSIC_BOSS[G.i];const a2=new Audio();a2.preload='auto';a2.src=(typeof musicSrc==='function'?musicSrc(n):'audio/'+n+'.mp3')}catch(e){}}return r}}
+
+// ---- drawing ----
+{const _de=drawEnemy;drawEnemy=function(g,e){_de(g,e);if(e.flashT>0&&g.filter!==undefined){g.save();g.globalAlpha=Math.min(1,e.flashT/0.03)*0.85;g.filter='brightness(0) invert(1)';_de(g,e);g.restore()}}}
+{const _hp=heartPath;heartPath=function(g,cx,cy,s){if(FX.heart>0&&cx===42&&cy===40&&MODE==='play'){const k=FX.heart;cx+=Math.sin(k*40)*4*k;cy+=Math.cos(k*33)*2*k;s*=1+k*0.25}return _hp(g,cx,cy,s)}}
+{const _cyl=drawCyl;drawCyl=function(g,cx,cy,gun,key,held,side){const s=gun===G.L?'L':'R',p=fOn('numJuice')?FX.cylPop[s]:0;if(p>0){g.save();g.translate(cx,cy);g.scale(1+p*0.12,1+p*0.12);g.translate(-cx,-cy)}_cyl(g,cx,cy,gun,key,held,side);if(p>0)g.restore();arDraw(g,gun,side<0?100:714,486,146)}}
+function arDraw(g,q,bx,by,bw){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)return;const a=fV('arPos'),b=a+fV('arSize');g.save();g.fillStyle='rgba(63,122,58,0.75)';rr(g,bx+bw*a,by-3,bw*(b-a),20,5);g.fill();g.restore()}
+{const _cb=drawComboBadge;drawComboBadge=function(g,cx,cy){if(fOn('numJuice')&&G&&(G.combo||0)>0){const m=cm();g.save();g.translate(cx,cy);g.rotate(Math.sin(now_()/1000*(6+m*2))*0.025*m);g.translate(-cx,-cy);_cb(g,cx,cy);g.restore()}else _cb(g,cx,cy)}}
+{const _hud=drawHUD;drawHUD=function(g){const real=G.score;if(fOn('numJuice'))G.score=Math.round(FX.scoreShown);try{_hud(g)}finally{G.score=real}}}
+{const _rp=renderPlay;renderPlay=function(g){const dip=fOn('duckFx')?Math.sin(FX.dip*Math.PI)*fV('dipPx'):0;if(dip){g.save();g.translate(0,dip)}
+ _rp(g);if(dip)g.restore();if(!G||G.range)return;
+ // holes and particles over the world
+ for(const h of FX.holes){const a=Math.min(1,(fV('holeT')-h.t)/1);g.globalAlpha=a;g.fillStyle='#1a120c';g.beginPath();g.arc(h.x,h.y,2.6,0,7);g.fill();g.fillStyle='rgba(255,240,210,0.5)';g.fillRect(h.x-3,h.y-3,1.5,1.5);g.globalAlpha=1}
+ for(const p of FX.parts){if(p.t<0)continue;const a=1-p.t/p.life;g.save();g.globalAlpha=Math.min(1,a*1.5);g.translate(p.x,p.y);g.rotate(p.r);
+  if(p.kind==='wood'){g.fillStyle='#8a5a2b';g.fillRect(-3,-1,6,2)}else if(p.kind==='glass'){g.fillStyle='#cfe7f2';g.fillRect(-2,-2,4,3)}else if(p.kind==='dust'){g.fillStyle='rgba(200,170,120,0.8)';g.beginPath();g.arc(0,0,3+p.t*10,0,7);g.fill()}else if(p.kind==='spark'){g.fillStyle='#ffd27a';g.fillRect(-2,-1,4,2)}
+  else if(p.kind==='casing'){g.fillStyle='#c9a046';g.fillRect(-2,-4,4,8);g.fillStyle='#8a6a20';g.fillRect(-2,3,4,1)}else if(p.kind==='hatR'){const s=p.s;g.fillStyle=p.col;g.fillRect(-4*s,-0.5*s,8*s,1*s);g.fillRect(-2*s,-2.5*s,4*s,2*s);g.fillStyle=p.band;g.fillRect(-2*s,-1*s,4*s,0.6*s)}else if(p.kind==='round'){g.fillStyle='#9aa0a8';g.beginPath();g.arc(0,0,5,0,7);g.fill();g.fillStyle='#5a5f66';g.beginPath();g.arc(0,0,2,0,7);g.fill()}g.restore()}
+ g.globalAlpha=1;
+ for(const m of FX.marks){const k=m.t/0.28,s=fV('mkSize')*(m.big?1.5:1)*(1+k*0.4),i=s*0.45;g.save();g.globalAlpha=1-k;g.lineCap='round';for(const[c,w]of[['#2b1d14',5],[m.big?'#d6332a':'#fff8ec',2.5]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(m.x-s,m.y-s);g.lineTo(m.x-i,m.y-i);g.moveTo(m.x+s,m.y-s);g.lineTo(m.x+i,m.y-i);g.moveTo(m.x-s,m.y+s);g.lineTo(m.x-i,m.y+i);g.moveTo(m.x+s,m.y+s);g.lineTo(m.x+i,m.y+i);g.stroke()}g.restore()}
+ if(FX.glow>0.01){const a=FX.glow*fV('dgGlow');for(const[x0,y0,x1,y1,w,h]of[[0,0,40,0,40,H],[W,0,W-40,0,40,H]]){const gr=g.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,`rgba(214,51,42,${a})`);gr.addColorStop(1,'rgba(214,51,42,0)');g.fillStyle=gr;g.fillRect(Math.min(x0,x1),0,40,H)}const gt=g.createLinearGradient(0,0,0,40);gt.addColorStop(0,`rgba(214,51,42,${a*0.8})`);gt.addColorStop(1,'rgba(214,51,42,0)');g.fillStyle=gt;g.fillRect(0,0,W,40)}
+ if(LAB.on&&DBG.unlocked)labOverlays(g)}}
+// recoil: the crosshair kicks up and settles
+{const _ch=drawCrosshair;drawCrosshair=function(g){if(FX.rec>0.3&&MODE==='play'&&!PAUSED){const ox=mx,oy=my;mx+=FX.recX;my-=FX.rec;try{_ch(g)}finally{mx=ox;my=oy}}else _ch(g)}}
+

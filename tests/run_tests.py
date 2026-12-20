@@ -1,0 +1,155 @@
+"""Too Many Outlaws test suite (stage 1 safety net).
+
+    python3 tests/run_tests.py            run every test, compare screenshots with tests/baseline/
+    python3 tests/run_tests.py --update   run every test and save new screenshot baselines
+    python3 tests/run_tests.py smoke      run only tests whose name contains "smoke"
+
+Serves the repo on a local port, drives the game through its test hooks (window.__DG / __DGX) with a
+fixed clock and seeded random numbers, so the same build always draws the same frames.
+"""
+import asyncio, base64, io, json, os, sys, threading, http.server, functools, socketserver
+from playwright.async_api import async_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = os.path.join(ROOT, 'tests', 'baseline')
+OUT = os.path.join(ROOT, 'tests', 'out')
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+UPDATE = '--update' in sys.argv
+ONLY = [a for a in sys.argv[1:] if not a.startswith('--')]
+PIX_TOL = 0.005  # share of pixels allowed to differ in a screenshot
+
+# fixed clock, fixed date and seeded random: the game draws the same frame every run
+INIT = r"""
+window.__TESTMODE = true;
+(() => {
+  let seed = 12345; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  let T = 1000; performance.now = () => T; window.__adv = ms => { T += ms; };
+  const D0 = Date.UTC(2026, 11, 20, 17, 0, 0), RD = Date;
+  class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(D0); } static now() { return D0; } }
+  window.Date = FD;
+  window.__step = (n, bot) => { const X = window.__DGX; for (let i = 0; i < n; i++) { if (bot) window.__bot(i); X.update(1 / 60); window.__adv(1000 / 60); } };
+  // a simple player: stays out of cover, shoots the nearest active outlaw or the boss, reloads when empty, never dies
+  window.__bot = i => { const X = window.__DGX, D = window.__DG, G = X.get_G(); if (!G) return; G.hp = Math.max(G.hp, 6);
+    if (i % 7) return; if (G.coverTarget !== undefined) G.coverTarget = 0;
+    let tx = null, ty = null; const e = (G.enemies || []).find(q => !q.dead && (q.state === 'active' || q.state === 'jump'));
+    if (e) { tx = e.x; ty = e.footY - 12 * e.s; } else if (G.boss && !G.boss.dead) { const b = G.boss; tx = b.x; ty = b.footY - 12 * b.s + (b.dy || 0); }
+    if (tx == null) return; X.setMX(tx, ty); X.fireTouch(tx, ty);
+    if (G.L && G.R && !G.L.mag.length && !G.R.mag.length) X.onKey('KeyR'); };
+})();
+"""
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    h = functools.partial(Quiet, directory=ROOT)
+    s = socketserver.TCPServer(('127.0.0.1', 0), h); threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s.server_address[1]
+
+RESULTS = []
+def record(name, ok, info=''):
+    RESULTS.append((name, ok, info)); print(('PASS ' if ok else 'FAIL ') + name + (('  ' + info) if info else ''), flush=True)
+
+async def new_page(browser, port, touch=False):
+    ctx = await browser.new_context(viewport={'width': 960, 'height': 540}, is_mobile=touch, has_touch=touch)
+    pg = await ctx.new_page(); pg.errs = []
+    pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+    await pg.add_init_script(INIT); await pg.goto(f'http://127.0.0.1:{port}/index.html?nointro'); await pg.wait_for_timeout(700)
+    return pg
+
+async def shot(pg, name):
+    """Saves the game canvas (not the shader overlay) and compares it with the baseline."""
+    from PIL import Image; import numpy as np
+    url = await pg.evaluate("() => { window.__DGX.render(); return document.getElementById('game').toDataURL('image/png'); }")
+    img = Image.open(io.BytesIO(base64.b64decode(url.split(',')[1]))).convert('RGB').resize((960, 540))
+    os.makedirs(OUT, exist_ok=True); img.save(os.path.join(OUT, name + '.png'))
+    bp = os.path.join(BASE, name + '.png')
+    if UPDATE or not os.path.exists(bp):
+        os.makedirs(BASE, exist_ok=True); img.save(bp); return True, 'baseline saved'
+    a = np.asarray(img).astype(int); b = np.asarray(Image.open(bp).convert('RGB')).astype(int)
+    share = float((np.abs(a - b).sum(2) > 24).mean())
+    return share <= PIX_TOL, f'{share*100:.2f}% pixels differ'
+
+# ---------------- tests ----------------
+async def t_boot(b, port):
+    pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
+    ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
+
+async def t_stages(b, port):
+    for i in range(9):
+        pg = await new_page(b, port)
+        r = await pg.evaluate(f"""() => {{ const X = window.__DGX, D = window.__DG; X.startStage({i}, true); D.startCountdown(); window.__step(260);
+            const G = X.get_G(); const phases = new Set(); for (let k = 0; k < 40; k++) {{ window.__step(90, true); phases.add(G.phase); if (G.phase === 'done') break; }}
+            return {{ mode: X.getMode(), phases: [...phases], kills: G.kills, hp: G.hp }}; }}""")
+        record(f'smoke: stage {i+1} plays with the bot', not pg.errs and (r['kills'] > 0 or 'boss' in r['phases']), f"{r} {pg.errs[:2]}")
+        pg2 = await new_page(b, port)
+        await pg2.evaluate(f"() => {{ const X = window.__DGX, D = window.__DG; X.startStage({i}, true); D.startCountdown(); window.__step(300); }}")
+        ok, info = await shot(pg2, f'stage{i+1}'); record(f'screen: stage {i+1} matches baseline', ok and not pg2.errs, info)
+        r2 = await pg2.evaluate("() => { const D = window.__DG, X = window.__DGX; try { D.beginBoss(); } catch (e) { return 'beginBoss: ' + e; } window.__step(900, true); return X.get_G().phase; }")
+        record(f'smoke: stage {i+1} boss runs', not pg2.errs, f'{r2} {pg2.errs[:2]}')
+        await pg.context.close(); await pg2.context.close()
+
+async def t_modes(b, port):
+    pg = await new_page(b, port)
+    r = await pg.evaluate("() => { const X = window.__DGX; X.startRange(); window.__step(600); return X.getMode(); }")
+    ok, info = await shot(pg, 'range'); record('smoke: Shooting Range', not pg.errs and ok, f'{r} {info} {pg.errs[:2]}')
+    r = await pg.evaluate("() => { const D = window.__DG, X = window.__DGX; D.startDaily(); window.__step(900, true); return [X.getMode(), !!X.get_G() && X.get_G().daily ? 'daily' : 'no daily']; }")
+    record('smoke: Daily Challenge', not pg.errs, f'{r} {pg.errs[:2]}')
+    r = await pg.evaluate("() => { const D = window.__DG; D.startRush(); window.__step(900, true); return [D.MODE, !!D.RUSH]; }")
+    record('smoke: Jailbreak', not pg.errs, f'{r} {pg.errs[:2]}')
+    r = await pg.evaluate("() => { const X = window.__DGX; X.startHotel(); for (let i = 0; i < 900; i++) { X.update(1/60); window.__adv(16.7); } return [window.__DG.MODE, !!X.htGet()]; }")
+    ok, info = await shot(pg, 'hotel'); record('smoke: Hotel Highscore', not pg.errs, f'{r} {info} {pg.errs[:2]}')
+    r = await pg.evaluate("() => { const X = window.__DGX; X.startTreasure(); window.__step(120); return window.__DG.MODE; }")
+    record('smoke: Treasure Hunt', not pg.errs, f'{r} {pg.errs[:2]}')
+    r = await pg.evaluate("() => { const D = window.__DG; D.MODE = 'menu'; D.openJournal(); window.__step(60); return D.MODE; }")
+    ok, info = await shot(pg, 'journal'); record('smoke: Journal opens', not pg.errs and ok, f'{r} {info} {pg.errs[:2]}')
+    r = await pg.evaluate("() => { const X = window.__DGX; X.testStart(0); window.__step(120); return window.__DG.MODE; }")
+    record('smoke: Test lab', not pg.errs, f'{r} {pg.errs[:2]}')
+    for tier in range(4):
+        await pg.evaluate(f"() => {{ const X = window.__DGX; X.dbgEnding({tier}, false); const E = X.getEnding(); E.scene = 2; E.st = 3; }}")
+        ok, info = await shot(pg, f'ending{tier}'); record(f'screen: ending {tier} matches baseline', ok and not pg.errs, info)
+    r = await pg.evaluate("() => { const X = window.__DGX; X.creditsStart(); window.__step(300); return window.__DG.MODE; }")
+    record('smoke: credits roll', not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
+
+async def t_mechanics(b, port):
+    pg = await new_page(b, port)
+    start = "const D = window.__DG, X = window.__DGX; X.startStage(2, true); D.startCountdown(); window.__step(260); const G = X.get_G(); G.coverTarget = 0; G.coverT = 0; window.__step(30);"
+    r = await pg.evaluate(f"""() => {{ {start} X.bottled(500); const need = G.bottled.need, inCover = G.coverTarget; window.__step(20); for (let k = 0; k < need; k++) X.onKey('KeyW'); window.__step(30); return [need, inCover, !!G.bottled, G.coverT < 0.5]; }}""")
+    record('mechanic: bottle stun, tap Pop out to recover', not pg.errs and r[1] == 1 and r[2] is False and r[3], str(r))
+    r = await pg.evaluate("""() => { const D = window.__DG, X = window.__DGX, G = X.get_G(); G.hp = 12; X.hurt(1); const a = G.hp; X.hurt(1); const b = G.hp; window.__step(70); X.hurt(1); return [a, b, G.hp]; }""")
+    record('mechanic: 1 s invincibility after a hit', r == [11, 11, 10], str(r))
+    r = await pg.evaluate(f"""() => {{ {start} G.W = X.makeW(['rifle', 'six']); window.__step(30); const c = document.createElement('canvas'); c.width = 960; c.height = 540; const g = c.getContext('2d');
+        const snap = () => {{ g.clearRect(0, 0, 960, 540); X.drawStageBg(g); return g.getImageData(0, 0, 960, 540).data; }}; const a = snap(); window.__adv(230); const b2 = snap();
+        let band = 0, bld = 0; for (let y = 280; y < 356; y++) for (let x = 0; x < 960; x++) {{ const i = (y * 960 + x) * 4; if (a[i] !== b2[i]) band++; }}
+        for (const [k, bx, by, s] of (G.st.bld || [])) for (let y = by + 10; y < by + 60; y++) for (let x = bx + 10; x < bx + 60; x++) {{ const i = (y * 960 + x) * 4; if (a[i] !== b2[i]) bld++; }}
+        return [X.hzOn(), band, bld]; }}""")
+    record('mechanic: heat haze moves the far landscape only', r[0] and r[1] > 0 and r[2] == 0, str(r))
+    await pg.mouse.move(500, 250)
+    r = await pg.evaluate("() => { const X = window.__DGX, G = X.get_G(); G.W = X.makeW(['rifle', 'six']); G.coverTarget = 0; G.coverT = 0; window.__step(60); return G.W.rf.n; }")
+    await pg.mouse.down(); await pg.evaluate("() => window.__step(20)"); on = await pg.evaluate("() => window.__DGX.RS.on")
+    await pg.mouse.up(); n2 = await pg.evaluate("() => window.__DGX.get_G().W.rf.n")
+    record('mechanic: rifle hold to scope, release fires', on and n2 == r - 1, f'scope={on} rounds {r}->{n2}')
+    await pg.context.close()
+    tp = await new_page(b, port, touch=True)
+    await tp.evaluate("() => { const D = window.__DG, X = window.__DGX; X.startStage(0, true); D.startCountdown(); window.__step(260); const G = X.get_G(); G.coverTarget = 0; G.coverT = 0; window.__step(30); }")
+    n0 = await tp.evaluate("() => { const G = window.__DGX.get_G(); return G.L.mag.length + G.R.mag.length; }")
+    await tp.touchscreen.tap(480, 250); await tp.wait_for_timeout(300); await tp.evaluate("() => window.__step(5)")
+    n1 = await tp.evaluate("() => { const G = window.__DGX.get_G(); return G.L.mag.length + G.R.mag.length; }")
+    record('touch: a tap fires', n1 < n0 and not tp.errs, f'{n0}->{n1} {tp.errs[:2]}')
+    await tp.context.close()
+
+async def main():
+    port = serve()
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics)]:
+            if ONLY and not any(o in name for o in ONLY): continue
+            try: await fn(b, port)
+            except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])
+        await b.close()
+    bad = [r for r in RESULTS if not r[1]]
+    print(f'\n{len(RESULTS) - len(bad)}/{len(RESULTS)} passed')
+    sys.exit(1 if bad else 0)
+
+if __name__ == '__main__':
+    asyncio.run(main())
