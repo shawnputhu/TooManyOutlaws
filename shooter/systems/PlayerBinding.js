@@ -1,4 +1,4 @@
-import { PlayerTag, Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout } from '../components/PlayerComponents.js';
+import { PlayerTag, Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout, PowerUpStacks } from '../components/PlayerComponents.js';
 
 /**
  * Makes a player entity the single source of truth for an existing state object's fields.
@@ -7,7 +7,7 @@ import { PlayerTag, Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout
  * C#: a thin adapter class with properties that forward to components.
  */
 export const PLAYER_FIELDS = [['hp', Health, 'current'], ['invT', Invulnerable, 'time'], ['coverT', Cover, 'amount'], ['coverTarget', Cover, 'target'],
-  ['score', Wallet, 'score'], ['combo', Combo, 'count'], ['deRun', DeadEye, 'runTime']];
+  ['score', Wallet, 'score'], ['combo', Combo, 'count'], ['deRun', DeadEye, 'runTime'], ['stars', PowerUpStacks, 'stars'], ['clocks', PowerUpStacks, 'clocks']];
 
 export class PlayerBinding {
   /** @param {import('../../engine/core/World.js').World} world */
@@ -26,7 +26,7 @@ export class PlayerBinding {
     if (this.player) this.world.destroyNow(this.player);
     const w = this.world, id = this.player = w.createEntity();
     w.add(id, new PlayerTag());
-    for (const C of [Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout]) w.add(id, new C());
+    for (const C of [Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout, PowerUpStacks]) w.add(id, new C());
     for (const [key, C, field] of PLAYER_FIELDS) bindField(state, key, w.get(id, C), field);
     this.state = state; this.run = null;
   }

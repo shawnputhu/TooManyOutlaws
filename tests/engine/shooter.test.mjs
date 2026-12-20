@@ -103,3 +103,31 @@ test('HitTest: finds hittable entities under a point, in spawn order', () => {
   assert.deepEqual(targetsAt(w, 11, 5, rect), [a, b]); assert.deepEqual(targetsAt(w, 100, 5, rect), [c]);
   w.get(a, Hittable).enabled = false; assert.deepEqual(targetsAt(w, 11, 5, rect), [b]);
 });
+
+import { stepCover } from '../../shooter/systems/CoverSystem.js';
+import { stepDeadEye } from '../../shooter/systems/DeadEyeSystem.js';
+import { applyPowerUp } from '../../shooter/systems/PowerUps.js';
+import { PowerUpStacks } from '../../shooter/components/PlayerComponents.js';
+
+test('Cover: eases toward the target at 6 per second; a forced pop-out wins', () => {
+  const c = Object.assign(new Cover(), { amount: 1, target: 0 });
+  stepCover(c, 0.1, false); assert.ok(Math.abs(c.amount - 0.4) < 1e-9); stepCover(c, 0.1, false); assert.equal(c.amount, 0);
+  c.target = 1; stepCover(c, 0.05, true); assert.equal(c.amount, 0);
+});
+
+test('Dead-eye: drains while held out of cover, not in cover, run timer counts down', () => {
+  const d = Object.assign(new DeadEye(), { meter: 1, runTime: 0 });
+  assert.ok(stepDeadEye(d, { held: true, inCover: false, allowed: true, drain: 1, dt: 1 })); assert.equal(d.meter, 0.75);
+  assert.ok(!stepDeadEye(d, { held: true, inCover: true, allowed: true, drain: 1, dt: 1 })); assert.equal(d.meter, 0.75);
+  d.runTime = 0.5; assert.ok(stepDeadEye(d, { held: false, inCover: false, allowed: true, drain: 1, dt: 0.2 })); assert.ok(Math.abs(d.runTime - 0.3) < 1e-9);
+  assert.ok(!stepDeadEye(d, { held: true, inCover: false, allowed: false, drain: 1, dt: 0.2 }));
+});
+
+test('Power-ups: health caps, Dead-eye caps, stacks count, mode effects called', () => {
+  const w = new World(), b = new PlayerBinding(w), G = { hp: 11 }, R = { deadeye: 2.5 }; b.sync(G, R); const calls = [];
+  const ctx = { healthCap: 12, healthGain: 2, deadEyeMax: 3, goldRounds: () => calls.push('gold'), addTime: () => calls.push('time'), comboUp: () => calls.push('combo') };
+  applyPowerUp(w, b.player, 'health', ctx); assert.equal(G.hp, 12);
+  applyPowerUp(w, b.player, 'deadeye', ctx); assert.equal(R.deadeye, 3);
+  applyPowerUp(w, b.player, 'star', ctx); applyPowerUp(w, b.player, 'time', ctx); applyPowerUp(w, b.player, 'gold', ctx);
+  assert.equal(G.stars, 1); assert.equal(G.clocks, 1); assert.deepEqual(calls, ['time', 'combo', 'gold']); assert.equal(b.get(PowerUpStacks).clocks, 1);
+});

@@ -18,3 +18,5 @@ export class Wallet { constructor() { /** @type {number} */ this.score = 0; } }
 export class Combo { constructor() { /** @type {number} */ this.count = 0; } }
 /** Weapons carried and which one is out. */
 export class Loadout { constructor() { /** @type {string[]} */ this.slots = ['six']; /** @type {number} */ this.current = 0; } }
+/** Power-ups that stack for the rest of the stage: stars (score bonus) and clocks (faster reloads). */
+export class PowerUpStacks { constructor() { /** @type {number} */ this.stars = 0; /** @type {number} */ this.clocks = 0; } }

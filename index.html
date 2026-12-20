@@ -425,6 +425,8 @@ class Wallet { constructor() { /** @type {number} */ this.score = 0; } }
 class Combo { constructor() { /** @type {number} */ this.count = 0; } }
 /** Weapons carried and which one is out. */
 class Loadout { constructor() { /** @type {string[]} */ this.slots = ['six']; /** @type {number} */ this.current = 0; } }
+/** Power-ups that stack for the rest of the stage: stars (score bonus) and clocks (faster reloads). */
+class PowerUpStacks { constructor() { /** @type {number} */ this.stars = 0; /** @type {number} */ this.clocks = 0; } }
 /** Something the player can shoot. C#: a Hittable component. */
 class Hittable { constructor() { /** @type {boolean} */ this.enabled = true; } }
 /** Money paid when this target is knocked out. */
@@ -461,6 +463,40 @@ function targetsAt(world, x, y, rectOf, canHit = () => true) {
   }
   return out.sort((a, b) => a - b);
 }
+/**
+ * Moves the player into or out of cover at a steady speed. A boss can force the player out (forceOut).
+ * Called once a frame at the point in the frame where the mode wants cover to settle.
+ * @param {import('../components/PlayerComponents.js').Cover} cover @param {number} dt @param {boolean} forceOut @param {number} [speed=6] cover units per second
+ */
+function stepCover(cover, dt, forceOut, speed = 6) {
+  const target = forceOut ? 0 : cover.target, d = target - cover.amount, max = dt * speed;
+  cover.amount += d < -max ? -max : d > max ? max : d;
+}
+/**
+ * Dead-eye: while the player holds it (or a pop-out Dead-eye run is going) and is out of cover, time slows and the
+ * meter drains. Returns whether Dead-eye is on this frame; the mode applies the slow motion and the sounds.
+ * @param {import('../components/PlayerComponents.js').DeadEye} de
+ * @param {{held:boolean, inCover:boolean, allowed:boolean, drain:number, dt:number}} o drain = meter bars per 4 s
+ * @returns {boolean}
+ */
+function stepDeadEye(de, o) {
+  if (de.runTime > 0 && !o.inCover) de.runTime -= o.dt;
+  if ((o.held || de.runTime > 0) && !o.inCover && de.meter > 0.001 && o.allowed) { de.meter = Math.max(0, de.meter - 0.25 * o.dt * o.drain); return true; }
+  return false;
+}
+/**
+ * Applies a power-up to the player entity. Mode-specific effects (golden rounds, extra time) go through ctx.
+ * @param {import('../../engine/core/World.js').World} world @param {number} player
+ * @param {'health'|'gold'|'deadeye'|'star'|'time'} type
+ * @param {{healthCap:number, healthGain:number, deadEyeMax:number, goldRounds:() => void, addTime:() => void, comboUp:() => void}} ctx
+ */
+function applyPowerUp(world, player, type, ctx) {
+  if (type === 'health') { const h = world.get(player, Health); h.current = Math.min(ctx.healthCap, h.current + ctx.healthGain); }
+  else if (type === 'gold') ctx.goldRounds();
+  else if (type === 'deadeye') { const d = world.get(player, DeadEye); d.meter = Math.min(ctx.deadEyeMax, d.meter + 1); }
+  else if (type === 'star') world.get(player, PowerUpStacks).stars++;
+  else if (type === 'time') { world.get(player, PowerUpStacks).clocks++; ctx.addTime(); ctx.comboUp(); }
+}
 
 /**
  * Makes a player entity the single source of truth for an existing state object's fields.
@@ -469,7 +505,7 @@ function targetsAt(world, x, y, rectOf, canHit = () => true) {
  * C#: a thin adapter class with properties that forward to components.
  */
 const PLAYER_FIELDS = [['hp', Health, 'current'], ['invT', Invulnerable, 'time'], ['coverT', Cover, 'amount'], ['coverTarget', Cover, 'target'],
-  ['score', Wallet, 'score'], ['combo', Combo, 'count'], ['deRun', DeadEye, 'runTime']];
+  ['score', Wallet, 'score'], ['combo', Combo, 'count'], ['deRun', DeadEye, 'runTime'], ['stars', PowerUpStacks, 'stars'], ['clocks', PowerUpStacks, 'clocks']];
 
 class PlayerBinding {
   /** @param {import('../../engine/core/World.js').World} world */
@@ -488,7 +524,7 @@ class PlayerBinding {
     if (this.player) this.world.destroyNow(this.player);
     const w = this.world, id = this.player = w.createEntity();
     w.add(id, new PlayerTag());
-    for (const C of [Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout]) w.add(id, new C());
+    for (const C of [Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout, PowerUpStacks]) w.add(id, new C());
     for (const [key, C, field] of PLAYER_FIELDS) bindField(state, key, w.get(id, C), field);
     this.state = state; this.run = null;
   }
@@ -1849,7 +1885,7 @@ function civTop(c){return c.cow?c.footY-10*c.s:c.footY-18*c.s}
 function hostageHit(c){comboBreak();G.cbk=true;if(c.captor)c.captor.captive=null;c.captor=null;G.score-=300;c.t=0;if(c.cow){c.state='bolt';c.dir=c.x<480?-1:1;mooSad();pop('You hit the cow! -300',c.x,civTop(c)-16,'#d6332a',20)}else{c.state='ko';tone(110,0.25,'sine',0.4,60);stat('hostagesHit');pop('Hostage knocked out! -300',c.x,civTop(c)-16,'#d6332a',20)}}
 function rescue(c){c.state='free';c.dir=c.x<480?-1:1;setTimeout(()=>c.cow?mooHappy():thankYou(c.k,c.x,c.footY-18*c.s-62),350);G.saved++;stat('hostagesSaved');const rp=500*cm();G.score+=rp;G.time+=5;pop('Rescued! +$'+rp,c.x,c.footY-18*c.s-20,'#f2c94c',22);applyPickup(pickReward(),c.x,c.footY-18*c.s-50)}
 function applyPickup(type,x,y){SFX.coin();stat('pu_'+type);const lab={health:'+2 health',gold:'Golden bullets!',deadeye:'Dead-eye +1 bar',star:'Star! +'+tune('starP')+'% stage score',time:'Reload +'+tune('clockR')+'%'+(tune('clockT')>0?' · +'+tune('clockT')+'s':'')}[type];
- if(type==='health')G.hp=Math.min(12,G.hp+2);else if(type==='gold'){[G.L,G.R].forEach(g=>{g.mag=['gold','gold','gold','gold','gold','gold'];g.reloading=false;g.rt=0;g.jam=false;g.clearing=false})}else if(type==='deadeye')RUN.deadeye=Math.min(DE_MAX,RUN.deadeye+1);else if(type==='star'){G.stars=(G.stars||0)+1}else if(type==='time'){G.clocks=(G.clocks||0)+1;G.time+=tune('clockT');comboUp()}
+ ENGINE.player.sync(G,RUN);applyPowerUp(ENGINE.world,ENGINE.player.player,type,PU_CTX);
  pop(lab,x,y,'#fff1b0',22)}
 function spawnFlock(){for(let k=0;k<7;k++)G.crows.push({x:-40-k*42,y:rand(130,330),vx:rand(230,290),ph:rand(0,6),vy:0,state:'fly',fr:0})}
 
@@ -1954,10 +1990,10 @@ function update__core(rdt){rdt*=tune('speed');
  if(G&&G.goT>0)G.goT-=rdt;
  if(MODE!=='play'||PAUSED||!G)return;
  let ts=1;G.slow=false;
- if(TOUCH&&G.chase&&G.phase!=='done'){keys.KeyW=TB.speed}const deCov=!G.chase&&G.coverTarget>0.5;if(G.deRun>0&&!deCov)G.deRun-=rdt;if((keys.Space||G.deRun>0)&&!deCov&&RUN.deadeye>0.001&&G.phase!=='done'&&!dmod('nodeadeye')){G.slow=true;ts=0.35;RUN.deadeye=Math.max(0,RUN.deadeye-0.25*rdt*tune('deDrain'))}else if(G.deWas)deSnap();if(G.slow&&!G.deWas)stat('deadeyeUses');if(G.slow)stat('deadeyeSecs',rdt);G.deWas=G.slow;
+ if(TOUCH&&G.chase&&G.phase!=='done'){keys.KeyW=TB.speed}const deCov=!G.chase&&G.coverTarget>0.5;ENGINE.player.sync(G,RUN);if(stepDeadEye(ENGINE.player.get(DeadEye),{held:!!keys.Space,inCover:deCov,allowed:G.phase!=='done'&&!dmod('nodeadeye'),drain:tune('deDrain'),dt:rdt})){G.slow=true;ts=0.35}else if(G.deWas)deSnap();if(G.slow&&!G.deWas)stat('deadeyeUses');if(G.slow)stat('deadeyeSecs',rdt);G.deWas=G.slow;
  if(dbgOn('de'))RUN.deadeye=Math.max(RUN.deadeye,1);
  const dt=rdt*ts;G.t+=dt;
- if(!G.chase){const tgt=G.forceOut?0:G.coverTarget;G.coverT+=clamp(tgt-G.coverT,-rdt*6,rdt*6)}
+ if(!G.chase)stepCover(ENGINE.player.get(Cover),rdt,!!G.forceOut);
  SIX.update(SIX_CTX,G.L,G.R,rdt);
  if(G.range){updRange(dt,rdt);return}
  if(G.phase!=='done'&&G.phase!=='wait'&&!dbgOn('inv')){G.time-=dt;if(G.time<=0){G.time=0;failStage("Time's up!");return}}
@@ -6179,6 +6215,10 @@ const UI_KIT = ENGINE.world.provide('ui', { panel: (...a) => panel(...a), rr: (.
 
 ENGINE.player = new PlayerBinding(ENGINE.world);
 ENGINE.world.addSystem(new InvulnerabilitySystem());
+/** What power-ups need from this game. */
+const PU_CTX = { healthCap: 12, healthGain: 2, get deadEyeMax() { return DE_MAX; },
+  goldRounds: () => [G.L, G.R].forEach(g => { g.mag = ['gold', 'gold', 'gold', 'gold', 'gold', 'gold']; g.reloading = false; g.rt = 0; g.jam = false; g.clearing = false; }),
+  addTime: () => { G.time += tune('clockT'); }, comboUp: () => comboUp() };
 // bind the stage state to the player entity before anything runs each frame
 PIPES.update.around('shooter_bind_player', 1, function (next, rdt) { if (G) ENGINE.player.sync(G, RUN); return next(rdt); });
 
@@ -6293,5 +6333,5 @@ ENGINE.world.addSystem(new ReactionTimerSystem());
   }); }
 if (window.__TESTMODE) Object.assign(window.__DGX, { OUTLAWS, OUTLAW_TYPES, Transform, Reactions, OutlawType, Bounty, targetsAt, Hittable });
 })();
-</script><script>window.DG_APP_VERSION='20261220-1557';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-1600';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

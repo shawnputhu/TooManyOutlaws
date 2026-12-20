@@ -12,6 +12,10 @@ const UI_KIT = ENGINE.world.provide('ui', { panel: (...a) => panel(...a), rr: (.
 
 ENGINE.player = new PlayerBinding(ENGINE.world);
 ENGINE.world.addSystem(new InvulnerabilitySystem());
+/** What power-ups need from this game. */
+const PU_CTX = { healthCap: 12, healthGain: 2, get deadEyeMax() { return DE_MAX; },
+  goldRounds: () => [G.L, G.R].forEach(g => { g.mag = ['gold', 'gold', 'gold', 'gold', 'gold', 'gold']; g.reloading = false; g.rt = 0; g.jam = false; g.clearing = false; }),
+  addTime: () => { G.time += tune('clockT'); }, comboUp: () => comboUp() };
 // bind the stage state to the player entity before anything runs each frame
 PIPES.update.around('shooter_bind_player', 1, function (next, rdt) { if (G) ENGINE.player.sync(G, RUN); return next(rdt); });
 
