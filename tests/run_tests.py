@@ -23,7 +23,13 @@ INIT = r"""
 window.__TESTMODE = true;
 (() => {
   let seed = 12345; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  let T = 1000; performance.now = () => T; window.__adv = ms => { T += ms; };
+  let T = 1000; performance.now = () => T;
+  // timers run on the test clock too, so delayed effects happen at the same simulated moment every run
+  const timers = []; let tid = 1;
+  window.setTimeout = (fn, ms = 0, ...args) => { const id = tid++; timers.push({ id, at: T + (+ms || 0), fn, args }); return id; };
+  window.clearTimeout = id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); };
+  const runDue = () => { for (;;) { timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = timers[0]; if (!t || t.at > T) break; timers.shift(); try { typeof t.fn === 'function' ? t.fn(...t.args) : 0; } catch (e) { console.error(e); } } };
+  window.__adv = ms => { T += ms; runDue(); };
   const D0 = Date.UTC(2026, 11, 20, 17, 0, 0), RD = Date;
   class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(D0); } static now() { return D0; } }
   window.Date = FD;
@@ -54,6 +60,7 @@ async def new_page(browser, port, touch=False):
     pg = await ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))
     await pg.add_init_script(INIT); await pg.goto(f'http://127.0.0.1:{port}/index.html?nointro'); await pg.wait_for_timeout(700)
+    await pg.evaluate("() => window.__adv(50)")  # start-up timers
     return pg
 
 async def shot(pg, name):
@@ -129,6 +136,11 @@ async def t_mechanics(b, port):
     await pg.mouse.down(); await pg.evaluate("() => window.__step(20)"); on = await pg.evaluate("() => window.__DGX.RS.on")
     await pg.mouse.up(); n2 = await pg.evaluate("() => window.__DGX.get_G().W.rf.n")
     record('mechanic: rifle hold to scope, release fires', on and n2 == r - 1, f'scope={on} rounds {r}->{n2}')
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG; X.startStage(1, true); D.startCountdown(); window.__step(260); const G = X.get_G(), P = X.PLAYER();
+        const bound = !!Object.getOwnPropertyDescriptor(G, 'hp').get; G.hp = 7; const viaComp = P.get(X.Health).current; P.get(X.Cover).target = 0; window.__step(20);
+        X.rsmSave(); const before = [G.hp, G.score]; X.rsmRestore(); window.__step(2); const G2 = X.get_G();
+        return { bound, viaComp, coverOut: G.coverT < 0.5, restored: [G2.hp, G2.score], before, reb: !!Object.getOwnPropertyDescriptor(G2, 'hp').get, same: P.get(X.Health).current === G2.hp }; }""")
+    record('shooter kit: player components are the source of truth (and survive save/resume)', r['bound'] and r['viaComp'] == 7 and r['coverOut'] and r['restored'] == r['before'] and r['reb'] and r['same'], str(r))
     await pg.keyboard.down('KeyW'); held = await pg.evaluate("() => window.__DGX.ENGINE.input.isDown('pop')"); await pg.keyboard.up('KeyW')
     r = await pg.evaluate("""() => { const X = window.__DGX, E = X.ENGINE, seen = []; const stop = E.world.events.on(X.ModeChanged, e => seen.push(e.to));
         window.__DG.MODE = 'menu'; window.__step(2); X.startRange(); window.__step(2); stop();
@@ -138,7 +150,7 @@ async def t_mechanics(b, port):
     tp = await new_page(b, port, touch=True)
     await tp.evaluate("() => { const D = window.__DG, X = window.__DGX; X.startStage(0, true); D.startCountdown(); window.__step(260); const G = X.get_G(); G.coverTarget = 0; G.coverT = 0; window.__step(30); }")
     n0 = await tp.evaluate("() => { const G = window.__DGX.get_G(); return G.L.mag.length + G.R.mag.length; }")
-    await tp.touchscreen.tap(480, 250); await tp.wait_for_timeout(300); await tp.evaluate("() => window.__step(5)")
+    await tp.touchscreen.tap(480, 250); await tp.wait_for_timeout(100); await tp.evaluate("() => window.__step(15)")
     n1 = await tp.evaluate("() => { const G = window.__DGX.get_G(); return G.L.mag.length + G.R.mag.length; }")
     record('touch: a tap fires', n1 < n0 and not tp.errs, f'{n0}->{n1} {tp.errs[:2]}')
     await tp.context.close()
@@ -154,11 +166,29 @@ async def t_chase_scope(b, port):
     record('touch: rifle hold to scope on the train chase', on and n1 == n0 - 1 and not m.errs, f'scope={on} rounds {n0}->{n1}')
     await m.context.close()
 
+async def t_weapons(b, port):
+    pg = await new_page(b, port)
+    for wpn in ['shotgun', 'rifle', 'bow']:
+        r = await pg.evaluate(f"""() => {{ const X = window.__DGX, D = window.__DG; X.startStage(2, true); D.startCountdown(); window.__step(260); const G = X.get_G();
+            G.W = X.makeW(['{wpn}', 'six']); G.coverTarget = 0; G.coverT = 0; window.__step(40); X.setMX(470, 260); const log = [];
+            const st = () => {{ const W = G.W; return JSON.stringify({{ sg: [W.sg.shells, W.sg.rel, +W.sg.p.toFixed(2)], rf: [W.rf.n, W.rf.rel, +W.rf.bolt.toFixed(2)], bw: [W.bw.st, +W.bw.charge.toFixed(2), W.bw.lvl] }}); }};
+            log.push(st()); X.wFire(); window.__step(10); log.push(st()); X.wFire(); window.__step(10); log.push(st());
+            if ('{wpn}' === 'bow') {{ X.bowStart(); window.__step(70); log.push(st()); X.bowLoose(); window.__step(30); log.push(st()); window.__step(120); log.push(st()); }}
+            X.wReload(); window.__step(30); log.push(st()); window.__step(200); log.push(st()); return log; }}""")
+        await pg.evaluate(f"() => {{ const X = window.__DGX, G = X.get_G(); G.W = X.makeW(['{wpn}', 'six']); G.coverTarget = 0; G.coverT = 0; window.__step(30); X.setMX(470, 260); if ('{wpn}' === 'bow') {{ X.bowStart(); window.__step(80); }} if ('{wpn}' === 'rifle') {{ X.wFire(); window.__step(4); }} }}")
+        ok, info = await shot(pg, f'weapon_{wpn}')
+        name = f'weapon: {wpn} fires, reloads and draws as before'
+        bp = os.path.join(BASE, f'weapon_{wpn}.json')
+        if UPDATE or not os.path.exists(bp): json.dump(r, open(bp, 'w')); same = True
+        else: same = json.load(open(bp)) == r
+        record(name, ok and same and not pg.errs, f'{info} state {"same" if same else "DIFFERENT: " + str(r)}')
+    await pg.context.close()
+
 async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

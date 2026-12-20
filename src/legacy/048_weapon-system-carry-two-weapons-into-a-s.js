@@ -1,10 +1,6 @@
 /* ---------- weapon system: carry two weapons into a stage (six-shooters count as one) ---------- */
-const WDEF={
- six:{name:'Six-shooters',short:'Six-shooters',desc:'Two revolvers, 6 shots each. Fire both for double damage.'},
- shotgun:{name:'Double-barrel shotgun',short:'Shotgun',desc:'2 shells. Hits everything inside the circle, hostages too.'},
- rifle:{name:'Bolt-action rifle',short:'Rifle',desc:'5 rounds. Heavy damage, work the bolt after each shot.'},
- bow:{name:'Bow and arrow',short:'Bow',desc:'Hold to draw, let go to fire. Full draw does ×3 damage.'}};
-const WLONG=['shotgun','rifle','bow'];
+const WDEF=WEAPON_DEFS; // names and numbers: shooter/data/weapons.js
+const WLONG=LONG_GUNS;
 function wUnlocked(){return !!(SAVE.won||DBG.unlocked)}
 function wOwned(k){return k==='six'||DBG.unlocked||!!(SAVE.weapons&&SAVE.weapons[k])}
 function wLoadout(){if(!wUnlocked())return['six'];const l=(SAVE.loadout||['six']).filter(wOwned);return l.length?l.slice(0,2):['six']}

@@ -11,10 +11,12 @@ const MARK = '/*@@GAME_CODE@@*/\n';
 
 /** Engine modules, in dependency order. They are ES modules for tests and tools; the build strips import/export. */
 export const ENGINE_FILES = ['core/EventBus.js', 'core/Pipeline.js', 'core/World.js', 'core/Time.js', 'core/InputActions.js', 'core/ScreenStack.js'];
+/** Shooter kit modules (any shooting game), in dependency order. */
+export const SHOOTER_FILES = ['components/PlayerComponents.js', 'systems/InvulnerabilitySystem.js', 'systems/PlayerBinding.js', 'data/weapons.js', 'weapons/Weapon.js', 'hud/HudWidget.js', 'hud/widgets.js'];
 
 /** Game files in load order: engine, then the bridge, then the game (numeric prefix order). @returns {string[]} */
 export function moduleFiles() {
-  return [...ENGINE_FILES.map(f => join(ROOT, 'engine', f)), join(SRC, 'engine-bridge.js'),
+  return [...ENGINE_FILES.map(f => join(ROOT, 'engine', f)), ...SHOOTER_FILES.map(f => join(ROOT, 'shooter', f)), join(SRC, 'engine-bridge.js'),
     ...readdirSync(join(SRC, 'legacy')).filter(f => f.endsWith('.js')).sort().map(f => join(SRC, 'legacy', f)),
     ...readdirSync(join(SRC, 'game')).filter(f => f.endsWith('.js')).sort().map(f => join(SRC, 'game', f))];
 }
@@ -26,7 +28,7 @@ function unmodule(code) { return code.replace(/^import [^;]+;\n/gm, '').replace(
 export function buildHtml(version) {
   const shell = readFileSync(join(SRC, 'shell.html'), 'utf8');
   if (!shell.includes(MARK)) throw new Error('shell.html has lost its game-code marker');
-  const code = moduleFiles().map(f => { const c = readFileSync(f, 'utf8'); return f.includes(`${join(ROOT, 'engine')}`) ? unmodule(c) : c; }).join('');
+  const code = moduleFiles().map(f => { const c = readFileSync(f, 'utf8'); return f.startsWith(join(ROOT, 'engine')) || f.startsWith(join(ROOT, 'shooter')) ? unmodule(c) : c; }).join('');
   return shell.replace(MARK, () => code).split('@@APP_VERSION@@').join(version);
 }
 

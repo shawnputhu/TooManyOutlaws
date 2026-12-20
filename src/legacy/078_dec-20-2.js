@@ -1,8 +1,8 @@
 /* ---------- Dec 20 (2) ----------
    1 s of invincibility after a hit · heat haze only on the far landscape · weapons in more modes */
 // a hit gives a second of invincibility; the heart blinks while it lasts
-PIPES.hurt.around('078_dec-20-2#6',7801,function(_h,n,src){if(!G||G.phase==='done'||MODE!=='play')return _h(n,src);if(G.invT>0)return;const hp0=G.hp;_h(n,src);if(G&&G.hp<hp0&&G.hp>0)G.invT=1});
-PIPES.update.after('078_dec-20-2#184',7884,function(rdt){if(G&&MODE==='play'&&!PAUSED&&G.invT>0)G.invT-=rdt});
+PIPES.hurt.around('078_invulnerable',7801,function(_h,n,src){if(!G||G.phase==='done'||MODE!=='play')return _h(n,src);const P=ENGINE.player;P.sync(G,RUN);if(!canBeHurt(ENGINE.world,P.player))return;const hp0=G.hp;_h(n,src);if(G&&G.hp<hp0&&G.hp>0)startInvulnerable(ENGINE.world,P.player)});
+PIPES.update.after('078_world_systems',7884,function(rdt){if(G&&MODE==='play'&&!PAUSED)ENGINE.world.update(rdt)}); // the ECS systems (invulnerability for now)
 PIPES.render.after('078_dec-20-2#185',7885,function(){if(MODE!=='play'||!G||!(G.invT>0)||G.chase&&false)return;const g=ctx;g.save();if(typeof K!=='undefined')g.setTransform(K,0,0,K,0,0);if(Math.floor(G.invT*10)%2===0){g.globalAlpha=0.55;g.fillStyle='#fff8ec';g.beginPath();g.arc(42,40,24,0,7);g.fill()}g.restore()});
 // heat haze: only the far landscape (sky and mountains) shimmers, near the ground line; buildings, props, outlaws and townsfolk stay sharp
 function hzOn(){return G&&MODE==='play'&&qOn('light',true)&&!qOn('batt',false)&&G.st&&(G.st.type==='town'||G.st.type==='bridge'||G.st.type==='chase')&&!G.range}
