@@ -143,11 +143,22 @@ async def t_mechanics(b, port):
     record('touch: a tap fires', n1 < n0 and not tp.errs, f'{n0}->{n1} {tp.errs[:2]}')
     await tp.context.close()
 
+async def t_chase_scope(b, port):
+    m = await new_page(b, port, touch=True); cdp = await m.context.new_cdp_session(m)
+    await m.evaluate("() => { const X = window.__DGX, D = window.__DG; X.startStage(5, true); D.startCountdown(); window.__step(300); const G = X.get_G(); G.W = X.makeW(['rifle', 'six']); window.__step(60); G.hp = 12; }")
+    n0 = await m.evaluate("() => window.__DGX.get_G().W.rf.n")
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 480, 'y': 220, 'id': 1}]})
+    await m.evaluate("() => window.__step(20)"); on = await m.evaluate("() => window.__DGX.RS.on")
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await m.evaluate("() => window.__step(2)")
+    n1 = await m.evaluate("() => window.__DGX.get_G().W.rf.n")
+    record('touch: rifle hold to scope on the train chase', on and n1 == n0 - 1 and not m.errs, f'scope={on} rounds {n0}->{n1}')
+    await m.context.close()
+
 async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

@@ -3,7 +3,7 @@
    comes up where you're pointing; drag to correct your aim, let go to fire. If the rifle can't fire when you let go
    (the bolt, the sway giving out), the scope just lowers. PC: D still raises or lowers the scope too. */
 const RH={id:null,x:0,y:0,lx:0,ly:0,t0:0,raised:false,mouse:false,down:0};const RHOLD=0.2;
-function rhOK(){return G&&MODE==='play'&&!PAUSED&&G.W&&curW()==='rifle'&&!G.chase&&G.phase!=='done'&&!(G.coverTarget>=0.5)&&!G.bottled&&fOn('rfSteady')&&!RS.on&&rsReady()}
+function rhOK(){return G&&MODE==='play'&&!PAUSED&&G.W&&curW()==='rifle'&&G.phase!=='done'&&!(G.coverTarget>=0.5)&&!G.bottled&&fOn('rfSteady')&&!RS.on&&rsReady()}
 function rhInBtn(x,y){return touchBtns().some(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h)||(x>680&&y>420)}
 function rhRelease(fire){const was=RH.raised;RH.id=null;RH.mouse=false;RH.raised=false;if(!was){fire();return}if(RS.on&&MODE==='play'&&!PAUSED&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else rsLower()}}
 cv.addEventListener('touchstart',e=>{if(RH.id!=null||!TOUCH||!rhOK())return;const t=e.changedTouches[0],[x,y]=tPos(t);if(rhInBtn(x,y))return;
