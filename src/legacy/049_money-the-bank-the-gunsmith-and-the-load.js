@@ -48,7 +48,7 @@ function drawLoadout(g){g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#
   else if(!own){sans(g,'Buy at the Gunsmith',x+cw/2,y+h-30,13,'#9a5a2a','center',800)}else sans(g,'Tap to take it',x+cw/2,y+h-30,13,'#7a5a3a','center',700);
   if(own)BTNS.push({x,y,w:cw,h,cb:()=>{const p=LO.pick;if(on){if(p.length>1)p.splice(idx,1)}else{p.push(k);if(p.length>2)p.shift()}SFX.click()}})});
  sans(g,'In a stage: the swap button, Q or the mouse wheel switches weapons',480,404,13,'#f6e7c8','center',700);
- button(g,170,440,200,52,'Back',()=>{MODE=LO&&LO.from==='range'&&G&&G.range?'play':'menu';LO=null},{size:18});button(g,380,440,200,52,'Gunsmith',openGunsmith,{size:18,fill:'#c9a46a'});
+ button(g,170,440,200,52,'Back',()=>{MODE=LO&&LO.from==='range'&&G&&G.range?'play':LO&&LO.from==='title'&&G?'title':'menu';LO=null},{size:18});button(g,380,440,200,52,'Gunsmith',openGunsmith,{size:18,fill:'#c9a46a'});
  button(g,590,440,200,52,'Ride!',()=>{SAVE.loadout=LO.pick.slice();persist();const cb=LO.cb;LO=null;cb()},{size:20,fill:'#f2c94c',sub:LO.pick.map(k=>WDEF[k].short).join(' + ')})}
 
 if(window.__TESTMODE)Object.assign(window.__DGX,{openGunsmith,openLoadout,bank,bankAdd,completeStage,failStage,drawGunsmith,drawLoadout});

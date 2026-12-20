@@ -40,10 +40,11 @@ function sgRange(x,y,R,dmg){const Rg=G.range;if(!Rg||Rg.over||Rg.chico)return hi
  for(const h of Rg.hands)if(h.up>0.35&&sgIn(handRect(h),x,y,R))T.push(ctr(handRect(h)));
  for(let i=0;i<RSLOTS.length;i++)if(Rg.bottles[i]&&sgIn({x:RSLOTS[i]-13,y:RFT-58,w:26,h:58},x,y,R))T.push([RSLOTS[i],RFT-29]);
  if(!T.length)return rangeHit(x,y,dmg,false)?1:0;let n=0;for(const[tx,ty]of T)if(rangeHit(tx,ty,dmg,false))n++;return n}
-function sgHit(x,y){LASTW='shotgun';const R=tune('sgR'),dmg=tune('sgDmg');if(G.range){const n=sgRange(x,y,R,dmg);if(n&&fOn('wStop'))hitStop(fV('hsShot'));return n}const before=new Map();for(const e of G.enemies)before.set(e,e.hp);let n=hitAt(x,y,dmg,false)?1:0;
+function sgHit(x,y){LASTW='shotgun';const R=tune('sgR'),dmg=tune('sgDmg');if(G.range){const n=sgRange(x,y,R,dmg);if(n&&fOn('wStop'))hitStop(fV('hsShot'));return n}const hurtH=G.civs.filter(c=>c.state==='held'&&sgIn(c.cow?{x:c.x-8*c.s,y:c.footY-10*c.s,w:16*c.s,h:10*c.s}:{x:c.x-5*c.s,y:c.footY-18*c.s,w:10*c.s,h:18*c.s},x,y,R));hurtH.forEach(hostageHit);
+ const before=new Map();for(const e of G.enemies)before.set(e,e.hp);let n=hitAt(x,y,dmg,false)?1:0;
  for(const e of G.enemies.slice()){if(!hittable(e)||before.get(e)!==e.hp)continue;const r=enemyRect(e),cx=clamp(x,r.x,r.x+r.w),cy=clamp(y,r.y,r.y+r.h);if(Math.hypot(cx-x,cy-y)<=R){damageEnemy(e,dmg,cx,cy);n++}}
  for(const e of G.enemies)if(before.has(e)&&before.get(e)!==e.hp)hatOff(e);
- for(const c of G.civs){if(c.state!=='held')continue;const r=c.cow?{x:c.x-8*c.s,y:c.footY-10*c.s,w:16*c.s,h:10*c.s}:{x:c.x-5*c.s,y:c.footY-18*c.s,w:10*c.s,h:18*c.s};if(sgIn(r,x,y,R))hostageHit(c)}
+
  if(n&&fOn('wStop'))hitStop(fV('hsShot'));
  if(G.boss&&G.phase==='boss'&&n===0){for(const[ax,ay]of[[R*0.6,0],[-R*0.6,0],[0,R*0.6],[0,-R*0.6]])if(G.boss.hit(x+ax,y+ay,Math.max(1,dmg-1),false)){n++;break}}return n}
 function bowFull(){return 1.6/(tune('bwDraw')*(1+((G&&G.clocks)||0)*tune('bwStack')/100))}

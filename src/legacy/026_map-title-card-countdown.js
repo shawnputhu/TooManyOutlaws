@@ -45,6 +45,7 @@ function drawMapBase(g,i,t){
  }
 function mapPanel(g,i){rr(g,250,410,460,104,20);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,`Stage ${i+1} · ${G.st.name}`,480,436,28,'#4a2c14');sans(g,TAGS[i],480,464,14,'#7a5a3a');
+ if(typeof wUnlocked==='function'&&wUnlocked()&&WLONG.some(wOwned)&&!G.daily&&!G.rush)button(g,262,476,100,32,'Weapons',()=>{const k=G.i;openLoadout(()=>startStage(k,true,true));if(LO)LO.from='title'},{size:15,fill:'#c9a46a'});
  button(g,370,476,140,32,'Start',startCountdown,{fill:'#f2c94c',size:17});button(g,520,476,90,32,'Menu',()=>{MODE='menu';G=null},{size:15})}
 function drawCountdown(g){g.fillStyle='rgba(30,18,10,0.35)';g.fillRect(0,0,W,H);const n=Math.max(1,Math.ceil(CD)),f=CD-Math.floor(CD);outlined(g,'Get ready',480,170,30,'#fff8ec');outlined(g,String(n),480,270,Math.round(110+60*f),'#f2c94c')}
 

@@ -71,12 +71,16 @@ function bDuke(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:4
 function ticketCard(x0,y0){const tx=rand(330,630),ty=rand(330,420);G.proj.push(makeProj({kind:'ticket',isTicket:true,dur:1.7,update(dt){this.t+=dt;return this.t<this.dur},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f)-Math.sin(f*Math.PI)*40,sz:22+f*50}},
  hit(x,y){const p=this.pos();if(Math.abs(x-p.x)<p.sz*0.75&&Math.abs(y-p.y)<p.sz*0.5){if(G.tix.has)pop('Already got one',p.x,p.y,'#fff8ec',16);else{G.tix.has=true;stat('ticketsCaught');SFX.coin();pop('Got a ticket!',p.x,p.y-20,'#7fe09a',22)}return'kill'}return false},
  draw(g){const p=this.pos(),w=p.sz*1.9,h=p.sz*0.66;g.save();g.translate(p.x,p.y);g.rotate(Math.sin(this.t*6)*0.35);g.shadowColor='#fff1b0';g.shadowBlur=14;g.imageSmoothingEnabled=false;g.drawImage(SP.gTicket,-w/2,-h/2,w,h);g.restore()}}))}
+function tkTakeW(){const k=curW(),W=G.W,bad=()=>{tone(1500,0.05,'triangle',0.07);tone(1100,0.07,'triangle',0.05)};
+ if(k==='shotgun'){if(W.sg.shells>0){W.sg.shells--;bad();pop('-1 shell',800,420,'#d6332a',26)}else SFX.empty()}
+ else if(k==='rifle'){if(W.rf.n>0){W.rf.n--;bad();pop('-1 round',800,420,'#d6332a',26)}else SFX.empty()}
+ else if(k==='bow'){const b=W.bw;if(b.st==='draw'){b.st='nock';b.t=0;b.charge=0;b.lvl=1;b.held=false;bad();pop('Arrow dropped!',800,420,'#d6332a',26)}else SFX.empty()}}
 function tkTake(gun){if(!gun.mag.length){SFX.empty();return}let i=gun.mag.lastIndexOf('gold');if(i<0)i=gun.mag.length-1;gun.mag.splice(i,1);tone(1500,0.05,'triangle',0.07);tone(1100,0.07,'triangle',0.05);pop('-1',gun===G.L?58:902,420,'#d6332a',30)}
 function updTix(dt){const T=G.tix;if(!T||G.phase!=='boss')return;T.t-=dt;if(T.away>0)T.away-=dt;
  const down=G.coverT>0.6,duckNow=down&&!T.wasDown;T.wasDown=down;
- if(T.steal){const S=T.steal;S.t+=dt;if(!S.r&&S.t>=0.22){S.r=1;tkTake(G.R)}if(!S.l&&S.t>=0.62){S.l=1;tkTake(G.L)}if(S.t>=0.9)T.steal=null}
+ if(T.steal){const S=T.steal;S.t+=dt;if(!S.r&&S.t>=0.22&&G.W&&typeof wLong==='function'&&wLong()){S.r=1;S.l=1;tkTakeW()}if(!S.r&&S.t>=0.22){S.r=1;tkTake(G.R)}if(!S.l&&S.t>=0.62){S.l=1;tkTake(G.L)}if(S.t>=0.9)T.steal=null}
  else if(duckNow&&T.angry&&T.away<=0&&G.t-(T.lastSteal||-9)>=1.5){T.lastSteal=G.t;T.steal={t:0};stat('ticketSteals');sayAt('Fare!',null,null,{f0:150,fm:1.1,rasp:0.2})}
- const here=T.away<=0;if(here&&T.has&&G.coverT>0.6){T.has=false;T.t=9*tune('insp');T.away=3.5;T.angry=false;T.ang=0;T.asked=false;G.score+=350;stat('ticketsPunched');SFX.coin();sayAt('Much obliged!',null,null,{f0:135,fm:1.05,rasp:0.12});pop('Ticket punched! +350',636,330,'#7fe09a',22)}
+ const here=T.away<=0;if(here&&T.has&&G.coverT>0.6){T.has=false;T.t=9*tune('insp')+15;T.away=15;T.angry=false;T.ang=0;T.asked=false;G.score+=350;stat('ticketsPunched');SFX.coin();sayAt('Much obliged!',null,null,{f0:135,fm:1.05,rasp:0.12});pop('Ticket punched! +350',636,330,'#7fe09a',22)}
  if(here&&!T.asked&&!T.angry&&G.coverT>0.6){T.asked=true;tkSay(false);T.rep=0}
  // he keeps asking while you're in cover: every 4 s, every 2 s once he's angry
  if(here&&!T.has&&G.coverT>0.6&&!T.steal&&(T.asked||T.angry)){T.rep=(T.rep||0)+dt;if(T.rep>=(T.angry?2:4)){T.rep=0;tkSay(T.angry)}}else if(G.coverT<=0.6)T.rep=0

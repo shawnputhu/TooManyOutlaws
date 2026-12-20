@@ -56,7 +56,7 @@ function update(rdt){rdt*=tune('speed');
  G.shake*=Math.pow(0.02,rdt);G.hurtT=Math.max(0,G.hurtT-rdt);G.hintT=Math.max(0,G.hintT-rdt)}
 function updChase(dt){const c=G.chase,S=keys.KeyS,Wk=keys.KeyW&&!chaseDust();
  const drift=0.025+(c.whistle>0?0.13:0);c.whistle=Math.max(0,c.whistle-dt);
- const pg=c.gap;if(chaseDust()){if(G.phase!=='done')c.gap+=(0.3-c.gap)*Math.min(1,dt*2)}else c.gap=clamp(c.gap+(drift-(Wk?0.34:0))*dt,0,1.05);
+ const pg=c.gap;if(chaseDust()){if(G.phase!=='done')c.gap+=(0.3-c.gap)*Math.min(1,dt*2)}else if(G.phase!=='done')c.gap=clamp(c.gap+(drift-(Wk?0.34:0))*dt,0,1.05);
  G.skid=Math.max(0,(G.skid||0)-dt);if(G.dustT>0)G.dustT=Math.max(0,G.dustT-dt);else if(chaseDust())G.dustM=Math.min(1,(G.dustM||0)+(tune('dustCD')<=0?1:dt/(3*tune('dustCD'))));
  {const hold=chaseDust()&&dustHold(),act=G.enemies.filter(e=>e.state==='active'&&!e.dead);act.sort((a,b)=>a.timer-b.timer);act.forEach((e,i)=>{e.held=chaseDust()&&(hold||i>=2)})}G.dodge=Math.max(0,(G.dodge||0)-dt);G.dodgeCD=Math.max(0,(G.dodgeCD||0)-dt);c.rate=lerp(c.rate||0,dt>0?(c.gap-pg)/dt:0,0.08);
  if(dbgOn('inv')&&G.phase!=='done')c.gap=Math.min(c.gap,0.95);if(c.gap>=1&&G.phase!=='done'){failStage('You lost the train!');return}

@@ -30,7 +30,7 @@ const DEATHS=[
   b.dieDraw=g=>{const t=b.dt,hx=t<0.5?x:x-dir*(t-0.5)*260,rear=t<0.5?-0.5*Math.sin(t/0.5*Math.PI):0;g.save();g.translate(hx,fy);g.rotate(rear);g.translate(-hx,-fy);g.save();if(dir>0){g.translate(hx*2,0);g.scale(-1,1)}g.drawImage(SP.p.horseSide,hx-11*s,fy-14*s,22*s,14*s);g.restore();g.restore();
    if(t<0.3)drawSprAt(g,SP.boss[4],x,fy-9*s,s);else{const f=(t-0.3);drawSprAt(g,SP.boss[4],x+dir*f*380,fy-9*s-f*520+f*f*260,s,{rot:f*10})}}},
  b=>{b.dieDur=4.6;const T0=trainGeo(),tx0=b.tx,ry0=(b.footY-T0.base)/T0.ts;let plop=false,w2=false;
-  b.dieUpd=dt=>{G.chase.gap=Math.min(1.4,G.chase.gap+(b.dt>1.6?0.2:0.04)*dt);if(!plop&&b.dt>1.45){plop=true;SFX.whistle();G.shake=6;noise(0.5,500,0.35);tone(140,0.25,'square',0.12,70);const T=trainGeo(),sx=T.sx(311),sy=T.base-39*T.ts;for(let k=0;k<12;k++)G.fx.push({k:'puff',x:sx+rand(-24,24),y:sy-rand(0,50),t:rand(-0.25,0),big:k%3?0:1})}if(!w2&&b.dt>3.2){w2=true;SFX.whistle()}};
+  b.dieUpd=dt=>{if(!plop&&b.dt>1.45){plop=true;SFX.whistle();G.shake=6;noise(0.5,500,0.35);tone(140,0.25,'square',0.12,70);const T=trainGeo(),sx=T.sx(311),sy=T.base-39*T.ts;for(let k=0;k<12;k++)G.fx.push({k:'puff',x:sx+rand(-24,24),y:sy-rand(0,50),t:rand(-0.25,0),big:k%3?0:1})}if(!w2&&b.dt>3.2){w2=true;SFX.whistle()}};
   b.dieDraw=g=>{const T=trainGeo(),s=T.ts*1.15,t=b.dt,stx=T.sx(311),capY=T.base-39*T.ts,x0=T.sx(tx0),y0=T.base+ry0*T.ts;
    if(t<0.5){drawSprAt(g,SP.boss[5],x0+Math.sin(t*30)*3,y0,s,{rot:Math.sin(t*18)*0.18})}
    else if(t<1.45){const f=(t-0.5)/0.95;drawSprAt(g,SP.boss[5],lerp(x0,stx,f),lerp(y0,capY-10*s,f)-Math.sin(f*Math.PI)*150,s,{rot:f*Math.PI*3})}
