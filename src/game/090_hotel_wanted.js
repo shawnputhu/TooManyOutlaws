@@ -55,54 +55,81 @@ function htImposter(g, x, y, S, k, aim) {
   if (v.cravat) P(6, 12, v.cravat, 2, 1);
 }
 
-// ---- the Wanted man ----
-// $600, and $50 less each time you duck (taken off while the poster is out of sight, so it never ticks down as you look)
-function htBounty() { const w = HT && HT.wanted; return w ? w.bounty : 0; }
+// ---- the Wanted men: two posters (slots 0 and 1) beside Hampton's ----
+// $600 each, and $50 less each time you duck (taken off while the posters are out of sight); at $0 a new one goes up.
+const HT_SLOTS = 2;
+function htBounty(k = 0) { const w = HT && HT.posters && HT.posters[k]; return w ? w.bounty : 0; }
+/** Which poster this outlaw is on (0 or 1), or -1. */
+function htWanted(r) { if (!HT.posters || r.imp) return -1; return HT.posters.findIndex(w => w && w.oid === r.oid); }
 function htLive() { return HT.rooms.filter(r => r.who === 'outlaw' && !r.dead && !r.imp); }
 function htWantedStart() {
   const live = htLive(); for (const r of htPickN(live, 2)) r.imp = 1 + Math.floor(Math.random() * 4); // two imposters in Hampton's suit
-  htWantedPick();
+  HT.posters = [null, null]; HT.rips = [null, null]; for (let k = 0; k < HT_SLOTS; k++) htWantedPick(k);
 }
 function htPickN(a, n) { const b = a.slice(); for (let k = b.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [b[k], b[j]] = [b[j], b[k]]; } return b.slice(0, n); }
-function htWantedPick() {
-  const live = htLive(); if (!live.length) { HT.wanted = null; return; }
-  const w = htPick(live); HT.wanted = { oid: w.oid, look: w.look, t0: HT.t, bounty: 600 };
-  for (const r of live) r.alike = false;
+function htWantedPick(k) {
+  const taken = HT.posters.filter((w, j) => w && j !== k).map(w => w.oid);
+  const live = htLive().filter(r => !taken.includes(r.oid)); if (!live.length) { HT.posters[k] = null; return; }
+  const w = htPick(live); HT.posters[k] = { oid: w.oid, look: w.look, bounty: 600 };
+  for (const r of live) if (r.alikeOf === k) { r.alike = false; r.alikeOf = -1; }
   // two look-alikes from behind closed curtains, so nobody changes clothes in front of you
-  const closed = live.filter(r => r !== w && !r.tgt);
-  for (const r of htPickN(closed, 2)) { r.look = htAlike(w.look); r.alike = true; }
+  const closed = live.filter(r => r !== w && !r.tgt && !r.alike);
+  for (const r of htPickN(closed, 2)) { r.look = htAlike(w.look); r.alike = true; r.alikeOf = k; }
   const key = htLookKey(w.look); for (const r of live) if (r !== w && !r.tgt && htLookKey(r.look) === key) r.look = htAlike(w.look);
 }
-/** An outlaw goes down: the Wanted man pays his bounty; anyone else pays nothing and gets you shot at. */
+/** An outlaw goes down: a Wanted man pays his bounty; anyone else pays nothing and gets you shot at. */
 function htOutlawDown(r, cx, top) {
-  if (!r.imp && HT.wanted && r.oid === HT.wanted.oid) { const pts = htBounty(); HT.score += pts; htPopXY('Bounty! +$' + pts, cx, top - 10, '#f2c94c'); HT.rip = { look: HT.wanted.look, bounty: pts, t: -1 }; SFX.coin(); htWantedPick(); return; }
+  const k = htWanted(r);
+  if (k >= 0) { const w = HT.posters[k], pts = w.bounty; HT.score += pts; htPopXY('Bounty! +$' + pts, cx, top - 10, '#f2c94c'); HT.rips[k] = { look: w.look, bounty: pts, t: -1 }; SFX.coin(); htWantedPick(k); return; }
   htPopXY((r.imp ? 'Imposter! ' : 'Wrong man! ') + '$0', cx, top - 10, '#ff8a7a'); htProvoke();
 }
-/** Shoot the wrong man and the Wanted man (throwing his curtain open) and Hampton, if he is out, fire at once. */
+/** Shoot the wrong man and both Wanted men (throwing their curtains open) and Hampton, if he is out, fire at once. */
 function htProvoke() {
   const H_ = HT; if (H_.provT === H_.t) return; H_.provT = H_.t; // once per shot, even when a blast hits several
-  const w = H_.wanted && H_.rooms.find(q => q.oid === H_.wanted.oid && !q.dead);
-  if (w) { if (!w.tgt) { htOpen(w, false); w.open = 1; } w.shotT = 0.15; SFX.eshot(); if (H_.cover < 0.5) htHurt(); w.leaving = 0.45; }
+  for (const w of H_.posters) { const r = w && H_.rooms.find(q => q.oid === w.oid && !q.dead); if (!r) continue;
+    if (!r.tgt) { htOpen(r, false); r.open = 1; } r.shotT = 0.15; SFX.eshot(); if (H_.cover < 0.5) htHurt(); r.leaving = 0.45; }
   const B = H_.boss; if (B.state === 'pop' && B.t > 0) { B.flash = 0.15; SFX.eshot(); if (H_.cover < 0.5) htHurt(); }
 }
 /** When his time at the window is up he shuts his curtain and turns up in another empty room. */
 function htMoveOutlaw(r) {
   const dest = HT.rooms.filter(q => q.who === 'empty' && !q.tgt && q.open < 0.05 && q.i !== HT.boss.room);
-  r.leaving = 0; if (r.who !== 'outlaw' || r.dead || !dest.length) return; const d = htPick(dest);
-  Object.assign(d, { who: 'outlaw', tier: r.tier, look: r.look, oid: r.oid, imp: r.imp, alike: r.alike, hp: r.hp, power: r.power, ring: 0, rmax: 0, dead: false, deadT: null, holes: [], leaving: 0 });
-  Object.assign(r, { who: 'empty', tgt: 0, look: null, oid: null, imp: 0, alike: false, power: undefined, ring: 0, rmax: 0 });
+  r.leaving = 0; if (r.who !== 'outlaw' || r.dead || !dest.length) { if (r.who === 'outlaw' && !r.dead) r.tgt = 0; return; } const d = htPick(dest);
+  Object.assign(d, { who: 'outlaw', tier: r.tier, look: r.look, oid: r.oid, imp: r.imp, alike: r.alike, alikeOf: r.alikeOf, hp: r.hp, power: r.power, ring: 0, rmax: 0, dead: false, deadT: null, holes: [], leaving: 0, stay: 0, extra: false });
+  Object.assign(r, { who: 'empty', tgt: 0, look: null, oid: null, imp: 0, alike: false, alikeOf: -1, power: undefined, ring: 0, rmax: 0, stay: 0, extra: false });
 }
-/** Outlaws open their own curtains: while fewer than two look-alikes are showing, a look-alike (or the Wanted man) first. */
+/** Which closed tenant opens next: while fewer than two look-alikes are showing, a look-alike or a Wanted man first. */
 function htPickToOpen(closed) {
   const showing = HT.rooms.filter(r => r.tgt && r.who === 'outlaw' && !r.dead && r.alike).length;
-  if (showing < 2) { const pref = closed.filter(r => r.alike || (HT.wanted && r.oid === HT.wanted.oid)); if (pref.length) return htPick(pref); }
+  if (showing < 2) { const pref = closed.filter(r => r.alike || htWanted(r) >= 0); if (pref.length) return htPick(pref); }
   return htPick(closed);
+}
+// ---- the curtain director: three tenants showing at a time, plus two random curtains opening now and then ----
+const HT_TENANTS_OPEN = 3, HT_RANDOM_OPEN = 2;
+function htDirector(dt) {
+  const H_ = HT, B = H_.boss;
+  for (const r of H_.rooms) {
+    // guests, empty rooms and fallen outlaws close again after a while (outlaws leave on their own timer)
+    if (r.tgt && r.open > 0.6 && !(B.state === 'pop' && B.room === r.i)) {
+      const done = r.who === 'hostage' || r.who === 'empty' || (r.who === 'outlaw' && r.dead && r.deadT > 1);
+      if (done) { if (!(r.stay > 0)) r.stay = r.who === 'hostage' ? rand(4, 5) : r.dead ? 0.2 : rand(2.5, 4); r.stay -= dt;
+        if (r.stay <= 0) { r.tgt = 0; r.stay = 0; r.extra = false; if (r.who === 'outlaw' && r.dead) Object.assign(r, { who: 'empty', dead: false, deadT: null, look: null, oid: null, imp: 0 }); } }
+    }
+  }
+  const tenantOpen = H_.rooms.filter(r => r.tgt && !r.extra && ((r.who === 'outlaw' && !r.dead && !(r.leaving > 0)) || r.who === 'hostage')).length;
+  H_.openCD = (H_.openCD || 0) - dt;
+  if (tenantOpen < HT_TENANTS_OPEN && H_.openCD <= 0) {
+    const closed = H_.rooms.filter(r => !r.tgt && r.open < 0.05 && r.i !== B.room && ((r.who === 'outlaw' && !r.dead) || r.who === 'hostage'));
+    if (closed.length) { const outl = closed.filter(r => r.who === 'outlaw'), pick = outl.length && Math.random() < 0.8 ? htPickToOpen(outl) : htPick(closed); htOpen(pick, false); H_.openCD = rand(0.5, 1.1); }
+  }
+  H_.extraCD = (H_.extraCD == null ? 2 : H_.extraCD) - dt;
+  if (H_.extraCD <= 0) { H_.extraCD = rand(1.2, 2.8);
+    if (H_.rooms.filter(r => r.tgt && r.extra).length < HT_RANDOM_OPEN) { const c = H_.rooms.filter(r => !r.tgt && r.open < 0.05 && r.i !== B.room); if (c.length) { const r = htPick(c); r.extra = true; htOpen(r, false); } } }
 }
 /** Closed curtains twitch at random, so a twitch never gives anyone away. */
 function htTwitch(r) { if (r.open > 0.05) return 0; const t = HT.t, ph = Math.sin(t * 7 + r.i * 1.7) * Math.sin(t * 1.3 + r.i * 2.9); return ph > 0.82 ? 0.12 * (ph - 0.82) / 0.18 : 0; }
 
-// ---- the posters on the cover ----
-const HT_PW = 150, HT_PH = 160, HT_PX = [230, 580];
+// ---- the posters on the cover: Hampton, then the two Wanted men ----
+const HT_PW = 150, HT_PH = 160, HT_PX = [150, 405, 660]; // clear of the Duck button (x 840) and the swap button (y 454)
 function htPaper(g, x, y, w, h) { g.fillStyle = '#f1dfb4'; g.fillRect(x, y, w, h); g.strokeStyle = '#8a5a2b'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.fillStyle = 'rgba(138,90,43,0.12)'; g.fillRect(x, y + h - 14, w, 14); }
 function htNail(g, x, y) { g.fillStyle = '#5a5048'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); g.fillStyle = '#a8a098'; g.fillRect(x - 1, y - 2, 2, 2); }
 function htPoster(g, x, y, kind, look, bounty) {
@@ -115,25 +142,30 @@ function htPoster(g, x, y, kind, look, bounty) {
 /** Drawn onto the cover at its current height, so the posters rise and fall with it. */
 function htCoverPosters(g, top) {
   const py = top + 36, H_ = HT; htPoster(g, HT_PX[0], py, 'hampton');
-  if (H_.wanted) htPoster(g, HT_PX[1], py, 'wanted', H_.wanted.look, htBounty());
-  else { g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(HT_PX[1], py, HT_PW, HT_PH); sans(g, 'No one left on the list', HT_PX[1] + HT_PW / 2, py + HT_PH / 2, 12, '#f6e7c8', 'center', 700); }
-  const rp = H_.rip; if (!rp) return;
-  if (rp.t < 0) { htPoster(g, HT_PX[1], py, 'wanted', rp.look, rp.bounty); return; } // still nailed on until you next take cover
-  // torn corners stay on the nails; the poster floats down, swinging, turning and curling
-  g.fillStyle = '#f1dfb4'; for (const nx of [12, HT_PW - 12]) { const x = HT_PX[1] + nx; g.beginPath(); g.moveTo(x - 8, py); g.lineTo(x + 8, py); g.lineTo(x + 3, py + 16); g.lineTo(x - 5, py + 12); g.fill(); htNail(g, x, py + 10); }
-  const f = Math.min(1, rp.t / 3.2), sw = Math.sin(f * 7); g.save(); g.globalAlpha = Math.max(0, 1 - Math.max(0, f - 0.75) / 0.25);
-  g.translate(HT_PX[1] + HT_PW / 2 + sw * 46 * f, py + HT_PH / 2 + f * f * 230 + f * 90); g.rotate(sw * 0.42 * (0.4 + f)); g.scale(0.55 + 0.45 * Math.abs(Math.cos(f * 7)), 1 - 0.12 * f);
-  htPoster(g, -HT_PW / 2, -HT_PH / 2, 'wanted', rp.look, rp.bounty); g.fillStyle = 'rgba(0,0,0,' + (0.18 * Math.abs(sw)) + ')'; g.fillRect(-HT_PW / 2, -HT_PH / 2, HT_PW, HT_PH); g.restore();
+  for (let k = 0; k < HT_SLOTS; k++) { const x = HT_PX[k + 1], w = H_.posters && H_.posters[k];
+    if (w) htPoster(g, x, py, 'wanted', w.look, w.bounty);
+    else { g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(x, py, HT_PW, HT_PH); sans(g, 'No one left on the list', x + HT_PW / 2, py + HT_PH / 2, 12, '#f6e7c8', 'center', 700); }
+    const rp = H_.rips && H_.rips[k]; if (!rp) continue;
+    if (rp.t < 0) { htPoster(g, x, py, 'wanted', rp.look, rp.bounty); continue; } // still nailed on until you next take cover
+    // torn corners stay on the nails; the poster floats down, swinging, turning and curling
+    g.fillStyle = '#f1dfb4'; for (const nx of [12, HT_PW - 12]) { const xx = x + nx; g.beginPath(); g.moveTo(xx - 8, py); g.lineTo(xx + 8, py); g.lineTo(xx + 3, py + 16); g.lineTo(xx - 5, py + 12); g.fill(); htNail(g, xx, py + 10); }
+    const f = Math.min(1, rp.t / 3.2), sw = Math.sin(f * 7); g.save(); g.globalAlpha = Math.max(0, 1 - Math.max(0, f - 0.75) / 0.25);
+    g.translate(x + HT_PW / 2 + sw * 46 * f, py + HT_PH / 2 + f * f * 230 + f * 90); g.rotate(sw * 0.42 * (0.4 + f)); g.scale(0.55 + 0.45 * Math.abs(Math.cos(f * 7)), 1 - 0.12 * f);
+    htPoster(g, -HT_PW / 2, -HT_PH / 2, 'wanted', rp.look, rp.bounty); g.fillStyle = 'rgba(0,0,0,' + (0.18 * Math.abs(sw)) + ')'; g.fillRect(-HT_PW / 2, -HT_PH / 2, HT_PW, HT_PH); g.restore(); }
 }
 
-// ---- each frame: the poster clock and the falling paper ----
+// ---- each frame: curtains, the poster prices and the falling paper ----
 PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
-  const r = next(rdt); const H_ = HT; if (MODE !== 'hotel' || !H_ || H_.intro || H_.over || H_.paused) return r;
-  const dt = Math.min(0.05, rdt || 0.016);
-  // each time you pop out (the poster goes out of sight) the bounty drops $50; at $0 a new poster goes up
-  const inCover = H_.cover > 0.5; if (H_.wasCover && !inCover && H_.wanted) { H_.wanted.bounty -= 50; if (H_.wanted.bounty <= 0) { H_.rip = { look: H_.wanted.look, bounty: 0, t: -1 }; htWantedPick(); } } H_.wasCover = inCover;
-  if (!H_.wanted && htLive().length) htWantedPick();
-  if (H_.rip) { if (H_.rip.t < 0) { if (H_.cover > 0.3) H_.rip.t = 0; } else if ((H_.rip.t += dt) > 3.2) H_.rip = null; }
+  const H_ = HT; const live = MODE === 'hotel' && H_ && !H_.intro && !H_.over && !H_.paused; const dt = Math.min(0.05, rdt || 0.016);
+  if (live) htDirector(dt);
+  const r = next(rdt); if (!live || H_.over) return r;
+  // each time you pop out (the posters go out of sight) every bounty drops $50; at $0 a new poster goes up
+  const inCover = H_.cover > 0.5;
+  for (let k = 0; k < HT_SLOTS; k++) { const w = H_.posters[k];
+    if (H_.wasCover && !inCover && w) { w.bounty -= 50; if (w.bounty <= 0) { H_.rips[k] = { look: w.look, bounty: 0, t: -1 }; htWantedPick(k); } }
+    if (!H_.posters[k] && htLive().length > k) htWantedPick(k);
+    const rp = H_.rips[k]; if (rp) { if (rp.t < 0) { if (H_.cover > 0.3) rp.t = 0; } else if ((rp.t += dt) > 3.2) H_.rips[k] = null; } }
+  H_.wasCover = inCover;
   return r;
 });
-if (window.__TESTMODE) Object.assign(window.__DGX, { htBounty, htWantedPick, htLookSpr, htAlike });
+if (window.__TESTMODE) Object.assign(window.__DGX, { htBounty, htWantedPick, htLookSpr, htAlike, htWanted });

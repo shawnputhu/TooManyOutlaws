@@ -38,7 +38,7 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
  HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:0,coverTgt:0,
-  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);htWantedStart();
+  L:6,R:6,next:0,rel:0,gold:0,openCD:1,popCD:4,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);htWantedStart();
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
@@ -51,9 +51,9 @@ function htBossPop(r,delay){const B=HT.boss;B.room=r.i;B.state='pop';B.t=-delay;
 function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  // his curtain closes (unless an outlaw or a guest is still standing there), then every closed room is shuffled
  if(R.who==='empty'||R.dead){R.tgt=0;R.dead=false;R.who='empty';R.deadT=null}
- const closed=HT.rooms.filter(q=>!q.tgt);const contents=closed.map(q=>({who:q.who,tier:q.tier,look:q.look,oid:q.oid,imp:q.imp,alike:q.alike,hp:q.hp,power:q.power,pal:q.pal,dead:q.dead}));
+ const closed=HT.rooms.filter(q=>!q.tgt);const contents=closed.map(q=>({who:q.who,tier:q.tier,look:q.look,oid:q.oid,imp:q.imp,alike:q.alike,alikeOf:q.alikeOf,hp:q.hp,power:q.power,pal:q.pal,dead:q.dead}));
  for(let k=contents.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[contents[k],contents[j]]=[contents[j],contents[k]]}
- closed.forEach((q,k)=>Object.assign(q,contents[k],{ring:0,holes:[],leaving:0,alike:contents[k].alike}));
+ closed.forEach((q,k)=>Object.assign(q,contents[k],{ring:0,holes:[],leaving:0,stay:0,extra:false}));
  const hide=closed.filter(q=>q.who==='empty');B.room=(hide.length?hide:closed.length?closed:HT.rooms)[Math.floor(Math.random()*(hide.length||closed.length||HT.rooms.length))].i;B.state='hidden';B.t=0;
  HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
 function htHurt(){if(HT.over)return;HT.hp--;HT.hurtT=0.4;HT.shake=10;SFX.hurt();if(HT.hp<=0)htEnd(false,'Evicted!')}
@@ -63,19 +63,20 @@ function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=HT.hp*100;if(HT.
 function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
  pop:dt=>{B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0} // not shot in time: he fires as he goes, then "Swap rooms!"
    if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}},
- '*':dt=>{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(3.5,9-killed*0.45);
+ '*':dt=>{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(2.5,5.5-killed*0.25);
   if(B.state==='gone'){B.t+=dt}
-  if(H_.popCD<=0){H_.popCD=gap;const e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));if(e.length&&(H_.final||B.state==='hidden'))htBossPop(e[Math.floor(Math.random()*e.length)],0.3)}}}})}
+  if(H_.popCD<=0){H_.popCD=gap;if(H_.final||B.state==='hidden'){let e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));let d=0.3;
+   if(!e.length){e=H_.rooms.filter(q=>!q.tgt&&q.who==='empty');d=0.6;if(e.length){const q=e[Math.floor(Math.random()*e.length)];q.tgt=1;noise(0.25,1800,0.08);e=[q]}} // no open empty room: he throws one open
+   if(e.length)htBossPop(e[Math.floor(Math.random()*e.length)],d)}}}}})}
 function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.over)H_.over.t+=dt;return}
  H_.t+=dt;H_.time-=dt;if(H_.time<=0){H_.time=0;htEnd(false,'Checkout time!');return}
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
  if(H_.rel>0){H_.rel-=dt;if(H_.rel<=0){H_.L=6;H_.R=6;SFX.click()}}
  for(const r of H_.rooms){r.open+=(r.tgt-r.open)*Math.min(1,dt*9);if(r.flinch>0)r.flinch-=dt;if(r.deadT!=null)r.deadT+=dt;
-  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(4,5);if(H_.wanted&&r.oid===H_.wanted.oid&&!r.imp){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.3}else r.leaving=0.01}} // only the Wanted man fires as he leaves (or anyone provoked: htProvoke)
+  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(4,5);if(htWanted(r)>=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.3}else r.leaving=0.01}} // only the Wanted man fires as he leaves (or anyone provoked: htProvoke)
   if(r.leaving>0){if(r.who!=='outlaw'||r.dead)r.leaving=0;else{r.leaving-=dt;if(r.leaving<=0)htMoveOutlaw(r)}}
   if(r.shotT>0)r.shotT-=dt}
- // outlaws open their own curtains, at most 5 shooting at once
- H_.openCD-=dt;if(H_.openCD<=0){H_.openCD=rand(1.4,2.6);const active=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&r.tgt).length;const closed=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&!r.tgt&&r.i!==H_.boss.room);if(active<5&&closed.length)htOpen(htPickToOpen(closed),false)}
+ // curtains: htDirector (three tenants showing, two random curtains)
  // the Landlord: hamptonBrain below (shared boss parts)
  const B=H_.boss;B.update(dt);
  if(!H_.final&&htOutlawsLeft()===0){H_.final=true;H_.say={txt:'"Last call! I\'ll collect the rent myself."',t:0};H_.popCD=1;B.state='gone'}
