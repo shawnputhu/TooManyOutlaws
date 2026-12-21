@@ -35,7 +35,7 @@ function rsmRestore(){let J=null;try{J=JSON.parse(localStorage.getItem(RSM.key)|
   if(G.bg===RSM_X||G.bg===RSM_FN||!G.bg){G.bg=null;if(G.st&&G.st.type!=='chase'&&!G.range){try{G.bg=renderBg(G.st,true)}catch(e){}if(G.st.type==='interior'){try{tvInit()}catch(e){}}}}
   G.proj=(G.proj||[]).filter(p=>!rsmHasLost(p,0));
   if(G.boss&&rsmHasLost(G.boss,0)){const sv=G.boss,keep={crows:G.crows,hint:G.hint,hintT:G.hintT,forceOut:G.forceOut,enemies:G.enemies,civs:G.civs,cows:G.cows,props:G.props};let fresh=null;
-   try{if(typeof BOSSES!=='undefined'&&BOSSES[sv.i]&&sv.i===G.i)fresh=BOSSES[sv.i]()}catch(e){fresh=null}Object.assign(G,keep);
+   try{if(BOSS_REGISTRY.forStage(sv.i)&&sv.i===G.i)fresh=BOSS_REGISTRY.make(sv.i)}catch(e){fresh=null}Object.assign(G,keep);
    if(fresh)G.boss=rsmMerge(fresh,sv,0);else G.boss=null}
   (function scrub(o,d){if(!o||typeof o!=='object'||d>8)return;const c=o.constructor&&o.constructor.name;if(c&&c!=='Object'&&c!=='Array')return;for(const k in o){if(o[k]===RSM_FN||o[k]===RSM_X)o[k]=null;else scrub(o[k],d+1)}})(G,0);
   MODE=J.MODE==='countdown'?'countdown':'play';CD=J.CD||0;CDN=J.CDN||CDN;if(J.LASTW&&typeof LASTW!=='undefined')LASTW=J.LASTW;PAUSED=true;PAUSEVIEW='main';POSTER=null;RESULT=null;FAIL=null;

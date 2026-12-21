@@ -3,7 +3,7 @@ import { Transform } from '../../engine/components/Transform.js';
 import { Health } from '../../shooter/components/PlayerComponents.js';
 import { Hittable, Bounty } from '../../shooter/components/TargetComponents.js';
 import { bindField } from '../../shooter/systems/PlayerBinding.js';
-import { OutlawType, Reactions, JumperRole, BottleThrowerRole, PatrolRole, BossTag } from '../components/OutlawComponents.js';
+import { OutlawType, Reactions, JumperRole, BottleThrowerRole, PatrolRole, BossTag, BossPhase } from '../components/OutlawComponents.js';
 import { OUTLAW_TYPES } from '../data/outlaws.js';
 
 /**
@@ -15,7 +15,7 @@ export const OUTLAW_FIELDS = [['x', Transform, 'x'], ['footY', Transform, 'y'], 
   ['tier', OutlawType, 'tier'], ['look', OutlawType, 'look'], ['blinkT', Reactions, 'blink'], ['thrT', Reactions, 'throwFollow'], ['landT', Reactions, 'land']];
 /** Fields that may be missing on an outlaw and are safe to start at the component's default (0 or undefined). */
 const OPTIONAL = new Set(['look', 'blinkT', 'thrT', 'landT']);
-export const BOSS_FIELDS = [['x', Transform, 'x'], ['footY', Transform, 'y'], ['s', Transform, 'scale'], ['hp', Health, 'current']];
+export const BOSS_FIELDS = [['x', Transform, 'x'], ['footY', Transform, 'y'], ['s', Transform, 'scale'], ['hp', Health, 'current'], ['state', BossPhase, 'current']];
 
 export class OutlawEntities {
   /** @param {import('../../engine/core/World.js').World} world */
@@ -30,7 +30,8 @@ export class OutlawEntities {
       if (this.bossId) this.world.destroyNow(this.bossId);
       this.boss = boss; this.bossId = 0;
       if (boss) { const w = this.world, id = this.bossId = w.createEntity();
-        for (const C of [Transform, Health, Hittable, BossTag]) w.add(id, new C());
+        for (const C of [Transform, Health, Hittable, BossTag, BossPhase]) w.add(id, new C());
+        w.get(id, BossTag).stage = boss.i | 0;
         for (const [k, C, f] of BOSS_FIELDS) if (k in boss) bindField(boss, k, w.get(id, C), f); }
     }
   }

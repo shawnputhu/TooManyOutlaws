@@ -9,3 +9,6 @@ export class BottleThrowerRole {}
 export class PatrolRole {}
 /** A boss, by its stage index. */
 export class BossTag { constructor() { /** @type {number} */ this.stage = 0; } }
+
+/** The boss's current phase (mirrors b.state). */
+export class BossPhase { constructor() { /** @type {string} */ this.current = ''; } }

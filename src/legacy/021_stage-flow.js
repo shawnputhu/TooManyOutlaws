@@ -1,5 +1,5 @@
 /* ---------- stage flow ---------- */
-function beginBoss(){statRecord('stage','clear');if(G.rush)G.time=120;musicPlay(MUSIC_BOSS[G.i]);MODE='play';G.phase='boss';G.boss=BOSSES[G.i]();POSTER=null}
+function beginBoss(){statRecord('stage','clear');if(G.rush)G.time=120;musicPlay(MUSIC_BOSS[G.i]);MODE='play';G.phase='boss';G.boss=BOSS_REGISTRY.make(G.i);POSTER=null}
 function failStage__core(reason){if(MODE!=='play')return;statRecord(G.phase==='boss'?'boss':'stage','fail',reason);if(G.rush){G.forceOut=false;rushEnd(false,reason);return}histAdd(false);musicStop(2.5);MODE='fail';FAIL={reason,t:0,laughAt:0.8,daily:G.daily?dailyRecord(G.score,false):null};G.forceOut=false}
 function completeStage__core(){statRecord('boss','clear');RUN.clocks=G.clocks||0;
  if(G.rush){rushNext();return}

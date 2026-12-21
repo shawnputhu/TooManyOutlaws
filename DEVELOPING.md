@@ -53,6 +53,16 @@ outlaw's moves, window knock-outs, death animations), checked highest order firs
 clock plus ordered spawn rules (captor, bridge opener, jumper, standard); add one with `SPAWNER.rule(id, order, fn)`.
 `src/game/040_outlaw-ai.js` gives both the game through a context. Unit tests: `tests/engine/outlaws.test.mjs`.
 
+Bosses use `game/systems/BossPhases.js`. Each boss's update is `BOSS_AI.brain(b, { before, phases, attacks, after })`:
+`before` runs first, then only the current phase (`b.state`, or another field named by `phaseKey`, as Duke's numbered
+`phase`), then every attack in order (Hoss's ride, cows, lasso and stampede; the Conductor's walk, shotgun and crates),
+then `after`. A phase change sends a `BossPhaseChanged` event. `BOSS_REGISTRY` (in `src/game/050_bosses.js`) replaces the
+old BOSSES list: `BOSS_REGISTRY.make(stage)` or `.get(id)`. The `bosses` test group plays each fight for 40 s and checks it
+leaves the same trace (phase, health, position, shots) as the baseline.
+
+The tests stop the browser's own frame loop (`requestAnimationFrame`), because drawing uses the seeded random numbers and
+frames drawn in real time made runs differ. Tests step and draw the game themselves.
+
 ## Where this is going
 
 `src/legacy/` is stage 1 of the engine rebuild (see the architecture plan). Later stages move code out of it into

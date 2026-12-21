@@ -24,6 +24,8 @@ window.__TESTMODE = true;
 (() => {
   let seed = 12345; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   let T = 1000; performance.now = () => T;
+  // no real-time frames: drawing uses Math.random, so frames drawn in real time between test steps made runs differ
+  window.requestAnimationFrame = () => 0; window.cancelAnimationFrame = () => {};
   // timers run on the test clock too, so delayed effects happen at the same simulated moment every run
   const timers = []; let tid = 1;
   window.setTimeout = (fn, ms = 0, ...args) => { const id = tid++; timers.push({ id, at: T + (+ms || 0), fn, args }); return id; };
@@ -191,11 +193,27 @@ async def t_weapons(b, port):
         record(name, ok and same and not pg.errs, f'{info} state {"same" if same else "DIFFERENT: " + str(r)}')
     await pg.context.close()
 
+async def t_bosses(b, port):
+    """Each boss fight, played by the bot for 40 s, leaves the same trace as before (phase, health, position, shots)."""
+    for i in range(9):
+        pg = await new_page(b, port)
+        r = await pg.evaluate(f"""() => {{ const X = window.__DGX, D = window.__DG; X.startStage({i}, true); D.startCountdown(); window.__step(300);
+            D.beginBoss(); const G = X.get_G(), log = [];
+            for (let k = 0; k < 40; k++) {{ window.__step(60, true); const bo = G.boss;
+              log.push(bo ? [bo.state, bo.phase || 0, bo.hp, Math.round(bo.x), Math.round(bo.footY + (bo.dy || 0)), G.proj.length, G.hp, G.phase] : [G.phase, G.hp]); if (G.phase === 'done') break; }}
+            return log; }}""")
+        bp = os.path.join(BASE, f'boss_{i+1}.json')
+        if UPDATE or not os.path.exists(bp): json.dump(r, open(bp, 'w')); same = True
+        else: same = json.load(open(bp)) == r
+        first = next((k for k, (x, y) in enumerate(zip(json.load(open(bp)), r)) if x != y), None) if not same else None
+        record(f'boss: stage {i+1} boss fight plays out as before', same and not pg.errs, f'{len(r)} samples' + ('' if same else f' first difference at sample {first}: {r[first] if first is not None else len(r)}') + f' {pg.errs[:2]}')
+        await pg.context.close()
+
 async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('bosses', t_bosses)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])
