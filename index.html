@@ -865,6 +865,174 @@ class ReactionTimerSystem extends GameSystem {
   update(world, dt, entities) { for (const id of entities) { const r = world.get(id, Reactions);
     if (r.blink > 0) r.blink -= dt; if (r.throwFollow > 0) r.throwFollow -= dt; if (r.land > 0) r.land -= dt; } }
 }
+/**
+ * Outlaw behaviours as a state machine. Each state (appear, active, hide, hidden, flee, dying, jump, fall, airdie) is a
+ * behaviour function; roles that take over an outlaw for a while (knock-back, the red outlaw's moves, death
+ * animations) are overrides checked first, highest order first. A new mode or game registers its own states and
+ * overrides instead of editing an update function.
+ *
+ * Behaviours only touch the game through the context (ctx), so they can be unit-tested with a fake one.
+ * C# equivalent: an OutlawBrain holding Dictionary<string, IOutlawState> and a sorted List<IOutlawOverride>.
+ */
+class OutlawBrain {
+  constructor() { /** @type {Map<string, Function>} */ this.states = new Map(); /** @type {{id:string, order:number, fn:Function}[]} */ this.overrides = []; }
+
+  /** Registers the behaviour for one state: fn(ctx, e, dt). @returns {OutlawBrain} */
+  state(name, fn) { this.states.set(name, fn); return this; }
+
+  /** Registers an override: fn(ctx, e, dt) returns true when it handled the outlaw this frame. @returns {OutlawBrain} */
+  override(id, order, fn) {
+    if (this.overrides.some(o => o.id === id)) throw new Error(`OutlawBrain: override ${id} already exists`);
+    this.overrides.push({ id, order, fn }); this.overrides.sort((a, b) => b.order - a.order); return this;
+  }
+
+  /** One frame for one outlaw. */
+  step(ctx, e, dt) {
+    for (const o of this.overrides) if (o.fn(ctx, e, dt)) return;
+    if (e.sp.dyn) Object.assign(e, ctx.geom(e.sp));
+    e.t += dt;
+    const s = this.states.get(e.state); if (s) s(ctx, e, dt);
+  }
+}
+
+/** Frees the outlaw's spawn point and removes it. */
+function retire(e) { e.dead = true; if (e.sp.busy === e) e.sp.busy = null; }
+
+/** The shooter's standard outlaw states. */
+const OUTLAW_STATES = {
+  jump(ctx, e, dt) { ctx.updJump(e, dt); },
+  fall(ctx, e, dt) { ctx.updFall(e, dt); },
+  airdie(ctx, e, dt) { ctx.updAirDie(e, dt); },
+
+  /** Rises out of cover, then becomes active. In a dust chase only two shoot at once; the rest are held. */
+  appear(ctx, e, dt) {
+    e.rise = Math.min(1, e.rise + dt / (0.35 * (ctx.RISEK[e.tier] || 1)));
+    if (e.rise >= 1) { e.state = 'active';
+      if (ctx.chaseDust()) { const n = ctx.G.enemies.filter(q => q !== e && q.state === 'active' && !q.dead && !q.held).length; e.held = n >= 2 || ctx.dustHold(); } }
+  },
+
+  /** Stunned outlaws wait; patrollers walk their path; everyone counts down to a shot. */
+  active(ctx, e, dt) {
+    const G = ctx.G;
+    if (e.stun > 0) { e.stun -= dt; return; }
+    if (e.patrol) patrol(G, e, dt);
+    if (!e.held) e.timer -= dt;
+    if (e.timer <= 0) { ctx.enemyFire(e);
+      if (e.kind === 'window' || e.kind === 'pop') e.state = 'hide';
+      else e.tmax = e.timer = ctx.tune('ring') * (e.jumper ? 3 : ctx.rand(2.6, 3.6) * ctx.TM[e.tier]) * (G.chase ? 1.4 : 1) * (ctx.dmod('quick') ? 0.75 : 1); }
+  },
+
+  hide(ctx, e, dt) { e.rise = Math.max(0, e.rise - dt / 0.3); if (e.rise <= 0) { e.state = 'hidden'; e.hidden = ctx.rand(1.2, 2.6); } },
+  hidden(ctx, e, dt) { e.hidden -= dt; if (e.hidden <= 0) { e.state = 'appear'; e.tmax = e.timer = ctx.tune('ring') * ctx.rand(1.9, 2.6) * ctx.TM[e.tier]; } },
+  flee(ctx, e, dt) { e.x += e.dir * e.s * 45 * dt; walkFrames(e, dt, 0.12); if (e.x < -80 || e.x > ctx.W + 80) retire(e); },
+  dying(ctx, e) { if (e.t > 0.7) retire(e); },
+};
+
+/** Walks a patroller between the ends of its path (in a boss phase, clear of the boss's side). */
+function patrol(G, e, dt) {
+  const p = e.sp.path, lo = G.phase === 'boss' ? Math.max(p[0], 100 + 6 * e.s) : p[0];
+  e.x += e.dir * e.s * 11 * dt; if (e.x < lo) { e.x = lo; e.dir = 1; } if (e.x > p[1]) { e.x = p[1]; e.dir = -1; }
+  walkFrames(e, dt, 0.18);
+}
+
+function walkFrames(e, dt, every) { e.frT += dt; if (e.frT > every) { e.frT = 0; e.fr ^= 1; } }
+
+/** The shooter's standard overrides, in the order they were added to the game. */
+const OUTLAW_OVERRIDES = [
+  /** Knock-back: the outlaw is thrown and lands. */
+  ['knockback', 5882, (ctx, e, dt) => { if (e.state === 'kb' && e.kb) { e.t += dt; ctx.kbStepE(e, dt); return true; } return false; }],
+  /** The red outlaw runs his own moves while active, and rises smoothly. */
+  ['toughMoves', 5776, (ctx, e, dt) => { if (e.tough && e.state === 'active' && !e.dead) { e.t += dt; ctx.redUpd(e, dt); return true; } if (e.tough && e.state === 'appear') e.smooth = true; return false; }],
+  /** Flinch wears off; window knock-outs play out. */
+  ['windowKO', 5158, (ctx, e, dt) => { if (e.flinch > 0) e.flinch -= dt; if (e.state === 'dying' && e.winKO) { e.winT += dt * ctx.fV('winSpd'); if (e.winT > 1.45) retire(e); return true; } return false; }],
+  /** Eight-way death animations: fall, then lie a moment. */
+  ['deathAnim', 4625, (ctx, e, dt) => { if (e.state === 'dying' && e.d8) { e.d8t += dt * ctx.dSpeed(e.d8); const life = e.d8end + (e.d8kneel ? 0 : ctx.tune('dthLie')) + 0.45; if (e.d8t > life) retire(e); return true; } return false; }],
+];
+
+/** A brain with the standard states and overrides. @returns {OutlawBrain} */
+function standardOutlawBrain() {
+  const b = new OutlawBrain();
+  for (const [k, fn] of Object.entries(OUTLAW_STATES)) b.state(k, fn);
+  for (const [id, order, fn] of OUTLAW_OVERRIDES) b.override(id, order, fn);
+  return b;
+}
+/**
+ * The outlaw spawner: a wave clock plus an ordered list of spawn rules. Each rule looks at the free spawn points and
+ * either spawns (returns true) or passes (returns undefined) to the next rule. Stages and modes add or remove rules
+ * (hostage captors, the Canyon Bridge opener, Jumpers) instead of editing one long function.
+ *
+ * C# equivalent: a Spawner MonoBehaviour holding a List<ISpawnRule>.
+ */
+class Spawner {
+  /** @param {{roll?:Function}} [opts] roll(ctx) picks the type for this spawn before any rule runs (rules may ignore it) */
+  constructor(opts = {}) { /** @type {{id:string, order:number, fn:Function}[]} */ this.rules = []; this.roll = opts.roll || null; }
+
+  /** Adds a rule: fn(ctx, pool, tier) returns true when it spawned. Lower order is tried first. @returns {Spawner} */
+  rule(id, order, fn) {
+    if (this.rules.some(r => r.id === id)) throw new Error(`Spawner: rule ${id} already exists`);
+    this.rules.push({ id, order, fn }); this.rules.sort((a, b) => a.order - b.order); return this;
+  }
+
+  /** Free spawn points that can be used now. */
+  pool(ctx) { const G = ctx.G; return G.spawns.filter(sp => !sp.busy && !sp.bossOnly && (!sp.dyn || ctx.onScreen(sp))); }
+
+  /** Tries each rule in turn. @returns {boolean} whether an outlaw was spawned */
+  next(ctx) {
+    const pool = this.pool(ctx); if (!pool.length) return false;
+    const tier = this.roll ? this.roll(ctx) : null;
+    for (const r of this.rules) { const done = r.fn(ctx, pool, tier); if (done) return true; if (done === false) return false; }
+    return false;
+  }
+
+  /** The wave clock: holds for an opener, keeps the right number on screen, ends the wave. */
+  update(ctx, dt) {
+    const G = ctx.G; if (G.phase !== 'clear') return;
+    if (G.openHold) { if (G.fallThud > 0) { G.fallThud -= dt; if (G.fallThud <= 0) { G.openHold = false; G.spawnCD = 0.4; } }
+      else if (!G.enemies.some(e => e.opener && !e.dead)) G.openHold = false; return; }
+    const alive = G.enemies.filter(e => e.state !== 'dying').length;
+    if (G.spawned < G.total) { if (alive < Math.max(1, G.maxAlive + ctx.tune('maxOn'))) { G.spawnCD -= dt * ctx.tune('spawn'); if (G.spawnCD <= 0) G.spawnCD = ctx.spawnNext() ? ctx.rand(0.6, 1.5) : 0.3; } }
+    else if (alive === 0 && G.kills >= G.total) { if (G.chase && G.chase.camProg < 0.985) return; G.phase = 'wait'; G.waitT = 1.3; }
+  }
+}
+
+const grounds = pool => pool.filter(sp => sp.kind === 'ground');
+function add(G, e) { G.enemies.push(e); G.spawned++; return true; }
+
+/** The shooter's standard spawn rules, in the order the old spawner tried them. */
+const SPAWN_RULES = [
+  /** Hostage captors: one after 4 spawns when two are due, the last after 10. */
+  ['captor', 100, (ctx, pool) => {
+    const G = ctx.G;
+    if (!(G.captors > 0 && (G.spawned >= 4 && G.captors === 2 || G.spawned >= 10 && G.captors === 1))) return;
+    const gp = grounds(pool); if (!gp.length) return;
+    const sp = ctx.pick(gp), cx = ctx.rand(sp.path[0] + 70, sp.path[1] - 70), e = ctx.makeEnemy(sp, 'blue', { stand: true, x: cx, force: true }), side = cx < 480 ? 1 : -1;
+    const cowH = !!G.st.cows, civ = { k: Math.random() * 3 | 0, cow: cowH, x: cx + side * (cowH ? 15 : 12) * sp.s, footY: sp.y + 2, s: cowH ? sp.s * 0.95 : sp.s, state: 'held', t: 0, dir: side, captor: e };
+    e.captive = civ; e.bottle = false; e.dir = side; G.civs.push(civ); G.enemies.push(e); G.captors--; G.spawned++;
+    ctx.hint('Shoot the outlaw holding the hostage!'); return true;
+  }],
+  /** Canyon Bridge opener: one Jumper, nothing else until he hits the canyon floor. */
+  ['bridgeOpener', 200, (ctx, pool) => {
+    const G = ctx.G; if (!(G.st.type === 'bridge' && G.spawned === 0 && G.phase === 'clear')) return;
+    const gp = grounds(pool); if (!gp.length) return;
+    const j = ctx.makeJumper(ctx.pick(gp), true); j.opener = true; G.openHold = true; return add(G, j);
+  }],
+  /** Jumpers: three forced on the Canyon Bridge, otherwise a random roll. */
+  ['jumper', 300, (ctx, pool) => {
+    const G = ctx.G;
+    const bridgeForce = G.st.type === 'bridge' && G.phase === 'clear' && (G.jumpN || 0) < 3 && ([2, Math.floor(G.total * 0.45), Math.floor(G.total * 0.75)].includes(G.spawned) || G.total - G.spawned <= 3 - (G.jumpN || 0));
+    if (!(bridgeForce || ctx.jumperRoll())) return;
+    const gp = grounds(pool); if (!gp.length) return;
+    return add(G, ctx.makeJumper(ctx.pick(gp)));
+  }],
+  /** Everyone else: a tier by the stage's weights; ground outlaws stand in the open 30% of the time. */
+  ['standard', 900, (ctx, pool, tier) => { const sp = ctx.pick(pool); return add(ctx.G, ctx.makeEnemy(sp, tier, { stand: sp.kind === 'ground' && Math.random() < 0.3 })); }],
+];
+
+/** Green, blue or red by the stage's tier weights. */
+function rollTier(ctx) { const w = ctx.TIER_W[ctx.G.i], r = Math.random(); return r < w[0] ? 'green' : r < w[0] + w[1] ? 'blue' : 'red'; }
+
+/** A spawner with the standard rules. @returns {Spawner} */
+function standardSpawner() { const s = new Spawner({ roll: rollTier }); for (const [id, order, fn] of SPAWN_RULES) s.rule(id, order, fn); return s; }
 /* ---------- engine bridge (generated by build/tools/wraps-to-pipelines.mjs, then kept by hand) ----------
    The engine core (World, EventBus, Pipeline, Time, InputActions, ScreenStack) is bundled above this file.
    Each game function below runs as a Pipeline: its original body is NAME__core, and every addition is a named
@@ -1844,15 +2012,7 @@ function hatHit(e,x,y){if(!e.hatOn)return false;const top=eTop(e),s=e.s;if(Math.
 function eTop__core(e){if(e.prone)return e.footY-7.5*e.s;return e.footY-18*e.s+(1-e.rise)*e.hideDist}
 function enemyRect(e){if(e.prone)return proneRect(e);const top=eTop(e);let r={x:e.x-5*e.s,y:top,w:10*e.s,h:e.footY-top};if(e.clip){const x0=Math.max(r.x,e.clip.x),y0=Math.max(r.y,e.clip.y),x1=Math.min(r.x+r.w,e.clip.x+e.clip.w),y1=Math.min(r.y+r.h,e.clip.y+e.clip.h);r={x:x0,y:y0,w:x1-x0,h:y1-y0}}if(e.occl!=null)r.h=Math.min(r.h,e.occl-r.y);return r}
 function hittable(e){return(e.state==='active'||((e.state==='appear'||e.state==='hide')&&e.rise>0.5))&&!e.dead}
-function updEnemy__core(e,dt){if(e.sp.dyn)Object.assign(e,geom(e.sp));e.t+=dt;if(e.state==='jump'){updJump(e,dt);return}if(e.state==='fall'){updFall(e,dt);return}if(e.state==='airdie'){updAirDie(e,dt);return}
- if(e.state==='appear'){e.rise=Math.min(1,e.rise+dt/(0.35*(RISEK[e.tier]||1)));if(e.rise>=1){e.state='active';if(chaseDust()){const n=G.enemies.filter(q=>q!==e&&q.state==='active'&&!q.dead&&!q.held).length;e.held=n>=2||dustHold()}}}
- else if(e.state==='active'&&e.stun>0){e.stun-=dt}
- else if(e.state==='active'){if(e.patrol){const p=e.sp.path,lo=G.phase==='boss'?Math.max(p[0],100+6*e.s):p[0];e.x+=e.dir*e.s*11*dt;if(e.x<lo){e.x=lo;e.dir=1}if(e.x>p[1]){e.x=p[1];e.dir=-1}e.frT+=dt;if(e.frT>0.18){e.frT=0;e.fr^=1}}
-  if(!e.held)e.timer-=dt;if(e.timer<=0){enemyFire(e);if(e.kind==='window'||e.kind==='pop')e.state='hide';else e.tmax=e.timer=tune('ring')*(e.jumper?3:rand(2.6,3.6)*TM[e.tier])*(G.chase?1.4:1)*(dmod('quick')?0.75:1)}}
- else if(e.state==='hide'){e.rise=Math.max(0,e.rise-dt/0.3);if(e.rise<=0){e.state='hidden';e.hidden=rand(1.2,2.6)}}
- else if(e.state==='hidden'){e.hidden-=dt;if(e.hidden<=0){e.state='appear';e.tmax=e.timer=tune('ring')*rand(1.9,2.6)*TM[e.tier]}}
- else if(e.state==='flee'){e.x+=e.dir*e.s*45*dt;e.frT+=dt;if(e.frT>0.12){e.frT=0;e.fr^=1}if(e.x<-80||e.x>W+80){e.dead=true;if(e.sp.busy===e)e.sp.busy=null}}
- else if(e.state==='dying'){if(e.t>0.7){e.dead=true;if(e.sp.busy===e)e.sp.busy=null}}}
+function updEnemy__core(e,dt){OUTLAW_AI.step(OUTLAW_CTX,e,dt)} // states and overrides: game/systems/OutlawBehaviours.js
 function playerExposed__core(){if(G.chase)return G.chase.gap<0.5&&!(G.dodge>0);return G.coverT<0.5}
 function canShoot__core(){return G.chase?true:G.coverT<0.3}
 function enemyFire__core(e){if(e.captive&&e.captive.state==='held'){const c=e.captive;c.t=0;e.captive=null;c.captor=null;if(c.cow){c.state='bolt';c.dir=c.x<480?-1:1;mooSad();pop('The cow ran off!',c.x,civTop(c)-20,'#d6332a',22)}else{c.state='lost';stat('hostagesTaken');pop('The hostage was taken!',c.x,civTop(c)-20,'#d6332a',22);setTimeout(()=>ohNo(c.k,c.x,civTop(c)-55),150)}}if(e.bottle&&G.phase!=='done'){throwBottle(e);return}SFX.eshot();G.fx.push(e.prone?{k:'flash',x:e.x+e.dir*3.5*e.s,y:e.footY-(Math.random()<0.5?6:1.5)*e.s,t:0}:{k:'flash',x:e.x+(e.dir>0?6:-6)*e.s,y:eTop(e)+10.5*e.s,t:0});if(playerExposed())hurt(1,'outlaw');else ricochet()}
@@ -1867,17 +2027,8 @@ function comboBreak(){const m=cm();if(m>=2){G.comboBreak=0.5;pop(m>2?'Combo down
 function killEnemy__core(e){e.state='dying';e.t=0;G.kills++;stat('kill_'+e.tier);const kp=e.noPts?0:PTS[e.tier]*cm();G.score+=kp;G.time+=2;if(kp)pop('+$'+kp,e.x,eTop(e)-12,'#fff1b0',20);if(e.captive)rescue(e.captive);if(e.tier==='red'&&Math.random()<0.3*tune('drop')&&G.phase==='clear')G.pickups.push({type:pickReward(),x:e.x,y:Math.max(150,eTop(e)),t:0,life:7})}
 function barClear(sp){if(sp.kind==='ground')return sp.path[1]>200;if(sp.dyn)return geom(sp).x-7*geom(sp).s>100;return sp.x-7*sp.s>100}
 function spawnMinions(tiers,kinds,filter){const out=[];for(const t of tiers){const pool=G.spawns.filter(sp=>!sp.busy&&kinds.includes(sp.kind)&&barClear(sp)&&(!filter||filter(sp))&&(!sp.dyn||onScreen(sp)));if(!pool.length)break;if(kinds.includes('ground')&&jumperRoll()){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){const j=makeJumper(pick(gp));G.enemies.push(j);out.push(j);continue}}const e=makeEnemy(pick(pool),t,{fast:true,stand:Math.random()<.3});if(e.kind==='ground'&&e.x<100+6*e.s)e.x=100+6*e.s+rand(0,120);G.enemies.push(e);out.push(e)}return out}
-function spawnNext__core(){
- const pool=G.spawns.filter(sp=>!sp.busy&&!sp.bossOnly&&(!sp.dyn||onScreen(sp)));if(!pool.length)return false;
- const w=TIER_W[G.i],r=Math.random(),tier=r<w[0]?'green':r<w[0]+w[1]?'blue':'red';
- if(G.captors>0&&(G.spawned>=4&&G.captors===2||G.spawned>=10&&G.captors===1)){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){const sp=pick(gp),cx=rand(sp.path[0]+70,sp.path[1]-70),e=makeEnemy(sp,'blue',{stand:true,x:cx,force:true}),side=cx<480?1:-1;const cowH=!!G.st.cows,civ={k:Math.random()*3|0,cow:cowH,x:cx+side*(cowH?15:12)*sp.s,footY:sp.y+2,s:cowH?sp.s*0.95:sp.s,state:'held',t:0,dir:side,captor:e};e.captive=civ;e.bottle=false;e.dir=side;G.civs.push(civ);G.enemies.push(e);G.captors--;G.spawned++;hint('Shoot the outlaw holding the hostage!');return true}}
- if(G.st.type==='bridge'&&G.spawned===0&&G.phase==='clear'){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){const j=makeJumper(pick(gp),true);j.opener=true;G.openHold=true;G.enemies.push(j);G.spawned++;return true}} // Canyon Bridge opener: one Jumper, nothing else until he hits the canyon floor
- const bridgeForce=G.st.type==='bridge'&&G.phase==='clear'&&(G.jumpN||0)<3&&([2,Math.floor(G.total*0.45),Math.floor(G.total*0.75)].includes(G.spawned)||G.total-G.spawned<=3-(G.jumpN||0));
- if(bridgeForce||jumperRoll()){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){G.enemies.push(makeJumper(pick(gp)));G.spawned++;return true}}
- const sp=pick(pool);G.enemies.push(makeEnemy(sp,tier,{stand:sp.kind==='ground'&&Math.random()<0.3}));G.spawned++;return true}
-function updSpawner(dt){if(G.phase!=='clear')return;if(G.openHold){if(G.fallThud>0){G.fallThud-=dt;if(G.fallThud<=0){G.openHold=false;G.spawnCD=0.4}}else if(!G.enemies.some(e=>e.opener&&!e.dead))G.openHold=false;return}const alive=G.enemies.filter(e=>e.state!=='dying').length;
- if(G.spawned<G.total){if(alive<Math.max(1,G.maxAlive+tune('maxOn'))){G.spawnCD-=dt*tune('spawn');if(G.spawnCD<=0)G.spawnCD=spawnNext()?rand(0.6,1.5):0.3}}
- else if(alive===0&&G.kills>=G.total){if(G.chase&&G.chase.camProg<0.985)return;G.phase='wait';G.waitT=1.3}}
+function spawnNext__core(){return SPAWNER.next(SPAWN_CTX)} // spawn rules: game/systems/Spawner.js
+function updSpawner(dt){SPAWNER.update(SPAWN_CTX,dt)} // game/systems/Spawner.js
 
 /* ---------- civilians, cows, pickups ---------- */
 function pickReward(){const opts=[['gold',2],['deadeye',2],['star',1.2],['time',1.2]];if(G.hp<12)opts.push(['health',G.hp<7?4:2.5]);let tot=opts.reduce((a,o)=>a+o[1],0),r=Math.random()*tot;for(const o of opts){r-=o[1];if(r<=0)return o[0]}return'star'}
@@ -4115,7 +4266,7 @@ PIPES.killEnemy.around('046_game-glue-which-outlaws-use-them-the-che#24',4624,fu
  if(e.sp.kind==='door'){c={k:Math.random()<0.5?'crA':'crC',flip:Math.random()<0.5,kneelOnly:true}}else c=dChoose(e);
  if(!c){c={k:Math.random()<0.5?'crA':'crC',flip:false,kneelOnly:true}}
  e.d8=c.k;e.d8flip=c.flip;e.d8kneel=!!c.kneelOnly;e.d8t=0.5;e.d8end=c.kneelOnly?(c.k==='crA'?1.5:1.75):2.75;stat&&stat('dth_'+c.k);if(e.sp.busy===e&&e.sp.kind==='ground')e.sp.busy=null});
-PIPES.updEnemy.around('046_game-glue-which-outlaws-use-them-the-che#25',4625,function(_u,e,dt){if(e.state==='dying'&&e.d8){e.t+=0;e.d8t+=dt*dSpeed(e.d8);const life=e.d8end+(e.d8kneel?0:tune('dthLie'))+0.45;if(e.d8t>life){e.dead=true;if(e.sp.busy===e)e.sp.busy=null}return}return _u(e,dt)});
+// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
 PIPES.drawEnemy.around('046_game-glue-which-outlaws-use-them-the-che#26',4626,function(_d,g,e){if(!(e.state==='dying'&&e.d8))return _d(g,e);const life=e.d8end+(e.d8kneel?0:tune('dthLie'));const fade=e.d8t>life?Math.max(0,1-(e.d8t-life)/0.45):1;const t=Math.min(e.d8t,e.d8end);
  g.save();g.globalAlpha=fade;if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}g.translate(e.x,e.footY);const sc=e.s/6;g.scale(sc*(e.d8flip?-1:1),sc);g.imageSmoothingEnabled=false;
  DEATHS8.setHatless(!!(e.hatGone||e.d8hatless));try{DEATHS8.withShadow(g,gg=>DEATHS8.D8[e.d8](gg,t,e.tier,0,0,6))}catch(err){}DEATHS8.setHatless(false);g.restore()});
@@ -4505,7 +4656,7 @@ PIPES.damageEnemy.around('051_more-animation-flinch-window-knock-outs#56',5156,f
 PIPES.killEnemy.around('051_more-animation-flinch-window-knock-outs#57',5157,function(_k,e){const w=LASTW;_k(e);if(e.state!=='dying')return;
  if(e.sp&&e.sp.kind==='window'&&!e.sp.dyn&&e.clip&&!e.d8&&fOn('winKO')){e.winKO=Math.random()<0.5?'slump':'back';e.winTop=eTop(e);e.winT=0}
  if(w==='bow'&&!e.hatGone&&!e.hatOn&&fOn('arrows')&&!G.chase){e.d8hatless=true;const T=TIERS[e.tier],top=eTop(e);ARROWS.push({pin:true,x:e.x+rand(-14,14),y:top-6*e.s,s:e.s*0.8,col:T.hat,band:T.band,t:0.12,stick:fV('arrowT')+1})}});
-PIPES.updEnemy.around('051_more-animation-flinch-window-knock-outs#58',5158,function(_u,e,dt){if(e.flinch>0)e.flinch-=dt;if(e.state==='dying'&&e.winKO){e.winT+=dt*fV('winSpd');if(e.winT>1.45){e.dead=true;if(e.sp.busy===e)e.sp.busy=null}return}return _u(e,dt)});
+// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
 PIPES.drawEnemy.around('051_more-animation-flinch-window-knock-outs#59',5159,function(_d,g,e){
  if(e.state==='dying'&&e.winKO){drawWinKO(g,e);return}
  if(e.flinch>0&&e.state!=='dying'){const k=e.flinch/(e.flinch0||0.2),a=Math.sin((1-k)*Math.PI)*fV('flAng')*e.flDir;g.save();g.translate(e.x,e.footY);g.rotate(a);g.translate(-e.x,-e.footY-Math.sin((1-k)*Math.PI)*e.s*1.2);_d(g,e);g.restore();return}
@@ -4985,7 +5136,7 @@ function redUpd(e,dt){e.smooth=true;
   const v=Math.min(L,e.spd*dt*Math.min(1,0.4+e.t));e.x+=ux/L*v;e.footY+=uy/L*v;e.stride+=v/gs(e.footY)*1.6;e.fr=Math.floor(e.stride)%2;e.dir=ux>=0?1:-1;e.walking=true;redScale(e)}
  else if(e.rt==='wait'){e.cd-=dt;if(playerExposed()&&e.cd<=0&&G.phase!=='done'){e.rt='swing';e.sw=0;SFX.eshot&&noise(0.12,700,0.3);tone(95,0.2,'sine',0.35,45);hurt(1,'tough');G.shake=16}}
  else if(e.rt==='swing'){e.sw+=dt;e.lean=Math.sin(Math.min(1,e.sw/0.18)*Math.PI)*0.16*(e.x<480?-1:1);if(e.sw>0.35){e.rt='wait';e.cd=fV('redWind')}}}
-PIPES.updEnemy.around('057_outlaw-roles-approved-dec-13-14#76',5776,function(_u,e,dt){if(e.tough&&e.state==='active'&&!e.dead){e.t+=dt;redUpd(e,dt);return}if(e.tough&&e.state==='appear'){e.smooth=true}return _u(e,dt)});
+// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
 PIPES.damageEnemy.around('057_outlaw-roles-approved-dec-13-14#77',5777,function(_dm,e,dmg,x,y){const was=e.hp;_dm(e,dmg,x,y);if(e.tough&&e.hp>0&&e.hp<was&&e.state==='active'){e.stag=fV('redStagT');e.back=fV('redPush');grunt(e.vf*0.8,e.vfm)}});
 // no aim ring for the tough guy; a warning over your cover while he waits behind it
 PIPES.drawEnemyRing.around('057_outlaw-roles-approved-dec-13-14#78',5778,function(_r,g,e){if(!e.tough)return _r(g,e);if(e.state!=='active'||e.dead)return;
@@ -5057,7 +5208,7 @@ function kbStepE(e,dt){const k=e.kb;if(k.st==='room'){k.shrink=Math.max(0.7,k.sh
   if(!k.wall&&!k.high&&e.footY<fV('kbFade'))k.a=Math.max(0,k.a-dt*1.8);if(k.a<=0)kbDone(e)}
  else if(k.st==='down'){k.dt+=dt;k.rot+=((k.rot>=0?1.45:-1.45)-k.rot)*Math.min(1,dt*8);if(k.dt>1.4)k.a=Math.max(0,k.a-dt*1.5);if(k.a<=0)kbDone(e)}}
 function kbDone(e){e.dead=true;e.state='dying';if(e.sp.busy===e)e.sp.busy=null}
-PIPES.updEnemy.around('058_knock-backs-v3-approved-dec-13-14#82',5882,function(_u,e,dt){if(e.state==='kb'&&e.kb){e.t+=dt;kbStepE(e,dt);return}return _u(e,dt)});
+// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
 // building jolts, prop jolts and loose bits
 PIPES.update.after('058_knock-backs-v3-approved-dec-13-14#83',5883,function(rdt){if(!G||MODE!=='play')return;const dt=Math.min(0.05,rdt);
  for(const b of G.kbB||[]){b.jolt=Math.max(0,b.jolt-dt*3.2);b.wob=Math.max(0,b.wob-dt*0.9)}for(const p of G.props||[])if(p.kbJ)p.kbJ=Math.max(0,p.kbJ-dt*4);
@@ -6332,6 +6483,18 @@ ENGINE.world.addSystem(new ReactionTimerSystem());
     if (G && MODE === 'play') OUTLAWS.sync(G.enemies, G.boss || null);
   }); }
 if (window.__TESTMODE) Object.assign(window.__DGX, { OUTLAWS, OUTLAW_TYPES, Transform, Reactions, OutlawType, Bounty, targetsAt, Hittable });
+// Outlaw behaviours and the spawner (engine rebuild stage 4c). The behaviour code lives in game/systems/OutlawBehaviours.js
+// and game/systems/Spawner.js; this file gives them the game through a context and builds the standard brain and spawner.
+const OUTLAW_AI=standardOutlawBrain();
+const OUTLAW_CTX={get G(){return G},get W(){return W},get RISEK(){return RISEK},get TM(){return TM},
+ geom:sp=>geom(sp),rand:(a,b)=>rand(a,b),tune:k=>tune(k),dmod:k=>dmod(k),fV:k=>fV(k),dSpeed:d=>dSpeed(d),
+ chaseDust:()=>chaseDust(),dustHold:()=>dustHold(),enemyFire:e=>enemyFire(e),
+ updJump:(e,dt)=>updJump(e,dt),updFall:(e,dt)=>updFall(e,dt),updAirDie:(e,dt)=>updAirDie(e,dt),
+ kbStepE:(e,dt)=>kbStepE(e,dt),redUpd:(e,dt)=>redUpd(e,dt)};
+const SPAWNER=standardSpawner();
+const SPAWN_CTX={get G(){return G},get TIER_W(){return TIER_W},onScreen:sp=>onScreen(sp),pick:a=>pick(a),rand:(a,b)=>rand(a,b),tune:k=>tune(k),
+ makeEnemy:(sp,t,o)=>makeEnemy(sp,t,o),makeJumper:(sp,o)=>makeJumper(sp,o),jumperRoll:()=>jumperRoll(),hint:m=>hint(m),spawnNext:()=>spawnNext()};
+if(window.__TESTMODE)Object.assign(window.__DGX||{},{OUTLAW_AI,SPAWNER});
 })();
-</script><script>window.DG_APP_VERSION='20261220-1600';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-2102';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

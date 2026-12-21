@@ -23,7 +23,7 @@ function redUpd(e,dt){e.smooth=true;
   const v=Math.min(L,e.spd*dt*Math.min(1,0.4+e.t));e.x+=ux/L*v;e.footY+=uy/L*v;e.stride+=v/gs(e.footY)*1.6;e.fr=Math.floor(e.stride)%2;e.dir=ux>=0?1:-1;e.walking=true;redScale(e)}
  else if(e.rt==='wait'){e.cd-=dt;if(playerExposed()&&e.cd<=0&&G.phase!=='done'){e.rt='swing';e.sw=0;SFX.eshot&&noise(0.12,700,0.3);tone(95,0.2,'sine',0.35,45);hurt(1,'tough');G.shake=16}}
  else if(e.rt==='swing'){e.sw+=dt;e.lean=Math.sin(Math.min(1,e.sw/0.18)*Math.PI)*0.16*(e.x<480?-1:1);if(e.sw>0.35){e.rt='wait';e.cd=fV('redWind')}}}
-PIPES.updEnemy.around('057_outlaw-roles-approved-dec-13-14#76',5776,function(_u,e,dt){if(e.tough&&e.state==='active'&&!e.dead){e.t+=dt;redUpd(e,dt);return}if(e.tough&&e.state==='appear'){e.smooth=true}return _u(e,dt)});
+// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
 PIPES.damageEnemy.around('057_outlaw-roles-approved-dec-13-14#77',5777,function(_dm,e,dmg,x,y){const was=e.hp;_dm(e,dmg,x,y);if(e.tough&&e.hp>0&&e.hp<was&&e.state==='active'){e.stag=fV('redStagT');e.back=fV('redPush');grunt(e.vf*0.8,e.vfm)}});
 // no aim ring for the tough guy; a warning over your cover while he waits behind it
 PIPES.drawEnemyRing.around('057_outlaw-roles-approved-dec-13-14#78',5778,function(_r,g,e){if(!e.tough)return _r(g,e);if(e.state!=='active'||e.dead)return;

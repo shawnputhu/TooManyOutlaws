@@ -13,7 +13,7 @@ const MARK = '/*@@GAME_CODE@@*/\n';
 export const ENGINE_FILES = ['core/EventBus.js', 'core/Pipeline.js', 'core/World.js', 'core/Time.js', 'core/InputActions.js', 'core/ScreenStack.js', 'components/Transform.js'];
 /** Shooter kit modules (any shooting game), in dependency order. */
 /** Too Many Outlaws content modules (data, components, systems), in dependency order. */
-export const GAME_FILES = ['data/outlaws.js', 'components/OutlawComponents.js', 'systems/OutlawEntities.js'];
+export const GAME_FILES = ['data/outlaws.js', 'components/OutlawComponents.js', 'systems/OutlawEntities.js', 'systems/OutlawBehaviours.js', 'systems/Spawner.js'];
 export const SHOOTER_FILES = ['components/PlayerComponents.js', 'components/TargetComponents.js', 'systems/InvulnerabilitySystem.js', 'systems/HitTest.js', 'systems/CoverSystem.js', 'systems/DeadEyeSystem.js', 'systems/PowerUps.js', 'systems/PlayerBinding.js', 'data/weapons.js', 'weapons/Weapon.js', 'weapons/LongGuns.js', 'weapons/SixShooters.js', 'hud/HudWidget.js', 'hud/widgets.js'];
 
 /** Game files in load order: engine, then the bridge, then the game (numeric prefix order). @returns {string[]} */

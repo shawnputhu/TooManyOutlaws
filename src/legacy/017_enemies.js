@@ -10,15 +10,7 @@ function hatHit(e,x,y){if(!e.hatOn)return false;const top=eTop(e),s=e.s;if(Math.
 function eTop__core(e){if(e.prone)return e.footY-7.5*e.s;return e.footY-18*e.s+(1-e.rise)*e.hideDist}
 function enemyRect(e){if(e.prone)return proneRect(e);const top=eTop(e);let r={x:e.x-5*e.s,y:top,w:10*e.s,h:e.footY-top};if(e.clip){const x0=Math.max(r.x,e.clip.x),y0=Math.max(r.y,e.clip.y),x1=Math.min(r.x+r.w,e.clip.x+e.clip.w),y1=Math.min(r.y+r.h,e.clip.y+e.clip.h);r={x:x0,y:y0,w:x1-x0,h:y1-y0}}if(e.occl!=null)r.h=Math.min(r.h,e.occl-r.y);return r}
 function hittable(e){return(e.state==='active'||((e.state==='appear'||e.state==='hide')&&e.rise>0.5))&&!e.dead}
-function updEnemy__core(e,dt){if(e.sp.dyn)Object.assign(e,geom(e.sp));e.t+=dt;if(e.state==='jump'){updJump(e,dt);return}if(e.state==='fall'){updFall(e,dt);return}if(e.state==='airdie'){updAirDie(e,dt);return}
- if(e.state==='appear'){e.rise=Math.min(1,e.rise+dt/(0.35*(RISEK[e.tier]||1)));if(e.rise>=1){e.state='active';if(chaseDust()){const n=G.enemies.filter(q=>q!==e&&q.state==='active'&&!q.dead&&!q.held).length;e.held=n>=2||dustHold()}}}
- else if(e.state==='active'&&e.stun>0){e.stun-=dt}
- else if(e.state==='active'){if(e.patrol){const p=e.sp.path,lo=G.phase==='boss'?Math.max(p[0],100+6*e.s):p[0];e.x+=e.dir*e.s*11*dt;if(e.x<lo){e.x=lo;e.dir=1}if(e.x>p[1]){e.x=p[1];e.dir=-1}e.frT+=dt;if(e.frT>0.18){e.frT=0;e.fr^=1}}
-  if(!e.held)e.timer-=dt;if(e.timer<=0){enemyFire(e);if(e.kind==='window'||e.kind==='pop')e.state='hide';else e.tmax=e.timer=tune('ring')*(e.jumper?3:rand(2.6,3.6)*TM[e.tier])*(G.chase?1.4:1)*(dmod('quick')?0.75:1)}}
- else if(e.state==='hide'){e.rise=Math.max(0,e.rise-dt/0.3);if(e.rise<=0){e.state='hidden';e.hidden=rand(1.2,2.6)}}
- else if(e.state==='hidden'){e.hidden-=dt;if(e.hidden<=0){e.state='appear';e.tmax=e.timer=tune('ring')*rand(1.9,2.6)*TM[e.tier]}}
- else if(e.state==='flee'){e.x+=e.dir*e.s*45*dt;e.frT+=dt;if(e.frT>0.12){e.frT=0;e.fr^=1}if(e.x<-80||e.x>W+80){e.dead=true;if(e.sp.busy===e)e.sp.busy=null}}
- else if(e.state==='dying'){if(e.t>0.7){e.dead=true;if(e.sp.busy===e)e.sp.busy=null}}}
+function updEnemy__core(e,dt){OUTLAW_AI.step(OUTLAW_CTX,e,dt)} // states and overrides: game/systems/OutlawBehaviours.js
 function playerExposed__core(){if(G.chase)return G.chase.gap<0.5&&!(G.dodge>0);return G.coverT<0.5}
 function canShoot__core(){return G.chase?true:G.coverT<0.3}
 function enemyFire__core(e){if(e.captive&&e.captive.state==='held'){const c=e.captive;c.t=0;e.captive=null;c.captor=null;if(c.cow){c.state='bolt';c.dir=c.x<480?-1:1;mooSad();pop('The cow ran off!',c.x,civTop(c)-20,'#d6332a',22)}else{c.state='lost';stat('hostagesTaken');pop('The hostage was taken!',c.x,civTop(c)-20,'#d6332a',22);setTimeout(()=>ohNo(c.k,c.x,civTop(c)-55),150)}}if(e.bottle&&G.phase!=='done'){throwBottle(e);return}SFX.eshot();G.fx.push(e.prone?{k:'flash',x:e.x+e.dir*3.5*e.s,y:e.footY-(Math.random()<0.5?6:1.5)*e.s,t:0}:{k:'flash',x:e.x+(e.dir>0?6:-6)*e.s,y:eTop(e)+10.5*e.s,t:0});if(playerExposed())hurt(1,'outlaw');else ricochet()}
@@ -33,15 +25,6 @@ function comboBreak(){const m=cm();if(m>=2){G.comboBreak=0.5;pop(m>2?'Combo down
 function killEnemy__core(e){e.state='dying';e.t=0;G.kills++;stat('kill_'+e.tier);const kp=e.noPts?0:PTS[e.tier]*cm();G.score+=kp;G.time+=2;if(kp)pop('+$'+kp,e.x,eTop(e)-12,'#fff1b0',20);if(e.captive)rescue(e.captive);if(e.tier==='red'&&Math.random()<0.3*tune('drop')&&G.phase==='clear')G.pickups.push({type:pickReward(),x:e.x,y:Math.max(150,eTop(e)),t:0,life:7})}
 function barClear(sp){if(sp.kind==='ground')return sp.path[1]>200;if(sp.dyn)return geom(sp).x-7*geom(sp).s>100;return sp.x-7*sp.s>100}
 function spawnMinions(tiers,kinds,filter){const out=[];for(const t of tiers){const pool=G.spawns.filter(sp=>!sp.busy&&kinds.includes(sp.kind)&&barClear(sp)&&(!filter||filter(sp))&&(!sp.dyn||onScreen(sp)));if(!pool.length)break;if(kinds.includes('ground')&&jumperRoll()){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){const j=makeJumper(pick(gp));G.enemies.push(j);out.push(j);continue}}const e=makeEnemy(pick(pool),t,{fast:true,stand:Math.random()<.3});if(e.kind==='ground'&&e.x<100+6*e.s)e.x=100+6*e.s+rand(0,120);G.enemies.push(e);out.push(e)}return out}
-function spawnNext__core(){
- const pool=G.spawns.filter(sp=>!sp.busy&&!sp.bossOnly&&(!sp.dyn||onScreen(sp)));if(!pool.length)return false;
- const w=TIER_W[G.i],r=Math.random(),tier=r<w[0]?'green':r<w[0]+w[1]?'blue':'red';
- if(G.captors>0&&(G.spawned>=4&&G.captors===2||G.spawned>=10&&G.captors===1)){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){const sp=pick(gp),cx=rand(sp.path[0]+70,sp.path[1]-70),e=makeEnemy(sp,'blue',{stand:true,x:cx,force:true}),side=cx<480?1:-1;const cowH=!!G.st.cows,civ={k:Math.random()*3|0,cow:cowH,x:cx+side*(cowH?15:12)*sp.s,footY:sp.y+2,s:cowH?sp.s*0.95:sp.s,state:'held',t:0,dir:side,captor:e};e.captive=civ;e.bottle=false;e.dir=side;G.civs.push(civ);G.enemies.push(e);G.captors--;G.spawned++;hint('Shoot the outlaw holding the hostage!');return true}}
- if(G.st.type==='bridge'&&G.spawned===0&&G.phase==='clear'){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){const j=makeJumper(pick(gp),true);j.opener=true;G.openHold=true;G.enemies.push(j);G.spawned++;return true}} // Canyon Bridge opener: one Jumper, nothing else until he hits the canyon floor
- const bridgeForce=G.st.type==='bridge'&&G.phase==='clear'&&(G.jumpN||0)<3&&([2,Math.floor(G.total*0.45),Math.floor(G.total*0.75)].includes(G.spawned)||G.total-G.spawned<=3-(G.jumpN||0));
- if(bridgeForce||jumperRoll()){const gp=pool.filter(sp=>sp.kind==='ground');if(gp.length){G.enemies.push(makeJumper(pick(gp)));G.spawned++;return true}}
- const sp=pick(pool);G.enemies.push(makeEnemy(sp,tier,{stand:sp.kind==='ground'&&Math.random()<0.3}));G.spawned++;return true}
-function updSpawner(dt){if(G.phase!=='clear')return;if(G.openHold){if(G.fallThud>0){G.fallThud-=dt;if(G.fallThud<=0){G.openHold=false;G.spawnCD=0.4}}else if(!G.enemies.some(e=>e.opener&&!e.dead))G.openHold=false;return}const alive=G.enemies.filter(e=>e.state!=='dying').length;
- if(G.spawned<G.total){if(alive<Math.max(1,G.maxAlive+tune('maxOn'))){G.spawnCD-=dt*tune('spawn');if(G.spawnCD<=0)G.spawnCD=spawnNext()?rand(0.6,1.5):0.3}}
- else if(alive===0&&G.kills>=G.total){if(G.chase&&G.chase.camProg<0.985)return;G.phase='wait';G.waitT=1.3}}
+function spawnNext__core(){return SPAWNER.next(SPAWN_CTX)} // spawn rules: game/systems/Spawner.js
+function updSpawner(dt){SPAWNER.update(SPAWN_CTX,dt)} // game/systems/Spawner.js
 
