@@ -36,7 +36,7 @@ function startHotel(){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','green','b
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
  HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:6,max:6,state:'hidden',t:0,ring:0},hp:8,maxHp:8,score:0,cover:0,coverTgt:0,
-  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0};
+  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0};HT.boss.update=hamptonBrain(HT.boss);
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
@@ -56,6 +56,14 @@ function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
 function htHurt(){if(HT.over)return;HT.hp--;HT.hurtT=0.4;HT.shake=10;SFX.hurt();if(HT.hp<=0)htEnd(false,'Evicted!')}
 function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=Math.ceil(HT.time)*20+HT.hp*100;SFX.bell()}const best=SAVE.hotelBest||0;HT.best=HT.score>best;if(HT.best&&!DBG.unlocked){SAVE.hotelBest=HT.score;persist()}}
+// Hampton Foster as a boss: popped out (ring, shot, "Swap rooms!") or lurking (pops out of open empty rooms, quicker as
+// his tenants fall; 'gone' after the last call). His rules stay the Hotel's own.
+function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
+ pop:dt=>{B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0}
+   if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}},
+ '*':dt=>{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(3.5,9-killed*0.45);
+  if(B.state==='gone'){B.t+=dt}
+  if(H_.popCD<=0){H_.popCD=gap;const e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));if(e.length&&(H_.final||B.state==='hidden'))htBossPop(e[Math.floor(Math.random()*e.length)],0.3)}}}})}
 function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.over)H_.over.t+=dt;return}
  H_.t+=dt;H_.time-=dt;if(H_.time<=0){H_.time=0;htEnd(false,'Checkout time!');return}
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
@@ -65,12 +73,8 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
   if(r.shotT>0)r.shotT-=dt}
  // outlaws open their own curtains, at most 5 shooting at once
  H_.openCD-=dt;if(H_.openCD<=0){H_.openCD=rand(1.4,2.6);const active=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&r.tgt).length;const closed=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&!r.tgt&&r.i!==H_.boss.room);if(active<5&&closed.length)htOpen(closed[Math.floor(Math.random()*closed.length)],false)}
- // the Landlord
- const B=H_.boss;if(B.state==='pop'){B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0}
-   if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}}
- else{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(3.5,9-killed*0.45);
-  if(B.state==='gone'){B.t+=dt}
-  if(H_.popCD<=0){H_.popCD=gap;const e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));if(e.length&&(H_.final||B.state==='hidden'))htBossPop(e[Math.floor(Math.random()*e.length)],0.3)}}
+ // the Landlord: hamptonBrain below (shared boss parts)
+ const B=H_.boss;B.update(dt);
  if(!H_.final&&htOutlawsLeft()===0){H_.final=true;H_.say={txt:'"Last call! I\'ll collect the rent myself."',t:0};H_.popCD=1;B.state='gone'}
  if(H_.say){H_.say.t+=dt;if(H_.say.t>2.2)H_.say=null}
  for(const p of H_.pops)p.t+=dt;H_.pops=H_.pops.filter(p=>p.t<1.2);for(const f of H_.fx)f.t+=dt;H_.fx=H_.fx.filter(f=>f.t<0.6);

@@ -209,11 +209,49 @@ async def t_bosses(b, port):
         record(f'boss: stage {i+1} boss fight plays out as before', same and not pg.errs, f'{len(r)} samples' + ('' if same else f' first difference at sample {first}: {r[first] if first is not None else len(r)}') + f' {pg.errs[:2]}')
         await pg.context.close()
 
+async def t_trace(pg, js, name):
+    r = await pg.evaluate(js)
+    bp = os.path.join(BASE, name + '.json')
+    if UPDATE or not os.path.exists(bp): json.dump(r, open(bp, 'w')); return True, f'{len(r)} samples, baseline saved'
+    old = json.load(open(bp)); same = old == r
+    first = None if same else next((k for k, (x, y) in enumerate(zip(old, r)) if x != y), min(len(old), len(r)))
+    return same, f'{len(r)} samples' + ('' if same else f' first difference at {first}: was {old[first] if first < len(old) else "-"} now {r[first] if first < len(r) else "-"}')
+
+async def t_mode_traces(b, port):
+    """Hotel Highscore and Chico, played by a bot, leave the same trace as before."""
+    pg = await new_page(b, port)
+    ok, info = await t_trace(pg, """() => { const X = window.__DGX; X.startHotel(); X.htGet().intro = false; const log = [];
+        const rc = i => ({ x: 168 + (i % 6) * 108 + 39, y: 96 + Math.floor(i / 6) * 96 + 40 });
+        for (let f = 0; f < 6000; f++) { const H = X.htGet(); if (!H) break;
+          if (f % 12 === 0 && !H.intro && !H.over) { if (H.coverTgt) H.coverTgt = 0;
+            if (H.L + H.R === 0) X.htReload ? X.htReload() : X.onKey('KeyR');
+            else { const B = H.boss; let t = null;
+              if (B && B.state === 'pop') t = rc(B.room);
+              else { const r = H.rooms.find(q => q.who === 'outlaw' && !q.dead && q.tgt) || H.rooms.find(q => !q.tgt); if (r) t = rc(r.i); }
+              if (t) { X.setMX(t.x, t.y); X.htShoot(false); } } }
+          X.update(1 / 60); window.__adv(1000 / 60);
+          if (f % 60 === 0) log.push([H.hp, H.score, H.L, H.R, +H.time.toFixed(2), H.rooms.filter(q => q.tgt).length, H.rooms.filter(q => q.dead).length, H.boss.state, H.boss.hp, H.pickups.length, H.over ? H.over.why : '']);
+          if (H.over && H.over.t > 1) break; }
+        return log; }""", 'trace_hotel')
+    record('trace: Hotel Highscore plays out as before', ok and not pg.errs, info + str(pg.errs[:2]))
+    await pg.context.close()
+    pg = await new_page(b, port)
+    ok, info = await t_trace(pg, """() => { const X = window.__DGX, D = window.__DG; X.startRange(); window.__step(120); const G = X.get_G(); X.chicoStart(); const log = [];
+        for (let f = 0; f < 4800; f++) { const C = G.range.chico; if (!C) break;
+          if (f % 9 === 0) { const ct = C.cans && C.cans[0]; G.coverTarget = (C.ring > 0 && C.ring < 0.4 && C.atk !== 'throw') ? 1 : 0;
+            const tx = C.x, ty = C.footY - 20 * 7; X.setMX(tx, ty); X.fireTouch(tx, ty);
+            if (G.L && G.R && !G.L.mag.length && !G.R.mag.length) X.onKey('KeyR'); }
+          X.update(1 / 60); window.__adv(1000 / 60);
+          if (f % 60 === 0) log.push([C.state, C.atk, C.hp, C.php, Math.round(C.x), Math.round(C.footY), (C.cans || []).length, (C.bots || []).length, G.hp]); }
+        log.push(['end', !!G.range.chico]); return log; }""", 'trace_chico')
+    record('trace: Chico fight plays out as before', ok and not pg.errs, info + str(pg.errs[:2]))
+    await pg.context.close()
+
 async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('bosses', t_bosses)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('bosses', t_bosses), ('traces', t_mode_traces)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

@@ -102,3 +102,14 @@ test('ScreenStack: go, push, pop, events', () => {
   assert.deepEqual(changes, ['null>menu', 'menu>play', 'play>pause', 'pause>play']);
   assert.throws(() => st.go('nope'));
 });
+
+import { ModeRegistry, ModeStarted } from '../../engine/core/Modes.js';
+
+test('a mode recipe switches world systems and announces itself', () => {
+  const w = new World(); class A extends GameSystem {} class B extends GameSystem {}
+  w.addSystem(new A()); w.addSystem(new B()); const seen = []; w.events.on(ModeStarted, e => seen.push([e.recipe.id, e.previous]));
+  const m = new ModeRegistry(w).register({ id: 'hotel', uses: ['deadEye'], systems: ['B'], boss: 'hampton' }).register({ id: 'camp', uses: [], systems: ['A', 'B'] });
+  m.start('hotel'); assert.deepEqual(w.systems.map(s => s.enabled), [false, true]); assert.ok(m.uses('deadEye')); assert.equal(m.get('hotel').boss, 'hampton');
+  m.start('hotel'); m.start('camp'); assert.deepEqual(w.systems.map(s => s.enabled), [true, true]); assert.ok(!m.uses('deadEye'));
+  assert.deepEqual(seen, [['hotel', null], ['camp', 'hotel']]); assert.throws(() => m.start('nope'));
+});

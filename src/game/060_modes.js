@@ -1,0 +1,21 @@
+/* ---------- Game modes as recipes (engine rebuild, stage 5) ----------
+   Each mode lists the shared systems and features it uses and its boss. GAME_GAME_MODES.start() switches world systems to match;
+   code outside the world asks GAME_GAME_MODES.uses('deadEye'). A new mode is mostly a new recipe here. */
+const ALL_SYSTEMS = ['InvulnerabilitySystem', 'ReactionTimerSystem'];
+const GAME_MODES = new ModeRegistry(ENGINE.world);
+GAME_MODES.register({ id: 'menu', name: 'Menus', uses: [], systems: ALL_SYSTEMS })
+  .register({ id: 'campaign', name: 'Campaign Trail', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses', 'hostages'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'daily', name: 'Daily Challenge', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses', 'hostages', 'modifiers'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'jailbreak', name: 'Jailbreak', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'bosses', 'shop'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'range', name: 'Shooting Range', uses: ['cover', 'deadEye', 'weapons', 'lessons', 'bosses'], systems: ALL_SYSTEMS, boss: 'chico' })
+  .register({ id: 'lab', name: 'Test lab', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'treasure', name: 'Treasure Hunt', uses: [], systems: ALL_SYSTEMS })
+  .register({ id: 'hotel', name: 'Hotel Highscore', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'bosses', 'rooms'], systems: ['ReactionTimerSystem'], boss: 'hampton' });
+/** Which recipe fits what is on screen now (the old code starts modes in many places, so this reads the state). */
+function currentModeId() {
+  if (MODE === 'hotel') return 'hotel'; if (MODE === 'treasure') return 'treasure';
+  if (!G || MODE === 'menu' || MODE === 'title' || MODE === 'trail' || MODE === 'journal') return 'menu';
+  if (G.range) return 'range'; if (G.test) return 'lab'; if (G.rush) return 'jailbreak'; if (G.daily) return 'daily'; return 'campaign';
+}
+PIPES.update.around('modes_follow_state', 9990, function (next, rdt) { GAME_MODES.start(currentModeId()); return next(rdt); });
+if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_MODES, BOSS_REGISTRY, currentModeId, currentBoss });

@@ -403,6 +403,47 @@ class ScreenStack {
 
   _push(id, data) { const s = this.screens.get(id); if (!s) throw new Error(`No screen named ${id}`); this.stack.push(s); s.enter(data); }
 }
+/**
+ * Game modes as recipes. A recipe names the systems and features the mode uses and its boss, so a new mode (or a new
+ * game) is mostly a new recipe:
+ *
+ *   modes.register({ id: 'hotel', uses: ['cover', 'deadEye', 'powerUps', 'weapons'], boss: 'hampton' });
+ *
+ * When a mode starts, world systems the recipe does not list are switched off and the ones it lists are switched on
+ * (systems are matched by name, e.g. 'InvulnerabilitySystem'), and a ModeStarted event goes out. Code that is not a
+ * world system asks `modes.uses('deadEye')`.
+ *
+ * C# equivalent: a ModeRecipe ScriptableObject (List<string> systems, string boss) and a ModeDirector that enables
+ * the matching systems.
+ */
+class ModeStarted { constructor(recipe, previous) { this.recipe = recipe; this.previous = previous; } }
+
+class ModeRegistry {
+  /** @param {import('./World.js').World} world */
+  constructor(world) { this.world = world; /** @type {Map<string, object>} */ this.recipes = new Map(); /** @type {object|null} */ this.current = null; }
+
+  /** @param {{id:string, name?:string, uses:string[], systems?:string[], boss?:string|null, bossByStage?:boolean}} recipe @returns {ModeRegistry} */
+  register(recipe) {
+    if (this.recipes.has(recipe.id)) throw new Error(`ModeRegistry: mode ${recipe.id} already exists`);
+    this.recipes.set(recipe.id, Object.freeze({ systems: [], boss: null, bossByStage: false, ...recipe, uses: Object.freeze([...recipe.uses]) })); return this;
+  }
+
+  /** @param {string} id */ get(id) { return this.recipes.get(id) || null; }
+  /** @returns {string|null} */ get id() { return this.current ? this.current.id : null; }
+
+  /** Whether the current mode uses a feature or system. @param {string} name */
+  uses(name) { return !!this.current && (this.current.uses.includes(name) || this.current.systems.includes(name)); }
+
+  /** Starts a mode: switches world systems to match the recipe and announces it. Starting the current mode again does nothing. */
+  start(id) {
+    if (this.current && this.current.id === id) return this.current;
+    const r = this.recipes.get(id); if (!r) throw new Error(`No mode named ${id}`);
+    const prev = this.current; this.current = r;
+    for (const s of this.world.systems) s.enabled = r.systems.includes(s.name);
+    this.world.events.emit(new ModeStarted(r, prev ? prev.id : null));
+    return r;
+  }
+}
 /** Where an entity is: screen x, the y of its feet (or anchor), its scale and facing. C#: Unity's Transform. */
 class Transform { constructor() { /** @type {number} */ this.x = 0; /** @type {number} */ this.y = 0; /** @type {number} */ this.scale = 1; /** @type {number} 1 right, -1 left */ this.dir = 1; } }
 /**
@@ -1040,9 +1081,11 @@ function standardSpawner() { const s = new Spawner({ roll: rollTier }); for (con
 /**
  * Bosses as phase machines. A boss is described by:
  *   before(dt)  runs first every frame (timers, minion upkeep); return true to end the frame
- *   phases      one behaviour per phase name (b.state); only the current phase runs; return true to end the frame
+ *   phases      one behaviour per phase name (b.state); only the current phase runs; return true to end the frame.
+ *               A '*' phase runs when no other phase matches.
  *   attacks     ordered list of [name, fn(dt)] that all run every frame (timed attacks such as a lasso or a stampede)
  *   after(dt)   runs last every frame
+ *   attacksFirst  run the attacks before the phase (Chico throws bottles, then changes phase)
  *   phaseKey    the boss field that names the phase (default 'state'; Duke uses his numbered 'phase')
  * When the phase changes, a BossPhaseChanged event goes out, so music, hints or a new mode can react without being
  * written into the boss. The BossRegistry replaces the fixed list of bosses: modes ask it for a boss by id or stage.
@@ -1066,8 +1109,9 @@ class BossBrain {
     const phases = spec.phases || {}, attacks = spec.attacks || [], before = spec.before, after = spec.after, key = spec.phaseKey || 'state';
     const step = dt => {
       if (before && before(dt)) return;
-      const p = phases[b[key]]; if (p && p(dt)) return;
-      for (let i = 0; i < attacks.length; i++) attacks[i][1](dt);
+      if (spec.attacksFirst) for (let i = 0; i < attacks.length; i++) attacks[i][1](dt);
+      const p = phases[b[key]] || phases['*']; if (p && p(dt)) return;
+      if (!spec.attacksFirst) for (let i = 0; i < attacks.length; i++) attacks[i][1](dt);
       if (after) after(dt);
     };
     // Phase changes are noticed at the end of a frame, so a change made by a hit shows up on the next frame.
@@ -1079,19 +1123,24 @@ class BossBrain {
 }
 
 class BossRegistry {
-  constructor() { /** @type {{id:string, stage:number, name:string, make:Function}[]} */ this.defs = []; }
+  constructor() { /** @type {{id:string, stage:number|null, mode:string, name:string, make:Function}[]} */ this.defs = []; }
 
-  /** @param {{id:string, stage:number, name:string, make:Function}} def @returns {BossRegistry} */
+  /**
+   * A stage boss has a stage number; a mode's own boss (Chico in the Range, Hampton in the Hotel) has stage null.
+   * @param {{id:string, stage?:number|null, mode?:string, name:string, make:Function}} def @returns {BossRegistry}
+   */
   register(def) {
     if (this.defs.some(d => d.id === def.id)) throw new Error(`BossRegistry: boss ${def.id} already exists`);
-    this.defs.push(def); this.defs.sort((a, b) => a.stage - b.stage); return this;
+    this.defs.push({ stage: null, mode: 'campaign', ...def }); this.defs.sort((a, b) => (a.stage ?? 1e9) - (b.stage ?? 1e9)); return this;
   }
 
+  /** Bosses that belong to a mode. @param {string} mode */ forMode(mode) { return this.defs.filter(d => d.mode === mode); }
+
   /** @param {string} id */ get(id) { return this.defs.find(d => d.id === id) || null; }
-  /** @param {number} stage */ forStage(stage) { return this.defs.find(d => d.stage === stage) || null; }
+  /** @param {number} stage */ forStage(stage) { return this.defs.find(d => d.stage !== null && d.stage === stage) || null; }
   /** Makes the boss for a stage. @param {number} stage */ make(stage) { const d = this.forStage(stage); return d ? d.make() : null; }
   /** The boss makers in stage order (the old BOSSES list). @returns {Function[]} */
-  makers() { return this.defs.map(d => d.make); }
+  makers() { return this.defs.filter(d => d.stage !== null).map(d => d.make); }
 }
 /* ---------- engine bridge (generated by build/tools/wraps-to-pipelines.mjs, then kept by hand) ----------
    The engine core (World, EventBus, Pipeline, Time, InputActions, ScreenStack) is bundled above this file.
@@ -3150,7 +3199,7 @@ const CHICO_LOOK={hat:'#e2c27a',hatD:'#b8964a',band:'#c0392b',pon:['#c0392b','#f
 const CHICO_LINES={start:'You keep breaking my bottles!',sip:['I can\'t drink that much and that fast!','I was keeping a collection!'],hit1:'Shot the hand that trains you!',win:'Okay, okay! The range is yours, amigo.',lose:'Ha! Learn to duck, amigo.'};
 const CHX=[300,480,660],CH_S=7,CH_UP=372,CH_DOWN=600,CH_HP=12,CH_HEARTS=5;
 function chicoStart(){const R=G.range;R.hands=[];for(let i=0;i<RSLOTS.length;i++)if(R.bottles[i]){shatter(RSLOTS[i],RFT-24);R.bottles[i]=null}
- R.chico={x:480,footY:CH_DOWN,state:'rise',t:0,thr:0.9,bindleT:rand(4,6),hp:CH_HP,php:CH_HEARTS,inv:0,ring:0,ringMax:1,atk:'throw',bots:[],cans:[],say:null,hitOnce:false,wind:0,sip:0,n:0};
+ R.chico={x:480,footY:CH_DOWN,state:'rise',t:0,thr:0.9,bindleT:rand(4,6),hp:CH_HP,php:CH_HEARTS,inv:0,ring:0,ringMax:1,atk:'throw',bots:[],cans:[],say:null,hitOnce:false,wind:0,sip:0,n:0};R.chico.update=chicoBrain(R.chico);
  SAVE.chicoMet=true;try{persist()}catch(e){}G.combo=0;G.shake=8;SFX.boom();pop('Chico the Tin Can!',480,RFT-120,'#f2c94c',30);chicoSay(CHICO_LINES.start);stat('chicoFights');hint('Shoot his bottles out of the air! Duck (W) when the red ring runs out: that\'s his bindle.')}
 function chicoSay(s){const C=G.range.chico;if(!C)return;C.say={s,t:0};const n=Math.min(6,Math.ceil(s.length/7));let at=0;for(let k=0;k<n;k++){const v=pick(['ah','o','e','u']);setTimeout(()=>voice({f0:118,fm:1.05,dur:0.12,curve:[1,1.15,0.9],v,vol:0.3,rasp:0.35}),at*1000);at+=0.13}}
 function chicoTop(){const C=G.range.chico;return C.footY-26*CH_S}
@@ -3160,20 +3209,24 @@ function chicoAttackEnd(){const C=G.range.chico;C.state='sip';C.t=0;C.sipT=rand(
 function chicoThrow(){const C=G.range.chico,n=C.hp<=CH_HP/2&&Math.random()<0.4?2:1;C.throwT=0.25;for(let k=0;k<n;k++){const x0=C.x+8*CH_S,y0=chicoTop()+4*CH_S,tx=rand(300,660),ty=rand(380,450);
   C.bots.push({x0,y0,tx,ty,t:-k*0.18,dur:1.35,rot:rand(5,9)})}tone(300,0.12,'triangle',0.08,200)}
 function chicoSwing(){const C=G.range.chico;if(playerExposed()){chicoHurtPlayer('bindle');for(let k=0;k<6;k++)C.cans.push({x:480+rand(-60,60),y:330,vx:rand(-380,380),vy:rand(-520,-260),r:0,vr:rand(-12,12),t:0})}else{pop('Whiff!',C.x,chicoTop()-30,'#fff8ec',22);noise(0.25,500,0.18)}G.shake=Math.max(G.shake,6)}
-function updChico(dt){const R=G.range,C=R.chico;if(!C)return;C.t+=dt;C.throwT=Math.max(0,(C.throwT||0)-dt);C.inv=Math.max(0,C.inv-dt);C.wind+=dt;if(C.say){C.say.t+=dt;if(C.say.t>2.4)C.say=null}
- for(const b of C.bots){b.t+=dt;if(b.t>=b.dur&&!b.done){b.done=true;if(playerExposed())chicoHurtPlayer('bottle');else{tone(1800,0.05,'triangle',0.05);noise(0.15,3000,0.15)}shatter(b.tx,b.ty,'#3a8a3a')}}C.bots=C.bots.filter(b=>!b.done&&!b.shot);
- for(const c of C.cans){c.t+=dt;c.x+=c.vx*dt;c.vy+=1100*dt;c.y+=c.vy*dt;c.r+=c.vr*dt}C.cans=C.cans.filter(c=>c.t<1.6&&c.y<H+40);
- const S=C.state,sp=chicoSpeed();
+function updChico(dt){const C=G.range.chico;if(C)C.update(dt)} // Chico runs on the shared boss parts: chicoBrain below
+// Chico as a boss: before (timers, bottles in flight, cans), his bottle throwing as an attack that runs before his
+// phases, then one phase at a time. His trigger, hearts, lines and endings stay the Range's own.
+function chicoBrain(C){const R=G.range;return BOSS_AI.brain(C,{attacksFirst:true,
+ before:dt=>{C.t+=dt;C.throwT=Math.max(0,(C.throwT||0)-dt);C.inv=Math.max(0,C.inv-dt);C.wind+=dt;if(C.say){C.say.t+=dt;if(C.say.t>2.4)C.say=null}
+  for(const b of C.bots){b.t+=dt;if(b.t>=b.dur&&!b.done){b.done=true;if(playerExposed())chicoHurtPlayer('bottle');else{tone(1800,0.05,'triangle',0.05);noise(0.15,3000,0.15)}shatter(b.tx,b.ty,'#3a8a3a')}}C.bots=C.bots.filter(b=>!b.done&&!b.shot);
+  for(const c of C.cans){c.t+=dt;c.x+=c.vx*dt;c.vy+=1100*dt;c.y+=c.vy*dt;c.r+=c.vr*dt}C.cans=C.cans.filter(c=>c.t<1.6&&c.y<H+40)},
  // while he's up he keeps throwing bottles (no ring); every few seconds he winds up his bindle (2-second red ring)
- if(S==='up'||S==='rise'&&C.footY<RFT+120){C.thr-=dt*sp;if(C.thr<=0){chicoThrow();C.thr=rand(1.1,1.5)}}
- if(S==='rise'){C.footY=Math.max(CH_UP,C.footY-700*sp*dt);if(C.footY<=CH_UP){C.state='up';C.t=0;if(Math.random()<0.35)chicoSay(pick(CHICO_LINES.sip))}}
- else if(S==='up'){C.bindleT-=dt*sp;if(C.bindleT<=0){C.state='aim';C.t=0;C.atk='bindle';C.ringMax=2;C.ring=2}}
- else if(S==='aim'){C.ring-=dt;if(C.ring<=0){C.state='swing';C.t=0;C.hitDone=false}}
- else if(S==='swing'){if(!C.hitDone&&C.t>=0.28){C.hitDone=true;chicoSwing()}if(C.t>=0.6){C.state='up';C.t=0;C.bindleT=rand(5,8);C.thr=0.6}}
- else if(S==='duck'){C.footY=Math.min(CH_DOWN,C.footY+900*sp*dt);if(C.footY>=CH_DOWN){C.state='move';C.t=0;C.mvT=rand(0.35,0.7)/sp;C.x=pick(CHX.filter(x=>x!==C.x))}}
- else if(S==='move'){if(C.t>C.mvT){C.state='rise';C.thr=Math.min(C.thr,0.5)}}
- else if(S==='beaten'){C.footY=Math.min(CH_DOWN,C.footY+(C.t>2.2?500:0)*dt);if(C.t>4){R.chico=null;R.empty=R.empty.map(()=>9)}}
- else if(S==='gloat'){if(C.t>1.2)C.footY=Math.min(CH_DOWN,C.footY+500*dt);if(C.t>3.4){R.chico=null;R.handHits=0;R.empty=R.empty.map(()=>9)}}}
+ attacks:[['bottles',dt=>{const S=C.state,sp=chicoSpeed();if(S==='up'||S==='rise'&&C.footY<RFT+120){C.thr-=dt*sp;if(C.thr<=0){chicoThrow();C.thr=rand(1.1,1.5)}}}]],
+ phases:{
+  rise:dt=>{const sp=chicoSpeed();C.footY=Math.max(CH_UP,C.footY-700*sp*dt);if(C.footY<=CH_UP){C.state='up';C.t=0;if(Math.random()<0.35)chicoSay(pick(CHICO_LINES.sip))}},
+  up:dt=>{C.bindleT-=dt*chicoSpeed();if(C.bindleT<=0){C.state='aim';C.t=0;C.atk='bindle';C.ringMax=2;C.ring=2}},
+  aim:dt=>{C.ring-=dt;if(C.ring<=0){C.state='swing';C.t=0;C.hitDone=false}},
+  swing:()=>{if(!C.hitDone&&C.t>=0.28){C.hitDone=true;chicoSwing()}if(C.t>=0.6){C.state='up';C.t=0;C.bindleT=rand(5,8);C.thr=0.6}},
+  duck:dt=>{const sp=chicoSpeed();C.footY=Math.min(CH_DOWN,C.footY+900*sp*dt);if(C.footY>=CH_DOWN){C.state='move';C.t=0;C.mvT=rand(0.35,0.7)/sp;C.x=pick(CHX.filter(x=>x!==C.x))}},
+  move:()=>{if(C.t>C.mvT){C.state='rise';C.thr=Math.min(C.thr,0.5)}},
+  beaten:dt=>{C.footY=Math.min(CH_DOWN,C.footY+(C.t>2.2?500:0)*dt);if(C.t>4){R.chico=null;R.empty=R.empty.map(()=>9)}},
+  gloat:dt=>{if(C.t>1.2)C.footY=Math.min(CH_DOWN,C.footY+500*dt);if(C.t>3.4){R.chico=null;R.handHits=0;R.empty=R.empty.map(()=>9)}}}})}
 function chicoHit(x,y,dmg){const C=G.range.chico;if(!C)return false;
  for(const b of C.bots){if(b.t<0)continue;const p=chicoBotPos(b);if(Math.hypot(x-p.x,y-p.y)<p.sz*0.6+HITPAD){b.shot=true;shatter(p.x,p.y,'#3a8a3a');const pts=50*cm();G.score+=pts;comboUp();pop('Bottle! +$'+pts,p.x,p.y-20,'#7fe09a',18);return true}}
  if(['up','aim','swing','rise'].includes(C.state)&&C.footY<RFT+120&&inR(x,y,chicoRect())){if(C.inv>0){SFX.ping();return true}C.inv=1.0;C.hp=Math.max(0,C.hp-(dmg||1));SFX.hit();grunt(110,1);const pts=100*cm();G.score+=pts;comboUp();pop('+$'+pts,x,y-20,'#ffffff',20);
@@ -4902,7 +4955,7 @@ function startHotel(){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','green','b
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
  HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:6,max:6,state:'hidden',t:0,ring:0},hp:8,maxHp:8,score:0,cover:0,coverTgt:0,
-  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0};
+  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0};HT.boss.update=hamptonBrain(HT.boss);
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
@@ -4922,6 +4975,14 @@ function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
 function htHurt(){if(HT.over)return;HT.hp--;HT.hurtT=0.4;HT.shake=10;SFX.hurt();if(HT.hp<=0)htEnd(false,'Evicted!')}
 function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=Math.ceil(HT.time)*20+HT.hp*100;SFX.bell()}const best=SAVE.hotelBest||0;HT.best=HT.score>best;if(HT.best&&!DBG.unlocked){SAVE.hotelBest=HT.score;persist()}}
+// Hampton Foster as a boss: popped out (ring, shot, "Swap rooms!") or lurking (pops out of open empty rooms, quicker as
+// his tenants fall; 'gone' after the last call). His rules stay the Hotel's own.
+function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
+ pop:dt=>{B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0}
+   if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}},
+ '*':dt=>{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(3.5,9-killed*0.45);
+  if(B.state==='gone'){B.t+=dt}
+  if(H_.popCD<=0){H_.popCD=gap;const e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));if(e.length&&(H_.final||B.state==='hidden'))htBossPop(e[Math.floor(Math.random()*e.length)],0.3)}}}})}
 function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.over)H_.over.t+=dt;return}
  H_.t+=dt;H_.time-=dt;if(H_.time<=0){H_.time=0;htEnd(false,'Checkout time!');return}
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
@@ -4931,12 +4992,8 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
   if(r.shotT>0)r.shotT-=dt}
  // outlaws open their own curtains, at most 5 shooting at once
  H_.openCD-=dt;if(H_.openCD<=0){H_.openCD=rand(1.4,2.6);const active=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&r.tgt).length;const closed=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&!r.tgt&&r.i!==H_.boss.room);if(active<5&&closed.length)htOpen(closed[Math.floor(Math.random()*closed.length)],false)}
- // the Landlord
- const B=H_.boss;if(B.state==='pop'){B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0}
-   if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}}
- else{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(3.5,9-killed*0.45);
-  if(B.state==='gone'){B.t+=dt}
-  if(H_.popCD<=0){H_.popCD=gap;const e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));if(e.length&&(H_.final||B.state==='hidden'))htBossPop(e[Math.floor(Math.random()*e.length)],0.3)}}
+ // the Landlord: hamptonBrain below (shared boss parts)
+ const B=H_.boss;B.update(dt);
  if(!H_.final&&htOutlawsLeft()===0){H_.final=true;H_.say={txt:'"Last call! I\'ll collect the rent myself."',t:0};H_.popCD=1;B.state='gone'}
  if(H_.say){H_.say.t+=dt;if(H_.say.t>2.2)H_.say=null}
  for(const p of H_.pops)p.t+=dt;H_.pops=H_.pops.filter(p=>p.t<1.2);for(const f of H_.fx)f.t+=dt;H_.fx=H_.fx.filter(f=>f.t<0.6);
@@ -6535,7 +6592,8 @@ ENGINE.world.addSystem(new ReactionTimerSystem());
 { let lastG = null;
   PIPES.update.after('outlaw_entities', 7790, function () {
     if (G !== lastG) { OUTLAWS.clear(); lastG = G; }
-    if (G && MODE === 'play') OUTLAWS.sync(G.enemies, G.boss || null);
+    if (MODE === 'hotel') OUTLAWS.sync([], currentBoss());
+    else if (G && MODE === 'play') OUTLAWS.sync(G.enemies, currentBoss());
   }); }
 if (window.__TESTMODE) Object.assign(window.__DGX, { OUTLAWS, OUTLAW_TYPES, Transform, Reactions, OutlawType, Bounty, targetsAt, Hittable });
 // Outlaw behaviours and the spawner (engine rebuild stage 4c). The behaviour code lives in game/systems/OutlawBehaviours.js
@@ -6555,8 +6613,34 @@ if(window.__TESTMODE)Object.assign(window.__DGX||{},{OUTLAW_AI,SPAWNER});
 const BOSS_AI=new BossBrain(ENGINE.world.events);
 const BOSS_REGISTRY=new BossRegistry();
 [['madDog',bMadDog],['lou',bLou],['silas',bSilas],['dunn',bDunn],['hoss',bHoss],['conductor',bConductor],['lily',bLily],['dan',bDan],['duke',bDuke]]
- .forEach(([id,make],stage)=>BOSS_REGISTRY.register({id,stage,name:BOSSDEF[stage].name,make}));
+ .forEach(([id,make],stage)=>BOSS_REGISTRY.register({id,stage,mode:'campaign',name:BOSSDEF[stage].name,make}));
+// the modes' own bosses: same boss parts, their own triggers and rules
+BOSS_REGISTRY.register({id:'chico',mode:'range',name:'Chico the Tin Can',make:()=>{chicoStart();return G.range.chico}});
+BOSS_REGISTRY.register({id:'hampton',mode:'hotel',name:'Hampton Foster, the Landlord',make:()=>HT&&HT.boss});
+/** The boss on screen now, whichever mode owns it. */
+function currentBoss(){if(MODE==='hotel')return HT?HT.boss:null;if(!G)return null;if(G.range)return G.range.chico||null;return G.boss||null}
 if(window.__TESTMODE)Object.assign(window.__DGX||{},{BOSS_AI,BOSS_REGISTRY,BossPhaseChanged});
+/* ---------- Game modes as recipes (engine rebuild, stage 5) ----------
+   Each mode lists the shared systems and features it uses and its boss. GAME_GAME_MODES.start() switches world systems to match;
+   code outside the world asks GAME_GAME_MODES.uses('deadEye'). A new mode is mostly a new recipe here. */
+const ALL_SYSTEMS = ['InvulnerabilitySystem', 'ReactionTimerSystem'];
+const GAME_MODES = new ModeRegistry(ENGINE.world);
+GAME_MODES.register({ id: 'menu', name: 'Menus', uses: [], systems: ALL_SYSTEMS })
+  .register({ id: 'campaign', name: 'Campaign Trail', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses', 'hostages'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'daily', name: 'Daily Challenge', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses', 'hostages', 'modifiers'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'jailbreak', name: 'Jailbreak', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'bosses', 'shop'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'range', name: 'Shooting Range', uses: ['cover', 'deadEye', 'weapons', 'lessons', 'bosses'], systems: ALL_SYSTEMS, boss: 'chico' })
+  .register({ id: 'lab', name: 'Test lab', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses'], systems: ALL_SYSTEMS, bossByStage: true })
+  .register({ id: 'treasure', name: 'Treasure Hunt', uses: [], systems: ALL_SYSTEMS })
+  .register({ id: 'hotel', name: 'Hotel Highscore', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'bosses', 'rooms'], systems: ['ReactionTimerSystem'], boss: 'hampton' });
+/** Which recipe fits what is on screen now (the old code starts modes in many places, so this reads the state). */
+function currentModeId() {
+  if (MODE === 'hotel') return 'hotel'; if (MODE === 'treasure') return 'treasure';
+  if (!G || MODE === 'menu' || MODE === 'title' || MODE === 'trail' || MODE === 'journal') return 'menu';
+  if (G.range) return 'range'; if (G.test) return 'lab'; if (G.rush) return 'jailbreak'; if (G.daily) return 'daily'; return 'campaign';
+}
+PIPES.update.around('modes_follow_state', 9990, function (next, rdt) { GAME_MODES.start(currentModeId()); return next(rdt); });
+if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_MODES, BOSS_REGISTRY, currentModeId, currentBoss });
 })();
-</script><script>window.DG_APP_VERSION='20261220-2124';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-2208';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

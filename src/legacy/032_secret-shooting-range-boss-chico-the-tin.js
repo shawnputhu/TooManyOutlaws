@@ -6,7 +6,7 @@ const CHICO_LOOK={hat:'#e2c27a',hatD:'#b8964a',band:'#c0392b',pon:['#c0392b','#f
 const CHICO_LINES={start:'You keep breaking my bottles!',sip:['I can\'t drink that much and that fast!','I was keeping a collection!'],hit1:'Shot the hand that trains you!',win:'Okay, okay! The range is yours, amigo.',lose:'Ha! Learn to duck, amigo.'};
 const CHX=[300,480,660],CH_S=7,CH_UP=372,CH_DOWN=600,CH_HP=12,CH_HEARTS=5;
 function chicoStart(){const R=G.range;R.hands=[];for(let i=0;i<RSLOTS.length;i++)if(R.bottles[i]){shatter(RSLOTS[i],RFT-24);R.bottles[i]=null}
- R.chico={x:480,footY:CH_DOWN,state:'rise',t:0,thr:0.9,bindleT:rand(4,6),hp:CH_HP,php:CH_HEARTS,inv:0,ring:0,ringMax:1,atk:'throw',bots:[],cans:[],say:null,hitOnce:false,wind:0,sip:0,n:0};
+ R.chico={x:480,footY:CH_DOWN,state:'rise',t:0,thr:0.9,bindleT:rand(4,6),hp:CH_HP,php:CH_HEARTS,inv:0,ring:0,ringMax:1,atk:'throw',bots:[],cans:[],say:null,hitOnce:false,wind:0,sip:0,n:0};R.chico.update=chicoBrain(R.chico);
  SAVE.chicoMet=true;try{persist()}catch(e){}G.combo=0;G.shake=8;SFX.boom();pop('Chico the Tin Can!',480,RFT-120,'#f2c94c',30);chicoSay(CHICO_LINES.start);stat('chicoFights');hint('Shoot his bottles out of the air! Duck (W) when the red ring runs out: that\'s his bindle.')}
 function chicoSay(s){const C=G.range.chico;if(!C)return;C.say={s,t:0};const n=Math.min(6,Math.ceil(s.length/7));let at=0;for(let k=0;k<n;k++){const v=pick(['ah','o','e','u']);setTimeout(()=>voice({f0:118,fm:1.05,dur:0.12,curve:[1,1.15,0.9],v,vol:0.3,rasp:0.35}),at*1000);at+=0.13}}
 function chicoTop(){const C=G.range.chico;return C.footY-26*CH_S}
@@ -16,20 +16,24 @@ function chicoAttackEnd(){const C=G.range.chico;C.state='sip';C.t=0;C.sipT=rand(
 function chicoThrow(){const C=G.range.chico,n=C.hp<=CH_HP/2&&Math.random()<0.4?2:1;C.throwT=0.25;for(let k=0;k<n;k++){const x0=C.x+8*CH_S,y0=chicoTop()+4*CH_S,tx=rand(300,660),ty=rand(380,450);
   C.bots.push({x0,y0,tx,ty,t:-k*0.18,dur:1.35,rot:rand(5,9)})}tone(300,0.12,'triangle',0.08,200)}
 function chicoSwing(){const C=G.range.chico;if(playerExposed()){chicoHurtPlayer('bindle');for(let k=0;k<6;k++)C.cans.push({x:480+rand(-60,60),y:330,vx:rand(-380,380),vy:rand(-520,-260),r:0,vr:rand(-12,12),t:0})}else{pop('Whiff!',C.x,chicoTop()-30,'#fff8ec',22);noise(0.25,500,0.18)}G.shake=Math.max(G.shake,6)}
-function updChico(dt){const R=G.range,C=R.chico;if(!C)return;C.t+=dt;C.throwT=Math.max(0,(C.throwT||0)-dt);C.inv=Math.max(0,C.inv-dt);C.wind+=dt;if(C.say){C.say.t+=dt;if(C.say.t>2.4)C.say=null}
- for(const b of C.bots){b.t+=dt;if(b.t>=b.dur&&!b.done){b.done=true;if(playerExposed())chicoHurtPlayer('bottle');else{tone(1800,0.05,'triangle',0.05);noise(0.15,3000,0.15)}shatter(b.tx,b.ty,'#3a8a3a')}}C.bots=C.bots.filter(b=>!b.done&&!b.shot);
- for(const c of C.cans){c.t+=dt;c.x+=c.vx*dt;c.vy+=1100*dt;c.y+=c.vy*dt;c.r+=c.vr*dt}C.cans=C.cans.filter(c=>c.t<1.6&&c.y<H+40);
- const S=C.state,sp=chicoSpeed();
+function updChico(dt){const C=G.range.chico;if(C)C.update(dt)} // Chico runs on the shared boss parts: chicoBrain below
+// Chico as a boss: before (timers, bottles in flight, cans), his bottle throwing as an attack that runs before his
+// phases, then one phase at a time. His trigger, hearts, lines and endings stay the Range's own.
+function chicoBrain(C){const R=G.range;return BOSS_AI.brain(C,{attacksFirst:true,
+ before:dt=>{C.t+=dt;C.throwT=Math.max(0,(C.throwT||0)-dt);C.inv=Math.max(0,C.inv-dt);C.wind+=dt;if(C.say){C.say.t+=dt;if(C.say.t>2.4)C.say=null}
+  for(const b of C.bots){b.t+=dt;if(b.t>=b.dur&&!b.done){b.done=true;if(playerExposed())chicoHurtPlayer('bottle');else{tone(1800,0.05,'triangle',0.05);noise(0.15,3000,0.15)}shatter(b.tx,b.ty,'#3a8a3a')}}C.bots=C.bots.filter(b=>!b.done&&!b.shot);
+  for(const c of C.cans){c.t+=dt;c.x+=c.vx*dt;c.vy+=1100*dt;c.y+=c.vy*dt;c.r+=c.vr*dt}C.cans=C.cans.filter(c=>c.t<1.6&&c.y<H+40)},
  // while he's up he keeps throwing bottles (no ring); every few seconds he winds up his bindle (2-second red ring)
- if(S==='up'||S==='rise'&&C.footY<RFT+120){C.thr-=dt*sp;if(C.thr<=0){chicoThrow();C.thr=rand(1.1,1.5)}}
- if(S==='rise'){C.footY=Math.max(CH_UP,C.footY-700*sp*dt);if(C.footY<=CH_UP){C.state='up';C.t=0;if(Math.random()<0.35)chicoSay(pick(CHICO_LINES.sip))}}
- else if(S==='up'){C.bindleT-=dt*sp;if(C.bindleT<=0){C.state='aim';C.t=0;C.atk='bindle';C.ringMax=2;C.ring=2}}
- else if(S==='aim'){C.ring-=dt;if(C.ring<=0){C.state='swing';C.t=0;C.hitDone=false}}
- else if(S==='swing'){if(!C.hitDone&&C.t>=0.28){C.hitDone=true;chicoSwing()}if(C.t>=0.6){C.state='up';C.t=0;C.bindleT=rand(5,8);C.thr=0.6}}
- else if(S==='duck'){C.footY=Math.min(CH_DOWN,C.footY+900*sp*dt);if(C.footY>=CH_DOWN){C.state='move';C.t=0;C.mvT=rand(0.35,0.7)/sp;C.x=pick(CHX.filter(x=>x!==C.x))}}
- else if(S==='move'){if(C.t>C.mvT){C.state='rise';C.thr=Math.min(C.thr,0.5)}}
- else if(S==='beaten'){C.footY=Math.min(CH_DOWN,C.footY+(C.t>2.2?500:0)*dt);if(C.t>4){R.chico=null;R.empty=R.empty.map(()=>9)}}
- else if(S==='gloat'){if(C.t>1.2)C.footY=Math.min(CH_DOWN,C.footY+500*dt);if(C.t>3.4){R.chico=null;R.handHits=0;R.empty=R.empty.map(()=>9)}}}
+ attacks:[['bottles',dt=>{const S=C.state,sp=chicoSpeed();if(S==='up'||S==='rise'&&C.footY<RFT+120){C.thr-=dt*sp;if(C.thr<=0){chicoThrow();C.thr=rand(1.1,1.5)}}}]],
+ phases:{
+  rise:dt=>{const sp=chicoSpeed();C.footY=Math.max(CH_UP,C.footY-700*sp*dt);if(C.footY<=CH_UP){C.state='up';C.t=0;if(Math.random()<0.35)chicoSay(pick(CHICO_LINES.sip))}},
+  up:dt=>{C.bindleT-=dt*chicoSpeed();if(C.bindleT<=0){C.state='aim';C.t=0;C.atk='bindle';C.ringMax=2;C.ring=2}},
+  aim:dt=>{C.ring-=dt;if(C.ring<=0){C.state='swing';C.t=0;C.hitDone=false}},
+  swing:()=>{if(!C.hitDone&&C.t>=0.28){C.hitDone=true;chicoSwing()}if(C.t>=0.6){C.state='up';C.t=0;C.bindleT=rand(5,8);C.thr=0.6}},
+  duck:dt=>{const sp=chicoSpeed();C.footY=Math.min(CH_DOWN,C.footY+900*sp*dt);if(C.footY>=CH_DOWN){C.state='move';C.t=0;C.mvT=rand(0.35,0.7)/sp;C.x=pick(CHX.filter(x=>x!==C.x))}},
+  move:()=>{if(C.t>C.mvT){C.state='rise';C.thr=Math.min(C.thr,0.5)}},
+  beaten:dt=>{C.footY=Math.min(CH_DOWN,C.footY+(C.t>2.2?500:0)*dt);if(C.t>4){R.chico=null;R.empty=R.empty.map(()=>9)}},
+  gloat:dt=>{if(C.t>1.2)C.footY=Math.min(CH_DOWN,C.footY+500*dt);if(C.t>3.4){R.chico=null;R.handHits=0;R.empty=R.empty.map(()=>9)}}}})}
 function chicoHit(x,y,dmg){const C=G.range.chico;if(!C)return false;
  for(const b of C.bots){if(b.t<0)continue;const p=chicoBotPos(b);if(Math.hypot(x-p.x,y-p.y)<p.sz*0.6+HITPAD){b.shot=true;shatter(p.x,p.y,'#3a8a3a');const pts=50*cm();G.score+=pts;comboUp();pop('Bottle! +$'+pts,p.x,p.y-20,'#7fe09a',18);return true}}
  if(['up','aim','swing','rise'].includes(C.state)&&C.footY<RFT+120&&inR(x,y,chicoRect())){if(C.inv>0){SFX.ping();return true}C.inv=1.0;C.hp=Math.max(0,C.hp-(dmg||1));SFX.hit();grunt(110,1);const pts=100*cm();G.score+=pts;comboUp();pop('+$'+pts,x,y-20,'#ffffff',20);

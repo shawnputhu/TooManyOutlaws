@@ -6,6 +6,7 @@ ENGINE.world.addSystem(new ReactionTimerSystem());
 { let lastG = null;
   PIPES.update.after('outlaw_entities', 7790, function () {
     if (G !== lastG) { OUTLAWS.clear(); lastG = G; }
-    if (G && MODE === 'play') OUTLAWS.sync(G.enemies, G.boss || null);
+    if (MODE === 'hotel') OUTLAWS.sync([], currentBoss());
+    else if (G && MODE === 'play') OUTLAWS.sync(G.enemies, currentBoss());
   }); }
 if (window.__TESTMODE) Object.assign(window.__DGX, { OUTLAWS, OUTLAW_TYPES, Transform, Reactions, OutlawType, Bounty, targetsAt, Hittable });
