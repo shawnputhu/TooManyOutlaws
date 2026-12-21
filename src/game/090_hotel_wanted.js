@@ -160,9 +160,10 @@ PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
   if (live) htDirector(dt);
   const r = next(rdt); if (!live || H_.over) return r;
   // each time you pop out (the posters go out of sight) every bounty drops $50; at $0 a new poster goes up
-  const inCover = H_.cover > 0.5;
+  // you start in cover, so the first pop-out is free: the $50 is for each duck after that
+  const inCover = H_.cover > 0.5, poppedOut = H_.wasCover && !inCover, charge = poppedOut && H_.outs > 0; if (poppedOut) H_.outs++;
   for (let k = 0; k < HT_SLOTS; k++) { const w = H_.posters[k];
-    if (H_.wasCover && !inCover && w) { w.bounty -= 50; if (w.bounty <= 0) { H_.rips[k] = { look: w.look, bounty: 0, t: -1 }; htWantedPick(k); } }
+    if (charge && w) { w.bounty -= 50; if (w.bounty <= 0) { H_.rips[k] = { look: w.look, bounty: 0, t: -1 }; htWantedPick(k); } }
     if (!H_.posters[k] && htLive().length > k) htWantedPick(k);
     const rp = H_.rips[k]; if (rp) { if (rp.t < 0) { if (H_.cover > 0.3) rp.t = 0; } else if ((rp.t += dt) > 3.2) H_.rips[k] = null; } }
   H_.wasCover = inCover;

@@ -248,7 +248,7 @@ async def t_mode_traces(b, port):
     await pg.context.close()
     pg = await new_page(b, port)
     r = await pg.evaluate("""() => { const X = window.__DGX, keys = window.__DG.keys, out = {}; const rc = i => ({ x: 168 + (i % 6) * 108 + 39, y: 96 + Math.floor(i / 6) * 96 + 36 });
-        X.startHotelRun(['shotgun', 'rifle']); const H = X.htGet(); H.intro = false; window.__step(240);
+        X.startHotelRun(['shotgun', 'rifle']); const H = X.htGet(); H.intro = false; H.cover = H.coverTgt = 0; window.__step(240);
         const a = H.rooms.find(q => q.who === 'outlaw' && !q.dead); a.tgt = 1; a.open = 1; a.hatOn = false; let p = rc(a.i); X.setMX(p.x, p.y + 4); X.htShoot(false); window.__step(10); out.shotgun = a.dead || a.hp < 3;
         X.htSwitch(); window.__step(60); const b = H.rooms.find(q => q.who === 'outlaw' && !q.dead); b.tgt = 1; b.open = 1; b.hatOn = false; p = rc(b.i); X.setMX(p.x, p.y + 4); const n = H.W.rf.n; X.htShoot(false); window.__step(30); out.rifle = H.W.rf.n === n - 1;
         keys.Space = true; window.__step(30); out.deadeye = H.slow && H.deadeye < 1; keys.Space = false; window.__step(5);
@@ -259,7 +259,7 @@ async def t_mode_traces(b, port):
     await pg.context.close()
     pg = await new_page(b, port)
     r = await pg.evaluate("""() => { const X = window.__DGX, out = {}; const rc = i => ({ x: 168 + (i % 6) * 108 + 39, y: 96 + Math.floor(i / 6) * 96 + 36 });
-        X.startHotelRun(['six']); const H = X.htGet(); H.intro = false; window.__step(30);
+        X.startHotelRun(['six']); const H = X.htGet(); H.intro = false; H.cover = H.coverTgt = 0; window.__step(30);
         out.setup = !!H.posters[0] && !!H.posters[1] && H.rooms.filter(q => q.imp).length === 2 && H.rooms.filter(q => q.alike).length === 4 && H.boss.hp === 12;
         const wo = H.posters[0].oid, w = H.rooms.find(q => q.oid === wo); w.tgt = 1; w.open = 1; let p = rc(w.i); X.setMX(p.x, p.y); let sc = H.score; X.htShoot(false);
         out.bounty = w.dead && H.score - sc === 600 && !!H.rips[0] && H.posters[0].oid !== wo;

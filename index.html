@@ -5002,7 +5002,7 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
   if(who==='hostage'){r.pal=['#c0392b','#3f72c0','#e8862a','#f2c94c'][i%4];r.civ=i%SP.civ.length}
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
- HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:0,coverTgt:0,
+ HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:1,coverTgt:1,wasCover:true,outs:0,
   L:6,R:6,next:0,rel:0,gold:0,openCD:1,popCD:4,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);htWantedStart();
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
@@ -5111,8 +5111,15 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
  if(H_.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,130,50,700,440,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
   txt(g,'Hotel Highscore',480,92,32,'#4a2c14');sans(g,'PREVIEW · scores here are for trying it out',480,122,12,'#9a1f18','center',800);
   g.imageSmoothingEnabled=false;hamptonFull(g,170,150,6,{aim:true});
-  const L=['Duck into cover to read the Wanted poster nailed to it, then pop out and find him. He pays $600, and $50 less each time you duck; at $0 a new poster goes up.','Other outlaws never shoot first. The Wanted man and Hampton fire as they duck away if you don\'t get them in time. Shoot the wrong outlaw (a look-alike or a Hampton imposter) and he pays nothing, and the Wanted man and Hampton, if out, shoot you at once.','Some outlaws drop power-ups: hearts, clocks, golden bullets, Dead-eye and stars.','Hampton Foster, the Landlord, pops out now and then (12 hits, he never heals). Opening a guest\'s room calls him too. He says "Swap rooms!" and shuffles every closed room.','Beat Hampton for his $2,000 bounty and the run ends. If the 100 seconds run out first, you lose his bounty. Time it right!',TOUCH?'Tap to shoot · Duck and Reload buttons · tap the Dead-eye bar for slow motion':'Click to shoot (A / D picks a gun) · R reloads · W pops out or ducks · hold Space for Dead-eye, S pops out with it · Q switches weapon'];
-  let y=156;for(const l of L){y=para(g,l,290,y,510,13,'#3a2414')+6}
+  // the rules in bullets, under three headings
+  const L=[{h:'Goal'},'• Collect bounties from the Wanted posters, then beat Hampton Foster for his $2,000 bounty.',
+   {h:'The game ends when'},'• You beat Hampton, or the 100 seconds run out (no $2,000 for him), or you lose all 12 hearts.',
+   {h:'How it works'},'• You start in cover. Hampton\'s poster and two Wanted outlaws are nailed to it. Each Wanted man pays $600, and $50 less each time you duck.',
+   '• Shoot only the Wanted men. Anyone else pays $0, and the Wanted men (and Hampton, if out) fire at you.',
+   '• A Wanted man or Hampton fires as he leaves if you are too slow. Cover blocks it.',
+   '• Shooting a curtain opens it; a guest\'s room calls Hampton out. Guests cost $300.',
+   TOUCH?'• Tap to shoot · Duck and Reload buttons · tap the Dead-eye panel':'• Click: shoot · R: reload · W: duck / pop out · hold Space: Dead-eye · Q: weapon'];
+  let y=150;for(const l of L){if(l.h){sans(g,l.h,290,y+8,14,'#9a1f18','left',800);y+=20}else y=para(g,l,290,y,510,12,'#3a2414')+3}
   button(g,380,428,200,46,'Check in',()=>{HT.intro=false},{size:20,fill:'#f2c94c'});button(g,600,434,120,34,'Back',()=>{HT=null;MODE='menu'},{size:14})}
  if(H_.over){g.fillStyle='rgba(20,10,4,0.7)';g.fillRect(0,0,W,H);rr(g,250,120,460,300,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
   txt(g,H_.over.why,480,170,28,H_.over.win?'#2e6b2e':'#9a1f18');sans(g,'Score',480,220,13,'#7a5a3a','center',800);txt(g,String(H_.score),480,252,34,'#3a2414');
@@ -6982,9 +6989,10 @@ PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
   if (live) htDirector(dt);
   const r = next(rdt); if (!live || H_.over) return r;
   // each time you pop out (the posters go out of sight) every bounty drops $50; at $0 a new poster goes up
-  const inCover = H_.cover > 0.5;
+  // you start in cover, so the first pop-out is free: the $50 is for each duck after that
+  const inCover = H_.cover > 0.5, poppedOut = H_.wasCover && !inCover, charge = poppedOut && H_.outs > 0; if (poppedOut) H_.outs++;
   for (let k = 0; k < HT_SLOTS; k++) { const w = H_.posters[k];
-    if (H_.wasCover && !inCover && w) { w.bounty -= 50; if (w.bounty <= 0) { H_.rips[k] = { look: w.look, bounty: 0, t: -1 }; htWantedPick(k); } }
+    if (charge && w) { w.bounty -= 50; if (w.bounty <= 0) { H_.rips[k] = { look: w.look, bounty: 0, t: -1 }; htWantedPick(k); } }
     if (!H_.posters[k] && htLive().length > k) htWantedPick(k);
     const rp = H_.rips[k]; if (rp) { if (rp.t < 0) { if (H_.cover > 0.3) rp.t = 0; } else if ((rp.t += dt) > 3.2) H_.rips[k] = null; } }
   H_.wasCover = inCover;
@@ -6992,5 +7000,5 @@ PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
 });
 if (window.__TESTMODE) Object.assign(window.__DGX, { htBounty, htWantedPick, htLookSpr, htAlike, htWanted });
 })();
-</script><script>window.DG_APP_VERSION='20261221-0827';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261221-0842';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
