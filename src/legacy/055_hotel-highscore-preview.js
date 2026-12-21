@@ -51,9 +51,9 @@ function htBossPop(r,delay){const B=HT.boss;B.room=r.i;B.state='pop';B.t=-delay;
 function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  // his curtain closes (unless an outlaw or a guest is still standing there), then every closed room is shuffled
  if(R.who==='empty'||R.dead){R.tgt=0;R.dead=false;R.who='empty';R.deadT=null}
- const closed=HT.rooms.filter(q=>!q.tgt);const contents=closed.map(q=>({who:q.who,tier:q.tier,look:q.look,oid:q.oid,imp:q.imp,hp:q.hp,power:q.power,pal:q.pal,dead:q.dead}));
+ const closed=HT.rooms.filter(q=>!q.tgt);const contents=closed.map(q=>({who:q.who,tier:q.tier,look:q.look,oid:q.oid,imp:q.imp,alike:q.alike,hp:q.hp,power:q.power,pal:q.pal,dead:q.dead}));
  for(let k=contents.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[contents[k],contents[j]]=[contents[j],contents[k]]}
- closed.forEach((q,k)=>Object.assign(q,contents[k],{ring:0,holes:[]}));
+ closed.forEach((q,k)=>Object.assign(q,contents[k],{ring:0,holes:[],leaving:0,alike:contents[k].alike}));
  const hide=closed.filter(q=>q.who==='empty');B.room=(hide.length?hide:closed.length?closed:HT.rooms)[Math.floor(Math.random()*(hide.length||closed.length||HT.rooms.length))].i;B.state='hidden';B.t=0;
  HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
 function htHurt(){if(HT.over)return;HT.hp--;HT.hurtT=0.4;HT.shake=10;SFX.hurt();if(HT.hp<=0)htEnd(false,'Evicted!')}
@@ -61,7 +61,7 @@ function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=HT.hp*100;if(HT.
 // Hampton Foster as a boss: popped out (ring, shot, "Swap rooms!") or lurking (pops out of open empty rooms, quicker as
 // his tenants fall; 'gone' after the last call). His rules stay the Hotel's own.
 function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
- pop:dt=>{B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0}
+ pop:dt=>{B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;B.after=0}
    if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}},
  '*':dt=>{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(3.5,9-killed*0.45);
   if(B.state==='gone'){B.t+=dt}
@@ -71,8 +71,8 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
  if(H_.rel>0){H_.rel-=dt;if(H_.rel<=0){H_.L=6;H_.R=6;SFX.click()}}
  for(const r of H_.rooms){r.open+=(r.tgt-r.open)*Math.min(1,dt*9);if(r.flinch>0)r.flinch-=dt;if(r.deadT!=null)r.deadT+=dt;
-  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){r.ring-=dt;if(r.ring<=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();else HT.fx.push({k:'ding',x:480,y:330,t:0});r.rmax=r.ring=rand(4,5);r.leaving=0.45}}
-  if(r.leaving>0&&!r.dead){r.leaving-=dt;if(r.leaving<=0)htMoveOutlaw(r)}
+  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(4,5);r.leaving=0.01}} // nobody fires unless you shoot the wrong man (htProvoke)
+  if(r.leaving>0){if(r.who!=='outlaw'||r.dead)r.leaving=0;else{r.leaving-=dt;if(r.leaving<=0)htMoveOutlaw(r)}}
   if(r.shotT>0)r.shotT-=dt}
  // outlaws open their own curtains, at most 5 shooting at once
  H_.openCD-=dt;if(H_.openCD<=0){H_.openCD=rand(1.4,2.6);const active=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&r.tgt).length;const closed=H_.rooms.filter(r=>r.who==='outlaw'&&!r.dead&&!r.tgt&&r.i!==H_.boss.room);if(active<5&&closed.length)htOpen(htPickToOpen(closed),false)}
@@ -129,8 +129,6 @@ function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470
   g.restore();
   htCurtain(g,x,y,Math.min(1,r.open+htTwitch(r)),r.i);
   // rings
-  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6)ring(g,x+R.w/2,y-16,12,Math.max(0,r.ring/r.rmax),Math.max(1,Math.ceil(r.ring)),false); // the campaign's ring
-  const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&!B.fired)ring(g,x+R.w/2,y-16,14,Math.max(0,B.ring/B.rmax),Math.max(1,Math.ceil(B.ring)),false);
   g.fillStyle=HTST.trim;g.fillRect(x-8,y+R.h+4,R.w+16,6)}
  for(const p of H_.pickups){const bob=Math.sin(p.t*4)*6,type=({heart:'health',clock:'time'})[p.k]||p.k;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sp=type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[type],z=sp.width>10?3:5;g.imageSmoothingEnabled=false;g.drawImage(sp,p.x-sp.width*z/2,p.y+bob-sp.height*z/2,sp.width*z,sp.height*z)}
  if(H_.swapFx>0){g.fillStyle=`rgba(255,248,236,${H_.swapFx*0.5})`;g.fillRect(BX,BY,BW,BH)}
@@ -147,7 +145,7 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
  if(H_.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,130,50,700,440,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
   txt(g,'Hotel Highscore',480,92,32,'#4a2c14');sans(g,'PREVIEW · scores here are for trying it out',480,122,12,'#9a1f18','center',800);
   g.imageSmoothingEnabled=false;hamptonFull(g,170,150,6,{aim:true});
-  const L=['Duck into cover to read the Wanted poster nailed to it, then pop out and find him. He pays $600 if you are quick, falling to $200; other outlaws pay $150. Look-alikes and Hampton imposters are about.','Every outlaw goes down in one hit. After firing he shuts his curtain and turns up in another room.','Some outlaws drop power-ups: hearts, clocks, golden bullets, Dead-eye and stars.','Hampton Foster, the Landlord, pops out now and then (12 hits, he never heals). Opening a guest\'s room calls him too. He says "Swap rooms!" and shuffles every closed room.','Beat Hampton for his $2,000 bounty and the run ends. If the 100 seconds run out first, you lose his bounty. Time it right!',TOUCH?'Tap to shoot · Duck and Reload buttons · tap the Dead-eye bar for slow motion':'Click to shoot (A / D picks a gun) · R reloads · W pops out or ducks · hold Space for Dead-eye, S pops out with it · Q switches weapon'];
+  const L=['Duck into cover to read the Wanted poster nailed to it, then pop out and find him. He pays $600, and $50 less each time you duck; at $0 a new poster goes up.','Nobody shoots first. Shoot the wrong outlaw (a look-alike or a Hampton imposter) and he pays nothing, and the Wanted man and Hampton, if he is out, shoot you at once. Outlaws stay out a while, then shut the curtain and move rooms.','Some outlaws drop power-ups: hearts, clocks, golden bullets, Dead-eye and stars.','Hampton Foster, the Landlord, pops out now and then (12 hits, he never heals). Opening a guest\'s room calls him too. He says "Swap rooms!" and shuffles every closed room.','Beat Hampton for his $2,000 bounty and the run ends. If the 100 seconds run out first, you lose his bounty. Time it right!',TOUCH?'Tap to shoot · Duck and Reload buttons · tap the Dead-eye bar for slow motion':'Click to shoot (A / D picks a gun) · R reloads · W pops out or ducks · hold Space for Dead-eye, S pops out with it · Q switches weapon'];
   let y=156;for(const l of L){y=para(g,l,290,y,510,13,'#3a2414')+6}
   button(g,380,428,200,46,'Check in',()=>{HT.intro=false},{size:20,fill:'#f2c94c'});button(g,600,434,120,34,'Back',()=>{HT=null;MODE='menu'},{size:14})}
  if(H_.over){g.fillStyle='rgba(20,10,4,0.7)';g.fillRect(0,0,W,H);rr(g,250,120,460,300,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();

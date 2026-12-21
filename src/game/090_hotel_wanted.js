@@ -2,7 +2,8 @@
    - Every outlaw has a look: hat (none, normal, ten-gallon, tall) and its colour, bandana, a shut eye, shirt, bandoliers.
      In the Hotel each goes down in one hit; hats and bandoliers are only looks.
    - One Wanted outlaw at a time. His poster, with Hampton's, is nailed low on your cover and rises with it. He pays
-     $600 within 3 s of the poster going up, falling to $200; other outlaws pay $150. Unclaimed for 15 s, a new one goes up.
+     $600, $50 less each time you duck (taken off out of sight); at $0 a new poster goes up.
+   - Nobody shoots first and there are no rings. Shooting the wrong man pays $0, and the Wanted man and Hampton (if out) fire.
    - At least two look-alikes (one detail different) are about; outlaws open their curtains look-alikes first.
    - A claimed poster tears off the nails and floats down like paper the next time you take cover.
    - Two outlaws wear Hampton's suit (imposters): an ordinary bounty, no harm to Hampton.
@@ -54,7 +55,8 @@ function htImposter(g, x, y, S, k, aim) {
 }
 
 // ---- the Wanted man ----
-function htBounty() { const w = HT && HT.wanted; if (!w) return 0; const t = HT.t - w.t0; return Math.round(t < 3 ? 600 : Math.max(200, 600 - (t - 3) * 40)); }
+// $600, and $50 less each time you duck (taken off while the poster is out of sight, so it never ticks down as you look)
+function htBounty() { const w = HT && HT.wanted; return w ? w.bounty : 0; }
 function htLive() { return HT.rooms.filter(r => r.who === 'outlaw' && !r.dead && !r.imp); }
 function htWantedStart() {
   const live = htLive(); for (const r of htPickN(live, 2)) r.imp = 1 + Math.floor(Math.random() * 4); // two imposters in Hampton's suit
@@ -63,24 +65,29 @@ function htWantedStart() {
 function htPickN(a, n) { const b = a.slice(); for (let k = b.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [b[k], b[j]] = [b[j], b[k]]; } return b.slice(0, n); }
 function htWantedPick() {
   const live = htLive(); if (!live.length) { HT.wanted = null; return; }
-  const w = htPick(live); HT.wanted = { oid: w.oid, look: w.look, t0: HT.t };
+  const w = htPick(live); HT.wanted = { oid: w.oid, look: w.look, t0: HT.t, bounty: 600 };
   for (const r of live) r.alike = false;
   // two look-alikes from behind closed curtains, so nobody changes clothes in front of you
   const closed = live.filter(r => r !== w && !r.tgt);
   for (const r of htPickN(closed, 2)) { r.look = htAlike(w.look); r.alike = true; }
   const key = htLookKey(w.look); for (const r of live) if (r !== w && !r.tgt && htLookKey(r.look) === key) r.look = htAlike(w.look);
 }
-/** An outlaw goes down: the Wanted man pays his bounty, everyone else $150. */
+/** An outlaw goes down: the Wanted man pays his bounty; anyone else pays nothing and gets you shot at. */
 function htOutlawDown(r, cx, top) {
-  let pts = 150, txt;
-  if (!r.imp && HT.wanted && r.oid === HT.wanted.oid) { pts = htBounty(); txt = 'Bounty! +$' + pts; HT.rip = { look: HT.wanted.look, bounty: pts, t: -1 }; SFX.coin(); htWantedPick(); }
-  else txt = (r.imp ? 'Imposter! ' : '') + '+$' + pts;
-  HT.score += pts; htPopXY(txt, cx, top - 10, '#f2c94c');
+  if (!r.imp && HT.wanted && r.oid === HT.wanted.oid) { const pts = htBounty(); HT.score += pts; htPopXY('Bounty! +$' + pts, cx, top - 10, '#f2c94c'); HT.rip = { look: HT.wanted.look, bounty: pts, t: -1 }; SFX.coin(); htWantedPick(); return; }
+  htPopXY((r.imp ? 'Imposter! ' : 'Wrong man! ') + '$0', cx, top - 10, '#ff8a7a'); htProvoke();
 }
-/** After firing he shuts his curtain and turns up in another empty room (his ring starts again there). */
+/** Shoot the wrong man and the Wanted man (throwing his curtain open) and Hampton, if he is out, fire at once. */
+function htProvoke() {
+  const H_ = HT; if (H_.provT === H_.t) return; H_.provT = H_.t; // once per shot, even when a blast hits several
+  const w = H_.wanted && H_.rooms.find(q => q.oid === H_.wanted.oid && !q.dead);
+  if (w) { if (!w.tgt) { htOpen(w, false); w.open = 1; } w.shotT = 0.15; SFX.eshot(); if (H_.cover < 0.5) htHurt(); w.leaving = 0.45; }
+  const B = H_.boss; if (B.state === 'pop' && B.t > 0) { B.flash = 0.15; SFX.eshot(); if (H_.cover < 0.5) htHurt(); }
+}
+/** When his time at the window is up he shuts his curtain and turns up in another empty room. */
 function htMoveOutlaw(r) {
   const dest = HT.rooms.filter(q => q.who === 'empty' && !q.tgt && q.open < 0.05 && q.i !== HT.boss.room);
-  r.leaving = 0; if (!dest.length) return; const d = htPick(dest);
+  r.leaving = 0; if (r.who !== 'outlaw' || r.dead || !dest.length) return; const d = htPick(dest);
   Object.assign(d, { who: 'outlaw', tier: r.tier, look: r.look, oid: r.oid, imp: r.imp, alike: r.alike, hp: r.hp, power: r.power, ring: 0, rmax: 0, dead: false, deadT: null, holes: [], leaving: 0 });
   Object.assign(r, { who: 'empty', tgt: 0, look: null, oid: null, imp: 0, alike: false, power: undefined, ring: 0, rmax: 0 });
 }
@@ -122,7 +129,8 @@ function htCoverPosters(g, top) {
 PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
   const r = next(rdt); const H_ = HT; if (MODE !== 'hotel' || !H_ || H_.intro || H_.over || H_.paused) return r;
   const dt = Math.min(0.05, rdt || 0.016);
-  if (H_.wanted && H_.t - H_.wanted.t0 > 15) { H_.rip = { look: H_.wanted.look, bounty: htBounty(), t: -1 }; htWantedPick(); }
+  // each time you pop out (the poster goes out of sight) the bounty drops $50; at $0 a new poster goes up
+  const inCover = H_.cover > 0.5; if (H_.wasCover && !inCover && H_.wanted) { H_.wanted.bounty -= 50; if (H_.wanted.bounty <= 0) { H_.rip = { look: H_.wanted.look, bounty: 0, t: -1 }; htWantedPick(); } } H_.wasCover = inCover;
   if (!H_.wanted && htLive().length) htWantedPick();
   if (H_.rip) { if (H_.rip.t < 0) { if (H_.cover > 0.3) H_.rip.t = 0; } else if ((H_.rip.t += dt) > 3.2) H_.rip = null; }
   return r;
