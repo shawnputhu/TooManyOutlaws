@@ -37,7 +37,7 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
   if(who==='hostage'){r.pal=['#c0392b','#3f72c0','#e8862a','#f2c94c'][i%4];r.civ=i%SP.civ.length}
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
- HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:6,max:6,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:0,coverTgt:0,
+ HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:7,max:7,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:0,coverTgt:0,
   L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
