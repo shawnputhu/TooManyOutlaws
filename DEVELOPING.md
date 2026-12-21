@@ -46,6 +46,13 @@ game through a **ShooterContext** (aim point, hit tests, sounds, hints, timers).
 another mode gives the same weapons its own context. The unit tests in `tests/engine/shooter.test.mjs` run the weapons with a
 tiny fake context, with no game at all.
 
+Outlaws work the same way. `game/systems/OutlawBehaviours.js` is a state machine: one behaviour per state (appear, active,
+hide, hidden, flee, dying, jump, fall, airdie) plus overrides that take an outlaw over for a while (knock-back, the red
+outlaw's moves, window knock-outs, death animations), checked highest order first. Add a state with
+`OUTLAW_AI.state(name, fn)` or an override with `OUTLAW_AI.override(id, order, fn)`. `game/systems/Spawner.js` is the wave
+clock plus ordered spawn rules (captor, bridge opener, jumper, standard); add one with `SPAWNER.rule(id, order, fn)`.
+`src/game/040_outlaw-ai.js` gives both the game through a context. Unit tests: `tests/engine/outlaws.test.mjs`.
+
 ## Where this is going
 
 `src/legacy/` is stage 1 of the engine rebuild (see the architecture plan). Later stages move code out of it into
