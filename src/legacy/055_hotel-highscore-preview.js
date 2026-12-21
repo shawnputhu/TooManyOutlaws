@@ -63,7 +63,7 @@ function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=HT.hp*100;if(HT.
 function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
  pop:dt=>{B.t+=dt;if(B.t>0){B.ring-=dt;if(B.ring<=0&&!B.fired){B.fired=true;SFX.eshot();B.flash=0.15;if(H_.cover<0.5)htHurt();B.after=0} // not shot in time: he fires as he goes, then "Swap rooms!"
    if(B.fired){B.after+=dt;if(B.flash>0)B.flash-=dt;if(B.after>0.9){B.fired=false;if(H_.final){B.state='gone';B.t=0}else htSwap()}}}},
- '*':dt=>{H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(2.5,5.5-killed*0.25);
+ '*':dt=>{if(H_.reveal)return;H_.popCD-=dt;const killed=H_.total-htOutlawsLeft(),gap=H_.final?1.4:Math.max(2.5,5.5-killed*0.25);
   if(B.state==='gone'){B.t+=dt}
   if(H_.popCD<=0){H_.popCD=gap;if(H_.final||B.state==='hidden'){let e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));let d=0.3;
    if(!e.length){e=H_.rooms.filter(q=>!q.tgt&&q.who==='empty');d=0.6;if(e.length){const q=e[Math.floor(Math.random()*e.length)];q.tgt=1;noise(0.25,1800,0.08);e=[q]}} // no open empty room: he throws one open
@@ -73,7 +73,7 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
  if(H_.rel>0){H_.rel-=dt;if(H_.rel<=0){H_.L=6;H_.R=6;SFX.click()}}
  for(const r of H_.rooms){r.open+=(r.tgt-r.open)*Math.min(1,dt*9);if(r.flinch>0)r.flinch-=dt;if(r.deadT!=null)r.deadT+=dt;
-  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(4,5);if(htWanted(r)>=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.3}else r.leaving=0.01}} // only the Wanted man fires as he leaves (or anyone provoked: htProvoke)
+  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6&&!H_.reveal){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(4,5);if(htWanted(r)>=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.3}else r.leaving=0.01}} // only the Wanted man fires as he leaves (or anyone provoked: htProvoke)
   if(r.leaving>0){if(r.who!=='outlaw'||r.dead)r.leaving=0;else{r.leaving-=dt;if(r.leaving<=0)htMoveOutlaw(r)}}
   if(r.shotT>0)r.shotT-=dt}
  // curtains: htDirector (three tenants showing, two random curtains)
@@ -98,7 +98,7 @@ function htHitAt(x,y,dmg){const H_=HT;if(!H_||H_.over)return false;
   const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&r.open>0.5&&!B.fired){const bx=R.x+R.w/2,by=R.y+10;if(x>bx-22&&x<bx+22&&y>by-4&&y<R.y+R.h){
     B.hp-=dmg;SFX.hit();H_.score+=200;htPopXY('+200',x,y-20,'#f2c94c');
     if(B.hp<=0){H_.score+=2000;htEnd(true,'The Landlord is evicted!');return true}
-    B.ring=0.01;B.fired=true;B.after=0.4;return true}}
+    B.ring=0.01;B.fired=true;B.after=0.4;htRevealStart();return true}}
   if(!r.tgt||r.open<0.5){htOpen(r,true);r.holes.push([x-R.x,y-R.y]);return false}
   if(r.who==='outlaw'&&!r.dead){const cx=R.x+R.w/2,top=R.y+16;if(x>cx-24&&x<cx+24&&y>top-10){
     r.hp-=dmg;r.flinch=0.15;SFX.hit();if(r.hp<=0){r.dead=true;r.deadT=0;htOutlawDown(r,cx,top);
@@ -152,7 +152,7 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
    {h:'How it works'},'• You start in cover. Hampton\'s poster and two Wanted outlaws are nailed to it. Each Wanted man pays $600, and $50 less each time you duck.',
    '• Shoot only the Wanted men. Anyone else pays $0, and the Wanted men (and Hampton, if out) fire at you.',
    '• A Wanted man or Hampton fires as he leaves if you are too slow. Cover blocks it.',
-   '• Shooting a curtain opens it; a guest\'s room calls Hampton out. Guests cost $300.',
+   '• Hit Hampton and every curtain opens for 7 s (his shuts): grab both Wanted men. Shooting a curtain opens it; a guest\'s room calls Hampton out. Guests cost $300.',
    TOUCH?'• Tap to shoot · Duck and Reload buttons · tap the Dead-eye panel':'• Click: shoot · R: reload · W: duck / pop out · hold Space: Dead-eye · Q: weapon'];
   let y=150;for(const l of L){if(l.h){sans(g,l.h,290,y+8,14,'#9a1f18','left',800);y+=20}else y=para(g,l,290,y,510,12,'#3a2414')+3}
   button(g,380,428,200,46,'Check in',()=>{HT.intro=false},{size:20,fill:'#f2c94c'});button(g,600,434,120,34,'Back',()=>{HT=null;MODE='menu'},{size:14})}
@@ -171,7 +171,7 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{startHotel,htGet:()=>HT,htShoot
 // How to take cover, always in the same spot: the right-hand column under "Tenants left", clear of the windows and buttons
 function htCoverTip(g,H_){const c=H_.coverTgt>0.5;panel(g,836,96,116,56);txt(g,T(c?'Pop out':'Take cover'),894,116,14,'#4a2c14');
  txt(g,T(TOUCH?(c?'tap the screen':'tap Duck'):(c?'W or click':'press W')),894,138,12,'#7a5a3a')}
-function hotelHUD(g,H_){if(H_.slow)htSlowTint(g);panel(g,10,10,262,58);healthBar(g,H_.hp,H_.maxHp);if(GAME_MODES.uses('deadEye'))htDeadEyeBar(g);
+function hotelHUD(g,H_){if(H_.slow)htSlowTint(g);if(H_.reveal)htRevealHUD(g);panel(g,10,10,262,58);healthBar(g,H_.hp,H_.maxHp);if(GAME_MODES.uses('deadEye'))htDeadEyeBar(g);
  const tl=Math.max(0,Math.ceil(H_.time)),low=tl<=20;panel(g,594,10,128,50,low?'#d6332a':'#7a4b22');txt(g,`${Math.floor(tl/60)}:${String(tl%60).padStart(2,'0')}`,658,36,28,low?'#d6332a':'#4a2c14');
  panel(g,732,10,162,50);txt(g,money(Math.max(0,H_.score)),813,36,18,'#4a2c14');
  const left=htOutlawsLeft();outlined(g,left?T('Tenants left')+': '+left:T('The Landlord!'),886,78,15,'#fff8ec','right');

@@ -128,6 +128,31 @@ function htDirector(dt) {
 /** Closed curtains twitch at random, so a twitch never gives anyone away. */
 function htTwitch(r) { if (r.open > 0.05) return 0; const t = HT.t, ph = Math.sin(t * 7 + r.i * 1.7) * Math.sin(t * 1.3 + r.i * 2.9); return ph > 0.82 ? 0.12 * (ph - 0.82) / 0.18 : 0; }
 
+// ---- Curtains up: shooting Hampton throws every curtain open for 7 s ----
+// His own room shuts and stays shut. Everyone else (the two Wanted men, other outlaws, guests) stays put, nobody leaves and
+// he doesn't come out again. Claim both Wanted men from when it started and the curtains close early; then play resumes.
+const HT_REVEAL = 7;
+function htRevealStart() {
+  const H_ = HT, B = H_.boss; if (H_.over) return;
+  H_.reveal = { t: HT_REVEAL, oids: H_.posters.filter(Boolean).map(w => w.oid), room: B.room };
+  for (const r of H_.rooms) { if (r.i === B.room) { r.tgt = 0; continue; }
+    if (!r.tgt) { r.tgt = 1; if (r.who === 'outlaw' && !r.dead) r.rmax = r.ring = rand(4, 4.6); } r.extra = false; r.stay = 0; r.leaving = 0; }
+  noise(0.5, 1600, 0.12); htPopXY('Curtains up!', 480, 300, '#f2c94c');
+}
+function htRevealEnd() {
+  const H_ = HT; H_.reveal = null; H_.openCD = 0.8;
+  for (const r of H_.rooms) if (r.tgt) { r.tgt = 0; r.stay = 0; r.extra = false; r.leaving = 0; if (r.who === 'outlaw' && r.dead) Object.assign(r, { who: 'empty', dead: false, deadT: null, look: null, oid: null, imp: 0 }); }
+  noise(0.4, 1400, 0.1);
+}
+function htRevealStep(dt) {
+  const R = HT.reveal; R.t -= dt; HT.rooms[R.room].tgt = 0;
+  const left = R.oids.filter(o => HT.rooms.some(q => q.oid === o && !q.dead));
+  if (R.t <= 0 || (R.oids.length && !left.length)) htRevealEnd();
+}
+/** A bar under the HOTEL sign counting the 7 seconds down. */
+function htRevealHUD(g) { const R = HT.reveal, f = Math.max(0, R.t / HT_REVEAL); rr(g, 300, 60, 360, 22, 11); g.fillStyle = 'rgba(42,22,11,0.8)'; g.fill();
+  rr(g, 304, 64, 352 * f, 14, 7); g.fillStyle = '#f2c94c'; g.fill(); sans(g, 'Curtains up! Get both Wanted men · ' + Math.ceil(R.t) + ' s', 480, 71, 11, '#fff8ec', 'center', 800); }
+
 // ---- the posters on the cover: Hampton, then the two Wanted men ----
 const HT_PW = 150, HT_PH = 160, HT_PX = [150, 405, 660]; // clear of the Duck button (x 840) and the swap button (y 454)
 function htPaper(g, x, y, w, h) { g.fillStyle = '#f1dfb4'; g.fillRect(x, y, w, h); g.strokeStyle = '#8a5a2b'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.fillStyle = 'rgba(138,90,43,0.12)'; g.fillRect(x, y + h - 14, w, 14); }
@@ -157,7 +182,7 @@ function htCoverPosters(g, top) {
 // ---- each frame: curtains, the poster prices and the falling paper ----
 PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
   const H_ = HT; const live = MODE === 'hotel' && H_ && !H_.intro && !H_.over && !H_.paused; const dt = Math.min(0.05, rdt || 0.016);
-  if (live) htDirector(dt);
+  if (live) { if (H_.reveal) htRevealStep(dt); else htDirector(dt); }
   const r = next(rdt); if (!live || H_.over) return r;
   // each time you pop out (the posters go out of sight) every bounty drops $50; at $0 a new poster goes up
   // you start in cover, so the first pop-out is free: the $50 is for each duck after that
@@ -169,4 +194,4 @@ PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
   H_.wasCover = inCover;
   return r;
 });
-if (window.__TESTMODE) Object.assign(window.__DGX, { htBounty, htWantedPick, htLookSpr, htAlike, htWanted });
+if (window.__TESTMODE) Object.assign(window.__DGX, { htRevealStart,htBounty, htWantedPick, htLookSpr, htAlike, htWanted });

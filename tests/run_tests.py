@@ -272,6 +272,16 @@ async def t_mode_traces(b, port):
         out.hampton = !!H.over && H.over.win && H.score - sc === 200 + 2000 + H.hp * 100; return out; }""")
     record('hotel: Wanted bounty, wrong man pays $0 and draws fire, $50 a duck, imposters, look-alikes, moving outlaws, Hampton any time', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX; const rc = i => ({ x: 168 + (i % 6) * 108 + 39, y: 96 + Math.floor(i / 6) * 96 + 36 }); X.startHotelRun(['six']); const H = X.htGet(); H.intro = false; H.cover = H.coverTgt = 0; window.__step(60); const out = {};
+        const B = H.boss, e = H.rooms.find(q => q.who === 'empty' && !q.tgt && q.i !== B.room); e.tgt = 1; e.open = 1; B.room = e.i; B.state = 'pop'; B.t = 0.1; B.ring = B.rmax = 5; let p = rc(e.i); X.setMX(p.x, p.y - 20); H.L = 6; X.htShoot(false); window.__step(30);
+        out.opens = !!H.reveal && H.rooms.filter(q => q.tgt).length === 23 && !H.rooms[e.i].tgt;
+        window.__step(120); out.holds = !!H.reveal && H.rooms.filter(q => q.tgt).length === 23 && H.boss.state === 'hidden';
+        for (const o of H.reveal.oids) { const r = H.rooms.find(q => q.oid === o); p = rc(r.i); X.setMX(p.x, p.y); H.L = 6; X.htShoot(false); } window.__step(2);
+        out.closesWhenBothClaimed = !H.reveal && H.rooms.filter(q => q.tgt).length === 0;
+        X.htRevealStart(); window.__step(7 * 60 + 10); out.closesAfter7s = !H.reveal; return out; }""")
+    record('hotel: shooting Hampton throws every curtain open for 7 s (his shut), closing early once both Wanted men are claimed', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
 
 async def t_screens(b, port):
     """Screens drawn over or instead of play look as before: pause, title card, result, fail, loadout, menu."""
