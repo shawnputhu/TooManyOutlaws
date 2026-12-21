@@ -265,6 +265,7 @@ async def t_mode_traces(b, port):
         out.bounty = w.dead && H.score - sc === 600 && !!H.rip && H.wanted.oid !== w.oid;
         const o = H.rooms.find(q => q.who === 'outlaw' && !q.dead && !q.imp && q.oid !== H.wanted.oid); o.tgt = 1; o.open = 1; p = rc(o.i); X.setMX(p.x, p.y); sc = H.score; H.L = 6; const hp0 = H.hp; X.htShoot(false); out.wrongMan = o.dead && H.score === sc && H.hp < hp0;
         H.coverTgt = 1; window.__step(30); H.coverTgt = 0; window.__step(30); out.duckCosts50 = X.htBounty() === 550;
+        const w2 = H.rooms.find(q => H.wanted && q.oid === H.wanted.oid); w2.tgt = 1; w2.open = 1; w2.ring = 0.05; H.coverTgt = 0; const hpW = H.hp; window.__step(40); out.wantedFiresAsHeLeaves = H.hp === hpW - 1;
         const m = H.rooms.find(q => q.who === 'outlaw' && !q.dead && q.tgt === 0); const id = m.oid; m.tgt = 1; m.open = 1; m.ring = 0.01; window.__step(40);
         const now = H.rooms.find(q => q.oid === id); out.moves = !!now && now.i !== m.i && m.who === 'empty';
         const B = H.boss, e = H.rooms.find(q => q.who === 'empty' && q.i !== m.i); e.tgt = 1; e.open = 1; B.room = e.i; B.state = 'pop'; B.t = 0.1; B.ring = B.rmax = 5; B.hp = 1; p = rc(e.i); X.setMX(p.x, p.y - 20); sc = H.score; H.L = 6; X.htShoot(false);

@@ -3,7 +3,8 @@
      In the Hotel each goes down in one hit; hats and bandoliers are only looks.
    - One Wanted outlaw at a time. His poster, with Hampton's, is nailed low on your cover and rises with it. He pays
      $600, $50 less each time you duck (taken off out of sight); at $0 a new poster goes up.
-   - Nobody shoots first and there are no rings. Shooting the wrong man pays $0, and the Wanted man and Hampton (if out) fire.
+   - No rings. Only the Wanted man and Hampton fire, as they duck away if not shot in time; shooting the wrong man pays $0
+     and they (Hampton if out) fire at once.
    - At least two look-alikes (one detail different) are about; outlaws open their curtains look-alikes first.
    - A claimed poster tears off the nails and floats down like paper the next time you take cover.
    - Two outlaws wear Hampton's suit (imposters): an ordinary bounty, no harm to Hampton.
