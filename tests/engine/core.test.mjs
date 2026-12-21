@@ -121,3 +121,10 @@ test('ScreenStack: a base screen with overlays kept when the base changes', () =
   st.setBase('result'); assert.ok(st.has('pause')); assert.equal(st.base, 'result'); st.remove('pause'); assert.equal(st.id, 'result');
   assert.deepEqual(seen, ['null>menu', 'menu>play', 'play>pause', 'play>result', 'pause>result']);
 });
+
+test('Time: fixed steps with snapping and a catch-up cap', () => {
+  const t = new Time({ step: 1 / 60, maxSteps: 3, snap: 0.002 });
+  const jittery = [0.0160, 0.0173, 0.0165, 0.0169, 0.0162]; assert.deepEqual(jittery.map(d => t.advance(d)), [1, 1, 1, 1, 1]);
+  const t2 = new Time({ step: 1 / 60, maxSteps: 3, snap: 0.002 }); assert.deepEqual([1 / 120, 1 / 120, 1 / 120, 1 / 120].map(d => t2.advance(d)), [0, 1, 0, 1]);
+  const t3 = new Time({ step: 1 / 60, maxSteps: 3, snap: 0.002 }); assert.equal(t3.advance(0.5), 3); assert.equal(t3.advance(1 / 30), 2);
+});

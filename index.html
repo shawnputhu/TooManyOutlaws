@@ -281,8 +281,9 @@ class GameSystem {
  * C# equivalent: a plain class with the same fields; Unity: Time.fixedDeltaTime and Time.timeScale.
  */
 class Time {
-  /** @param {{step?:number, maxSteps?:number}} [o] */
+  /** @param {{step?:number, maxSteps?:number, snap?:number}} [o] snap: a frame within this many seconds of one step counts as exactly one step (stops 0-or-2-step stutter on 60 Hz screens) */
   constructor(o = {}) {
+    /** @type {number} */ this.snap = o.snap ?? 0;
     /** @type {number} seconds per fixed step */ this.step = o.step ?? 1 / 60;
     /** @type {number} most steps run in one frame */ this.maxSteps = o.maxSteps ?? 5;
     /** @type {number} 1 = normal speed, 0.5 = half speed */ this.timeScale = 1;
@@ -304,6 +305,7 @@ class Time {
   advance(realDt) {
     this.frame++;
     realDt = Math.max(0, Math.min(realDt, this.step * this.maxSteps));
+    if (this.snap && Math.abs(realDt - this.step) < this.snap) realDt = this.step;
     let scale = this.timeScale;
     if (this.stopLeft > 0) { this.stopLeft = Math.max(0, this.stopLeft - realDt); scale *= this.stopScale; }
     this.accumulator += realDt * scale;
@@ -2664,7 +2666,10 @@ function drawCrosshair__core(g){if(TOUCH)return;let hot=false;if(MODE==='play'&&
 
 /* ---------- boot ---------- */
 let last=performance.now();
-function loop(now){const rdt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;try{if(CTRL)musicTick();else if(!window.__TESTMODE)update(rdt);render()}catch(err){console.error(err)}requestAnimationFrame(loop)}
+// Fixed time step (engine rebuild, stage 5): the game always moves in 1/60 s steps, however fast or slow the screen is.
+// Up to 3 catch-up steps a frame (the old 0.05 s cap); frames within 2 ms of 1/60 s count as exactly one step.
+const FIXED=new Time({step:1/60,maxSteps:3,snap:0.002});
+function loop(now){const rdt=Math.max(0,(now-last)/1000);last=now;try{if(CTRL)musicTick();else if(!window.__TESTMODE){const n=FIXED.advance(rdt);for(let i=0;i<n;i++)update(FIXED.step)}render()}catch(err){console.error(err)}requestAnimationFrame(loop)}
 buildSprites();MENUBG=renderBg(STAGES[0]);
 if(document.fonts&&document.fonts.load){document.fonts.load(`20px Rye`).then(()=>{MENUBG=renderBg(STAGES[0]);if(G&&G.st.type!=='chase')G.bg=renderBg(G.st,true)}).catch(()=>{})}
 window.__DG={get BUS(){return BUS},get AC(){return AC},completeStage,openDaily,startDaily,dailyFor,dmod,rangeEnd,get SETT(){return SETT},tconf:()=>TCONF&&{prev:TCONF.prev,left:TCONF.until-performance.now()/1000},get TOUCH(){return TOUCH},ctrlDbg:()=>CTRLS.dbg(),hurt,failStage,get FAIL(){return FAIL},openJournal,get JN(){return JN},startRange,get SPR(){return SP},startCountdown,MUS,startEnding,startRush,get RUSH(){return RUSH},get ENDING(){return ENDING},MUS,get G(){return G},get MODE(){return MODE},set MODE(v){MODE=v},startStage,beginBoss,keys,hitAt,update,render,RUN:()=>RUN,onLeft,onRight,onKey,setMouse:(x,y)=>{mx=x;my=y},STAGES,bossDamage,bossRect,enemyRect,hittable,eTop,SAVE:()=>SAVE};
@@ -6689,5 +6694,5 @@ const SCREEN_DRAW = {
 { let lastBase = MODE; ENGINE.world.events.on(ScreenChanged, () => { const b = SCREENS.base; if (b !== lastBase) { const from = lastBase; lastBase = b; ENGINE.world.events.emit(new ModeChanged(from, b)); } }); }
 if (window.__TESTMODE) Object.assign(window.__DGX, { SCREENS, SCREEN_DRAW });
 })();
-</script><script>window.DG_APP_VERSION='20261220-2210';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-2214';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
