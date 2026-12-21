@@ -257,6 +257,19 @@ async def t_mode_traces(b, port):
         out.entity = X.HOTEL_PLAYER.player > 0 && X.GAME_MODES.id === 'hotel'; return out; }""")
     record('hotel: weapons, Dead-eye and power-ups work', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}; const rc = i => ({ x: 168 + (i % 6) * 108 + 39, y: 96 + Math.floor(i / 6) * 96 + 36 });
+        X.startHotelRun(['six']); const H = X.htGet(); H.intro = false; window.__step(30);
+        out.setup = !!H.wanted && H.rooms.filter(q => q.imp).length === 2 && H.rooms.filter(q => q.alike).length === 2 && H.boss.hp === 12;
+        const w = H.rooms.find(q => q.oid === H.wanted.oid); w.tgt = 1; w.open = 1; let p = rc(w.i); X.setMX(p.x, p.y); let sc = H.score; X.htShoot(false);
+        out.bounty = w.dead && H.score - sc === 600 && !!H.rip && H.wanted.oid !== w.oid;
+        const o = H.rooms.find(q => q.who === 'outlaw' && !q.dead && !q.imp && q.oid !== H.wanted.oid); o.tgt = 1; o.open = 1; p = rc(o.i); X.setMX(p.x, p.y); sc = H.score; H.L = 6; X.htShoot(false); out.ordinary = o.dead && H.score - sc === 150;
+        const m = H.rooms.find(q => q.who === 'outlaw' && !q.dead && q.tgt === 0); const id = m.oid; m.tgt = 1; m.open = 1; m.ring = 0.01; window.__step(40);
+        const now = H.rooms.find(q => q.oid === id); out.moves = !!now && now.i !== m.i && m.who === 'empty';
+        const B = H.boss, e = H.rooms.find(q => q.who === 'empty' && q.i !== m.i); e.tgt = 1; e.open = 1; B.room = e.i; B.state = 'pop'; B.t = 0.1; B.ring = B.rmax = 5; B.hp = 1; p = rc(e.i); X.setMX(p.x, p.y - 20); sc = H.score; H.L = 6; X.htShoot(false);
+        out.hampton = !!H.over && H.over.win && H.score - sc === 200 + 2000 + H.hp * 100; return out; }""")
+    record('hotel: Wanted bounty, $150 outlaws, imposters, look-alikes, moving outlaws, Hampton any time', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
 
 async def t_screens(b, port):
     """Screens drawn over or instead of play look as before: pause, title card, result, fail, loadout, menu."""

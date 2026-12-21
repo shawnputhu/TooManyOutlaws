@@ -73,7 +73,8 @@ function htDeadEyeGo() {
 }
 function htDeadEyePop() { if (!HT || HT.over || HT.intro) return; HT.coverTgt = 0; if (GAME_MODES.uses('deadEye')) htDeadEyeGo(); }
 function htDeSnap() { const d = HT.deadeye, f = d - Math.floor(d); if (f < 0.02) HT.deadeye = Math.floor(d); else if (f > 0.98) HT.deadeye = Math.ceil(d); }
-const HOTEL_DE_BAR = new DeadEyeBar(), HOTEL_DE_VIEW = {};
+// the compact bar in the right-hand column (836..952, 160..224), clear of the windows, buttons and the cover tip
+const HOTEL_DE_BAR = new DeadEyeBar({ x: 836, y: 160, compact: true }), HOTEL_DE_VIEW = {};
 function htDeadEyeBar(g) { const v = HOTEL_DE_VIEW; v.slow = HT.slow; v.touch = TOUCH; v.deadEyeBars = deVals(HT.deadeye); HOTEL_DE_BAR.draw(g, v, UI_KIT); }
 function htSlowTint(g) { g.fillStyle = 'rgba(63,114,192,0.14)'; g.fillRect(0, 0, W, H); const gr = g.createRadialGradient(480, 270, 180, 480, 270, 560); gr.addColorStop(0, 'rgba(36,64,110,0)'); gr.addColorStop(1, 'rgba(36,64,110,0.55)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
 

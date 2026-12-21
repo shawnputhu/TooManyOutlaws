@@ -10,14 +10,20 @@ export class HealthBar extends HudWidget {
 
 /** Dead-eye meter. View: { deadEyeBars: [whole bars, fraction], slow, touch }. */
 export class DeadEyeBar extends HudWidget {
-  constructor(o = {}) { super('deadeye', { x: 10, y: 74, ...o }); }
+  constructor(o = {}) { super('deadeye', { x: 10, y: 74, ...o }); this.compact = !!o.compact; }
   draw(g, v, ui) { const x = this.x, y = this.y;
+    if (this.compact) return this.drawCompact(g, v, ui);
     ui.panel(g, x, y, 262, 46, v.slow ? '#24406e' : '#3f72c0');
     g.beginPath(); g.arc(x + 26, y + 23, 11, 0, 7); g.lineWidth = 2.5; g.strokeStyle = '#3f72c0'; g.stroke(); g.beginPath(); g.arc(x + 26, y + 23, 4.5, 0, 7); g.fillStyle = '#3f72c0'; g.fill();
     ui.txt(g, v.slow ? 'Dead-eye!' : v.touch ? 'Dead-eye · tap' : 'Dead-eye', x + 46, y + 14, 15, '#2f5a94', 'left');
     const [n, fr] = v.deadEyeBars;
     ui.rr(g, x + 46, y + 26, 150, 11, 5.5); g.fillStyle = '#c9d6ea'; g.fill(); if (fr > 0) { g.save(); ui.rr(g, x + 46, y + 26, 150, 11, 5.5); g.clip(); g.fillStyle = '#3f72c0'; g.fillRect(x + 46, y + 26, 150 * fr, 11); g.restore(); }
     ui.rr(g, x + 204, y + 10, 48, 26, 13); g.fillStyle = n > 0 ? '#3f72c0' : '#9fb8dc'; g.fill(); ui.txt(g, '×' + Math.max(0, n), x + 228, y + 24, 16, '#ffffff'); }
+  /** A narrow version (116 × 64) for screens with no room for the full bar, such as the Hotel's right-hand column. */
+  drawCompact(g, v, ui) { const x = this.x, y = this.y, [n, fr] = v.deadEyeBars;
+    ui.panel(g, x, y, 116, 64, v.slow ? '#24406e' : '#3f72c0'); ui.txt(g, v.slow ? 'Dead-eye!' : 'Dead-eye', x + 58, y + 15, 14, '#2f5a94');
+    ui.rr(g, x + 10, y + 27, 96, 10, 5); g.fillStyle = '#c9d6ea'; g.fill(); if (fr > 0) { g.save(); ui.rr(g, x + 10, y + 27, 96, 10, 5); g.clip(); g.fillStyle = '#3f72c0'; g.fillRect(x + 10, y + 27, 96 * fr, 10); g.restore(); }
+    ui.rr(g, x + 34, y + 42, 48, 17, 8.5); g.fillStyle = n > 0 ? '#3f72c0' : '#9fb8dc'; g.fill(); ui.txt(g, '×' + Math.max(0, n), x + 58, y + 51, 13, '#ffffff'); }
 }
 
 /** Countdown clock; turns red and pulses under `low` seconds. View: { time, t, phase }. */
