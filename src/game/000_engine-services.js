@@ -49,10 +49,9 @@ cv.addEventListener('mousedown', e => ENGINE.input.press('Mouse' + e.button));
 addEventListener('mouseup', e => ENGINE.input.release('Mouse' + e.button));
 PIPES.touchBtn.after('engine_input_touch', 99000, function (id) { ENGINE.input.press('Touch:' + id); ENGINE.input.release('Touch:' + id); });
 
-// Screen changes as events, and engine time kept alongside the game's own clock.
-{ let last = MODE;
+// Engine time kept alongside the game's own clock.
+{
   PIPES.update.after('engine_frame', 99000, function (rdt) {
-    if (MODE !== last) { const from = last; last = MODE; ENGINE.world.events.emit(new ModeChanged(from, MODE)); }
     ENGINE.time.frame++; ENGINE.time.elapsed += rdt || 0; ENGINE.world.flush();
   }); }
 

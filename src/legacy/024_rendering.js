@@ -11,20 +11,7 @@ function render__core(){
  if(needRotate()){ctx.fillStyle='#2b1d14';ctx.fillRect(0,0,W,H);outlined(ctx,'Turn your phone sideways',480,250,46,'#f6e7c8');sans(ctx,'Too Many Outlaws plays in landscape.',480,310,20,'#f6e7c8');return}
  if(SPLASH){drawSplash(ctx);drawCrosshair(ctx);return}
  if(needGate()){drawGate(ctx);if(TCONF){drawTConf(ctx);drawCrosshair(ctx)}return}
- if(MODE==='menu'){drawMenu(ctx);drawDebugLink(ctx)}
- else if(MODE==='debug')drawDebug(ctx);
- else if(MODE==='ending')drawEnding(ctx);
- else if(MODE==='shop')drawShop(ctx);
- else if(MODE==='journal')drawJournal(ctx);
- else if(MODE==='daily')drawDaily(ctx);
- else if(MODE==='rushResult')drawRushRes(ctx);
- else if(MODE==='title')drawMap(ctx);
- else if(MODE==='trail')drawTrail(ctx);
- else if(MODE==='gunsmith')drawGunsmith(ctx);
- else if(MODE==='loadout')drawLoadout(ctx);
- else if(MODE==='hotel')drawHotel(ctx);
- else if(MODE==='treasure')drawTreasure(ctx);
- else{renderPlay(ctx);if(MODE==='countdown')drawCountdown(ctx);else if(MODE==='poster'||MODE==='claimed')drawPoster(ctx);else if(MODE==='result')drawResult(ctx);else if(MODE==='fail')drawFail(ctx);else if(PAUSED){drawPauseMenu(ctx);drawDebugPause(ctx)}if(MODE==='play'&&G&&G.goT>0){ctx.globalAlpha=Math.min(1,G.goT*2);outlined(ctx,'Go!',480,250,110,'#f2c94c');ctx.globalAlpha=1}}
+ SCREENS.draw(ctx); // each screen's drawing: src/game/070_screens.js
  if(IOSTIP&&TOUCH&&(MODE==='menu'||MODE==='title'))drawIosTip(ctx);
  if(MODE==='menu')DBG.from=false;
  if(MODE==='play'||PAUSED)drawTuneTag(ctx);

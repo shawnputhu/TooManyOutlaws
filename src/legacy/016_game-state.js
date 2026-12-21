@@ -1,5 +1,12 @@
 /* ---------- game state ---------- */
-let MODE='menu',G=null,PAUSED=false,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
+// Screens (engine rebuild, stage 5): MODE is the bottom screen of SCREENS and PAUSED is the pause overlay on top of it.
+// Each screen draws through SCREEN_DRAW (src/game/070_screens.js); ids nobody registered draw like play.
+class GameScreen extends Screen{draw(g){(SCREEN_DRAW[this.id]||SCREEN_DRAW.play)(g)}get transparent(){return this.id==='pause'}}
+const SCREENS=new ScreenStack(ENGINE.world.events,{fallback:id=>new GameScreen(id)});
+Object.defineProperty(globalThis,'MODE',{get:()=>SCREENS.base,set:v=>SCREENS.setBase(v),configurable:true});
+Object.defineProperty(globalThis,'PAUSED',{get:()=>SCREENS.has('pause'),set:v=>{if(v){if(!SCREENS.has('pause'))SCREENS.push('pause')}else SCREENS.remove('pause')},configurable:true});
+MODE='menu';
+let G=null,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
 let RUN={deadeye:1,total:0,startStage:0,stats:[]};
 const HP=statTable('hp'),PTS=statTable('points'),TM=statTable('timing'); // outlaw numbers: game/data/outlaws.js
 function newGun(){return{mag:['silver','silver','silver','silver','silver','silver'],reloading:false,rt:0,flash:0,empty:0}}

@@ -375,6 +375,23 @@ class Screen {
   /** @param {string} id */ constructor(id) { /** @type {string} */ this.id = id; }
   /** @param {any} [data] */ enter(data) {}
   exit() {}
+  /** The bottom screen (menu, play, journal ...): what the screen "is", with overlays such as pause above it. */
+  get base() { return this.stack.length ? this.stack[0].id : null; }
+
+  /** Swaps the bottom screen and keeps any overlays above it. Setting the same screen again does nothing. */
+  setBase(id, data) {
+    const from = this.base; if (from === id) return;
+    if (this.stack.length) this.stack[0].exit();
+    const s = this._screen(id); if (this.stack.length) this.stack[0] = s; else this.stack.push(s); s.enter(data);
+    this.events.emit(new ScreenChanged(from, id));
+  }
+
+  /** Whether a screen is anywhere on the stack. @param {string} id */
+  has(id) { return this.stack.some(s => s.id === id); }
+
+  /** Takes a screen out wherever it is (closing an overlay that is not on top). @param {string} id */
+  remove(id) { const i = this.stack.findIndex(s => s.id === id); if (i < 0) return; const from = this.id; const [s] = this.stack.splice(i, 1); s.exit(); this.events.emit(new ScreenChanged(from, this.id)); }
+
   /** @param {number} dt */ update(dt) {}
   /** @param {any} g drawing context */ draw(g) {}
   /** @returns {boolean} true when screens under this one should still draw (overlays) */ get transparent() { return false; }
@@ -383,8 +400,11 @@ class Screen {
 class ScreenChanged { /** @param {string|null} from @param {string|null} to */ constructor(from, to) { this.from = from; this.to = to; } }
 
 class ScreenStack {
-  /** @param {import('./EventBus.js').EventBus} events */
-  constructor(events) { this.events = events; /** @type {Screen[]} */ this.stack = []; /** @type {Map<string, Screen>} */ this.screens = new Map(); }
+  /**
+   * @param {import('./EventBus.js').EventBus} events
+   * @param {{fallback?:(id:string)=>Screen}} [opts] fallback makes a screen for an id nobody registered
+   */
+  constructor(events, opts = {}) { this.events = events; /** @type {Screen[]} */ this.stack = []; /** @type {Map<string, Screen>} */ this.screens = new Map(); this.fallback = opts.fallback || null; }
 
   /** @param {Screen} s */ register(s) { this.screens.set(s.id, s); return s; }
   /** @returns {Screen|null} */ get top() { return this.stack[this.stack.length - 1] || null; }
@@ -397,11 +417,29 @@ class ScreenStack {
   /** Removes the top screen. */
   pop() { const from = this.id; const s = this.stack.pop(); if (s) s.exit(); this.events.emit(new ScreenChanged(from, this.id)); }
 
+  /** The bottom screen (menu, play, journal ...): what the screen "is", with overlays such as pause above it. */
+  get base() { return this.stack.length ? this.stack[0].id : null; }
+
+  /** Swaps the bottom screen and keeps any overlays above it. Setting the same screen again does nothing. */
+  setBase(id, data) {
+    const from = this.base; if (from === id) return;
+    if (this.stack.length) this.stack[0].exit();
+    const s = this._screen(id); if (this.stack.length) this.stack[0] = s; else this.stack.push(s); s.enter(data);
+    this.events.emit(new ScreenChanged(from, id));
+  }
+
+  /** Whether a screen is anywhere on the stack. @param {string} id */
+  has(id) { return this.stack.some(s => s.id === id); }
+
+  /** Takes a screen out wherever it is (closing an overlay that is not on top). @param {string} id */
+  remove(id) { const i = this.stack.findIndex(s => s.id === id); if (i < 0) return; const from = this.id; const [s] = this.stack.splice(i, 1); s.exit(); this.events.emit(new ScreenChanged(from, this.id)); }
+
   /** @param {number} dt */ update(dt) { const t = this.top; if (t) t.update(dt); }
   /** Draws from the lowest visible screen up. */
   draw(g) { let i = this.stack.length - 1; while (i > 0 && this.stack[i].transparent) i--; for (; i < this.stack.length; i++) this.stack[i].draw(g); }
 
-  _push(id, data) { const s = this.screens.get(id); if (!s) throw new Error(`No screen named ${id}`); this.stack.push(s); s.enter(data); }
+  _push(id, data) { const s = this._screen(id); this.stack.push(s); s.enter(data); }
+  _screen(id) { let s = this.screens.get(id); if (!s && this.fallback) s = this.register(this.fallback(id)); if (!s) throw new Error(`No screen named ${id}`); return s; }
 }
 /**
  * Game modes as recipes. A recipe names the systems and features the mode uses and its boss, so a new mode (or a new
@@ -2072,7 +2110,14 @@ function bridgeFront(g,y){y=Math.max(330,y);const[L,R]=deckEdges(y),[L2,R2]=deck
  g.clip();g.drawImage(G.bg,0,0,W,H);g.restore()}
 
 /* ---------- game state ---------- */
-let MODE='menu',G=null,PAUSED=false,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
+// Screens (engine rebuild, stage 5): MODE is the bottom screen of SCREENS and PAUSED is the pause overlay on top of it.
+// Each screen draws through SCREEN_DRAW (src/game/070_screens.js); ids nobody registered draw like play.
+class GameScreen extends Screen{draw(g){(SCREEN_DRAW[this.id]||SCREEN_DRAW.play)(g)}get transparent(){return this.id==='pause'}}
+const SCREENS=new ScreenStack(ENGINE.world.events,{fallback:id=>new GameScreen(id)});
+Object.defineProperty(globalThis,'MODE',{get:()=>SCREENS.base,set:v=>SCREENS.setBase(v),configurable:true});
+Object.defineProperty(globalThis,'PAUSED',{get:()=>SCREENS.has('pause'),set:v=>{if(v){if(!SCREENS.has('pause'))SCREENS.push('pause')}else SCREENS.remove('pause')},configurable:true});
+MODE='menu';
+let G=null,POSTER=null,RESULT=null,FAIL=null,TITLE=null,CD=0,CDN=4;
 let RUN={deadeye:1,total:0,startStage:0,stats:[]};
 const HP=statTable('hp'),PTS=statTable('points'),TM=statTable('timing'); // outlaw numbers: game/data/outlaws.js
 function newGun(){return{mag:['silver','silver','silver','silver','silver','silver'],reloading:false,rt:0,flash:0,empty:0}}
@@ -2441,20 +2486,7 @@ function render__core(){
  if(needRotate()){ctx.fillStyle='#2b1d14';ctx.fillRect(0,0,W,H);outlined(ctx,'Turn your phone sideways',480,250,46,'#f6e7c8');sans(ctx,'Too Many Outlaws plays in landscape.',480,310,20,'#f6e7c8');return}
  if(SPLASH){drawSplash(ctx);drawCrosshair(ctx);return}
  if(needGate()){drawGate(ctx);if(TCONF){drawTConf(ctx);drawCrosshair(ctx)}return}
- if(MODE==='menu'){drawMenu(ctx);drawDebugLink(ctx)}
- else if(MODE==='debug')drawDebug(ctx);
- else if(MODE==='ending')drawEnding(ctx);
- else if(MODE==='shop')drawShop(ctx);
- else if(MODE==='journal')drawJournal(ctx);
- else if(MODE==='daily')drawDaily(ctx);
- else if(MODE==='rushResult')drawRushRes(ctx);
- else if(MODE==='title')drawMap(ctx);
- else if(MODE==='trail')drawTrail(ctx);
- else if(MODE==='gunsmith')drawGunsmith(ctx);
- else if(MODE==='loadout')drawLoadout(ctx);
- else if(MODE==='hotel')drawHotel(ctx);
- else if(MODE==='treasure')drawTreasure(ctx);
- else{renderPlay(ctx);if(MODE==='countdown')drawCountdown(ctx);else if(MODE==='poster'||MODE==='claimed')drawPoster(ctx);else if(MODE==='result')drawResult(ctx);else if(MODE==='fail')drawFail(ctx);else if(PAUSED){drawPauseMenu(ctx);drawDebugPause(ctx)}if(MODE==='play'&&G&&G.goT>0){ctx.globalAlpha=Math.min(1,G.goT*2);outlined(ctx,'Go!',480,250,110,'#f2c94c');ctx.globalAlpha=1}}
+ SCREENS.draw(ctx); // each screen's drawing: src/game/070_screens.js
  if(IOSTIP&&TOUCH&&(MODE==='menu'||MODE==='title'))drawIosTip(ctx);
  if(MODE==='menu')DBG.from=false;
  if(MODE==='play'||PAUSED)drawTuneTag(ctx);
@@ -6456,10 +6488,9 @@ cv.addEventListener('mousedown', e => ENGINE.input.press('Mouse' + e.button));
 addEventListener('mouseup', e => ENGINE.input.release('Mouse' + e.button));
 PIPES.touchBtn.after('engine_input_touch', 99000, function (id) { ENGINE.input.press('Touch:' + id); ENGINE.input.release('Touch:' + id); });
 
-// Screen changes as events, and engine time kept alongside the game's own clock.
-{ let last = MODE;
+// Engine time kept alongside the game's own clock.
+{
   PIPES.update.after('engine_frame', 99000, function (rdt) {
-    if (MODE !== last) { const from = last; last = MODE; ENGINE.world.events.emit(new ModeChanged(from, MODE)); }
     ENGINE.time.frame++; ENGINE.time.elapsed += rdt || 0; ENGINE.world.flush();
   }); }
 
@@ -6641,6 +6672,22 @@ function currentModeId() {
 }
 PIPES.update.around('modes_follow_state', 9990, function (next, rdt) { GAME_MODES.start(currentModeId()); return next(rdt); });
 if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_MODES, BOSS_REGISTRY, currentModeId, currentBoss });
+/* ---------- Screens (engine rebuild, stage 5) ----------
+   SCREENS (made in 016) is the engine's ScreenStack: MODE is its bottom screen and PAUSED is the pause overlay. This is
+   how each screen draws. A screen nobody lists here draws like play (play, countdown, poster, result, fail ...).
+   A new screen: add SCREEN_DRAW.myScreen = g => {...} and set MODE = 'myScreen'. */
+const SCREEN_DRAW = {
+  menu: g => { drawMenu(g); drawDebugLink(g); },
+  debug: g => drawDebug(g), ending: g => drawEnding(g), shop: g => drawShop(g), journal: g => drawJournal(g), daily: g => drawDaily(g),
+  rushResult: g => drawRushRes(g), title: g => drawMap(g), trail: g => drawTrail(g), gunsmith: g => drawGunsmith(g), loadout: g => drawLoadout(g),
+  hotel: g => drawHotel(g), treasure: g => drawTreasure(g),
+  // play and the screens drawn over the stage (the pause menu is drawn here too, under the "Go!" banner, as before)
+  play: ctx => { renderPlay(ctx);if(MODE==='countdown')drawCountdown(ctx);else if(MODE==='poster'||MODE==='claimed')drawPoster(ctx);else if(MODE==='result')drawResult(ctx);else if(MODE==='fail')drawFail(ctx);else if(PAUSED){drawPauseMenu(ctx);drawDebugPause(ctx)}if(MODE==='play'&&G&&G.goT>0){ctx.globalAlpha=Math.min(1,G.goT*2);outlined(ctx,'Go!',480,250,110,'#f2c94c');ctx.globalAlpha=1} },
+  pause: () => {},
+};
+// screen changes as the older ModeChanged events (the bottom screen only)
+{ let lastBase = MODE; ENGINE.world.events.on(ScreenChanged, () => { const b = SCREENS.base; if (b !== lastBase) { const from = lastBase; lastBase = b; ENGINE.world.events.emit(new ModeChanged(from, b)); } }); }
+if (window.__TESTMODE) Object.assign(window.__DGX, { SCREENS, SCREEN_DRAW });
 })();
-</script><script>window.DG_APP_VERSION='20261220-2208';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261220-2210';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

@@ -113,3 +113,11 @@ test('a mode recipe switches world systems and announces itself', () => {
   m.start('hotel'); m.start('camp'); assert.deepEqual(w.systems.map(s => s.enabled), [true, true]); assert.ok(!m.uses('deadEye'));
   assert.deepEqual(seen, [['hotel', null], ['camp', 'hotel']]); assert.throws(() => m.start('nope'));
 });
+
+test('ScreenStack: a base screen with overlays kept when the base changes', () => {
+  const bus = new EventBus(), seen = []; bus.on(ScreenChanged, e => seen.push(`${e.from}>${e.to}`));
+  const st = new ScreenStack(bus, { fallback: id => new Screen(id) });
+  st.setBase('menu'); st.setBase('play'); st.push('pause'); st.setBase('play'); assert.equal(st.base, 'play'); assert.equal(st.id, 'pause');
+  st.setBase('result'); assert.ok(st.has('pause')); assert.equal(st.base, 'result'); st.remove('pause'); assert.equal(st.id, 'result');
+  assert.deepEqual(seen, ['null>menu', 'menu>play', 'play>pause', 'play>result', 'pause>result']);
+});

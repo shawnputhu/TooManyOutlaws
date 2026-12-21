@@ -247,11 +247,24 @@ async def t_mode_traces(b, port):
     record('trace: Chico fight plays out as before', ok and not pg.errs, info + str(pg.errs[:2]))
     await pg.context.close()
 
+async def t_screens(b, port):
+    """Screens drawn over or instead of play look as before: pause, title card, result, fail, loadout, menu."""
+    pg = await new_page(b, port)
+    steps = [('pause', "X.startStage(1, true); D.startCountdown(); window.__step(260); X.PAUSED = true; window.__step(5);"),
+             ('pause_closed', "X.PAUSED = false; window.__step(20);"),
+             ('title_card', "D.MODE = 'menu'; window.__step(2); X.startStage(2); window.__step(30);"),
+             ('fail', "X.startStage(0, true); D.startCountdown(); window.__step(260); D.failStage(); window.__step(60);"),
+             ('menu', "D.MODE = 'menu'; window.__step(30);")]
+    for name, js in steps:
+        r = await pg.evaluate("() => { const X = window.__DGX, D = window.__DG; " + js + " return [D.MODE, X.PAUSED]; }")
+        ok, info = await shot(pg, 'screen_' + name); record(f'screen: {name} matches baseline', ok and not pg.errs, f'{r} {info} {pg.errs[:2]}')
+    await pg.context.close()
+
 async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('bosses', t_bosses), ('traces', t_mode_traces)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('bosses', t_bosses), ('traces', t_mode_traces), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])
