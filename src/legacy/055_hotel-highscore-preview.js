@@ -37,7 +37,7 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
   if(who==='hostage'){r.pal=['#c0392b','#3f72c0','#e8862a','#f2c94c'][i%4];r.civ=i%SP.civ.length}
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
- HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:6,max:6,state:'hidden',t:0,ring:0},hp:8,maxHp:8,score:0,cover:0,coverTgt:0,
+ HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:6,max:6,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:0,coverTgt:0,
   L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
@@ -128,8 +128,8 @@ function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470
   g.restore();
   htCurtain(g,x,y,r.open,r.i);
   // rings
-  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){const f=Math.max(0,r.ring/r.rmax);g.beginPath();g.arc(x+R.w/2,y-16,10,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.strokeStyle=f<0.3?'#ff3a2a':'#e0342a';g.lineWidth=4;g.stroke()}
-  const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&!B.fired){const f=Math.max(0,B.ring/B.rmax);g.beginPath();g.arc(x+R.w/2,y-16,12,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.strokeStyle='#14100c';g.lineWidth=5;g.stroke()}
+  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6)ring(g,x+R.w/2,y-16,12,Math.max(0,r.ring/r.rmax),Math.max(1,Math.ceil(r.ring)),false); // the campaign's ring
+  const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&!B.fired)ring(g,x+R.w/2,y-16,14,Math.max(0,B.ring/B.rmax),Math.max(1,Math.ceil(B.ring)),false);
   g.fillStyle=HTST.trim;g.fillRect(x-8,y+R.h+4,R.w+16,6)}
  for(const p of H_.pickups){const bob=Math.sin(p.t*4)*6,type=({heart:'health',clock:'time'})[p.k]||p.k;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sp=type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[type],z=sp.width>10?3:5;g.imageSmoothingEnabled=false;g.drawImage(sp,p.x-sp.width*z/2,p.y+bob-sp.height*z/2,sp.width*z,sp.height*z)}
  if(H_.swapFx>0){g.fillStyle=`rgba(255,248,236,${H_.swapFx*0.5})`;g.fillRect(BX,BY,BW,BH)}
@@ -155,12 +155,15 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
   button(g,290,350,180,48,'Play again',startHotel,{size:18,fill:'#f2c94c'});button(g,490,350,180,48,'Menu',()=>{HT=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}},{size:18})}}
 // hooks into the game loop and input
 PIPES.update.around('055_hotel-highscore-preview#69',5569,function(_u,rdt){if(MODE==='hotel'){if(HT&&HT.paused)return;hotelUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)});
-PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(Math.hypot(mx-929,my-31)<26){HT.paused=!HT.paused;SFX.click();return}if(HT.paused){if(mx>=330&&mx<=470&&my>=290&&my<=334){HT.paused=false;SFX.click()}if(mx>=490&&mx<=630&&my>=290&&my<=334){HT=null;MODE='menu';SFX.click()}return}if(HT.W&&HT.W.slots.length>1&&mx>=SWAPR.x&&mx<=SWAPR.x+SWAPR.w&&my>=SWAPR.y&&my<=SWAPR.y+SWAPR.h){htSwitch();return}if(TOUCH){if(mx<=120&&my>=380&&my<=424){HT.coverTgt=HT.coverTgt?0:1;SFX.click();return}if(mx>=840&&my>=380&&my<=424){htReload();return}if(GAME_MODES.uses('deadEye')&&mx>=10&&mx<=272&&my>=74&&my<=120){htDeadEyeGo();return}}htShoot(false);return}return _l()});
+PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(Math.hypot(mx-929,my-31)<26){HT.paused=!HT.paused;SFX.click();return}if(HT.paused){if(mx>=330&&mx<=470&&my>=290&&my<=334){HT.paused=false;SFX.click()}if(mx>=490&&mx<=630&&my>=290&&my<=334){HT=null;MODE='menu';SFX.click()}return}if(HT.W&&HT.W.slots.length>1&&mx>=SWAPR.x&&mx<=SWAPR.x+SWAPR.w&&my>=SWAPR.y&&my<=SWAPR.y+SWAPR.h){htSwitch();return}if(TOUCH){if(mx>=840&&my>=326&&my<=370){HT.coverTgt=HT.coverTgt?0:1;SFX.click();return}if(mx>=840&&my>=380&&my<=424){htReload();return}if(GAME_MODES.uses('deadEye')&&mx>=10&&mx<=272&&my>=74&&my<=120){htDeadEyeGo();return}}htShoot(false);return}return _l()});
 PIPES.onRight.around('055_hotel-highscore-preview#71',5571,function(_r){if(MODE==='hotel'&&HT){htReload();return}return _r()});
 PIPES.onKey.around('055_hotel-highscore-preview#72',5572,function(_k,code){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over){if(code==='KeyR')htReload();if(code==='KeyW'){HT.coverTgt=HT.coverTgt?0:1}if(code==='KeyS')htDeadEyePop();if(code==='KeyQ')htSwitch();if(code==='Digit1')htSwitch(0);if(code==='Digit2')htSwitch(1);if(code==='Escape'){HT=null;MODE='menu'}return}return _k(code)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startHotel,htGet:()=>HT,htShoot,hotelUpdate,update,onLeft,onKey});
 
 // the Campaign trail HUD, reused: hearts panel, timer, money, boss bar for Hampton, the two revolver cylinders, the pause button
+// How to take cover, always in the same spot: the right-hand column under "Tenants left", clear of the windows and buttons
+function htCoverTip(g,H_){const c=H_.coverTgt>0.5;panel(g,836,96,116,56);txt(g,T(c?'Pop out':'Take cover'),894,116,14,'#4a2c14');
+ txt(g,T(TOUCH?(c?'tap the screen':'tap Duck'):(c?'W or click':'press W')),894,138,12,'#7a5a3a')}
 function hotelHUD(g,H_){if(H_.slow)htSlowTint(g);panel(g,10,10,262,58);healthBar(g,H_.hp,H_.maxHp);if(GAME_MODES.uses('deadEye'))htDeadEyeBar(g);
  const tl=Math.max(0,Math.ceil(H_.time)),low=tl<=20;panel(g,594,10,128,50,low?'#d6332a':'#7a4b22');txt(g,`${Math.floor(tl/60)}:${String(tl%60).padStart(2,'0')}`,658,36,28,low?'#d6332a':'#4a2c14');
  panel(g,732,10,162,50);txt(g,money(Math.max(0,H_.score)),813,36,18,'#4a2c14');
@@ -170,7 +173,8 @@ function hotelHUD(g,H_){if(H_.slow)htSlowTint(g);panel(g,10,10,262,58);healthBar
  else if(H_.cover<0.5){panel(g,10,434,252,96);panel(g,698,434,252,96);const gun=n=>({mag:Array(n).fill(H_.gold>0?'gold':'n'),reloading:H_.rel>0,rt:H_.rel>0?(0.9-H_.rel)/0.9*1.6:0,jam:false,empty:0,flash:0});
   const gl=gun(H_.L),gr=gun(H_.R),G0=G;G={L:gl,R:gr,t:H_.t||0};try{drawCyl(g,58,482,gl,'A',!!keys.KeyA,-1);drawCyl(g,902,482,gr,'D',!!keys.KeyD,1)}finally{G=G0}}
  else outlined(g,T('In cover · press W to pop out'),480,410,17,'#fff8ec');
- if(TOUCH&&!H_.over&&!H_.intro){button(g,10,380,110,44,H_.coverTgt?'Pop out':'Duck',()=>{},{size:15,fill:'#fff8ec'});button(g,840,380,110,44,'Reload',()=>{},{size:15,fill:'#f2c94c'})}
+ if(!H_.over&&!H_.intro)htCoverTip(g,H_);
+ if(TOUCH&&!H_.over&&!H_.intro){button(g,840,326,110,44,H_.coverTgt?'Pop out':'Duck',()=>{},{size:15,fill:'#fff8ec'});button(g,840,380,110,44,'Reload',()=>{},{size:15,fill:'#f2c94c'})}
  htSlots(g);drawPauseBtn(g);
  if(H_.paused){g.fillStyle='rgba(20,10,4,0.6)';g.fillRect(0,0,W,H);txt(g,T('Paused'),480,250,32,'#fff8ec');button(g,330,290,140,44,'Resume',()=>{},{size:16});button(g,490,290,140,44,'Menu',()=>{},{size:16})}}
 

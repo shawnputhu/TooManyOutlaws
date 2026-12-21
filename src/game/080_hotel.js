@@ -33,11 +33,15 @@ const HOTEL_CTX = Object.assign(Object.create(SHOOTER_CTX), {
   bowStart: () => withHost(() => bowStart__core()), bowLoose: () => htBowLoose(),
 });
 
-/** The shotgun's spread: what is under the crosshair, plus every revealed outlaw or guest inside the circle. */
+/** The shotgun's spread: what is under the crosshair, plus everything else inside the circle: revealed outlaws and guests,
+ *  the Landlord when he is out, and power-ups. Closed curtains only open under the crosshair itself. */
 function htSpread(x, y) {
   const R = tune('sgR'), dmg = tune('sgDmg'); let n = htHitAt(x, y, dmg) ? 1 : 0;
-  for (const r of HT.rooms) { if (!r.tgt || r.open < 0.5 || r.dead || (r.who !== 'outlaw' && r.who !== 'hostage')) continue;
-    const Rc = htRect(r.i); if (x >= Rc.x - 4 && x <= Rc.x + Rc.w + 4 && y >= Rc.y - 4 && y <= Rc.y + Rc.h + 4) continue;
+  const under = Rc => x >= Rc.x - 4 && x <= Rc.x + Rc.w + 4 && y >= Rc.y - 4 && y <= Rc.y + Rc.h + 4;
+  for (const p of HT.pickups) if (!p.got && Math.hypot(p.x - x, p.y - y) <= R + 12 && htHitAt(p.x, p.y, dmg)) n++;
+  const B = HT.boss; if (B && B.state === 'pop' && !HT.over) { const Rc = htRect(B.room); if (!under(Rc) && Math.hypot(Rc.x + Rc.w / 2 - x, Rc.y + 36 - y) <= R + 20 && htHitAt(Rc.x + Rc.w / 2, Rc.y + 36, dmg)) n++; }
+  for (const r of HT.rooms) { if (HT.over || !r.tgt || r.open < 0.5 || r.dead || (r.who !== 'outlaw' && r.who !== 'hostage')) continue;
+    const Rc = htRect(r.i); if (under(Rc)) continue;
     const cx = Rc.x + Rc.w / 2, cy = Rc.y + 36; if (Math.hypot(cx - x, cy - y) <= R + 20 && htHitAt(cx, cy, dmg)) n++; }
   return n;
 }
