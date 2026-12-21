@@ -1,0 +1,104 @@
+/* ---------- Hotel Highscore on the shared systems (engine rebuild, stage 5) ----------
+   The Hotel keeps its own rules (rooms, curtains, Hampton's swaps, its six-shooters, no invincibility after a hit) and
+   now takes these from the shared kit, as its recipe in 060_modes.js lists:
+   - the player entity (health, cover, money, Dead-eye, power-up stacks) through its own field map
+   - Dead-eye with the campaign's rules: hold Space, S pops out with it, tap the bar on touch; time runs at 0.35
+   - power-ups through applyPowerUp, with the Hotel's own amounts where it had them (+1 heart, +10 s, 6 golden rounds)
+   - the shotgun, rifle and bow, picked before the run, through a Hotel ShooterContext
+   The campaign's weapon code reads the stage object G; while it works for the Hotel it is handed HOTEL_HOST, a stand-in
+   whose fields point at the Hotel's state (withHost). */
+const HOTEL_FIELDS = [['hp', Health, 'current'], ['maxHp', Health, 'max'], ['cover', Cover, 'amount'], ['coverTgt', Cover, 'target'], ['score', Wallet, 'score'],
+  ['deadeye', DeadEye, 'meter'], ['deRun', DeadEye, 'runTime'], ['stars', PowerUpStacks, 'stars'], ['clocks', PowerUpStacks, 'clocks']];
+const HOTEL_PLAYER = new PlayerBinding(ENGINE.world, HOTEL_FIELDS);
+
+// ---- the stand-in stage object for the campaign weapon code ----
+const HOTEL_HOST = { phase: 'play', fx: [], tracers: [], civs: [], enemies: [], crows: [], proj: [], pickups: [], shots: 0, hits: 0, hint: '', hintT: 0, range: null, boss: null, chase: null, forceOut: false,
+  get W() { return HT && HT.W; }, get t() { return HT ? HT.t : 0; }, get clocks() { return HT ? HT.clocks : 0; },
+  get coverT() { return HT ? HT.cover : 1; }, set coverT(v) {}, get coverTarget() { return HT ? HT.coverTgt : 1; }, set coverTarget(v) { if (HT) HT.coverTgt = v; },
+  get time() { return HT ? HT.time : 0; }, set time(v) { if (HT) HT.time = v; } };
+function withHost(fn) { const G0 = G; G = HOTEL_HOST; try { return fn(); } finally { G = G0; } }
+
+function htWeapon() { const W = HT && HT.W; return W ? W.slots[W.cur] : 'six'; }
+function htLong() { return GAME_MODES.uses('weapons') && htWeapon() !== 'six'; }
+
+/** How the shared weapons aim, hit, sound and draw in the Hotel. */
+const HOTEL_CTX = Object.assign(Object.create(SHOOTER_CTX), {
+  canShoot: () => !!HT && HT.cover < 0.3,
+  shotgunHit: (x, y) => htSpread(x, y),
+  pierce: (x, y, d) => { const hit = htHitAt(x, y, d); return { n: hit ? 1 : 0, list: hit ? [1] : [] }; },
+  shotFx: (hit, kick, shake) => { const W = HT.W; W.kick = kick; W.flash = 0.08; HT.shake = Math.max(HT.shake, 3 * shake); HT.fx.push({ k: 'flash', x: mx, y: my, t: 0 }); if (!hit) HT.fx.push({ k: 'dust', x: mx, y: my, t: 0 }); },
+  isCurrent: W => !!HT && HT.W === W, reload: () => htReload(), lastWeapon: () => {}, flashReload: () => {}, hitStop: () => {},
+  hint: t => htPopXY(t, 480, 470, '#f2c94c'), pop: (t, x, y, c) => htPopXY(t, x, y, c),
+  later: (fn, ms) => setTimeout(() => { if (MODE === 'hotel' && HT) withHost(fn); }, ms),
+  bowStart: () => withHost(() => bowStart__core()), bowLoose: () => htBowLoose(),
+});
+
+/** The shotgun's spread: what is under the crosshair, plus every revealed outlaw or guest inside the circle. */
+function htSpread(x, y) {
+  const R = tune('sgR'), dmg = tune('sgDmg'); let n = htHitAt(x, y, dmg) ? 1 : 0;
+  for (const r of HT.rooms) { if (!r.tgt || r.open < 0.5 || r.dead || (r.who !== 'outlaw' && r.who !== 'hostage')) continue;
+    const Rc = htRect(r.i); if (x >= Rc.x - 4 && x <= Rc.x + Rc.w + 4 && y >= Rc.y - 4 && y <= Rc.y + Rc.h + 4) continue;
+    const cx = Rc.x + Rc.w / 2, cy = Rc.y + 36; if (Math.hypot(cx - x, cy - y) <= R + 20 && htHitAt(cx, cy, dmg)) n++; }
+  return n;
+}
+
+function htFireLong() { const W = HT.W, wp = WEAPONS.get(htWeapon()); withHost(() => { if (!wp.drawsInCover && (!HOTEL_CTX.canShoot() || !wReady())) return; wp.fire(HOTEL_CTX, W[wp.stateKey], W); }); }
+function htReloadLong() { const W = HT.W, wp = WEAPONS.get(htWeapon()); withHost(() => { if (wReady()) wp.reload(HOTEL_CTX, W[wp.stateKey], W); }); }
+function htSwitch(i) { if (!HT || !HT.W || HT.over || HT.intro) return; withHost(() => wSwitch(i)); }
+function htBowLoose() {
+  const W = HT && HT.W; if (!W) return; const b = W.bw; if (b.st !== 'draw') return;
+  if (!HOTEL_CTX.canShoot()) { b.held = false; b.st = 'ready'; b.charge = 0; b.lvl = 1; b.pop = 0; b.full = 0; tone(180, 0.12, 'triangle', 0.05, 90); return; }
+  b.held = false; const mult = b.charge >= 1 ? 3 : b.charge >= 1 / 3 ? 2 : 1; wSnd('bow', 'fire');
+  const hit = htHitAt(mx, my, tune('bwDmg') * mult); if (hit && mult > 1) htPopXY('×' + mult, mx, my - 40, mult === 3 ? '#f2c94c' : '#e8862a');
+  HOTEL_CTX.shotFx(hit, 1, 1); b.st = 'loose'; b.loose = 0; b.charge = 0;
+}
+addEventListener('mouseup', e => { if (e.button === 0 && MODE === 'hotel' && HT && htWeapon() === 'bow') htBowLoose(); });
+addEventListener('touchend', () => { if (MODE === 'hotel' && HT && htWeapon() === 'bow' && HT.W.bw.st === 'draw') { if (!HOTEL_CTX.canShoot() && HT.coverTgt < 0.5) HT.W.bw.held = true; else htBowLoose(); } });
+cv.addEventListener('wheel', e => { if (MODE === 'hotel' && HT && HT.W && HT.W.slots.length > 1) { e.preventDefault(); htSwitch(); } }, { passive: false });
+
+function htWeaponsUpdate(dt) {
+  const W = HT.W; if (!W) return; W.swap = Math.max(0, W.swap - dt); W.kick = Math.max(0, W.kick - dt * 6); W.flash = Math.max(0, W.flash - dt);
+  withHost(() => { for (const id of LONG_GUNS) { const wp = WEAPONS.get(id); wp.update(HOTEL_CTX, W[wp.stateKey], dt); } });
+}
+
+// ---- Dead-eye, the campaign's rules ----
+function htDeadEyeGo() {
+  if (!HT || HT.over || HT.intro) return;
+  if (HT.deadeye > 0.02) { if (!(HT.deRun > 0)) { const fr = HT.deadeye - Math.floor(HT.deadeye); HT.deRun = (fr > 0.02 ? fr : 1) * 4 / Math.max(0.05, tune('deDrain')); SFX.click(); } else HT.deRun = 0; }
+  else { try { tone(140, 0.09, 'square', 0.12); setTimeout(() => tone(110, 0.1, 'square', 0.1), 90); } catch (e) {} }
+}
+function htDeadEyePop() { if (!HT || HT.over || HT.intro) return; HT.coverTgt = 0; if (GAME_MODES.uses('deadEye')) htDeadEyeGo(); }
+function htDeSnap() { const d = HT.deadeye, f = d - Math.floor(d); if (f < 0.02) HT.deadeye = Math.floor(d); else if (f > 0.98) HT.deadeye = Math.ceil(d); }
+const HOTEL_DE_BAR = new DeadEyeBar(), HOTEL_DE_VIEW = {};
+function htDeadEyeBar(g) { const v = HOTEL_DE_VIEW; v.slow = HT.slow; v.touch = TOUCH; v.deadEyeBars = deVals(HT.deadeye); HOTEL_DE_BAR.draw(g, v, UI_KIT); }
+function htSlowTint(g) { g.fillStyle = 'rgba(63,114,192,0.14)'; g.fillRect(0, 0, W, H); const gr = g.createRadialGradient(480, 270, 180, 480, 270, 560); gr.addColorStop(0, 'rgba(36,64,110,0)'); gr.addColorStop(1, 'rgba(36,64,110,0.55)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+
+// ---- power-ups through the shared system ----
+const HOTEL_PU_CTX = { get healthCap() { return HT.maxHp; }, healthGain: 1, get deadEyeMax() { return DE_MAX; },
+  goldRounds: () => { HT.gold = 6; }, addTime: () => { HT.time += 10; }, comboUp: () => {} };
+function htPowerUp(k, x, y) {
+  const type = ({ heart: 'health', clock: 'time' })[k] || k; SFX.coin(); HOTEL_PLAYER.sync(HT); applyPowerUp(ENGINE.world, HOTEL_PLAYER.player, type, HOTEL_PU_CTX);
+  htPopXY({ health: '+1 heart', time: '+10 seconds', gold: 'Golden bullets!', deadeye: 'Dead-eye +1 bar', star: 'Star! +' + tune('starP') + '% score' }[type] || type, x, y);
+}
+
+// ---- HUD for a long gun in hand, and the swap button ----
+// on touch the Hotel has its own Reload button, so the weapon's corner reload pill is not drawn
+function htLongHUD(g) { const T = TOUCH; TOUCH = false; try { withHost(() => wHUD(g)); } finally { TOUCH = T; } }
+function htSlots(g) { if (HT && HT.W && HT.W.slots.length > 1 && !HT.intro && !HT.over) withHost(() => drawSlots(g)); }
+PIPES.drawCrosshair.around('hotel_weapon_crosshair', 5590, function (_c, g) {
+  if (!(MODE === 'hotel' && HT && !HT.intro && !HT.over && !HT.paused && htLong()) || TOUCH && htWeapon() !== 'bow') return _c(g);
+  g.save(); g.lineCap = 'round'; withHost(() => WEAPONS.get(htWeapon()).drawCrosshair(g, HOTEL_CTX, HT.W, mx, my)); g.restore();
+});
+
+// ---- each frame: bind the player, Dead-eye slows time, weapons tick ----
+PIPES.update.around('hotel_shared_systems', 5580, function (next, rdt) {
+  if (MODE !== 'hotel' || !HT) return next(rdt);
+  HOTEL_PLAYER.sync(HT); let k = 1; const dt = Math.min(0.05, rdt || 0.016);
+  if (GAME_MODES.uses('deadEye') && !HT.paused) {
+    const on = stepDeadEye(HOTEL_PLAYER.get(DeadEye), { held: !!keys.Space, inCover: HT.coverTgt > 0.5, allowed: !HT.intro && !HT.over, drain: tune('deDrain'), dt });
+    if (on) k = 0.35; else if (HT.slow) htDeSnap(); HT.slow = on;
+  }
+  if (!HT.paused && !HT.intro && !HT.over && GAME_MODES.uses('weapons')) htWeaponsUpdate(dt * k);
+  return next(rdt * k);
+});
+if (window.__TESTMODE) Object.assign(window.__DGX, { HOTEL_PLAYER, HOTEL_CTX, htHitAt, htSwitch, htFireLong, htDeadEyeGo, startHotelRun });

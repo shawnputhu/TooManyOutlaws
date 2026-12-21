@@ -10,8 +10,11 @@ export const PLAYER_FIELDS = [['hp', Health, 'current'], ['invT', Invulnerable, 
   ['score', Wallet, 'score'], ['combo', Combo, 'count'], ['deRun', DeadEye, 'runTime'], ['stars', PowerUpStacks, 'stars'], ['clocks', PowerUpStacks, 'clocks']];
 
 export class PlayerBinding {
-  /** @param {import('../../engine/core/World.js').World} world */
-  constructor(world) { this.world = world; /** @type {number} */ this.player = 0; /** @type {object|null} */ this.state = null; /** @type {object|null} */ this.run = null; }
+  /**
+   * @param {import('../../engine/core/World.js').World} world
+   * @param {[string, Function, string][]} [fields] which state fields map to which component fields (each mode can have its own)
+   */
+  constructor(world, fields = PLAYER_FIELDS) { this.world = world; this.fields = fields; /** @type {number} */ this.player = 0; /** @type {object|null} */ this.state = null; /** @type {object|null} */ this.run = null; }
 
   /** Binds `state` (once per state object) and `run.deadeye` (once per run object). Call every frame; cheap when nothing changed. */
   sync(state, run) {
@@ -27,7 +30,7 @@ export class PlayerBinding {
     const w = this.world, id = this.player = w.createEntity();
     w.add(id, new PlayerTag());
     for (const C of [Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout, PowerUpStacks]) w.add(id, new C());
-    for (const [key, C, field] of PLAYER_FIELDS) bindField(state, key, w.get(id, C), field);
+    for (const [key, C, field] of this.fields) bindField(state, key, w.get(id, C), field);
     this.state = state; this.run = null;
   }
 

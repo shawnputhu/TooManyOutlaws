@@ -246,6 +246,17 @@ async def t_mode_traces(b, port):
         log.push(['end', !!G.range.chico]); return log; }""", 'trace_chico')
     record('trace: Chico fight plays out as before', ok and not pg.errs, info + str(pg.errs[:2]))
     await pg.context.close()
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, keys = window.__DG.keys, out = {}; const rc = i => ({ x: 168 + (i % 6) * 108 + 39, y: 96 + Math.floor(i / 6) * 96 + 36 });
+        X.startHotelRun(['shotgun', 'rifle']); const H = X.htGet(); H.intro = false; window.__step(240);
+        const a = H.rooms.find(q => q.who === 'outlaw' && !q.dead); a.tgt = 1; a.open = 1; a.hatOn = false; let p = rc(a.i); X.setMX(p.x, p.y + 4); X.htShoot(false); window.__step(10); out.shotgun = a.dead || a.hp < 3;
+        X.htSwitch(); window.__step(60); const b = H.rooms.find(q => q.who === 'outlaw' && !q.dead); b.tgt = 1; b.open = 1; b.hatOn = false; p = rc(b.i); X.setMX(p.x, p.y + 4); const n = H.W.rf.n; X.htShoot(false); window.__step(30); out.rifle = H.W.rf.n === n - 1;
+        keys.Space = true; window.__step(30); out.deadeye = H.slow && H.deadeye < 1; keys.Space = false; window.__step(5);
+        H.hp = 5; for (const k of ['health', 'time', 'gold', 'deadeye', 'star']) H.pickups.push({ k, x: 300, y: 300, t: 0 }); const t0 = H.time, d0 = H.deadeye;
+        for (let i = 0; i < 5; i++) X.htHitAt(300, 300, 1); out.powerUps = H.hp === 6 && H.time > t0 + 9 && H.gold === 6 && H.deadeye > d0 + 0.9 && H.stars === 1;
+        out.entity = X.HOTEL_PLAYER.player > 0 && X.GAME_MODES.id === 'hotel'; return out; }""")
+    record('hotel: weapons, Dead-eye and power-ups work', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
 
 async def t_screens(b, port):
     """Screens drawn over or instead of play look as before: pause, title card, result, fail, loadout, menu."""

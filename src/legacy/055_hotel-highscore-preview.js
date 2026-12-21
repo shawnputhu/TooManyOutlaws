@@ -25,18 +25,20 @@ function hamptonFull(g,x,y,S,o){o=o||{};const P=(a,b,c,w=1,h=1)=>{g.fillStyle=c;
  const up=o.aim?1:0;P(11,12-up*2,'#1e1a24',2,5);P(11,10-up*2,'#e0b48a',2,2);P(11,8-up*2,'#5a5f66',3,3);P(12,9-up*2,'#14100c',1,1);P(11,11-up*2,'#6e4420',1,2);
  if(o.flash){g.fillStyle='#f2c94c';g.beginPath();g.arc(x+12.5*S,y+(9.5-up*2)*S,S*2.4,0,7);g.fill()}}
 function htRect(i){const c=i%HTL.W,f=Math.floor(i/HTL.W);return{x:HTL.X0+c*HTL.DX,y:HTL.Y0+f*HTL.DY,w:HTL.WW,h:HTL.WH}}
-function startHotel(){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','green','blue','orange'];
+// the weapon picker first (as Jailbreak and the Range), then the run
+function startHotel(){if(GAME_MODES.get('hotel').uses.includes('weapons')){openLoadout(()=>startHotelRun(wLoadout()));if(LO)LO.from='hotel'}else startHotelRun(['six'])}
+function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','green','blue','orange'];
  // 14 outlaws, 4 hostages, the rest empty; Hampton goes behind one empty closed room
  const kinds=[];for(let k=0;k<14;k++)kinds.push('outlaw');for(let k=0;k<4;k++)kinds.push('hostage');while(kinds.length<N)kinds.push('empty');
  for(let k=kinds.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[kinds[k],kinds[j]]=[kinds[j],kinds[k]]}
- const pw=['heart','clock','gold'];let pwi=0;
+ const pw=['health','time','gold','deadeye','star'];let pwi=0; // the campaign's power-ups through the shared power-up system
  for(let i=0;i<N;i++){const who=kinds[i],r={i,who,open:0,tgt:0,ring:0,rmax:0,dead:false,hit:0,holes:[]};
-  if(who==='outlaw'){r.tier=tiers[i%4];r.tall=Math.random()<0.35;r.hatOn=r.tall;r.band=r.tier==='red'?2:(r.tier==='blue'||r.tier==='orange')?1:0;r.hp=HP[r.tier];if(Math.random()<0.3)r.power=pw[pwi++%3]}
+  if(who==='outlaw'){r.tier=tiers[i%4];r.tall=Math.random()<0.35;r.hatOn=r.tall;r.band=r.tier==='red'?2:(r.tier==='blue'||r.tier==='orange')?1:0;r.hp=HP[r.tier];if(Math.random()<0.3)r.power=pw[pwi++%pw.length]}
   if(who==='hostage'){r.pal=['#c0392b','#3f72c0','#e8862a','#f2c94c'][i%4];r.civ=i%SP.civ.length}
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
  HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:6,max:6,state:'hidden',t:0,ring:0},hp:8,maxHp:8,score:0,cover:0,coverTgt:0,
-  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0};HT.boss.update=hamptonBrain(HT.boss);
+  L:6,R:6,next:0,rel:0,gold:0,openCD:2.2,popCD:9,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
@@ -55,7 +57,7 @@ function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  const hide=closed.filter(q=>q.who==='empty');B.room=(hide.length?hide:closed.length?closed:HT.rooms)[Math.floor(Math.random()*(hide.length||closed.length||HT.rooms.length))].i;B.state='hidden';B.t=0;
  HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
 function htHurt(){if(HT.over)return;HT.hp--;HT.hurtT=0.4;HT.shake=10;SFX.hurt();if(HT.hp<=0)htEnd(false,'Evicted!')}
-function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=Math.ceil(HT.time)*20+HT.hp*100;SFX.bell()}const best=SAVE.hotelBest||0;HT.best=HT.score>best;if(HT.best&&!DBG.unlocked){SAVE.hotelBest=HT.score;persist()}}
+function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=Math.ceil(HT.time)*20+HT.hp*100;if(HT.stars>0){const b=Math.round(HT.score*HT.stars*tune('starP')/100);HT.score+=b;htPopXY('Stars +'+b,480,300,'#f2c94c')}SFX.bell()}const best=SAVE.hotelBest||0;HT.best=HT.score>best;if(HT.best&&!DBG.unlocked){SAVE.hotelBest=HT.score;persist()}}
 // Hampton Foster as a boss: popped out (ring, shot, "Swap rooms!") or lurking (pops out of open empty rooms, quicker as
 // his tenants fall; 'gone' after the last call). His rules stay the Hotel's own.
 function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
@@ -80,29 +82,31 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
  for(const p of H_.pops)p.t+=dt;H_.pops=H_.pops.filter(p=>p.t<1.2);for(const f of H_.fx)f.t+=dt;H_.fx=H_.fx.filter(f=>f.t<0.6);
  for(const p of H_.pickups){p.t+=dt}H_.pickups=H_.pickups.filter(p=>p.t<8&&!p.got)}
 // shooting
-function htShoot(both){const H_=HT;if(H_.over||H_.intro)return;if(H_.coverTgt){H_.coverTgt=0;return}if(H_.rel>0){SFX.empty();return}
+function htShoot(both){const H_=HT;if(H_.over||H_.intro)return;if(H_.coverTgt){H_.coverTgt=0;return}if(htLong()){htFireLong();return}if(H_.rel>0){SFX.empty();return}
  const useL=keys.KeyA&&!keys.KeyD?true:keys.KeyD&&!keys.KeyA?false:(H_.next=1-H_.next)===0;let n=0;
  if(both||(keys.KeyA&&keys.KeyD)){if(H_.L>0){H_.L--;n++}if(H_.R>0){H_.R--;n++}}else if(useL&&H_.L>0){H_.L--;n=1}else if(!useL&&H_.R>0){H_.R--;n=1}else if(H_.L>0){H_.L--;n=1}else if(H_.R>0){H_.R--;n=1}
  if(!n){SFX.empty();HT.pops.push({txt:TOUCH?'Tap Reload':'Right-click or R to reload',x:480,y:470,t:0,col:'#f2c94c'});return}
  SFX.shot();H_.shake=Math.max(H_.shake,3);H_.fx.push({k:'flash',x:mx,y:my,t:0});const dmg=n*(H_.gold>0?2:1);if(H_.gold>0)H_.gold=Math.max(0,H_.gold-n);
- // pick-ups first
- for(const p of H_.pickups)if(Math.hypot(mx-p.x,my-p.y)<22){p.got=true;SFX.coin();if(p.k==='heart'){H_.hp=Math.min(H_.maxHp,H_.hp+1);htPopXY('+1 heart',p.x,p.y)}if(p.k==='clock'){H_.time+=10;htPopXY('+10 seconds',p.x,p.y)}if(p.k==='gold'){H_.gold=6;htPopXY('Golden bullets!',p.x,p.y)}return}
- for(const r of H_.rooms){const R=htRect(r.i);if(mx<R.x-4||mx>R.x+R.w+4||my<R.y-4||my>R.y+R.h+4)continue;
+ htHitAt(mx,my,dmg)}
+// what a shot at (x, y) hits: pick-ups first, then the Landlord, curtains, outlaws, guests. Returns true when it hit someone.
+function htHitAt(x,y,dmg){const H_=HT;if(!H_||H_.over)return false;
+ for(const p of H_.pickups)if(!p.got&&Math.hypot(x-p.x,y-p.y)<22){p.got=true;htPowerUp(p.k,p.x,p.y);return true}
+ for(const r of H_.rooms){const R=htRect(r.i);if(x<R.x-4||x>R.x+R.w+4||y<R.y-4||y>R.y+R.h+4)continue;
   // the Landlord in this window
-  const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&r.open>0.5&&!B.fired){const bx=R.x+R.w/2,by=R.y+10;if(mx>bx-22&&mx<bx+22&&my>by-4&&my<R.y+R.h){
-    B.hp-=dmg;SFX.hit();H_.score+=200;htPopXY('+200',mx,my-20,'#f2c94c');if(B.hp<=0&&!H_.final)B.hp=1;
-    if(B.hp<=0){H_.score+=2000;htEnd(true,'The Landlord is evicted!');return}
-    if(!H_.final){htPop(0,'"Not yet! My tenants pay my rent!"',r,'#f6e7c8');}B.ring=0.01;B.fired=true;B.after=0.4;return}}
-  if(!r.tgt||r.open<0.5){htOpen(r,true);r.holes.push([mx-R.x,my-R.y]);return}
-  if(r.who==='outlaw'&&!r.dead){const cx=R.x+R.w/2,top=R.y+16;if(mx>cx-24&&mx<cx+24&&my>top-10){
-    if(r.hatOn&&my<top+10){r.hatOn=false;H_.fx.push({k:'hat',x:cx,y:top,t:0,c:TIERS[r.tier].hat});SFX.ping();htPopXY('Hat off!',cx,top-10);return}
+  const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&r.open>0.5&&!B.fired){const bx=R.x+R.w/2,by=R.y+10;if(x>bx-22&&x<bx+22&&y>by-4&&y<R.y+R.h){
+    B.hp-=dmg;SFX.hit();H_.score+=200;htPopXY('+200',x,y-20,'#f2c94c');if(B.hp<=0&&!H_.final)B.hp=1;
+    if(B.hp<=0){H_.score+=2000;htEnd(true,'The Landlord is evicted!');return true}
+    if(!H_.final){htPop(0,'"Not yet! My tenants pay y rent!"',r,'#f6e7c8');}B.ring=0.01;B.fired=true;B.after=0.4;return true}}
+  if(!r.tgt||r.open<0.5){htOpen(r,true);r.holes.push([x-R.x,y-R.y]);return false}
+  if(r.who==='outlaw'&&!r.dead){const cx=R.x+R.w/2,top=R.y+16;if(x>cx-24&&x<cx+24&&y>top-10){
+    if(r.hatOn&&y<top+10){r.hatOn=false;H_.fx.push({k:'hat',x:cx,y:top,t:0,c:TIERS[r.tier].hat});SFX.ping();htPopXY('Hat off!',cx,top-10);return true}
     r.hp-=dmg;r.flinch=0.15;SFX.hit();if(r.hp<=0){r.dead=true;r.deadT=0;const pts=100+(r.tall?50:0)+(r.band*25);H_.score+=pts;htPopXY('+'+pts,cx,top-10,'#f2c94c');
-     if(r.power){H_.pickups.push({k:r.power,x:cx,y:R.y+R.h/2,t:0})}}return}}
-  if(r.who==='hostage'){const cx=R.x+R.w/2;if(mx>cx-20&&mx<cx+20&&my>R.y+14){H_.score=Math.max(0,H_.score-300);htPopXY('-300 Not the guests!',cx,R.y,'#ff8a7a');SFX.hurt();return}}
-  r.holes.push([mx-R.x,my-R.y]);return}
- H_.fx.push({k:'dust',x:mx,y:my,t:0})}
+     if(r.power){H_.pickups.push({k:r.power,x:cx,y:R.y+R.h/2,t:0})}}return true}}
+  if(r.who==='hostage'){const cx=R.x+R.w/2;if(x>cx-20&&x<cx+20&&y>R.y+14){H_.score=Math.max(0,H_.score-300);htPopXY('-300 Not the guests!',cx,R.y,'#ff8a7a');SFX.hurt();return false}}
+  r.holes.push([x-R.x,y-R.y]);return false}
+ H_.fx.push({k:'dust',x:x,y:y,t:0});return false}
 function htPopXY(txt,x,y,col){HT.pops.push({txt,x,y,t:0,col:col||'#fff8ec'})}
-function htReload(){const H_=HT;if(H_.over||H_.intro||H_.rel>0||(H_.L===6&&H_.R===6))return;H_.rel=0.9;SFX.click()}
+function htReload(){const H_=HT;if(H_.over||H_.intro)return;if(htLong()){htReloadLong();return}if(H_.rel>0||(H_.L===6&&H_.R===6))return;H_.rel=0.9;SFX.click()}
 // drawing
 function htCurtain(g,x,y,o,seed){const w=HTL.WW,h=HTL.WH,pw=(w/2)*(1-o*0.82),sway=Math.sin(performance.now()/600+seed)*1.2*(1-o);
  for(const side of[0,1]){const px=side?x+w-pw:x;for(let k=0;k<pw;k+=6){const fold=Math.floor((k+(side?3:0))/6)%2;g.fillStyle=fold?HTST.curD:HTST.cur;g.fillRect(px+k+(side?-sway:sway)*(k/pw),y,Math.min(6,pw-k),h)}
@@ -127,13 +131,13 @@ function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470
   if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6){const f=Math.max(0,r.ring/r.rmax);g.beginPath();g.arc(x+R.w/2,y-16,10,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.strokeStyle=f<0.3?'#ff3a2a':'#e0342a';g.lineWidth=4;g.stroke()}
   const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0&&!B.fired){const f=Math.max(0,B.ring/B.rmax);g.beginPath();g.arc(x+R.w/2,y-16,12,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.strokeStyle='#14100c';g.lineWidth=5;g.stroke()}
   g.fillStyle=HTST.trim;g.fillRect(x-8,y+R.h+4,R.w+16,6)}
- for(const p of H_.pickups){const bob=Math.sin(p.t*4)*6,type=p.k==='heart'?'health':p.k==='clock'?'time':'gold';g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sp=type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[type],z=sp.width>10?3:5;g.imageSmoothingEnabled=false;g.drawImage(sp,p.x-sp.width*z/2,p.y+bob-sp.height*z/2,sp.width*z,sp.height*z)}
+ for(const p of H_.pickups){const bob=Math.sin(p.t*4)*6,type=({heart:'health',clock:'time'})[p.k]||p.k;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sp=type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[type],z=sp.width>10?3:5;g.imageSmoothingEnabled=false;g.drawImage(sp,p.x-sp.width*z/2,p.y+bob-sp.height*z/2,sp.width*z,sp.height*z)}
  if(H_.swapFx>0){g.fillStyle=`rgba(255,248,236,${H_.swapFx*0.5})`;g.fillRect(BX,BY,BW,BH)}
  for(const f of H_.fx){const a=1-f.t/0.6;if(f.k==='flash'){g.fillStyle=`rgba(255,230,140,${a})`;g.beginPath();g.arc(f.x,f.y,10*a+3,0,7);g.fill()}if(f.k==='dust'){g.fillStyle=`rgba(200,160,110,${a})`;g.beginPath();g.arc(f.x,f.y-f.t*20,6+f.t*16,0,7);g.fill()}if(f.k==='hat'){g.fillStyle=f.c;g.fillRect(f.x-16+f.t*60,f.y-f.t*120+f.t*f.t*300,32,10)}if(f.k==='ding')sans(g,'Missed you!',f.x,f.y-f.t*30,16,`rgba(255,248,236,${a})`,'center',800)}}
 function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shake>0)g.translate(rand(-1,1)*H_.shake,rand(-1,1)*H_.shake);drawHotelScene(g);
  // cover: a stack of luggage trunks and crates rises in front of you
  if(H_.cover>0.01){const top=H-H_.cover*290;g.fillStyle='#6e4420';g.fillRect(40,top,880,H-top);g.fillStyle='#8a5a2b';for(let y=top;y<H;y+=26){g.fillRect(40,y,880,3)}g.fillStyle='#4a2c14';for(const x of[120,360,600,840]){g.fillRect(x,top,8,H-top)}g.fillStyle='#c9a046';for(const x of[200,480,760])g.fillRect(x-14,top+30,28,12);
-  sans(g,TOUCH?'In cover · tap the screen to pop out':'In cover · W, click or S to pop out',480,top+70,15,'#f6e7c8','center',800)}
+  sans(g,TOUCH?'In cover · tap the screen to pop out':'In cover · W or click to pop out · S pops out with Dead-eye',480,top+70,15,'#f6e7c8','center',800)}
  g.restore();
  if(H_.hurtT>0){g.fillStyle=`rgba(200,20,20,${H_.hurtT*0.6*FLASHK()})`;g.fillRect(0,0,W,H)}
  hotelHUD(g,H_);
@@ -142,7 +146,7 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
  if(H_.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,130,50,700,440,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
   txt(g,'Hotel Highscore',480,92,32,'#4a2c14');sans(g,'PREVIEW · scores here are for trying it out',480,122,12,'#9a1f18','center',800);
   g.imageSmoothingEnabled=false;hamptonFull(g,170,150,6,{aim:true});
-  const L=['Every window hides an outlaw, a guest or nobody. Shoot a curtain to draw it open.','Outlaws open their own curtains too (5 at most). Each gets a red ring of at least 4 seconds.','Big hats come off with the first hit. Some outlaws drop a heart, a clock or golden bullets.','Hampton Foster, the Landlord, hides behind a closed curtain. Find his room, or open a guest\'s, and he pops out, fires after 2 s, says "Swap rooms!" and shuffles every closed room.','Clear all 14 tenants, then evict the Landlord. You have 100 seconds.',TOUCH?'Tap to shoot · Duck and Reload buttons':'Click to shoot (A / D picks a gun) · Right-click or R reloads · S ducks, W pops out'];
+  const L=['Every window hides an outlaw, a guest or nobody. Shoot a curtain to draw it open.','Outlaws open their own curtains too (5 at most). Each gets a red ring of at least 4 seconds.','Big hats come off with the first hit. Some outlaws drop power-ups: hearts, clocks, golden bullets, Dead-eye and stars.','Hampton Foster, the Landlord, hides behind a closed curtain. Find his room, or open a guest\'s, and he pops out, fires after 2 s, says "Swap rooms!" and shuffles every closed room.','Clear all 14 tenants, then evict the Landlord. You have 100 seconds.',TOUCH?'Tap to shoot · Duck and Reload buttons · tap the Dead-eye bar for slow motion':'Click to shoot (A / D picks a gun) · R reloads · W pops out or ducks · hold Space for Dead-eye, S pops out with it · Q switches weapon'];
   let y=156;for(const l of L){y=para(g,l,290,y,510,13,'#3a2414')+6}
   button(g,380,428,200,46,'Check in',()=>{HT.intro=false},{size:20,fill:'#f2c94c'});button(g,600,434,120,34,'Back',()=>{HT=null;MODE='menu'},{size:14})}
  if(H_.over){g.fillStyle='rgba(20,10,4,0.7)';g.fillRect(0,0,W,H);rr(g,250,120,460,300,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
@@ -151,21 +155,22 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
   button(g,290,350,180,48,'Play again',startHotel,{size:18,fill:'#f2c94c'});button(g,490,350,180,48,'Menu',()=>{HT=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}},{size:18})}}
 // hooks into the game loop and input
 PIPES.update.around('055_hotel-highscore-preview#69',5569,function(_u,rdt){if(MODE==='hotel'){if(HT&&HT.paused)return;hotelUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)});
-PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(Math.hypot(mx-929,my-31)<26){HT.paused=!HT.paused;SFX.click();return}if(HT.paused){if(mx>=330&&mx<=470&&my>=290&&my<=334){HT.paused=false;SFX.click()}if(mx>=490&&mx<=630&&my>=290&&my<=334){HT=null;MODE='menu';SFX.click()}return}if(TOUCH){if(mx<=120&&my>=380&&my<=424){HT.coverTgt=HT.coverTgt?0:1;SFX.click();return}if(mx>=840&&my>=380&&my<=424){htReload();return}}htShoot(false);return}return _l()});
+PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(Math.hypot(mx-929,my-31)<26){HT.paused=!HT.paused;SFX.click();return}if(HT.paused){if(mx>=330&&mx<=470&&my>=290&&my<=334){HT.paused=false;SFX.click()}if(mx>=490&&mx<=630&&my>=290&&my<=334){HT=null;MODE='menu';SFX.click()}return}if(HT.W&&HT.W.slots.length>1&&mx>=SWAPR.x&&mx<=SWAPR.x+SWAPR.w&&my>=SWAPR.y&&my<=SWAPR.y+SWAPR.h){htSwitch();return}if(TOUCH){if(mx<=120&&my>=380&&my<=424){HT.coverTgt=HT.coverTgt?0:1;SFX.click();return}if(mx>=840&&my>=380&&my<=424){htReload();return}if(GAME_MODES.uses('deadEye')&&mx>=10&&mx<=272&&my>=74&&my<=120){htDeadEyeGo();return}}htShoot(false);return}return _l()});
 PIPES.onRight.around('055_hotel-highscore-preview#71',5571,function(_r){if(MODE==='hotel'&&HT){htReload();return}return _r()});
-PIPES.onKey.around('055_hotel-highscore-preview#72',5572,function(_k,code){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over){if(code==='KeyR')htReload();if(code==='KeyS'||code==='Space'){HT.coverTgt=HT.coverTgt?0:1}if(code==='KeyW')HT.coverTgt=0;if(code==='Escape'){HT=null;MODE='menu'}return}return _k(code)});
+PIPES.onKey.around('055_hotel-highscore-preview#72',5572,function(_k,code){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over){if(code==='KeyR')htReload();if(code==='KeyW'){HT.coverTgt=HT.coverTgt?0:1}if(code==='KeyS')htDeadEyePop();if(code==='KeyQ')htSwitch();if(code==='Digit1')htSwitch(0);if(code==='Digit2')htSwitch(1);if(code==='Escape'){HT=null;MODE='menu'}return}return _k(code)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startHotel,htGet:()=>HT,htShoot,hotelUpdate,update,onLeft,onKey});
 
 // the Campaign trail HUD, reused: hearts panel, timer, money, boss bar for Hampton, the two revolver cylinders, the pause button
-function hotelHUD(g,H_){panel(g,10,10,262,58);healthBar(g,H_.hp,H_.maxHp);
+function hotelHUD(g,H_){if(H_.slow)htSlowTint(g);panel(g,10,10,262,58);healthBar(g,H_.hp,H_.maxHp);if(GAME_MODES.uses('deadEye'))htDeadEyeBar(g);
  const tl=Math.max(0,Math.ceil(H_.time)),low=tl<=20;panel(g,594,10,128,50,low?'#d6332a':'#7a4b22');txt(g,`${Math.floor(tl/60)}:${String(tl%60).padStart(2,'0')}`,658,36,28,low?'#d6332a':'#4a2c14');
  panel(g,732,10,162,50);txt(g,money(Math.max(0,H_.score)),813,36,18,'#4a2c14');
  const left=htOutlawsLeft();outlined(g,left?T('Tenants left')+': '+left:T('The Landlord!'),886,78,15,'#fff8ec','right');
  {const B=H_.boss;rr(g,12,128,72,300,20);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle='#9a1f18';g.stroke();['Hampton','Foster'].forEach((w,k)=>txt(g,w,48,146+k*15,12,'#4a2c14'));const by0=180,bh=414-by0;rr(g,38,by0,20,bh,10);g.fillStyle='#ecd5c8';g.fill();const f=B.hp/B.max;if(f>0){rr(g,38,by0+bh*(1-f),20,Math.max(20,bh*f),10);g.fillStyle='#c0392b';g.fill()}}
- if(H_.cover<0.5){panel(g,10,434,252,96);panel(g,698,434,252,96);const gun=n=>({mag:Array(n).fill(H_.gold>0?'gold':'n'),reloading:H_.rel>0,rt:H_.rel>0?(0.9-H_.rel)/0.9*1.6:0,jam:false,empty:0,flash:0});
+ if(H_.cover<0.5&&htLong())htLongHUD(g);
+ else if(H_.cover<0.5){panel(g,10,434,252,96);panel(g,698,434,252,96);const gun=n=>({mag:Array(n).fill(H_.gold>0?'gold':'n'),reloading:H_.rel>0,rt:H_.rel>0?(0.9-H_.rel)/0.9*1.6:0,jam:false,empty:0,flash:0});
   const gl=gun(H_.L),gr=gun(H_.R),G0=G;G={L:gl,R:gr,t:H_.t||0};try{drawCyl(g,58,482,gl,'A',!!keys.KeyA,-1);drawCyl(g,902,482,gr,'D',!!keys.KeyD,1)}finally{G=G0}}
  else outlined(g,T('In cover · press W to pop out'),480,410,17,'#fff8ec');
  if(TOUCH&&!H_.over&&!H_.intro){button(g,10,380,110,44,H_.coverTgt?'Pop out':'Duck',()=>{},{size:15,fill:'#fff8ec'});button(g,840,380,110,44,'Reload',()=>{},{size:15,fill:'#f2c94c'})}
- drawPauseBtn(g);
+ htSlots(g);drawPauseBtn(g);
  if(H_.paused){g.fillStyle='rgba(20,10,4,0.6)';g.fillRect(0,0,W,H);txt(g,T('Paused'),480,250,32,'#fff8ec');button(g,330,290,140,44,'Resume',()=>{},{size:16});button(g,490,290,140,44,'Menu',()=>{},{size:16})}}
 

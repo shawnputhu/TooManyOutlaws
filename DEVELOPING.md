@@ -60,6 +60,21 @@ then `after`. A phase change sends a `BossPhaseChanged` event. `BOSS_REGISTRY` (
 old BOSSES list: `BOSS_REGISTRY.make(stage)` or `.get(id)`. The `bosses` test group plays each fight for 40 s and checks it
 leaves the same trace (phase, health, position, shots) as the baseline.
 
+## Modes, screens and time (stage 5)
+
+- **Mode recipes** (`engine/core/Modes.js`, recipes in `src/game/060_modes.js`): each mode lists the shared features it
+  uses (`cover`, `deadEye`, `powerUps`, `weapons` ...), the world systems that run, and its boss. `GAME_MODES.uses('deadEye')`
+  asks the current mode. The current mode follows the game state each frame (`currentModeId()`).
+- **Mode bosses**: `BOSS_REGISTRY` holds the nine stage bosses plus Chico (`mode: 'range'`) and Hampton Foster
+  (`mode: 'hotel'`); all are built from `BOSS_AI.brain` and have entities. `currentBoss()` is the boss on screen.
+- **Hotel Highscore** (`src/game/080_hotel.js`): its own rules, plus the shared player entity (its own field map),
+  Dead-eye, power-ups and the long guns through `HOTEL_CTX`. The campaign weapon code reads `G`; for the Hotel it runs
+  inside `withHost(fn)`, which hands it `HOTEL_HOST`, a stand-in whose fields point at the Hotel's state.
+- **Screens**: `MODE` is the bottom screen of `SCREENS` (the engine ScreenStack) and `PAUSED` its pause overlay. Each
+  screen draws through `SCREEN_DRAW` in `src/game/070_screens.js`; a screen not listed draws like play.
+- **Fixed time step**: the game loop (`025_boot.js`) runs `update` in 1/60 s steps (`FIXED`, an engine `Time`), up to
+  3 catch-up steps a frame; frames within 2 ms of 1/60 s count as one step.
+
 The tests stop the browser's own frame loop (`requestAnimationFrame`), because drawing uses the seeded random numbers and
 frames drawn in real time made runs differ. Tests step and draw the game themselves.
 
