@@ -193,6 +193,20 @@ async def t_weapons(b, port):
         record(name, ok and same and not pg.errs, f'{info} state {"same" if same else "DIFFERENT: " + str(r)}')
     await pg.context.close()
 
+async def t_ammo(b, port):
+    """Limited ammo: shots come out of the bank; running dry buys a box at +50%, even into negative money; ammo pickups replace golden bullets."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, A = window.__DGAMMO; X.startStage(2, true); D.startCountdown(); window.__step(260); const G = X.get_G();
+        const out = {}; out.start = A.get(); A.set('shotgun', 2); A.setBank(30);
+        G.W = X.makeW(['shotgun', 'six']); G.coverTarget = 0; G.coverT = 0; window.__step(40); X.setMX(470, 260);
+        X.wFire(); window.__step(60); out.afterOne = A.get().shotgun; X.wFire(); window.__step(60); out.afterTwo = A.get().shotgun; out.bank = A.bank(); out.msg = A.msg();
+        A.set('rifle', 3); G.W = X.makeW(['rifle', 'six']); window.__step(40); X.wReload(); window.__step(240); out.rifleMag = G.W.rf.n;
+        let am = 0; for (let i = 0; i < 200; i++) if (A.reward() === 'amR') am++; out.rifleBoxes = am > 0; const before = A.get().rifle; A.apply('amR'); out.pickup = A.get().rifle - before;
+        G.W = X.makeW(['six', 'shotgun']); let gold = 0; for (let i = 0; i < 200; i++) if (A.reward() === 'gold') gold++; out.sixGold = gold > 0; return out; }""")
+    ok = (r['start'] == {} or True) and r['afterOne'] == 1 and r['afterTwo'] == 8 and r['bank'] == -30 and r['msg'] and r['msg']['k'] == 'shotgun' and r['msg']['p'] == 60 and r['rifleMag'] == 3 and r['rifleBoxes'] and r['pickup'] == 10 and r['sixGold']
+    record('ammo: bank, automatic box at +50% (money can go negative), magazine capped by what you own, ammo pickups', ok and not pg.errs, str(r) + ' ' + str(pg.errs[:2]))
+    await pg.context.close()
+
 async def t_bosses(b, port):
     """Each boss fight, played by the bot for 40 s, leaves the same trace as before (phase, health, position, shots)."""
     for i in range(9):
@@ -300,7 +314,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('bosses', t_bosses), ('traces', t_mode_traces), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('bosses', t_bosses), ('traces', t_mode_traces), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])
