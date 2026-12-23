@@ -3764,21 +3764,68 @@ function tuneReset(k){if(k)TUNE[k]=TUDEF[k];else TUNE=Object.assign({},TUDEF);tu
 function tuneSaveDefaults(){TUDEF=Object.assign({},TUNE);try{localStorage.setItem('dryGulch_tdef',JSON.stringify(TUDEF))}catch(e){}}
 function tuneOff(k){return Math.abs(TUNE[k]-TUDEF[k])>1e-6}
 function tuneLabelV(r,v){const o=TUNE[r[0]];TUNE[r[0]]=v;const s=tuneLabel(r);TUNE[r[0]]=o;return s}
-function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v')return String(v);if(r[7]==='px')return v+' px';if(r[7]==='set')return'Set '+'ABC'[Math.round(v)-1];if(r[7]==='pc')return v+'%';if(r[7]==='$')return'$'+v;if(r[7]==='+')return(v>0?'+':'')+v;if(r[7]==='n')return v+' hits';if(r[7]==='sec')return'+'+v+'s';if(r[7]==='%')return'+'+v+'%';if(r[7]==='pin')return(v>0?'+':'')+v+'% ✎';if(r[7]==='1in')return v<=0?'Never':'1 in '+(r[6]/v).toFixed(1).replace(/\.0$/,'');if(r[7]==='s')return(r[6]*v).toFixed(2).replace(/0$/,'')+'s';return'×'+v.toFixed(2)}
-const TL={tx:168,tw:170},TDRAG={k:null};let TPAGE=0;const TPER=22;
-function tRow(i){i=i%TPER;const col=i<11?0:1;return{x:col?492:28,y:84+(i%11)*36}}
-function tuneSet(k,px){const r=TROWS.find(q=>q[0]===k),{x}=tRow(TROWS.indexOf(r)),f=clamp((px-(x+TL.tx))/TL.tw,0,1);TUNE[k]=Math.round((r[2]+f*(r[3]-r[2]))/r[4])*r[4];TUNE[k]=+TUNE[k].toFixed(3);tuneSave()}
-function drawTuning__core(g){const pages=Math.ceil(TROWS.length/TPER);TPAGE=Math.min(TPAGE,pages-1);TROWS.forEach((r,i)=>{if(Math.floor(i/TPER)!==TPAGE)return;const{x,y}=tRow(i),v=TUNE[r[0]],f=(v-r[2])/(r[3]-r[2]),off=tuneOff(r[0]),fd=(TUDEF[r[0]]-r[2])/(r[3]-r[2]),mine=Math.abs(TUDEF[r[0]]-r[5])>1e-6;
-  if(off){rr(g,x-8,y-15,442,33,8);g.fillStyle='rgba(224,138,43,0.16)';g.fill();sans(g,'default '+tuneLabelV(r,TUDEF[r[0]])+'  →  now '+tuneLabel(r),x+TL.tx,y+13,10,'#f2c94c','left',700)}else if(mine)sans(g,'★ your default (built-in '+tuneLabelV(r,r[5])+')',x+TL.tx,y+13,10,'#9fd0e8','left',600);
-  sans(g,(off?'● ':'')+r[1],x,y-(off||mine?3:0),13,off?'#f2c94c':'#f6e7c8','left',700);
+function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v'||r[7]==='')return String(v);if(r[7]==='px')return v+' px';if(r[7]==='set')return'Set '+'ABC'[Math.round(v)-1];if(r[7]==='pc')return v+'%';if(r[7]==='$')return'$'+v;if(r[7]==='+')return(v>0?'+':'')+v;if(r[7]==='n')return v+' hits';if(r[7]==='sec')return'+'+v+'s';if(r[7]==='%')return'+'+v+'%';if(r[7]==='pin')return(v>0?'+':'')+v+'% ✎';if(r[7]==='1in')return v<=0?'Never':'1 in '+(r[6]/v).toFixed(1).replace(/\.0$/,'');if(r[7]==='s')return(r[6]*v).toFixed(2).replace(/0$/,'')+'s';return'×'+v.toFixed(2)}
+// ---- sections: the sidebar on the left; each row belongs to exactly one (rows not listed land in 'Other')
+const TSECT=[
+ {id:'game',n:'Game',k:'speed dmg maxOn spawn ring proj projHit can'},
+ {id:'player',n:'Player',k:'reload deDrain deRech dustCD dodge'},
+ {id:'score',n:'Combo, score & money',k:'cHits clockT clockR starP bankKeep'},
+ {id:'pow',n:'Power-ups',k:'drop life p3 hat'},
+ {id:'wpn',n:'Weapons',k:'wSwap wStack wPrice amFee'},
+ {id:'sg',n:'Shotgun',sub:1,k:'sgDmg sgR sgCd sgRel sgSnd amStartS amBoxS amPriceS'},
+ {id:'rf',n:'Rifle',sub:1,k:'rfDmg rfBolt rfRel rfSnd amStartR amBoxR amPriceR'},
+ {id:'bw',n:'Bow',sub:1,k:'bwDmg bwDraw bwStack bwNock bwNockP bwSnd bwStun2 bwStun3 amStartA amBoxA amPriceA'},
+ {id:'out',n:'Outlaws',k:'jump jumpF crow insp ps_bottle pa_bottle ps_ticket pa_ticket'},
+ {id:'boss',n:'Bosses',k:'boss ps_crate pa_crate ps_lasso pa_lasso ps_card pa_card ps_larryDyn pa_larryDyn ps_danDyn pa_danDyn ps_danBundle pa_danBundle'},
+ {id:'ko',n:'Knock-outs',k:'dthAll dth_blow dth_spin dth_up dth_cr dth_gun dthLie'},
+ {id:'modes',n:'Modes',k:'caRing caPay'}];
+(function(){const seen=new Set();TSECT.forEach(s=>{s.keys=s.k.split(' ').filter(k=>TDEF[k]!==undefined);s.keys.forEach(k=>seen.add(k))});const rest=TROWS.filter(r=>!seen.has(r[0])).map(r=>r[0]);if(rest.length)TSECT.push({id:'other',n:'Other',keys:rest})})();
+// short names inside a section (the full name still shows in search results and the type-in box)
+const TSHORT={wStack:'Reload boost per power-up',wPrice:'Gunsmith price per weapon',bankKeep:'Money kept on a loss',amFee:'Shootout fee on auto-buys',
+ amStartS:'Starting shells',amStartR:'Starting rounds',amStartA:'Starting arrows',amBoxS:'Shells per box',amBoxR:'Rounds per box',amBoxA:'Arrows per quiver',amPriceS:'Box price',amPriceR:'Box price',amPriceA:'Quiver price',
+ bwStack:'Charge boost per power-up',bwNock:'Nock anim speed',bwNockP:'Nock speed ± % (tap)',bwDmg:'Damage of a ×1 shot',bwStun2:'×2 shot freeze time',bwStun3:'×3 shot freeze time',
+ dthAll:'All knock-outs speed',caRing:'Aim rings longer by',jumpF:'Jumper frequency'};
+function tName(r,full){if(!full&&TSHORT[r[0]])return TSHORT[r[0]];return full?r[1].trim():r[1].trim().replace(/^(Shotgun|Rifle|Bow|Weapons|Casual|Ammo|Gunsmith): /,'').replace(/^./,c=>c.toUpperCase())}
+const TV={sec:'game',q:''};let TPOS={};
+const TL={tx:156,tw:110},TDRAG={k:null};let TPAGE=0;const TPER=20;
+function tRow(i){i=i%TPER;const col=i<10?0:1;return{x:col?592:226,y:116+(i%10)*36}}
+function tSecOff(s){return s.keys.filter(k=>tuneOff(k)).length}
+function tVisible(){if(TV.q){const q=TV.q.toLowerCase();return TROWS.filter(r=>r[1].toLowerCase().includes(q)||(TSHORT[r[0]]||'').toLowerCase().includes(q)||(TSECT.find(s=>s.keys.includes(r[0]))||{n:''}).n.toLowerCase().includes(q))}
+ const s=TSECT.find(s=>s.id===TV.sec)||TSECT[0];return s.keys.map(k=>TROWS.find(r=>r[0]===k))}
+function tSearch(){let d=document.getElementById('tbox');if(d)d.remove();d=document.createElement('div');d.id='tbox';d.style.cssText='position:fixed;inset:0;z-index:70;background:rgba(20,26,34,0.55);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh';
+ d.innerHTML='<div style="background:#1f2a36;border:2px solid #9fd0e8;border-radius:14px;padding:14px 16px;color:#f6e7c8;font:600 14px system-ui;display:flex;gap:8px;min-width:300px"><input id="tboxi" type="search" placeholder="Search tuning (e.g. lily, ammo, reload)" style="flex:1;font:700 17px system-ui;padding:6px 8px;border-radius:8px;border:0"><button id="tboxo" style="font:700 15px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#9fd0e8">Done</button></div>';
+ document.body.appendChild(d);const i=d.querySelector('#tboxi');i.value=TV.q;setTimeout(()=>{i.focus();i.select()},30);
+ const done=()=>d.remove();i.oninput=()=>{TV.q=i.value.trim();TPAGE=0};d.querySelector('#tboxo').onclick=done;d.onclick=e=>{if(e.target===d)done()};i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')done()}}
+function tuneSet(k,px){const r=TROWS.find(q=>q[0]===k),P=TPOS[k];if(!P)return;const f=clamp((px-(P.x+TL.tx))/TL.tw,0,1);TUNE[k]=Math.round((r[2]+f*(r[3]-r[2]))/r[4])*r[4];TUNE[k]=+TUNE[k].toFixed(3);tuneSave()}
+function drawTuneSide(g){
+ // search box
+ const q=TV.q;rr(g,16,58,190,28,14);g.fillStyle=q?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
+ sans(g,q?'“'+(q.length>16?q.slice(0,15)+'…':q)+'”':'⌕  Search',28,72,13,'#4a2c14','left',800);BTNS.push({x:16,y:58,w:q?160:190,h:28,cb:()=>{tSearch();SFX.click()}});
+ if(q){sans(g,'✕',192,72,14,'#4a2c14','center',900);BTNS.push({x:176,y:58,w:30,h:28,cb:()=>{TV.q='';TPAGE=0;SFX.click()}})}
+ let y=96;TSECT.forEach(s=>{const sel=!q&&TV.sec===s.id,n=tSecOff(s),x=s.sub?30:16,w=206-x;
+  rr(g,x,y,w,23,8);g.fillStyle=sel?'#9fd0e8':(s.sub?'rgba(159,208,232,0.08)':'rgba(159,208,232,0.16)');g.fill();
+  sans(g,(s.sub?'› ':'')+s.n,x+9,y+12,s.sub?12:13,sel?'#1f2a36':'#f6e7c8','left',800);
+  if(n){rr(g,x+w-30,y+4,24,15,7);g.fillStyle='#e08a2b';g.fill();sans(g,String(n),x+w-18,y+12,10,'#fff8ec','center',900)}
+  BTNS.push({x,y,w,h:23,cb:()=>{TV.sec=s.id;TV.q='';TPAGE=0;SFX.click()},quiet:true});y+=s.sub?25:27})}
+function drawTuning__core(g){const vis=tVisible(),pages=Math.max(1,Math.ceil(vis.length/TPER));TPAGE=Math.min(TPAGE,pages-1);TPOS={};
+ drawTuneSide(g);
+ // section header + reset this section
+ const sec=TSECT.find(s=>s.id===TV.sec)||TSECT[0],keys=vis.map(r=>r[0]),nSec=keys.filter(k=>tuneOff(k)).length;
+ outlined(g,TV.q?'Search: '+vis.length+' found':sec.n,226,76,20,'#f6e7c8','left');
+ g.globalAlpha=nSec?1:0.4;button(g,774,60,170,30,'↺ Reset '+(TV.q?'these':'this section'),()=>{if(!nSec)return;keys.forEach(k=>{TUNE[k]=TUDEF[k]});tuneSave();SFX.click()},{size:12,fill:nSec?'#e08a2b':'#fff8ec'});g.globalAlpha=1;
+ if(!vis.length)sans(g,'Nothing matches. Tap ✕ to clear the search.',585,200,14,'#9fd0e8','center',700);
+ vis.forEach((r,i)=>{if(Math.floor(i/TPER)!==TPAGE)return;const{x,y}=tRow(i),v=TUNE[r[0]],f=(v-r[2])/(r[3]-r[2]),off=tuneOff(r[0]),fd=(TUDEF[r[0]]-r[2])/(r[3]-r[2]),mine=Math.abs(TUDEF[r[0]]-r[5])>1e-6;TPOS[r[0]]={x,y};
+  if(off){rr(g,x-6,y-15,358,33,8);g.fillStyle='rgba(224,138,43,0.16)';g.fill();sans(g,'default '+tuneLabelV(r,TUDEF[r[0]])+' → now '+tuneLabel(r),x,y+12,10,'#f2c94c','left',700)}else if(mine)sans(g,'★ your default (built-in '+tuneLabelV(r,r[5])+')',x,y+12,10,'#9fd0e8','left',600);
+  let nm=(off?'● ':'')+tName(r,!!TV.q);while(nm.length>4&&g.measureText&&(g.font='700 12px system-ui',g.measureText(nm).width>150))nm=nm.slice(0,-2)+'…';
+  sans(g,nm,x,y-(off||mine?4:0),12,off?'#f2c94c':'#f6e7c8','left',700);
   const X=x+TL.tx;rr(g,X,y-4,TL.tw,8,4);g.fillStyle='#3a4a5a';g.fill();g.fillStyle='rgba(159,208,232,0.5)';g.fillRect(X+TL.tw*fd-1,y-8,2,16);
   if(f>0.01){rr(g,X,y-4,Math.max(8,TL.tw*f),8,4);g.fillStyle=off?'#e08a2b':'#9fd0e8';g.fill()}
-  g.beginPath();g.arc(X+TL.tw*f,y,9,0,7);g.fillStyle=TDRAG.k===r[0]?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
-  sans(g,tuneLabel(r),X+TL.tw+12,y,13,off?'#f2c94c':'#9fd0e8','left',800);
-  BTNS.push({x:X-12,y:y-16,w:TL.tw+24,h:32,cb:()=>{TDRAG.k=r[0];tuneSet(r[0],mx)},quiet:true});if(r[7]==='pin')BTNS.push({x:X+TL.tw+6,y:y-14,w:84,h:28,cb:()=>tuneType(r)});
-  const bx=x+412;g.globalAlpha=off?1:0.35;rr(g,bx-16,y-13,32,26,13);g.fillStyle='#fff8ec';g.fill();sans(g,'↺',bx,y+1,15,'#4a2c14','center',800);g.globalAlpha=1;
-  if(off)BTNS.push({x:bx-16,y:y-13,w:32,h:26,cb:()=>{tuneReset(r[0]);SFX.click()}})});
- const any=tuned(),nOff=TROWS.filter(r=>tuneOff(r[0])).length;sans(g,(nOff?nOff+' changed from your defaults (orange). ':'Everything at your defaults. ')+(any?'Tuned runs don’t save high scores or count as the daily run.':''),480,476,12,nOff||any?'#f2c94c':'#9fd0e8','center',700);
+  g.beginPath();g.arc(X+TL.tw*f,y,8,0,7);g.fillStyle=TDRAG.k===r[0]?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
+  sans(g,tuneLabel(r),X+TL.tw+10,y,12,off?'#f2c94c':'#9fd0e8','left',800);
+  BTNS.push({x:X-10,y:y-16,w:TL.tw+20,h:32,cb:()=>{TDRAG.k=r[0];tuneSet(r[0],mx)},quiet:true});if(r[7]==='pin')BTNS.push({x:X+TL.tw+4,y:y-14,w:54,h:28,cb:()=>tuneType(r)});
+  const bx=x+338;g.globalAlpha=off?1:0.35;rr(g,bx-14,y-12,28,24,12);g.fillStyle='#fff8ec';g.fill();sans(g,'↺',bx,y+1,14,'#4a2c14','center',800);g.globalAlpha=1;
+  if(off)BTNS.push({x:bx-14,y:y-12,w:28,h:24,cb:()=>{tuneReset(r[0]);SFX.click()}})});
+ const any=tuned(),nOff=TROWS.filter(r=>tuneOff(r[0])).length;sans(g,(nOff?nOff+' changed from your defaults (orange). ':'Everything at your defaults. ')+(any?'Tuned runs don’t save high scores or count as the daily run.':''),585,478,12,nOff||any?'#f2c94c':'#9fd0e8','center',700);
  tunerBar(g,()=>{tuneReset();SFX.click()},()=>{tuneSaveDefaults();toastT('Saved as your defaults');SFX.click()},nOff>0,pages,()=>{TPAGE=(TPAGE+pages-1)%pages},()=>{TPAGE=(TPAGE+1)%pages},TPAGE);button(g,800,494,140,40,PAUSED&&PAUSEVIEW==='tune'?'Back to game':'Back',()=>{if(PAUSED&&PAUSEVIEW==='tune'){PAUSEVIEW='main';PAUSED=false}else DBG.page='main'},{size:15})}
 // shared bottom bar for the Tuning and Game feel pages
 function tunerBar(g,reset,save,changed,pages,prev,next,page){button(g,20,494,140,40,'Reset to defaults',reset,{size:13,fill:changed?'#e08a2b':'#fff8ec'});button(g,170,494,170,40,'Save as defaults',save,{size:14,fill:changed?'#9fd0e8':'#fff8ec'});button(g,350,494,150,40,'Copy for Claude',copyDefaults,{size:14});if(pages>1){button(g,510,494,135,40,'◀ Page',prev,{size:14});button(g,655,494,135,40,'Page '+((page+1)%pages+1)+' of '+pages+' ▶',next,{size:13})}}
@@ -3801,7 +3848,7 @@ function tuneType(r){let d=document.getElementById('tbox');if(d)d.remove();d=doc
  d.innerHTML=`<div style="background:#1f2a36;border:2px solid #9fd0e8;border-radius:14px;padding:16px 18px;color:#f6e7c8;font:600 14px system-ui;display:flex;flex-direction:column;gap:10px;min-width:260px"><div>${r[1].replace(/ \(.*\)/,'')}</div><div style="display:flex;align-items:center;gap:8px"><input id="tboxi" type="number" inputmode="decimal" step="1" style="flex:1;font:700 20px system-ui;padding:6px 8px;border-radius:8px;border:0" value="${TUNE[r[0]]}"><span style="font:700 18px system-ui">%</span></div><div style="font-size:12px;color:#9fd0e8">+75 = 75% faster · −50 = half speed · range ${r[2]} to ${r[3]}</div><div style="display:flex;gap:8px;justify-content:flex-end"><button id="tboxc" style="padding:6px 14px;border-radius:8px;border:0">Cancel</button><button id="tboxo" style="padding:6px 14px;border-radius:8px;border:0;background:#f2c94c;font-weight:800">Done</button></div></div>`;
  document.body.appendChild(d);const i=d.querySelector('#tboxi');setTimeout(()=>{i.focus();i.select()},30);
  const ok=()=>{const v=parseFloat(i.value);if(isFinite(v)){TUNE[r[0]]=+clamp(v,r[2],r[3]).toFixed(1);tuneSave()}d.remove()};d.querySelector('#tboxo').onclick=ok;d.querySelector('#tboxc').onclick=()=>d.remove();i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')ok();if(e.key==='Escape')d.remove()}}
-if(window.__TESTMODE){window.__DGX.tuneType=tuneType;window.__DGX.TROWS=TROWS}
+if(window.__TESTMODE){window.__DGX.tuneType=tuneType;window.__DGX.TROWS=TROWS;window.__DGX.TV=TV;window.__DGX.TSECT=TSECT}
 
 /* ---------- play-test stats: one record per stage part (outlaws) and per boss, with the tuner settings ---------- */
 // Recorded only while debug is unlocked, so ordinary players are never logged.
@@ -7059,5 +7106,5 @@ PIPES.drawHUD.around('100_ammo#hud',4839,function(_h,g){_h(g);if(!G)return;const
 // test hook
 window.__DGAMMO={get:()=>Object.assign({},SAVE.ammo||{}),set:(k,v)=>{SAVE.ammo=SAVE.ammo||{};SAVE.ammo[k]=v},bank:()=>bank(),setBank:v=>{SAVE.bank=v},msg:()=>AMMO_MSG&&{k:AMMO_MSG.k,p:AMMO_MSG.p},reward:()=>pickReward(),apply:(t)=>applyPickup(t,480,300)};
 })();
-</script><script>window.DG_APP_VERSION='20261222-1634';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261222-2110';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
