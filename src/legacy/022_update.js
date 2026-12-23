@@ -15,7 +15,7 @@ function update__core(rdt){rdt*=tune('speed');
  if(G&&G.goT>0)G.goT-=rdt;
  if(MODE!=='play'||PAUSED||!G)return;
  let ts=1;G.slow=false;
- if(TOUCH&&G.chase&&G.phase!=='done'){keys.KeyW=TB.speed}const deCov=!G.chase&&G.coverTarget>0.5;ENGINE.player.sync(G,RUN);if(stepDeadEye(ENGINE.player.get(DeadEye),{held:!!keys.Space,inCover:deCov,allowed:G.phase!=='done'&&!dmod('nodeadeye'),drain:tune('deDrain'),dt:rdt})){G.slow=true;ts=0.35}else if(G.deWas)deSnap();if(G.slow&&!G.deWas)stat('deadeyeUses');if(G.slow)stat('deadeyeSecs',rdt);G.deWas=G.slow;
+ if(TOUCH&&G.chase&&G.phase!=='done'){keys.KeyW=TB.speed}const deCov=!G.chase&&G.coverTarget>0.5;ENGINE.player.sync(G,RUN);if(stepDeadEye(ENGINE.player.get(DeadEye),{held:!!keys.Space,inCover:deCov,allowed:G.phase!=='done'&&!dmod('nodeadeye'),drain:tune('deDrain'),dt:rdt})){G.slow=true;ts=tune('deFrz')?0:tune('deSlow')}else if(G.deWas)deSnap();if(G.slow&&!G.deWas)stat('deadeyeUses');if(G.slow)stat('deadeyeSecs',rdt);G.deWas=G.slow;
  if(dbgOn('de'))RUN.deadeye=Math.max(RUN.deadeye,1);
  const dt=rdt*ts;G.t+=dt;
  if(!G.chase)stepCover(ENGINE.player.get(Cover),rdt,!!G.forceOut);

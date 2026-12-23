@@ -178,8 +178,8 @@ function drawLaughBoss(g,i,F){const spr=SP.boss[i];if(spr&&F.t>0.5){const a=Math
 function drawPause(g){const y0=resultPanel(g,220);txt(g,'Paused',480,y0+52,40,'#4a2c14');button(g,250,y0+120,220,48,'Resume',()=>{PAUSED=false},{fill:'#f2c94c'});button(g,490,y0+120,220,48,'Quit to menu',()=>{PAUSED=false;MODE='menu';G=null})}
 function drawComboBadge__core(g,cx,cy){const m=cm(),c=G.combo||0;G.comboPop=Math.max(0,(G.comboPop||0)-1/60);G.comboBreak=Math.max(0,(G.comboBreak||0)-1/60);if(!(m>1||c>0||G.comboBreak>0))return;
  // combo gauge: three sections light up toward the next tier, in that tier's colour
- const TC=['#fff8ec','#f2c94c','#e08a2b','#9a1f18'],br=G.comboBreak>0,N=CT(1),lit=m>=4?3:Math.min(3,Math.floor((c-CT(m-1))/N*3+1e-6)),next=br?'#d6332a':TC[Math.min(3,m)],base=TC[m-1];
- const sc=1+G.comboPop*0.5,w=108,h=28,x=-54,y=-14;g.save();g.translate(cx,cy);g.scale(sc,sc);rr(g,x,y,w,h,14);g.fillStyle='#3a2414';g.fill();g.save();rr(g,x,y,w,h,14);g.clip();
+ const TC=['#2b3a6b','#6b3fa0','#c0392b','#e67e22','#f2c94c'],br=G.comboBreak>0,N=CT(1),lit=m>=5?3:Math.min(3,Math.floor((c-CT(m-1))/N*3+1e-6)),next=br?'#d6332a':TC[Math.min(4,m)],base=TC[m-1];G.comboHitPop=Math.max(0,(G.comboHitPop||0)-1/60);
+ const sc=1+G.comboPop*0.5+(G.comboHitPop||0)*0.25,w=108,h=28,x=-54,y=-14;g.save();g.translate(cx,cy);g.scale(sc,sc);rr(g,x,y,w,h,14);g.fillStyle='#3a2414';g.fill();g.save();rr(g,x,y,w,h,14);g.clip();
  for(let k=0;k<3;k++){const on=br||k<lit;g.globalAlpha=on?1:0.35;g.fillStyle=on?next:base;g.fillRect(x+k*w/3+(k?1:0),y,w/3-(k<2?1:0),h)}g.globalAlpha=1;g.restore();
  g.fillStyle='#3a2414';g.fillRect(x+w/3-1,y,2,h);g.fillRect(x+2*w/3-1,y,2,h);rr(g,x,y,w,h,14);g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
  outlined(g,br?(m>1?'Down to x'+m:'Combo lost'):'Combo x'+m,0,1,15,'#fff8ec');g.restore()}

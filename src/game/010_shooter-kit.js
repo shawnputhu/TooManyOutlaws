@@ -36,7 +36,7 @@ drawComboBadge(g,813,82);
 class OutlawsLeftWidget extends HudWidget {
   constructor() { super('outlawsLeft'); }
   draw(g, v, ui) {
-if(G.phase==='clear'||G.phase==='wait'){const left=Math.max(0,G.total-G.kills);outlined(g,left?`Outlaws left: ${left}`:'Boss incoming!',886,cm()>1?116:78,15,'#fff8ec','right')}
+if(G.phase==='clear'||G.phase==='wait'){const left=Math.max(0,G.total-G.kills);outlined(g,left?`Outlaws left: ${left}`:'Boss incoming!',886,cm()>1||(G.combo||0)>0||(G.comboBreak||0)>0?116:78,15,'#fff8ec','right')}
   }
 }
 class BossBarWidget extends HudWidget {

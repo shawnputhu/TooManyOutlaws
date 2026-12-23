@@ -91,7 +91,7 @@ function htPowerUp(k, x, y) {
 function htLongHUD(g) { const T = TOUCH; TOUCH = false; try { withHost(() => wHUD(g)); } finally { TOUCH = T; } }
 function htSlots(g) { if (HT && HT.W && HT.W.slots.length > 1 && !HT.intro && !HT.over) withHost(() => drawSlots(g)); }
 PIPES.drawCrosshair.around('hotel_weapon_crosshair', 5590, function (_c, g) {
-  if (!(MODE === 'hotel' && HT && !HT.intro && !HT.over && !HT.paused && htLong()) || TOUCH && htWeapon() !== 'bow') return _c(g);
+  if (!(MODE === 'hotel' && HT && !HT.intro && !HT.over && !HT.paused && htLong()) || TOUCH && htWeapon() !== 'bow' && !(htWeapon() === 'gatling' && HT.W.gt.held)) return _c(g);
   g.save(); g.lineCap = 'round'; withHost(() => WEAPONS.get(htWeapon()).drawCrosshair(g, HOTEL_CTX, HT.W, mx, my)); g.restore();
 });
 
@@ -101,9 +101,9 @@ PIPES.update.around('hotel_shared_systems', 5580, function (next, rdt) {
   HOTEL_PLAYER.sync(HT); let k = 1; const dt = Math.min(0.05, rdt || 0.016);
   if (GAME_MODES.uses('deadEye') && !HT.paused) {
     const on = stepDeadEye(HOTEL_PLAYER.get(DeadEye), { held: !!keys.Space, inCover: HT.coverTgt > 0.5, allowed: !HT.intro && !HT.over, drain: tune('deDrain'), dt });
-    if (on) k = 0.35; else if (HT.slow) htDeSnap(); HT.slow = on;
+    if (on) k = tune('deFrz') ? 0.02 : tune('deSlow'); else if (HT.slow) htDeSnap(); HT.slow = on;
   }
-  if (!HT.paused && !HT.intro && !HT.over && GAME_MODES.uses('weapons')) htWeaponsUpdate(dt * k);
+  if (!HT.paused && !HT.intro && !HT.over && GAME_MODES.uses('weapons')) htWeaponsUpdate(dt * (k < 0.05 ? 1 : k));
   return next(rdt * k);
 });
 if (window.__TESTMODE) Object.assign(window.__DGX, { HOTEL_PLAYER, HOTEL_CTX, htHitAt, htSwitch, htFireLong, htDeadEyeGo, startHotelRun });

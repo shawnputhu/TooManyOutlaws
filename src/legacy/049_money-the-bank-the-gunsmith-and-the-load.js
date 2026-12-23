@@ -42,10 +42,10 @@ let LO=null;
 function openLoadout(cb){if(!wUnlocked()){cb();return}const owned=['six',...WLONG.filter(wOwned)];if(owned.length<2){cb();return}LO={cb,pick:wLoadout().slice(),from:MODE==='play'&&G&&G.range?'range':null};MODE='loadout';SFX.click()}
 function drawLoadout(g){g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1c';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,2);
  outlined(g,'Choose your weapons',480,50,36,'#f6e7c8');sans(g,'Pick up to 2. The first one is in your hands when the stage starts.',480,84,14,'#f2c94c','center',700);drawBank(g,W-206,14,192);
- const list=['six',...WLONG],cw=196,gap=12,x0=480-(list.length*cw+(list.length-1)*gap)/2;
+ const list=['six',...WLONG],cw=list.length>4?146:196,gap=list.length>4?8:12,x0=480-(list.length*cw+(list.length-1)*gap)/2;
  list.forEach((k,i)=>{const x=x0+i*(cw+gap),y=112,h=270,own=wOwned(k),idx=LO.pick.indexOf(k),on=idx>=0;
   rr(g,x,y,cw,h,16);g.fillStyle=!own?'rgba(246,236,210,0.45)':on?'#fff3c4':'#f6ecd2';g.fill();g.lineWidth=on?5:3;g.strokeStyle=on?'#f2c94c':'#7a4b22';g.stroke();
-  wIcon(g,k,x+cw/2,y+64,3.4);txt(g,WDEF[k].short,x+cw/2,y+124,19,'#4a2c14');let yy=y+150;for(const ln of wrapLines(WDEF[k].desc,26)){sans(g,ln,x+cw/2,yy,12,'#5a3a2a','center',600);yy+=16}
+  wIcon(g,k,x+cw/2,y+64,cw<190?3:3.4);txt(g,WDEF[k].short,x+cw/2,y+124,19,'#4a2c14');let yy=y+150;for(const ln of wrapLines(WDEF[k].desc,cw<190?19:26)){sans(g,ln,x+cw/2,yy,cw<190?11:12,'#5a3a2a','center',600);yy+=cw<190?14:16}
   if(on){rr(g,x+cw/2-46,y+h-46,92,32,16);g.fillStyle='#f2c94c';g.fill();sans(g,idx===0?'1st · in hand':'2nd',x+cw/2,y+h-30,13,'#4a2c14','center',900)}
   else if(!own){sans(g,'Buy at the Gunsmith',x+cw/2,y+h-30,13,'#9a5a2a','center',800)}else sans(g,'Tap to take it',x+cw/2,y+h-30,13,'#7a5a3a','center',700);
   if(own)BTNS.push({x,y,w:cw,h,cb:()=>{const p=LO.pick;if(on){if(p.length>1)p.splice(idx,1)}else{p.push(k);if(p.length>2)p.shift()}SFX.click()}})});

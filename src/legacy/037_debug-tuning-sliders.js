@@ -48,6 +48,13 @@ const TROWS=[
  ['sgDmg','Shotgun: damage per outlaw',1,6,1,2,0,'v'],['sgR','Shotgun: spread radius',20,140,2,72,0,'px'],['sgCd','Shotgun: time between shots',0.1,1,0.05,0.3,1,'s'],['sgRel','Shotgun: reload anim speed',0.4,2.5,0.05,1],['sgSnd','Shotgun: sound set',1,3,1,1,0,'set'],
  ['rfDmg','Rifle: damage',1,8,1,3,0,'v'],['rfBolt','Rifle: bolt cycle speed',0.4,3,0.05,1.5],['rfRel','Rifle: reload anim speed',0.4,2.5,0.05,1],['rfSnd','Rifle: sound set',1,3,1,1,0,'set'],
  ['bwDmg','Bow: damage of a ×1 shot',1,4,1,1,0,'v'],['bwDraw','Bow: charge speed',0.4,2.5,0.05,1],['bwStack','Bow: charge speed-up per reload power-up',0,50,1,20,0,'%'],['bwNock','Bow: nock (reload) anim speed',0.4,2.5,0.05,1],['bwNockP','Bow: nock speed ± % (tap the number to type)',-90,500,5,0,0,'pin'],['bwSnd','Bow: sound set',1,3,1,1,0,'set'],['bwStun2','Bow ×2: freeze time',0,8,0.5,3,1,'s'],['bwStun3','Bow ×3: freeze time',0,10,0.5,5,1,'s'],
+ ['ptsK','Score: outlaw and hat points ×',0.2,2,0.05,0.6],['deFrz','Dead-eye: freeze time (1) or slow it (0)',0,1,1,1,0,'on'],['deSlow','Dead-eye: slow-motion speed',0.05,1,0.05,0.35],
+ ['gtRate','Gatling: rounds per second',2,20,1,10,0,'v'],['gtSpin','Gatling: spin-up time',0.2,5,0.1,2,1,'s'],['gtDown','Gatling: spin-down time',0.2,6,0.1,3,1,'s'],['gtHeat','Gatling: seconds of fire to overheat',2,30,0.5,10,1,'s'],['gtCool','Gatling: cool-down from near max',1,20,0.5,5,1,'s'],['gtLock','Gatling: locked after overheating',1,20,0.5,10,1,'s'],
+ ['gtCur','Gatling: cursor chase speed',1,15,0.5,5,0,'v'],['gtCurMax','Gatling: cursor top speed (px/s)',200,2000,50,900,0,'v'],['gtKick','Gatling: kick per round',0,3,0.1,1,0,'v'],['gtShake','Gatling: screen shake',0,3,0.1,1],['gtFlash','Gatling: muzzle flash size',0,2,0.1,1],['gtCasings','Gatling: casings shown',0,100,5,100,0,'pc'],
+ ['gtBoss','Gatling: damage to bosses per round',0,1,0.05,0.1,0,'v'],['gtOverPts','Gatling: points per round past zero',0,50,1,5,0,'v'],['gtOverMax','Gatling: paid rounds past zero per outlaw',0,200,5,30,0,'v'],['gtPerCombo','Gatling: hits in a row per combo hit',1,100,1,30,0,'v'],
+ ['amStartG','Ammo: starting Gatling rounds',0,10000,100,3000,0,''],['amBoxG','Ammo: rounds per Gatling belt',50,2000,50,500,0,''],['amPriceG','Gunsmith: Gatling belt price',0,500,5,100,0,'$'],
+ ['dgRate','Daggers: throws per second',1,15,0.5,6,0,'v'],['dgFly','Daggers: flight time',0.04,0.5,0.01,0.12,1,'s'],['dgDmg','Daggers: damage',1,5,1,1,0,'v'],['dgPU','Daggers: power-up chance on retract',0,100,5,10,0,'pc'],['dgBossSlow','Daggers: boss slow per dagger',0,20,1,8,0,'pc'],['dgBossMax','Daggers: boss slow cap',0,80,5,40,0,'pc'],
+ ['smFuse','Smoke: fuse',0.5,5,0.1,2,1,'s'],['smFreeze','Smoke: frozen time',1,8,0.5,3,1,'s'],['smStart','Smoke: bombs you start with',0,20,1,5,0,'v'],['smMax','Smoke: most bombs into a level',1,20,1,10,0,'v'],['smPrice','Gunsmith: smoke bomb price',0,300,5,50,0,'$'],
  ['caRing','Casual: aim rings longer by',1,2,0.05,1.3],['caPay','Casual: bounty kept',0,100,5,50,0,'pc']];
 const TDEF={};TROWS.forEach(r=>TDEF[r[0]]=r[5]);
 let TUNE=Object.assign({},TDEF);
@@ -61,17 +68,19 @@ function tuneReset(k){if(k)TUNE[k]=TUDEF[k];else TUNE=Object.assign({},TUDEF);tu
 function tuneSaveDefaults(){TUDEF=Object.assign({},TUNE);try{localStorage.setItem('dryGulch_tdef',JSON.stringify(TUDEF))}catch(e){}}
 function tuneOff(k){return Math.abs(TUNE[k]-TUDEF[k])>1e-6}
 function tuneLabelV(r,v){const o=TUNE[r[0]];TUNE[r[0]]=v;const s=tuneLabel(r);TUNE[r[0]]=o;return s}
-function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v'||r[7]==='')return String(v);if(r[7]==='px')return v+' px';if(r[7]==='set')return'Set '+'ABC'[Math.round(v)-1];if(r[7]==='pc')return v+'%';if(r[7]==='$')return'$'+v;if(r[7]==='+')return(v>0?'+':'')+v;if(r[7]==='n')return v+' hits';if(r[7]==='sec')return'+'+v+'s';if(r[7]==='%')return'+'+v+'%';if(r[7]==='pin')return(v>0?'+':'')+v+'% ✎';if(r[7]==='1in')return v<=0?'Never':'1 in '+(r[6]/v).toFixed(1).replace(/\.0$/,'');if(r[7]==='s')return(r[6]*v).toFixed(2).replace(/0$/,'')+'s';return'×'+v.toFixed(2)}
+function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v'||r[7]==='')return String(v);if(r[7]==='on')return v?'Freeze':'Slow';if(r[7]==='px')return v+' px';if(r[7]==='set')return'Set '+'ABC'[Math.round(v)-1];if(r[7]==='pc')return v+'%';if(r[7]==='$')return'$'+v;if(r[7]==='+')return(v>0?'+':'')+v;if(r[7]==='n')return v+' hits';if(r[7]==='sec')return'+'+v+'s';if(r[7]==='%')return'+'+v+'%';if(r[7]==='pin')return(v>0?'+':'')+v+'% ✎';if(r[7]==='1in')return v<=0?'Never':'1 in '+(r[6]/v).toFixed(1).replace(/\.0$/,'');if(r[7]==='s')return(r[6]*v).toFixed(2).replace(/0$/,'')+'s';return'×'+v.toFixed(2)}
 // ---- sections: the sidebar on the left; each row belongs to exactly one (rows not listed land in 'Other')
 const TSECT=[
  {id:'game',n:'Game',k:'speed dmg maxOn spawn ring proj projHit can'},
- {id:'player',n:'Player',k:'reload deDrain deRech dustCD dodge'},
- {id:'score',n:'Combo, score & money',k:'cHits clockT clockR starP bankKeep'},
+ {id:'player',n:'Player',k:'reload deDrain deRech deFrz deSlow dustCD dodge'},
+ {id:'score',n:'Combo, score & money',k:'cHits ptsK clockT clockR starP bankKeep'},
  {id:'pow',n:'Power-ups',k:'drop life p3 hat'},
  {id:'wpn',n:'Weapons',k:'wSwap wStack wPrice amFee'},
  {id:'sg',n:'Shotgun',sub:1,k:'sgDmg sgR sgCd sgRel sgSnd amStartS amBoxS amPriceS'},
  {id:'rf',n:'Rifle',sub:1,k:'rfDmg rfBolt rfRel rfSnd amStartR amBoxR amPriceR'},
  {id:'bw',n:'Bow',sub:1,k:'bwDmg bwDraw bwStack bwNock bwNockP bwSnd bwStun2 bwStun3 amStartA amBoxA amPriceA'},
+ {id:'gt',n:'Gatling',sub:1,k:'gtRate gtSpin gtDown gtHeat gtCool gtLock gtCur gtCurMax gtKick gtShake gtFlash gtCasings gtBoss gtOverPts gtOverMax gtPerCombo amStartG amBoxG amPriceG'},
+ {id:'dg',n:'Smoke & Daggers',sub:1,k:'dgRate dgFly dgDmg dgPU dgBossSlow dgBossMax smFuse smFreeze smStart smMax smPrice'},
  {id:'out',n:'Outlaws',k:'jump jumpF crow insp ps_bottle pa_bottle ps_ticket pa_ticket'},
  {id:'boss',n:'Bosses',k:'boss ps_crate pa_crate ps_lasso pa_lasso ps_card pa_card ps_larryDyn pa_larryDyn ps_danDyn pa_danDyn ps_danBundle pa_danBundle'},
  {id:'ko',n:'Knock-outs',k:'dthAll dth_blow dth_spin dth_up dth_cr dth_gun dthLie'},
@@ -79,10 +88,10 @@ const TSECT=[
 (function(){const seen=new Set();TSECT.forEach(s=>{s.keys=s.k.split(' ').filter(k=>TDEF[k]!==undefined);s.keys.forEach(k=>seen.add(k))});const rest=TROWS.filter(r=>!seen.has(r[0])).map(r=>r[0]);if(rest.length)TSECT.push({id:'other',n:'Other',keys:rest})})();
 // short names inside a section (the full name still shows in search results and the type-in box)
 const TSHORT={wStack:'Reload boost per power-up',wPrice:'Gunsmith price per weapon',bankKeep:'Money kept on a loss',amFee:'Shootout fee on auto-buys',
- amStartS:'Starting shells',amStartR:'Starting rounds',amStartA:'Starting arrows',amBoxS:'Shells per box',amBoxR:'Rounds per box',amBoxA:'Arrows per quiver',amPriceS:'Box price',amPriceR:'Box price',amPriceA:'Quiver price',
+ amStartS:'Starting shells',amStartR:'Starting rounds',amStartA:'Starting arrows',amBoxS:'Shells per box',amBoxR:'Rounds per box',amBoxA:'Arrows per quiver',amPriceS:'Box price',amPriceR:'Box price',amPriceA:'Quiver price',amStartG:'Starting rounds',amBoxG:'Rounds per belt',amPriceG:'Belt price',deFrz:'Dead-eye: freeze or slow',deSlow:'Dead-eye slow speed',ptsK:'Outlaw & hat points ×',gtHeat:'Fire time to overheat',gtCool:'Cool-down near max',gtLock:'Locked after overheat',gtCurMax:'Cursor top speed',gtOverPts:'Points per round past 0',gtOverMax:'Paid rounds past 0',gtPerCombo:'Hits per combo hit',gtBoss:'Damage to bosses',dgPU:'Power-up on retract',dgBossSlow:'Boss slow per dagger',smStart:'Bombs you start with',smMax:'Most bombs per level',smPrice:'Smoke bomb price',
  bwStack:'Charge boost per power-up',bwNock:'Nock anim speed',bwNockP:'Nock speed ± % (tap)',bwDmg:'Damage of a ×1 shot',bwStun2:'×2 shot freeze time',bwStun3:'×3 shot freeze time',
  dthAll:'All knock-outs speed',caRing:'Aim rings longer by',jumpF:'Jumper frequency'};
-function tName(r,full){if(!full&&TSHORT[r[0]])return TSHORT[r[0]];return full?r[1].trim():r[1].trim().replace(/^(Shotgun|Rifle|Bow|Weapons|Casual|Ammo|Gunsmith): /,'').replace(/^./,c=>c.toUpperCase())}
+function tName(r,full){if(!full&&TSHORT[r[0]])return TSHORT[r[0]];return full?r[1].trim():r[1].trim().replace(/^(Shotgun|Rifle|Bow|Weapons|Casual|Ammo|Gunsmith|Gatling|Daggers|Smoke|Score|Dead-eye): /,'').replace(/^./,c=>c.toUpperCase())}
 const TV={sec:'game',q:''};let TPOS={};
 const TL={tx:156,tw:110},TDRAG={k:null};let TPAGE=0;const TPER=20;
 function tRow(i){i=i%TPER;const col=i<10?0:1;return{x:col?592:226,y:116+(i%10)*36}}

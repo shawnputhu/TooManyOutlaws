@@ -79,6 +79,21 @@ async def shot(pg, name):
     return share <= PIX_TOL, f'{share*100:.2f}% pixels differ'
 
 # ---------------- tests ----------------
+
+async def t_newweapons(b, port):
+    """Gatling: spins up, fires at the brass cursor, riddles and drops an outlaw, heats up; daggers: throw, retract, smoke freezes time and a marked volley flies."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; X.DBG.unlocked = true; X.startStage(0, true); D.startCountdown(); window.__step(400);
+        const G = X.get_G(); G.W = X.makeW(['gatling', 'daggers']); G.coverTarget = 0; window.__step(30); const sr = n => { for (let i = 0; i < n; i++) { window.__step(1); G.hp = 12; X.render(); } };
+        X.setMX(480, 330); X.onLeft(); sr(125); out.spunUp = G.W.gt.w >= 1; const s0 = G.shots; sr(60); out.fires = G.shots - s0 >= 8;
+        const e = G.enemies.find(q => q.state === 'active'); if (e) { X.setMX(e.x, e.footY - 10 * e.s); sr(90); out.riddled = e.riddled || e.state === 'dying'; X.setMX(e.x + 300, 200); sr(30); out.drops = (e.state !== 'active' && !e.riddled) || !G.enemies.includes(e); } else { out.riddled = out.drops = true; }
+        out.heat = G.W.gt.heat > 0.2; window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); sr(20); out.stops = !G.W.gt.held;
+        X.wSwitch(1); sr(40); for (let k = 0; k < 4; k++) { X.setMX(300 + k * 100, 330); X.onLeft(); sr(12); } out.thrown = G.W.dg.list.length >= 3;
+        X.onKey('KeyR'); sr(40); out.retracted = G.W.dg.list.length === 0 && G.W.dg.hand[1] === 5 && G.W.dg.hand[-1] === 5;
+        X.onKey('KeyD'); sr(160); out.frozen = !!(X.SMOKE && X.SMOKE.ph === 'freeze'); const t0 = G.time; for (let k = 0; k < 3; k++) { X.setMX(300 + k * 150, 340); X.onLeft(); sr(4); } out.marks = G.W.dg.marks.length === 3; out.timeStopped = G.time === t0;
+        sr(200); out.volley = G.W.dg.marks.length === 0 && G.W.dg.list.length >= 3; return out; }""")
+    ok, info = await shot(pg, 'newweapons'); record('weapons: Gatling and Smoke & Daggers', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
 async def t_boot(b, port):
     pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
     ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
@@ -314,7 +329,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('bosses', t_bosses), ('traces', t_mode_traces), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('bosses', t_bosses), ('traces', t_mode_traces), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

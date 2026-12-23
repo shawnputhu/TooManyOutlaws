@@ -22,7 +22,7 @@ function updJump(e,dt){e.jt+=dt*tune('jump');const f=Math.min(1,e.jt/e.jd);e.x=e
  e.state='active';e.prone=true;e.tmax=e.timer=3*tune('ring');SFX.thud();for(let k=0;k<4;k++)G.fx.push({k:'dust',x:e.x+rand(-60,60),y:e.footY-4,t:rand(0,0.1)})}
 // off the Canyon Bridge: keeps falling, screaming, quieter and quieter
 function jumperFall(e){G.jFell=(G.jFell||0)+1;stat('jumpersFell');e.state='fall';e.t=0;e.vy=-240;e.jy=0;if(e.sp.busy===e)e.sp.busy=null;
- G.kills++;const kp=PTS.yellow*cm();G.score+=kp;G.time+=2;pop('Fell off! +$'+kp,e.x,e.footY-60,'#f2c94c',22);
+ G.kills++;const kp=Math.round(PTS.yellow*cm()*tune('ptsK'));G.score+=kp;G.time+=2;pop('Fell off! +$'+kp,e.x,e.footY-60,'#f2c94c',22);
  // "hup" when he rolled, now a surprised "whoops!" as the deck runs out, then the long scream
  const vf=e.vf||150,fm=e.vfm||1;voice({f0:vf*1.25,fm,dur:0.13,curve:[1,1.35],v:'u',vol:0.34,rasp:0.15});setTimeout(()=>voice({f0:vf*1.3,fm,dur:0.24,curve:[1.4,1.1,0.85],v:'o',vol:0.36,rasp:0.15}),140);
  setTimeout(()=>screamSyn({f0:330*rand(0.93,1.05),pitch:[1,1.08,1,0.9,0.78,0.66],vib:0.04,vibHz:6,v:'ah'}),520);G.fallThud=3.6}
@@ -71,8 +71,8 @@ function drawThieves(g){if(!G.thieves)return;for(const c of G.thieves){const s=(
 
 // air shot: hit a Jumper mid-roll and he drops in one shot, with a bonus
 function airShot(x,y){for(const e of G.enemies){if(!e.jumper||e.state!=='jump'||e.dead)continue;const s=e.s,cy=e.footY-5.6*s-e.jy;if(Math.abs(x-e.x)<8*s+HITPAD&&Math.abs(y-cy)<7*s+HITPAD){
-  if(e.offEdge){jumperFall(e);const b=250*cm();G.score+=b;stat('airShots');pop('Air shot! +$'+b,e.x,cy-70,'#f2c94c',22);return true}
-  e.state='airdie';e.vy=0;e.offEdge=false;if(e.sp.busy===e)e.sp.busy=null;G.kills++;stat('airShots');const kp=(PTS.yellow+250)*cm();G.score+=kp;G.time+=2;SFX.hit();deathCry(e.vf,e.vfm);pop('Air shot! +'+kp,e.x,cy-40,'#f2c94c',24);return true}}return false}
+  if(e.offEdge){jumperFall(e);const b=Math.round(250*cm()*tune('ptsK'));G.score+=b;stat('airShots');pop('Air shot! +$'+b,e.x,cy-70,'#f2c94c',22);return true}
+  e.state='airdie';e.vy=0;e.offEdge=false;if(e.sp.busy===e)e.sp.busy=null;G.kills++;stat('airShots');const kp=Math.round((PTS.yellow+250)*cm()*tune('ptsK'));G.score+=kp;G.time+=2;SFX.hit();deathCry(e.vf,e.vfm);pop('Air shot! +'+kp,e.x,cy-40,'#f2c94c',24);return true}}return false}
 function updAirDie(e,dt){e.vy+=900*dt;e.jy-=e.vy*dt;e.jt+=dt*0.4;if(e.jy<=0){e.jy=0;e.prone=true;e.state='dying';e.t=0;SFX.thud();G.fx.push({k:'dust',x:e.x,y:e.footY-4,t:0})}}
 
 // the part of the bridge deck nearer the camera than a falling outlaw is drawn back over him, so he drops behind it

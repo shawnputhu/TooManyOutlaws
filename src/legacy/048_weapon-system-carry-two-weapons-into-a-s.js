@@ -15,7 +15,7 @@ PIPES.startStage.around('048_weapon-system-carry-two-weapons-into-a-s#27',4827,f
 PIPES.startDaily.around('048_weapon-system-carry-two-weapons-into-a-s#28',4828,function(_sd){_sd();if(G&&!G.range&&G.daily){const d=dailyFor(dayKey());G.W=makeW(d.weapons||['six'])}});
 // daily: a fixed set of 1 or 2 weapons for everyone that day (you don't need to own them)
 PIPES.dailyFor.around('048_weapon-system-carry-two-weapons-into-a-s#29',4829,function(_df,key){const d=_df(key);if(d.mode!=='stage'){d.weapons=['six'];return d}const r=seeded(hashStr('tmo-w-'+key));
- const sets=[['six','shotgun'],['six','rifle'],['six','bow'],['shotgun','rifle'],['rifle','bow'],['shotgun','bow'],['shotgun'],['rifle'],['bow'],['six']];d.weapons=wUnlocked()?sets[Math.floor(r()*sets.length)]:['six'];return d});
+ const sets=[['six','shotgun'],['six','rifle'],['six','bow'],['shotgun','rifle'],['rifle','bow'],['shotgun','bow'],['shotgun'],['rifle'],['bow'],['six'],['six','gatling'],['six','daggers'],['gatling','daggers'],['rifle','daggers'],['shotgun','gatling']];d.weapons=wUnlocked()?sets[Math.floor(r()*sets.length)]:['six'];return d});
 
 function wSwitch(i){const W=G&&G.W;if(!W||W.slots.length<2)return;i=i==null?1-W.cur:i;if(i===W.cur||!W.slots[i])return;if(W.bw.st==='draw')W.bw.st='ready';W.cur=i;W.swap=tune('wSwap');tone(500,0.04,'square',0.08);setTimeout(()=>tone(900,0.04,'square',0.08),90);hint(WDEF[curW()].short+' ready')}
 function wReady(){return G.W.swap<=0}
@@ -122,10 +122,10 @@ const SS01=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 const WCOL=['#d6332a','#e8862a','#f2c94c'];
 function wHUD__core(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();fpView(g);
  // ammo pill, bottom middle
- const px=400,py=440,pw=160,ph=52,wp=WEAPONS.get(k);rr(g,px,py,pw,ph,26);g.fillStyle=wp.pill.fill;g.fill();g.lineWidth=3;g.strokeStyle=wp.pill.stroke;g.stroke();
- wp.drawAmmo(g,UI_KIT,SHOOTER_CTX,W,px,py,pw,ph)
+ const px=400,py=440,pw=160,ph=52,wp=WEAPONS.get(k);if(k!=='gatling'){rr(g,px,py,pw,ph,26);g.fillStyle=wp.pill.fill;g.fill();g.lineWidth=3;g.strokeStyle=wp.pill.stroke;g.stroke();
+ wp.drawAmmo(g,UI_KIT,SHOOTER_CTX,W,px,py,pw,ph)}
  // touch: the reload corner is a tap zone over the weapon
- if(TOUCH&&!isPortrait()){const L=!!(SAVE.settings&&SAVE.settings.lefty),RX=L?10:698;if(k!=='bow'){rr(g,RX+60,482,132,40,20);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Reload',RX+126,502,17,'#4a2c14')}}
+ if(TOUCH&&!isPortrait()){const L=!!(SAVE.settings&&SAVE.settings.lefty),RX=L?10:698;if(k!=='bow'&&k!=='gatling'){rr(g,RX+60,482,132,40,20);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,k==='daggers'?'Retract':'Reload',RX+126,502,17,'#4a2c14')}}
  return true}
 function relBar(g,p){const x=410,y=426,w=140;rr(g,x,y,w,10,5);g.fillStyle='rgba(20,10,4,0.6)';g.fill();g.fillStyle='#f2c94c';g.fillRect(x+2,y+2,(w-4)*Math.min(1,p),6);sans(g,'RELOADING',480,y-10,12,'#fff8ec','center',800)}
 function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fillStyle='rgba(255,248,236,0.9)';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
@@ -135,7 +135,7 @@ function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fil
 }
 PIPES.drawHUD.around('048_weapon-system-carry-two-weapons-into-a-s#38',4838,function(_h,g){_h(g);if(G&&G.W)drawSlots(g)});
 // the crosshair changes with the weapon
-PIPES.drawCrosshair.around('048_weapon-system-carry-two-weapons-into-a-s#39',4839,function(_c,g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow')return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
+PIPES.drawCrosshair.around('048_weapon-system-carry-two-weapons-into-a-s#39',4839,function(_c,g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow'&&!(curW()==='gatling'&&G.W.gt.held))return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
  WEAPONS.get(k).drawCrosshair(g,SHOOTER_CTX,W,mx,my);
  g.restore()});
 // touch has no cursor, so draw the bow ring at the finger while drawing
@@ -143,8 +143,8 @@ PIPES.renderPlay.around('048_weapon-system-carry-two-weapons-into-a-s#3',4801,fu
 
 /* ---- test lab: give yourself any weapons ---- */
 if(typeof drawLab==='function'){const _dl=drawLab;drawLab=function(g){_dl(g);if(!LAB.open||!G)return;const x=G.boss&&G.phase==='boss'?94:8,y=130+262+6,w=196;rr(g,x,y,w,62,10);g.fillStyle='rgba(20,26,34,0.85)';g.fill();sans(g,'WEAPONS',x+10,y+12,11,'#9fd0e8','left',800);
- const opts=['six','shotgun','rifle','bow'];opts.forEach((k,i)=>{const bx=x+8+i*46,by=y+24,on=G.W&&G.W.slots.includes(k);rr(g,bx,by,42,30,8);g.fillStyle=on?'#9fd0e8':'rgba(255,248,236,0.92)';g.fill();sans(g,WDEF[k].short.slice(0,5),bx+21,by+15,10,'#1f2a36','center',800);
-  LAB.btns.push({x:bx,y:by,w:42,h:30,cb:()=>{const W=G.W||makeW(['six']);let s=W.slots.slice();if(s.includes(k)){if(s.length>1)s=s.filter(q=>q!==k)}else{s.push(k);if(s.length>2)s.shift()}G.W=makeW(s)}})})}}
+ const opts=['six','shotgun','rifle','bow','gatling','daggers'];opts.forEach((k,i)=>{const bx=x+8+i*30.5,by=y+24,on=G.W&&G.W.slots.includes(k);rr(g,bx,by,28,30,8);g.fillStyle=on?'#9fd0e8':'rgba(255,248,236,0.92)';g.fill();sans(g,WDEF[k].short.slice(0,3),bx+14,by+15,9,'#1f2a36','center',800);
+  LAB.btns.push({x:bx,y:by,w:28,h:30,cb:()=>{const W=G.W||makeW(['six']);let s=W.slots.slice();if(s.includes(k)){if(s.length>1)s=s.filter(q=>q!==k)}else{s.push(k);if(s.length>2)s.shift()}G.W=makeW(s)}})})}}
 
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,fireTouch,killEnemy,startStage,startDaily,dailyFor,WART,makeW,wFire,wReload,wSwitch,bowStart,bowLoose,curW,wHUD,sgHit,WDEF,sgRange});
 

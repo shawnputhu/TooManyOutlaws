@@ -10,6 +10,10 @@ export const WEAPON_DEFS = {
     damageTune: 'rfDmg', boltTune: 'rfBolt', reloadTune: 'rfRel', pierces: true, scope: true },
   bow: { id: 'bow', name: 'Bow and arrow', short: 'Bow', desc: 'Hold to draw, let go to fire. Full draw does ×3 damage.', capacity: 1,
     damageTune: 'bwDmg', drawTune: 'bwDraw', reloadTune: 'bwNock', charge: [1, 2, 3], fullDrawPierces: true },
+  gatling: { id: 'gatling', name: 'Gatling gun', short: 'Gatling', desc: 'Hold to spin up and fire 10 rounds a second. Overheats; no cover while firing.', capacity: 3000,
+    rateTune: 'gtRate', spinTune: 'gtSpin', heatTune: 'gtHeat' },
+  daggers: { id: 'daggers', name: 'Smoke & Daggers', short: 'Daggers', desc: '10 daggers on ropes: throw, then Retract. Smoke bombs freeze time for a volley.', capacity: 10,
+    rateTune: 'dgRate', smokeFuseTune: 'smFuse', smokeFreezeTune: 'smFreeze' },
 };
 /** Weapons bought at the Gunsmith (the six-shooters are always carried). */
-export const LONG_GUNS = ['shotgun', 'rifle', 'bow'];
+export const LONG_GUNS = ['shotgun', 'rifle', 'bow', 'gatling', 'daggers'];

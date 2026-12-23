@@ -27,6 +27,6 @@ Object.assign(SP.p,AMMO_SPR);
 function ammoBadge(g,k){const n=ammoOf(k),x=334,y=452,w=60,h=28;rr(g,x,y,w,h,14);g.fillStyle='rgba(43,29,20,0.85)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,String(n),x+w/2,y+h/2+1,14,n<=ammoBox(k)?'#ffb07a':'#fff8ec','center',900);sans(g,AMMO_K[k].many,x+w/2,y+h+10,10,'#fff8ec','center',800)}
 function ammoNote(g){if(!AMMO_MSG)return;AMMO_MSG.t+=1/60;const a=Math.min(1,(3.2-AMMO_MSG.t)*2);if(a<=0){AMMO_MSG=null;return}const x=650,y=102,w=240,h=40;g.save();g.globalAlpha=Math.min(1,a,AMMO_MSG.t*6);rr(g,x,y,w,h,12);g.fillStyle='rgba(43,29,20,0.92)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();
  sans(g,'Thank you for your purchase!',x+w/2,y+13,12,'#f2c94c','center',800);sans(g,AMMO_K[AMMO_MSG.k].box+' −'+money(AMMO_MSG.p)+' (+'+Math.round(tune('amFee'))+'% shootout fee)',x+w/2,y+29,11,'#fff8ec','center',700);g.restore()}
-PIPES.drawHUD.around('100_ammo#hud',4839,function(_h,g){_h(g);if(!G)return;const k=curW();if(G.W&&ammoLimited(k))ammoBadge(g,k);ammoNote(g)});
+PIPES.drawHUD.around('100_ammo#hud',4839,function(_h,g){_h(g);if(!G)return;const k=curW();if(G.W&&ammoLimited(k)&&k!=='gatling')ammoBadge(g,k);ammoNote(g)});
 // test hook
 window.__DGAMMO={get:()=>Object.assign({},SAVE.ammo||{}),set:(k,v)=>{SAVE.ammo=SAVE.ammo||{};SAVE.ammo[k]=v},bank:()=>bank(),setBank:v=>{SAVE.bank=v},msg:()=>AMMO_MSG&&{k:AMMO_MSG.k,p:AMMO_MSG.p},reward:()=>pickReward(),apply:(t)=>applyPickup(t,480,300)};
