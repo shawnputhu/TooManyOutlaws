@@ -45,7 +45,7 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  if(fresh){const b=Math.sin(t*4)*3;rr(g,736,156,206,60,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.beginPath();g.moveTo(739,176);g.lineTo(718+b,186);g.lineTo(739,196);g.closePath();g.fill();g.beginPath();g.moveTo(736,175);g.lineTo(718+b,186);g.lineTo(736,197);g.stroke();
   const i=GS_CAST&&GS_CAST.smitty();if(i){g.save();g.imageSmoothingEnabled=false;g.drawImage(i,0,0,32,22,742,164,40,28);g.restore()}sans(g,'New in town?',856,174,14,'#3a2414','center',900);sans(g,'Start here, partner.',856,196,13,'#5a3a1c','center',700)}
  // small credits button, nothing else down here
- button(g,14,496,108,30,'\u2605 Credits',()=>{SFX.click();ENDING={scene:4,st:0,sum:[0,0],debug:false};MODE='ending';creditsStart()},{size:12,r:15});
+ button(g,838,496,108,30,'\u2605 Credits',()=>{SFX.click();ENDING={scene:4,st:0,sum:[0,0],debug:false};MODE='ending';creditsStart()},{size:12,r:15});
  if(MENU_NEW.toast){const a=(now-MENU_NEW.toast.at)/1000;if(a<2.2){rr(g,330,470,300,40,14);g.fillStyle='rgba(58,36,20,0.9)';g.fill();sans(g,MENU_NEW.toast.t,480,490,14,'#fff1b0','center',800)}else MENU_NEW.toast=null}}
 SCREEN_DRAW.menu=g=>{drawNewMenu(g);drawDebugLink(g)};
 ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.now()});

@@ -7950,7 +7950,7 @@ function gsCue(type,arg){if(!GS)return;if(type==='vc'||type==='vs'||type==='vh')
  if(type==='dein'){gsPlay('dein');gsPlay('heart',0.9);return}gsPlay(type,1)}
 let GS=null;
 const GUN=()=>({mag:[],reloading:false,rt:0,jam:false,clearing:false});
-function startGsIntro(){gsLoad();GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
+function startGsIntro(){gsLoad();try{musicStop(0.6)}catch(e){}GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
 function gsGo(st){GS.st=st;GS.t=0;GS.sub=null;GS.lastDrawT=null}
 function gsFinish(){if(!GS)return;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu'}
 function gsHold(){return !!(keys.KeyW||(GS&&GS.ptr))}
@@ -8063,6 +8063,8 @@ function drawGsPause(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);rr(
  const it=[['Resume','#f2c94c',null,()=>{GS.paused=false}],['Skip the Gunsmith scene','#e08a2b','Replay it any time in the Journal',()=>gsFinish()]];if(typeof FSOK!=='undefined'&&FSOK)it.push([fsLabel(),null,null,fsToggle]);it.push(['Controls','#ffe9c2',null,()=>openControls('pause')],['Settings',null,null,()=>openSettings()],[muted?'Sound: Off':'Sound: On',null,null,()=>{muted=!muted}],['Quit to main menu',null,null,()=>{GS=null;MODE='menu'}]);
  let y=104;for(const [l,f,sub,cb] of it){const h=sub?54:40;button(g,360,y,240,h,l,cb,{size:16,fill:f||'#fff8ec',sub});y+=h+10}}
 SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
+// no music during the scene for now (its own track comes later)
+PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gsintro')return null;return _t()});
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
 GS_CAST={smitty:()=>SMS.front,cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 // the crosshair only shows while you aim in Dead-eye
@@ -8117,7 +8119,7 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  if(fresh){const b=Math.sin(t*4)*3;rr(g,736,156,206,60,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.beginPath();g.moveTo(739,176);g.lineTo(718+b,186);g.lineTo(739,196);g.closePath();g.fill();g.beginPath();g.moveTo(736,175);g.lineTo(718+b,186);g.lineTo(736,197);g.stroke();
   const i=GS_CAST&&GS_CAST.smitty();if(i){g.save();g.imageSmoothingEnabled=false;g.drawImage(i,0,0,32,22,742,164,40,28);g.restore()}sans(g,'New in town?',856,174,14,'#3a2414','center',900);sans(g,'Start here, partner.',856,196,13,'#5a3a1c','center',700)}
  // small credits button, nothing else down here
- button(g,14,496,108,30,'\u2605 Credits',()=>{SFX.click();ENDING={scene:4,st:0,sum:[0,0],debug:false};MODE='ending';creditsStart()},{size:12,r:15});
+ button(g,838,496,108,30,'\u2605 Credits',()=>{SFX.click();ENDING={scene:4,st:0,sum:[0,0],debug:false};MODE='ending';creditsStart()},{size:12,r:15});
  if(MENU_NEW.toast){const a=(now-MENU_NEW.toast.at)/1000;if(a<2.2){rr(g,330,470,300,40,14);g.fillStyle='rgba(58,36,20,0.9)';g.fill();sans(g,MENU_NEW.toast.t,480,490,14,'#fff1b0','center',800)}else MENU_NEW.toast=null}}
 SCREEN_DRAW.menu=g=>{drawNewMenu(g);drawDebugLink(g)};
 ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.now()});
@@ -8139,5 +8141,5 @@ ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.
  S_.splice(k,0,{name:'Cecil',p:[P0,P1]});return S_}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{drawNewMenu,mnUnlocked});
 })();
-</script><script>window.DG_APP_VERSION='20261225-0257';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-0546';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

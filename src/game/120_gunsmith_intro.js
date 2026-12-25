@@ -395,7 +395,7 @@ function gsCue(type,arg){if(!GS)return;if(type==='vc'||type==='vs'||type==='vh')
  if(type==='dein'){gsPlay('dein');gsPlay('heart',0.9);return}gsPlay(type,1)}
 let GS=null;
 const GUN=()=>({mag:[],reloading:false,rt:0,jam:false,clearing:false});
-function startGsIntro(){gsLoad();GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
+function startGsIntro(){gsLoad();try{musicStop(0.6)}catch(e){}GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
 function gsGo(st){GS.st=st;GS.t=0;GS.sub=null;GS.lastDrawT=null}
 function gsFinish(){if(!GS)return;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu'}
 function gsHold(){return !!(keys.KeyW||(GS&&GS.ptr))}
@@ -508,6 +508,8 @@ function drawGsPause(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);rr(
  const it=[['Resume','#f2c94c',null,()=>{GS.paused=false}],['Skip the Gunsmith scene','#e08a2b','Replay it any time in the Journal',()=>gsFinish()]];if(typeof FSOK!=='undefined'&&FSOK)it.push([fsLabel(),null,null,fsToggle]);it.push(['Controls','#ffe9c2',null,()=>openControls('pause')],['Settings',null,null,()=>openSettings()],[muted?'Sound: Off':'Sound: On',null,null,()=>{muted=!muted}],['Quit to main menu',null,null,()=>{GS=null;MODE='menu'}]);
  let y=104;for(const [l,f,sub,cb] of it){const h=sub?54:40;button(g,360,y,240,h,l,cb,{size:16,fill:f||'#fff8ec',sub});y+=h+10}}
 SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
+// no music during the scene for now (its own track comes later)
+PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gsintro')return null;return _t()});
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
 GS_CAST={smitty:()=>SMS.front,cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 // the crosshair only shows while you aim in Dead-eye
