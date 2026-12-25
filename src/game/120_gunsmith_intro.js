@@ -425,9 +425,18 @@ function gsFire(){const sb=GS.sub;if(GS.st!=='shot'||!sb||sb.ph!=='aim'||!GS.aim
  const left=L_.mag.length+R_.mag.length,last=left===0,A=GS.aim;let px=mx/3,py=my/3;if(last){px=A.gun.x;py=A.gun.y}
  const inR_=(r)=>px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h;
  if(last||inR_(A.body)||inR_(A.gunR)){sb.ph='hit';sb.t=0;GS.flash=0.12;gsCue('deout')}else{GS.holes.push({x:px,y:py,t:0});GS.missT=1.2;gsCue('miss')}}
-const GS_DEB={x:10,y:74,w:262,h:46};
-function gsDeBtn(g,t){const b=GS_DEB,k=0.5+0.5*Math.sin(t*6);g.save();g.shadowColor=`rgba(242,201,76,${0.6+0.4*k})`;g.shadowBlur=18+10*k;rr(g,b.x-3,b.y-3,b.w+6,b.h+6,16);g.lineWidth=4;g.strokeStyle=`rgba(242,201,76,${0.7+0.3*k})`;g.stroke();g.restore();const ax=b.x+b.w/2,ay=b.y+b.h+12+Math.round(k*6);g.fillStyle='#f2c94c';g.beginPath();g.moveTo(ax,ay);g.lineTo(ax-11,ay+16);g.lineTo(ax+11,ay+16);g.closePath();g.fill();g.strokeStyle='#7a4b22';g.lineWidth=2;g.stroke()}
-function gsDeHit(){const b=GS_DEB;return mx>=b.x-6&&mx<=b.x+b.w+6&&my>=b.y-6&&my<=b.y+b.h+6}
+// Campaign Trail style cover buttons: Dead-eye ("Pop out in slow motion") above a big Pop out, right side (left if lefty), clear of the gun HUDs
+function gsBtnX(){return SAVE.settings&&SAVE.settings.lefty?10:698}
+function gsDeRects(){const x=gsBtnX();return{de:{x,y:276,w:252,h:56},po:{x,y:342,w:252,h:82}}}
+function gsDeBtn(g,t){const R=gsDeRects(),k=0.5+0.5*Math.sin(t*6),d=R.de,p=R.po;
+ g.save();g.shadowColor=`rgba(242,201,76,${0.6+0.4*k})`;g.shadowBlur=16+10*k;rr(g,d.x-3,d.y-3,d.w+6,d.h+6,20);g.lineWidth=4;g.strokeStyle=`rgba(242,201,76,${0.7+0.3*k})`;g.stroke();g.restore();
+ rr(g,d.x,d.y,d.w,d.h,18);g.fillStyle='#9fd0e8';g.fill();g.lineWidth=3;g.strokeStyle='#24406e';g.stroke();
+ g.beginPath();g.arc(d.x+28,d.y+d.h/2,11,0,7);g.strokeStyle='#24406e';g.lineWidth=2.5;g.stroke();g.beginPath();g.arc(d.x+28,d.y+d.h/2,3.5,0,7);g.fillStyle='#24406e';g.fill();
+ txt(g,'Dead-eye',d.x+d.w/2+10,d.y+d.h/2-7,20,'#24406e');sans(g,'Pop out in slow motion',d.x+d.w/2+10,d.y+d.h/2+14,11,'#24406e','center',700);
+ rr(g,p.x,p.y,p.w,p.h,18);g.fillStyle='#f2c94c';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ txt(g,'Pop out',p.x+p.w/2,p.y+p.h/2-8,28,'#4a2c14');sans(g,'Shoot from cover',p.x+p.w/2,p.y+p.h/2+20,12,'#6b4423','center',700);
+ const ax=d.x+d.w/2,ay=d.y-10-Math.round(k*6);g.fillStyle='#f2c94c';g.beginPath();g.moveTo(ax,ay);g.lineTo(ax-11,ay-16);g.lineTo(ax+11,ay-16);g.closePath();g.fill();g.strokeStyle='#7a4b22';g.lineWidth=2;g.stroke()}
+function gsDeHit(){const R=gsDeRects();return[R.de,R.po].some(b=>mx>=b.x-6&&mx<=b.x+b.w+6&&my>=b.y-6&&my<=b.y+b.h+6)}
 function gsPauseClick(){const p=pausePos();return Math.hypot(mx-p.x,my-p.y)<26}
 PIPES.update.around('120_gunsmith_intro#1',12001,function(_u,rdt){if(MODE==='gsintro'){if(GS)gsUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)});
 PIPES.onKey.around('120_gunsmith_intro#2',12002,function(_k,code){if(MODE!=='gsintro'||!GS)return _k(code);if(SETT)return _k(code);
@@ -742,7 +751,7 @@ function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;cons
  const total=S_.L.mag.length+S_.R.mag.length;hudGuns(g,0,deOn,deOn?Math.max(0.25,1-t*0.05):(hit?0.4:1));
  GSB.prev=S_.lastShT!=null&&S_.lastShT<=t&&S_.lastShPh===ph?S_.lastShT:null;GSB.cur=t;
  if(ph==='open'){E(0,'dialspin',0.45);E(0.5,'vs','Got it! It\u2019s open!');E(1.0,'safe');E(1.4,'vc','Heh heh!');smSay(g,t,0.5,1.1,['Got it! It\u2019s open!']);if(t>1.4&&S.ceR){const [x,y]=freeSpot(150,48,(S.ceR.x+S.ceR.w/2)*3,S.ceR.y*3);bubble(g,x,y,150,48,(S.ceR.x+S.ceR.w/2)*3,S.ceR.y*3+10,['Heh heh!'],15)}}
- if(ph==='await'){gsDeBtn(g,S_.clock);keyPrompt(g,TOUCH?'\u261d':'S',TOUCH?'He\u2019s looking at the safe: tap Dead-eye to pop out in slow motion!':'He\u2019s looking at the safe: click Dead-eye (or press S) to pop out in slow motion!')}
+ if(ph==='await'){gsDeBtn(g,S_.clock);keyPrompt(g,TOUCH?'\u261d':'S',TOUCH?'He\u2019s looking at the safe: tap Dead-eye to pop out in slow motion!':'He\u2019s looking at the safe: click Dead-eye or Pop out (or press S) to pop out in slow motion!')}
  if(ph==='aim'){if(S_.missT>0){S_.missT-=1/60;prompt(g,TOUCH?'Missed! Tap on Cecil or his gun':'Missed! Aim at Cecil or his gun','#ff7a5a')}else prompt(g,total<=1?(TOUCH?'Last bullet: tap anywhere, it\u2019s locked on his gun':'Last bullet: it\u2019s locked on his gun'):(TOUCH?'Tap on Cecil or the gun in his hand':'Click on Cecil or the gun in his hand'));
   if(total<=1&&S_.aim){const gx=S_.aim.gun.x*3,gy=S_.aim.gun.y*3,p=1+Math.sin(S_.clock*8)*0.15;g.strokeStyle='#ff4a3a';g.lineWidth=3;g.beginPath();g.arc(gx,gy,20*p,0,7);g.stroke();g.beginPath();g.moveTo(gx-30,gy);g.lineTo(gx-12,gy);g.moveTo(gx+12,gy);g.lineTo(gx+30,gy);g.moveTo(gx,gy-30);g.lineTo(gx,gy-12);g.moveTo(gx,gy+12);g.lineTo(gx,gy+30);g.stroke()}}
  if(hit){if(t<0.1){g.fillStyle='rgba(255,241,176,0.55)';g.fillRect(0,0,960,540)}smSay(g,t,0.8,1.4,['Whoa!'])}
