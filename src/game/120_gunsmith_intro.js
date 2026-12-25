@@ -160,7 +160,7 @@ function bb(img,x,z,h,opt){const p=proj(x,0,z);if(!p)return;opt=opt||{};const ht
 let S={};
 function scene(){renderRoom();const items=[];const add=(d,f)=>items.push({d,f});const dist=(x,z)=>{const p=proj(x,0,z);return p?p.d:-1};
  add(dist(2,23.2),()=>{S.safeR=S.safeOpen?bb(SPR.safeOpen,4.8,23.6,3.6):bb(SPR.safe,4.3,23.6,3.6)});
- if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip})});
+ if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip,lift:S.smitty.lift||0})});
  if(S.cecil&&!S.cecil.gone)add(dist(S.cecil.x,S.cecil.z),()=>{S.ceR=bb(S.cecil.img,S.cecil.x,S.cecil.z,5.9,{lift:S.cecil.lift||0,flip:S.cecil.flip})});
  add(dist(3,19.6),()=>{bb(SPR.counter,3,19.6,3.7);bb(SPR.register,5.6,19.7,1.1,{lift:3.7})});
  add(dist(8.6,19),()=>bb(SPR.bench,8.4,19.5,2.9));
@@ -375,17 +375,17 @@ function smBoss(o){o=o||{};const view=o.view||'front',arms=o.arms||'down',st=o.s
  R(12,9,7,1,'#e09a7a');R(8,11,3,5,SM2.hair);R(21,11,3,5,SM2.hair);R(7,12,2,3,SM2.hairD);R(23,12,2,3,SM2.hairD);
  // thin glasses, light eyes
  R(11,13,4,1,SM2.rim);R(11,16,4,1,SM2.rim);R(11,13,1,4,SM2.rim);R(14,13,1,4,SM2.rim);R(17,13,4,1,SM2.rim);R(17,16,4,1,SM2.rim);R(17,13,1,4,SM2.rim);R(20,13,1,4,SM2.rim);R(15,14,2,1,SM2.rim);R(12,14,2,2,'#fbfaf4');R(18,14,2,2,'#fbfaf4');
- if(face==='smile'){R(12,15,2,1,'#5a4a3a');R(18,15,2,1,'#5a4a3a')}else{R(13,14,1,2,SM2.eye);R(19,14,1,2,SM2.eye)}
+ if(face==='smile'){R(12,15,2,1,'#5a4a3a');R(18,15,2,1,'#5a4a3a')}else if(face==='wink'){R(12,15,2,1,'#5a4a3a');R(19,14,1,2,SM2.eye);R(17,12,4,1,SM2.hairD)}else if(face==='worried'){R(13,15,1,1,SM2.eye);R(19,15,1,1,SM2.eye);R(11,11,1,1,SM2.hairD);R(12,10,2,1,SM2.hairD);R(20,11,1,1,SM2.hairD);R(18,10,2,1,SM2.hairD)}else{R(13,14,1,2,SM2.eye);R(19,14,1,2,SM2.eye)}
  R(14,16,4,3,SM2.nose);R(15,15,2,1,SM2.nose);R(15,16,1,1,SM2.noseL);R(10,17,2,2,SM2.cheek);R(20,17,2,2,SM2.cheek);
  // white curly moustache
  R(9,18,14,2,SM2.hair);R(8,19,2,2,SM2.hair);R(22,19,2,2,SM2.hair);R(7,20,2,1,SM2.hair);R(23,20,2,1,SM2.hair);for(let x=10;x<22;x+=2)R(x,18,1,1,SM2.hairD);
- if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile')R(13,20,6,1,'#8a3a2a');return c}
+ if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile'||face==='wink')R(13,20,6,1,'#8a3a2a');else if(face==='worried'){R(15,20,2,1,'#8a3a2a');R(14,21,1,1,'#8a3a2a');R(17,21,1,1,'#8a3a2a')}return c}
 const SMS={front:smBoss({}),smile:smBoss({face:'smile'}),talk:smBoss({face:'talk'}),cheer:smBoss({arms:'up',face:'smile'}),wave:smBoss({arms:'wave',face:'talk'}),
  backUp:smBoss({view:'back',arms:'up'}),backDial:smBoss({view:'back',arms:'dial'}),back:smBoss({view:'back'}),walk:[smBoss({step:1}),smBoss({}),smBoss({step:-1}),smBoss({})]};
 
 
 // ====================== the playable scene ======================
-const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1"};
+const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1", "What\u2019s with these bullets? He survived?": "vh2", "Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.": "vs14", "But my only customers are outlaws and they don\u2019t like peaceful solutions.": "vs15", "I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.": "vh3", "They\u2019re all yours as long as you use them on the outlaws in this town.": "vs16", "I can\u2019t sell them anyway and they have been taking storage space.": "vs17", "Much obliged, old man.": "vh4", "It\u2019s time to hunt.": "vh5"};
 const GSND={buf:{},loading:false};
 function gsLoad(){if(GSND.loading)return;GSND.loading=true;const a=audio();if(!a)return;const names=['step','plant','crash','creak','dash','bump','tick','spotted','dart','turn','dialspin','dialshort','locked','snap','grab','ropen','load','rclose','safe','prompt','pop','dein','heart','deout','shot','miss','clatter','kick','hop','stool','next','tw','wind','sting'].concat(Object.values(VIDX));
  for(const n of names)fetch('audio/gsi/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(d=>{GSND.buf[n]=d}).catch(()=>{})}
@@ -397,7 +397,7 @@ let GS=null;
 const GUN=()=>({mag:[],reloading:false,rt:0,jam:false,clearing:false});
 function startGsIntro(){gsLoad();try{musicStop(0.6)}catch(e){}GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
 function gsGo(st){GS.st=st;GS.t=0;GS.sub=null;GS.lastDrawT=null}
-function gsFinish(){if(!GS)return;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu'}
+function gsFinish(toCounter){if(!GS)return;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu';if(toCounter&&typeof openCounter==='function')openCounter({from:'gs'})}
 function gsHold(){return !!(keys.KeyW||(GS&&GS.ptr))}
 const CYC=4.6,CL_LINES=['Hurry up!','Open that safe or you\u2019ll get it!','There better be a lot inside!','Remember the code or you get another one!','FASTER!'];
 // ---- update ----
@@ -422,10 +422,9 @@ function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;S_.t+=dt;S_.clo
   else if(sb.ph==='pop'&&sb.t>=0.35){sb.ph='aim';sb.t=0;gsCue('dein')}
   else if(sb.ph==='hit'&&sb.t>=2.6)gsGo('gone')}
  else if(S_.st==='gone'){if(S_.t>=10.5)gsGo('sale')}
- else if(S_.st==='sale'){if(!S_.sub){S_.sub={li:0,lt:0};gsCue('sting')}S_.sub.lt+=dt}}
+ else if(S_.st==='sale'){if(!S_.sub)S_.sub={li:0,lt:0,T:0,pT:null};const sb=S_.sub,hold=sb.li<D8.length?s8Hold(sb.li):(sb.li-1===6?D8[7][0]-0.12:T8.end-0.05);sb.pT=sb.T;if(sb.T<hold)sb.T=Math.min(hold,sb.T+dt);if(sb.li<D8.length&&sb.T>=D8[sb.li][0])sb.lt+=dt}}
 // ---- input ----
-const SALE=[['S','Outlaws don\u2019t like peaceful solutions.'],['Y','I\u2019ll take them.'],['S','Free. Long as you clear out outlaws.'],['Y','Bounties pay for live ones. And they don\u2019t deserve easy justice.'],['S','I got weapons and ammo for sale. And lessons for each.']];
-function gsAdvance(){const sb=GS&&GS.sub;if(!GS||GS.st!=='sale'||!sb||sb.lt<2)return false;gsCue('next');if(sb.li>=SALE.length-1){gsFinish();return true}sb.li++;sb.lt=0;return true}
+function gsAdvance(){const sb=GS&&GS.sub;if(!GS||GS.st!=='sale'||!sb||sb.lt<2)return false;gsCue('next');if(sb.li>=D8.length-1){gsFinish(true);return true}sb.li++;sb.lt=0;return true}
 function gsReload(){const sb=GS.sub;if(GS.st==='barrel'&&sb&&sb.ph==='reload'){GS.L.reloading=GS.R.reloading=true;GS.L.rt=GS.R.rt=0;sb.ph='reloading';sb.t=0;gsCue('ropen')}}
 function gsFire(){const sb=GS.sub;if(GS.st!=='shot'||!sb||sb.ph!=='aim'||!GS.aim)return;const L_=GS.L,R_=GS.R;let gun=keys.KeyA&&L_.mag.length?L_:keys.KeyD&&R_.mag.length?R_:(L_.mag.length>=R_.mag.length?L_:R_);if(!gun.mag.length)return;gun.mag.pop();gsCue('shot');
  const left=L_.mag.length+R_.mag.length,last=left===0,A=GS.aim;let px=mx/3,py=my/3;if(last){px=A.gun.x;py=A.gun.y}
@@ -477,13 +476,262 @@ function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTra
  else if(st==='shot'){drawShot(g)}
  else if(st==='gone'){if(!TB_IMG)TB_IMG=BACK;S={};stage7(S_.t);E(0.05,'vc','Hrrgh!');E(0.95,'kick');const sh=S_.t>0.95&&S_.t<1.25?Math.sin(S_.t*90)*(1-(S_.t-0.95)/0.3)*3:0;g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();hudGuns(g,0);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
   E(6.3,'vs','He got out fast.');E(8.4,'vs','Thanks for the help.');const L2=S_.t>=8.4?'Thanks for the help.':S_.t>=6.3?'He got out fast.':null;if(L2){g.font='800 15px system-ui';const w=g.measureText(L2).width+44;bubble(g,500,96,w,48,S.smR7.x*3,S.smR7.y*3+24,[L2],15)}}
- else if(st==='sale'){const sb=S_.sub||{li:0,lt:0};S={smitty:{x:-6.2,z:16.8,img:SMS.talk},door:1,boxes3d:true};GSB.glow=null;CAM.x=-1.5;CAM.z=12;CAM.e=5.2;CAM.yaw=-1.25;CAM.roll=0;CAM.bob=0;scene();up(g);
-  if(S_.lastLi!==sb.li){S_.lastLi=sb.li;const ln=SALE[sb.li];gsCue(ln[0]==='Y'?'vh':'vs',ln[1])}
-  const cur=SALE[sb.li],me=cur[0]==='Y';g.font='800 15px system-ui';const w=Math.ceil(g.measureText(cur[1]).width)+76;const tx=me?480:S.smR.x*3+S.smR.w*1.5,ty=me?560:S.smR.y*3+30;const bx=me?480-w/2:Math.min(560,930-w),by=me?330:70;bubble(g,bx,by,w,56,tx,ty,[cur[1]],15,sb.lt>=2)}
+ else if(st==='sale'){const sb=S_.sub||{li:0,lt:0,T:0,pT:null};GSB.cur=sb.T;GSB.prev=sb.pT;GSB.T=S_.t;SAY8_NEXT=sb.lt>=2;SAY8_LI=sb.li;g.save();gsSale7(g,sb.T);g.restore()}
  // pause button, top right, like the Campaign Trail
  drawPauseBtn(g);
  if(S_.paused)drawGsPause(g);
  S_.lastDrawT=S_.t;S_.lastSt=st;g.restore()}
+// ===== beat 8 v7: the new sale script (approved Dec 25) =====
+let SAY8_NEXT=false,SAY8_LI=0;
+function s8Hold(i){return i===6?T8.twirl-0.05:i+1<D8.length?D8[i+1][0]-0.12:T8.end-0.05}
+// ===== Beat 8 v7 art: the hero up close (pose v2, squint, twirl, revolvers held up) =====
+const HC8={hat:'#6e4420',hatD:'#4a2c14',hatL:'#8a5a2b',band:'#2a1a10',stud:'#c9a046',shade:'#140e0b',eye:'#f6f0e0',
+ org:'#e8862a',orgD:'#b8641a',orgL:'#f2a44a',blu:'#2f5fa8',bluD:'#1f4078',bluL:'#4a7cc4',
+ red:'#b8261e',redD:'#8a1a14',redL:'#d8442e',redDD:'#5e100c',yel:'#f2c94c',yelD:'#c9a02a',stitch:'#fff1b0',
+ sl:'#36455a',slD:'#283444',slL:'#4a5c74',glove:'#34363c',gloveD:'#24252a',gloveL:'#4a4d55',
+ shirt:'#2a3a34',shirtL:'#3a4c44',belt:'#4a2c14',beltL:'#6e4420',gold:'#c9a046',goldL:'#f2d27a',strap:'#5a3416',strapL:'#7a4a22',bul:'#e0b33a',bulL:'#f6dc8a',bulD:'#a87e20',
+ gun:'#5a5f66',gunD:'#3a3f46',gunL:'#9aa0a8',gunLL:'#c4c9d0',bore:'#1c1616',grip:'#7a4b22',gripL:'#9a6a3a',gripD:'#5a3416',smoke:'#efe9de',smokeD:'#cfc7ba'};
+// a crisp polygon with a transform (scale k about the origin, then offset)
+let X8={k:1,ox:0,oy:0,r:0,cx:160,cy:120};
+function q8(pts,col){const c=Math.cos(X8.r||0),sn=Math.sin(X8.r||0),cx=X8.cx||0,cy=X8.cy||0;polyFill(pts.map(p=>{const x=p[0]-cx,y=p[1]-cy,rx=x*c-y*sn+cx,ry=x*sn+y*c+cy;return{x:X8.ox+rx*X8.k,y:X8.oy+ry*X8.k}}),col)}
+function c8(cx,cy,r,col,n){const P=[];n=n||Math.max(10,Math.round(r*4));for(let i=0;i<n;i++){const a=i/n*Math.PI*2;P.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r])}q8(P,col)}
+function e8(cx,cy,rx,ry,col,rot){const P=[];const n=Math.max(12,Math.round((rx+ry)*2)),c=Math.cos(rot||0),s=Math.sin(rot||0);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=Math.cos(a)*rx,y=Math.sin(a)*ry;P.push([cx+x*c-y*s,cy+x*s+y*c])}q8(P,col)}
+// a thick segment (a band) from a to b, widths wa..wb
+function b8(a,b,wa,wb,col){const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d,ny=dx/d;q8([[a[0]+nx*wa/2,a[1]+ny*wa/2],[b[0]+nx*wb/2,b[1]+ny*wb/2],[b[0]-nx*wb/2,b[1]-ny*wb/2],[a[0]-nx*wa/2,a[1]-ny*wa/2]],col)}
+// a revolver seen from the side, barrel along +x; placed at (x,y), turned by a, scale s, f=-1 mirrors it
+function gunSide(x,y,a,s,f,smoke){const c=Math.cos(a),sn=Math.sin(a);f=f||1;const T=pts=>pts.map(([u,v])=>{u*=f;return[x+(u*c-v*sn)*s,y+(u*sn+v*c)*s]});const G=(pts,col)=>q8(T(pts),col);const H=HC8;
+ G([[-15,3],[-6,3],[-3,15],[-6,19],[-13,19],[-17,13]],H.grip);G([[-13,5],[-9,5],[-8,15],[-11,17]],H.gripL);G([[-17,3],[-14,3],[-16,14],[-18,12]],H.gunD);
+ G([[-8,-5],[5,-5],[5,5],[-8,5]],H.gunD);G([[-6,-6],[4,-6],[4,4],[-6,4]],H.gun);G([[-6,-6],[4,-6],[4,-5],[-6,-5]],H.gunL);G([[-6,-2.6],[4,-2.6],[4,-1.6],[-6,-1.6]],H.gunD);G([[-6,1],[4,1],[4,2],[-6,2]],H.gunD);
+ G([[-12,-8],[-8,-8],[-6,-4],[-9,-3]],H.gunD);G([[-12,-8],[-9,-8],[-9,-7],[-12,-7]],H.gunL);
+ G([[4,-5],[28,-5],[28,-1],[4,-1]],H.gun);G([[4,-5],[28,-5],[28,-4],[4,-4]],H.gunL);G([[5,-1],[21,-1],[21,1.6],[5,1.6]],H.gunD);G([[5,-1],[21,-1],[21,-0.4],[5,-0.4]],H.gun);G([[25,-7],[27,-7],[27,-5],[25,-5]],H.gunD);G([[27,-5],[28.6,-5],[28.6,-1],[27,-1]],H.gunD);
+ G([[-7,5],[1,5],[2,7],[0,11],[-5,11],[-8,8]],H.gunD);G([[-5,6],[0,6],[0,9],[-4,9]],H.gun);G([[-3,5],[-2,5],[-2,9],[-3,9]],H.gunD);
+ return T([[29,-3]])[0]}
+// a gloved fist round a revolver grip (same frame as gunSide)
+function fistSide(x,y,a,s,f,thumbUp){const c=Math.cos(a),sn=Math.sin(a);f=f||1;const T=pts=>pts.map(([u,v])=>{u*=f;return[x+(u*c-v*sn)*s,y+(u*sn+v*c)*s]});const G=(pts,col)=>q8(T(pts),col);const H=HC8;
+ G([[-16,5],[-5,4],[-2,9],[-3,16],[-7,19],[-14,19],[-18,12]],H.glove);G([[-16,5],[-5,4],[-5,5.5],[-16,6.5]],H.gloveL);
+ for(const v of [10,13,16])G([[-17,v],[-3,v],[-3,v+0.8],[-17,v+0.8]],H.gloveD);G([[-6,6],[1,7],[1,9],[-6,9.5]],H.glove);G([[-6,6],[1,7],[1,7.6],[-6,6.8]],H.gloveL);
+ if(thumbUp)G([[-14,-2],[-9,-3],[-7,1],[-13,2]],H.glove)}
+// the poncho thrown back by the wind: one big billow to the right and a smaller one left; w = the flutter phase
+function poncho8(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
+ // right: off the near shoulder, rising in an S to a curled tip top-right, the dark lining showing inside, rippled lower edge
+ const top=[[184,80],[206,70],[226,64+w(0)],[246,52+w(0.5)],[268,34+w(1)],[290,20+w(1.5)],[306,14+w(1.9)],[318,18+w(2.2)]];
+ const out=[[312,30+w(2.1)],[304,46+w(1.8)],[310,64+w(1.5)],[300,80+w(1.2)],[306,98+w(0.9)],[292,112+w(0.6)],[296,130+w(0.3)],[280,142],[282,160],[262,170],[252,182],[214,182],[206,140],[200,108]];
+ q8(top.concat(out),H.red);
+ const inner=[[212,78],[236,66+w(0.3)],[258,50+w(0.8)],[280,32+w(1.3)],[300,24+w(1.8)],[298,40+w(1.8)],[292,60+w(1.5)],[296,80+w(1.2)],[288,98+w(0.9)],[280,116+w(0.5)],[268,134],[254,152],[236,162],[222,138],[214,104]];q8(inner,H.redD);
+ q8([[238,76+w(0.4)],[262,58+w(0.9)],[286,38+w(1.4)],[284,56+w(1.4)],[276,80+w(1.1)],[270,102+w(0.7)],[258,124],[248,106],[244,90]],H.redDD);
+ // folds streaming back along the cloth
+ for(const [a,b,c] of [[[206,96],[250,70+w(0.6)],[296,44+w(1.6)]],[[210,120],[256,98+w(0.7)],[300,88+w(1.2)]],[[214,148],[250,134+w(0.4)],[284,124+w(0.5)]]]){for(let i=0;i<14;i++){const u=i/14,v=(i+1)/14,P=x=>[(1-x)*(1-x)*a[0]+2*x*(1-x)*b[0]+x*x*c[0],(1-x)*(1-x)*a[1]+2*x*(1-x)*b[1]+x*x*c[1]];b8(P(u),P(v),2,2,H.redD)}}
+ q8(top.concat(top.slice().reverse().map(([x,y])=>[x-1,y+3])),H.redL);
+ fringe8(out.slice(0,11),1);
+ // left: a smaller flap lifting off the far shoulder behind the raised arm
+ const Lt=[[124,82],[104,76],[84,74+w(0.8)],[62,70+w(1.3)],[42,60+w(1.8)],[28,56+w(2.1)]];
+ const Lo=[[34,70+w(2)],[30,86+w(1.7)],[40,102+w(1.3)],[36,120+w(0.9)],[48,138+w(0.5)],[50,158],[66,174],[72,182],[116,182],[110,124]];
+ q8(Lt.concat(Lo),H.red);
+ q8([[98,82],[80,80+w(0.8)],[60,78+w(1.3)],[46,74+w(1.8)],[48,92+w(1.5)],[56,112+w(1)],[56,132+w(0.6)],[70,150],[86,140],[96,112]],H.redD);
+ q8([[78,88+w(0.9)],[60,86+w(1.4)],[64,106+w(1.1)],[66,126+w(0.7)],[78,118],[80,100]],H.redDD);
+ q8(Lt.concat(Lt.slice().reverse().map(([x,y])=>[x+1,y+3])),H.redL);
+ fringe8(Lo.slice(0,7),-1)}
+function fringe8(edge,side){for(let i=0;i+1<edge.length;i++){const [x0,y0]=edge[i],[x1,y1]=edge[i+1],n=Math.max(1,Math.round(Math.hypot(x1-x0,y1-y0)/3));for(let k=0;k<n;k++){const u=k/n,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u,l=3+((k+i)%3);q8([[x,y],[x+side*l,y+1],[x+side*l,y+2],[x,y+2]],k%2?HC8.redD:HC8.red)}}}
+// shoulders, jacket, shirt, crossed bandoliers and belt (body turned a little away: the far shoulder is the left one)
+function torso8(){const H=HC8;
+ q8([[112,92],[136,82],[168,82],[204,94],[210,116],[202,182],[116,182],[106,116]],H.sl);
+ q8([[204,94],[210,116],[202,182],[190,182],[196,116]],H.slD);q8([[112,92],[122,88],[112,120],[106,116]],H.slL);
+ q8([[134,82],[158,84],[156,182],[122,182]],H.shirt);q8([[134,82],[139,82],[127,182],[122,182]],H.shirtL);
+ q8([[134,82],[127,106],[124,182],[120,182],[125,106]],H.slD);q8([[158,84],[166,110],[164,182],[160,182],[162,110]],H.slD);
+ const band=(a,b)=>{b8(a,b,9,9,H.strap);b8([a[0],a[1]-3],[b[0],b[1]-3],2,2,H.strapL);const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,nx=-uy,ny=ux;for(let s=6;s<d-4;s+=4){const cx=a[0]+ux*s,cy=a[1]+uy*s;q8([[cx-nx*4-ux*1,cy-ny*4-uy*1],[cx+nx*2-ux*1,cy+ny*2-uy*1],[cx+nx*2+ux*1,cy+ny*2+uy*1],[cx-nx*4+ux*1,cy-ny*4+uy*1]],H.bul);q8([[cx-nx*4-ux*1,cy-ny*4-uy*1],[cx-nx*2-ux*1,cy-ny*2-uy*1],[cx-nx*2+ux*1,cy-ny*2+uy*1],[cx-nx*4+ux*1,cy-ny*4+uy*1]],H.bulL);q8([[cx+nx*1-ux*1,cy+ny*1-uy*1],[cx+nx*2-ux*1,cy+ny*2-uy*1],[cx+nx*2+ux*1,cy+ny*2+uy*1],[cx+nx*1+ux*1,cy+ny*1+uy*1]],H.bulD)}};
+ band([196,98],[126,176]);band([118,94],[190,174]);
+ q8([[116,166],[202,166],[202,176],[116,176]],H.belt);q8([[116,166],[202,166],[202,167],[116,167]],H.beltL);q8([[136,164],[150,164],[150,178],[136,178]],H.gold);q8([[139,167],[147,167],[147,175],[139,175]],H.belt);q8([[136,164],[150,164],[150,165],[136,165]],H.goldL)}
+// head: the hat, the shadow under the brim with the eyes, the orange blanket over the face, the blue one at the neck. sq: 0 open .. 1 squint
+function head8(sq,tilt){const H=HC8;
+ q8([[130,70],[170,70],[176,80],[150,104],[126,80]],H.blu);q8([[130,70],[170,70],[170,72],[130,72]],H.bluL);q8([[160,70],[170,70],[176,80],[150,104],[156,84]],H.bluD);for(let k=0;k<3;k++)q8([[136+k*8,80+k*4],[142+k*8,80+k*4],[142+k*8,81+k*4],[136+k*8,81+k*4]],H.bluD);
+ q8([[131,48],[169,48],[169,66],[150,76],[131,66]],H.org);for(let y=53;y<68;y+=4)q8([[131,y],[169,y],[169,y+1],[131,y+1]],H.orgD);q8([[162,48],[169,48],[169,66],[160,70]],H.orgD);q8([[131,48],[137,48],[137,66],[131,66]],H.orgL);
+ q8([[130,38],[170,38],[170,50],[130,50]],H.shade);
+ const ey=45,o=1-sq;for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.2*o],[ex+7,ey-1.2*o],[ex+7,ey+1.2*o],[ex,ey+1.2*o]],H.eye)}else{q8([[ex,ey],[ex+7,ey+f*0.6],[ex+7,ey+1+f*0.6],[ex,ey+1]],H.eye);q8([[ex-1,ey-3],[ex+8,ey-3+f*1.5],[ex+8,ey-2+f*1.5],[ex-1,ey-2]],'#3a2618')}}
+ const tl=tilt||0;q8([[126,8+tl],[174,8-tl],[178,32],[122,32]],H.hat);q8([[146,6],[154,6],[154,12],[146,12]],H.hatD);q8([[126,8+tl],[134,8],[130,32],[122,32]],H.hatL);q8([[166,8],[174,8-tl],[178,32],[170,32]],H.hatD);
+ q8([[123,26],[177,26],[178,32],[122,32]],H.band);for(let k=0;k<6;k++)q8([[128+k*9,28],[130+k*9,28],[130+k*9,30],[128+k*9,30]],H.stud);
+ q8([[80,38+tl],[110,31],[190,31],[220,35-tl],[212,41-tl],[150,43],[88,43+tl]],H.hat);q8([[88,42+tl],[150,42],[212,40-tl],[212,41-tl],[150,44],[88,44+tl]],H.hatD);q8([[84,37+tl],[110,31],[150,31],[150,32],[110,33],[86,38+tl]],H.hatL)}
+// smoke from a muzzle: puffs that rise and drift right; tt = time since the shot
+function smoke8(x,y,tt){for(let k=0;k<6;k++){const a=tt*1.4+k*0.45,rise=k*8+tt*6,r=2.5+k*0.9+Math.sin(a)*0.6;const sx=x+Math.sin(a*1.7+k)*3+k*2.2+tt*3,sy=y-rise;if(sy<-10)continue;c8(sx+1,sy+1,r,HC8.smokeD);c8(sx,sy,r,HC8.smoke)}}
+// the backdrop for the close shots: dusk sky, mesas, a hot glare behind his head; freeze adds speed lines and a warm tint
+function bg8(t,frz){const R=mkR(L);for(let y=0;y<180;y++){const f=y/180;R(0,y,320,1,`rgb(${Math.round(240-70*f)},${Math.round(160-84*f)},${Math.round(76-36*f)})`)}
+ for(let x=0;x<320;x+=2){const h=Math.round(26+10*Math.sin(x*0.03)+6*Math.sin(x*0.09));R(x,128-h,2,h,'#8a4a2a');R(x,128-h,2,2,'#a65a32')}
+ R(0,128,320,52,'#c9844a');for(let k=0;k<40;k++)R((k*61)%320,132+(k*23)%46,3,1,'#b8743e');
+ for(let r=60;r>0;r-=6){X8={k:1,ox:0,oy:0};c8(150,40,r,`rgba(255,236,170,${0.05+0.02*(60-r)/6})`)}
+ if(frz){for(let k=0;k<32;k++){const a=k/32*Math.PI*2+0.05;const x0=150+Math.cos(a)*90,y0=60+Math.sin(a)*90,x1=150+Math.cos(a)*330,y1=60+Math.sin(a)*330;X8={k:1,ox:0,oy:0};b8([x0,y0],[x1,y1],1,k%2?6:3,k%2?'rgba(255,240,200,0.55)':'rgba(255,214,140,0.45)')}}}
+// pose v2: raised gun beside the head (side profile), the other pointed down the camera and smoking, poncho flying behind
+function pose8(t,frz,smokeT){const H=HC8;X8={k:1,ox:0,oy:0};bg8(t,frz);const tt=frz?frz:t;X8={k:1.1,ox:-14,oy:-4,r:-0.06,cx:160,cy:130};
+ poncho8(tt,frz?0:4.5);poncho8x(tt,frz?0:4.5);
+ // far (raised) arm: upper arm out to the elbow, forearm up to the gun hand
+ b8([114,98],[80,134],16,13,H.slD);b8([80,134],[78,112],13,13,H.sl);b8([78,112],[86,98],13,12,H.sl);b8([76,130],[80,104],4,4,H.slL);c8(80,134,7,H.slD);
+ torso8();torso8x();band8x([196,98],[126,176]);band8x([118,94],[190,174]);
+ // near shoulder drape: the poncho's collar bunched over the shoulders
+ q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],H.red);
+ q8([[136,70],[166,72],[168,76],[136,74]],H.redL);
+ for(let i=0;i<10;i++){const u=i/9;q8([[140+u*24,72+Math.abs(u-0.5)*-4+6],[142+u*24,72+Math.abs(u-0.5)*-4+6],[142+u*24,74+Math.abs(u-0.5)*-4+6],[140+u*24,74+Math.abs(u-0.5)*-4+6]],i%2?H.yel:H.yelD)}
+ head8(frz?1:Math.min(1,t*2),2);face8x();eyes8x(frz?1:Math.min(1,t*2));hat8x(2);
+ // raised gun: barrel straight up, its side to the camera
+ gunSide(60,78,-Math.PI/2,2.1,1);fistSide(60,78,-Math.PI/2,2.1,1,false);
+ // near arm: shoulder forward, forearm foreshortened toward the camera
+ b8([194,98],[214,110],18,20,H.slD);b8([212,110],[236,122],20,26,H.sl);b8([214,104],[234,114],4,6,H.slL);q8([[224,112],[250,112],[250,130],[222,130]],H.slD);
+ // the pointed revolver: grip and fist under the cylinder, the barrel coming straight at you
+ q8([[226,106],[256,104],[262,122],[250,134],[230,134],[222,120]],H.glove);q8([[226,106],[256,104],[256,107],[226,109]],H.gloveL);for(const y of [114,120,126])q8([[226,y],[258,y-1],[258,y],[226,y+1]],H.gloveD);
+ c8(244,98,14,H.gunD);c8(244,97,13,H.gun);for(let k=0;k<6;k++){const a=k/6*Math.PI*2+0.3;c8(244+Math.cos(a)*8.5,97+Math.sin(a)*8.5,2.6,H.gunD)}
+ b8([244,97],[240,90],15,16,H.gunD);c8(240,88,9.5,H.gunL);c8(240,88,8.3,H.gun);c8(240,88,4.6,H.bore);q8([[237,76],[243,76],[243,80],[237,80]],H.gunD);q8([[233,82],[236,80],[237,84],[234,86]],H.gunLL);
+ q8([[246,104],[254,98],[258,102],[250,110]],H.glove);
+ // smoke from both muzzles (the raised one stops at the freeze)
+ guns8x();smoke8(241,74,smokeT!=null?smokeT:tt);smoke8(58,12,(smokeT!=null?smokeT:tt)+0.7)}
+
+// ===== spritework pass v2: texture, folds, rim light, detail =====
+const HCX={rim:'#ffb060',rimS:'#f29a4a',jackL:'#5a6e8a',jackD:'#222c3c',brass:'#e0b33a',brassD:'#9a7418',brassL:'#fff0a8',lead:'#8a8e96',grain:'#a6702e',stitch:'#f6dc8a',cloth:'#c8341e'};
+function hat8x(tl){const H=HC8;tl=tl||0;
+ // crown pinch and creases, band shine, brim curl and a lit top edge
+ q8([[147,6],[153,6],[152,12],[148,12]],'#3a2410');q8([[141,10],[143,10],[145,20],[143,20]],'#5a3818');q8([[159,10],[157,10],[155,20],[157,20]],'#5a3818');
+ q8([[128,12],[132,12],[129,26],[125,26]],'#9a6a38');q8([[170,12],[173,12],[176,26],[172,26]],'#3a2410');
+ for(let x=124;x<178;x+=3)q8([[x,26],[x+1,26],[x+1,27],[x,27]],'#4a3020');
+ q8([[80,38+tl],[84,35+tl],[92,36+tl],[86,40+tl]],H.hatL);q8([[212,37-tl],[220,33-tl],[222,35-tl],[214,40-tl]],'#9a6a38');
+ q8([[96,33],[130,30],[130,31],[96,35]],'#b08048');q8([[90,43+tl],[150,44],[150,45],[90,45+tl]],'#2a1a0c')}
+function face8x(sq){const H=HC8;
+ // the orange blanket: woven rows, a crease, lit edge, shadow under the brim
+ for(let y=50;y<68;y+=2)for(let x=131+((y/2)%2)*2;x<169;x+=4)q8([[x,y],[x+2,y],[x+2,y+1],[x,y+1]],'#d8782a');
+ q8([[137,58],[160,52],[161,54],[138,60]],H.orgD);q8([[131,48],[169,48],[169,50],[131,50]],'#7a3e14');
+ q8([[164,52],[169,50],[169,66],[163,70]],'#a85a1a');
+ // blue bandana: knot at the side, folds
+ q8([[168,72],[176,74],[180,82],[174,84],[170,78]],H.bluD);q8([[172,76],[178,80],[176,82],[172,80]],H.blu);
+ for(const [a,b] of [[[134,74],[150,92]],[[146,74],[152,88]],[[160,74],[154,90]]])b8(a,b,1,1,H.bluL)}
+function eyes8x(sq){const H=HC8,ey=45,o=1-sq;
+ // cold glints; the squint gets a lower lid and a furrow
+ for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.4*o],[ex+7,ey-1.4*o],[ex+7,ey+1.4*o],[ex,ey+1.4*o]],'#dff0ff');q8([[ex+(f>0?5:1),ey-1*o],[ex+(f>0?7:3),ey-1*o],[ex+(f>0?7:3),ey+0.6*o],[ex+(f>0?5:1),ey+0.6*o]],'#ffffff')}
+  else{q8([[ex,ey+0.2],[ex+7,ey+f*0.7],[ex+7,ey+1.2+f*0.7],[ex,ey+1.2]],'#e8f4ff');q8([[ex+(f>0?4:1),ey],[ex+(f>0?6:3),ey],[ex+(f>0?6:3),ey+1],[ex+(f>0?4:1),ey+1]],'#ffffff');q8([[ex-1,ey-3],[ex+8,ey-3+f*1.6],[ex+8,ey-2+f*1.6],[ex-1,ey-2]],'#4a3020');q8([[ex,ey+2.5],[ex+7,ey+2.5+f*0.4],[ex+7,ey+3.2+f*0.4],[ex,ey+3.2]],'#2a1a10')}}}
+function torso8x(){const H=HC8;
+ // jacket: lit collar edges, creases, buttons; rim light down the right side
+ q8([[136,82],[140,82],[129,106],[126,106]],HCX.jackL);q8([[158,84],[162,84],[168,108],[165,108]],HCX.jackL);
+ for(const [a,b] of [[[112,130],[122,150]],[[198,128],[192,156]],[[118,160],[128,170]],[[196,140],[200,160]]])b8(a,b,1.5,1,HCX.jackD);
+ for(const y of [118,134,150])q8([[163,y],[166,y],[166,y+3],[163,y+3]],'#c9a046');
+ q8([[204,94],[207,96],[212,118],[204,182],[202,182],[209,118]],HCX.rim);
+ // shirt weave
+ for(let y=88;y<164;y+=4)q8([[130,y],[156,y],[156,y+1],[130,y+1]],'#24322c');
+ // belt: stitching, holster loops, buckle shine
+ for(let x=118;x<200;x+=4)q8([[x,168],[x+2,168],[x+2,169],[x,169]],'#8a5a2b');q8([[122,165],[127,165],[127,178],[122,178]],'#3a200c');q8([[184,165],[189,165],[189,178],[184,178]],'#3a200c');
+ q8([[137,165],[140,165],[140,168],[137,168]],'#fff0a8')}
+function band8x(a,b){// better cartridges: brass case, dark rim, lead tip, a stitched strap
+ const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,nx=-uy,ny=ux;
+ for(let s=4;s<d-2;s+=3){const cx=a[0]+ux*s,cy=a[1]+uy*s;b8([cx+nx*3.5,cy+ny*3.5],[cx+nx*4.4,cy+ny*4.4],1,1,'#7a4a22')}
+ for(let s=6;s<d-4;s+=4){const cx=a[0]+ux*s,cy=a[1]+uy*s,P=(o,w)=>[[cx-nx*o-ux*w,cy-ny*o-uy*w],[cx-nx*(o-1.6)-ux*w,cy-ny*(o-1.6)-uy*w],[cx-nx*(o-1.6)+ux*w,cy-ny*(o-1.6)+uy*w],[cx-nx*o+ux*w,cy-ny*o+uy*w]];
+  q8(P(5.2,1.2),HCX.lead);q8(P(4.2,1.1),HCX.brassL);q8(P(2.6,1.1),HCX.brass);q8(P(0.6,1.2),HCX.brassD)}}
+function poncho8x(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
+ // the blanket's woven border: a yellow stripe and a dark stripe running inside the outer edge, and lit fold ridges
+ const edge=[[312,30+w(2.1)],[304,46+w(1.8)],[310,64+w(1.5)],[300,80+w(1.2)],[306,98+w(0.9)],[292,112+w(0.6)],[296,130+w(0.3)],[280,142],[282,160],[262,170],[252,182]];
+ for(let i=0;i+1<edge.length;i++){const [x0,y0]=edge[i],[x1,y1]=edge[i+1];b8([x0-7,y0+1],[x1-7,y1+1],2,2,HC8.yelD);b8([x0-11,y0+1],[x1-11,y1+1],1.5,1.5,HC8.redDD)}
+ const top=[[206,70],[226,64+w(0)],[246,52+w(0.5)],[268,34+w(1)],[290,20+w(1.5)],[306,14+w(1.9)]];
+ for(let i=0;i+1<top.length;i++){const [x0,y0]=top[i],[x1,y1]=top[i+1];b8([x0,y0+6],[x1,y1+6],2,2,HC8.yel);for(let k=0;k<3;k++){const u=k/3;q8([[x0+(x1-x0)*u,y0+(y1-y0)*u+9],[x0+(x1-x0)*u+1,y0+(y1-y0)*u+9],[x0+(x1-x0)*u+1,y0+(y1-y0)*u+10],[x0+(x1-x0)*u,y0+(y1-y0)*u+10]],HCX.stitch)}}
+ for(const [a,b,c] of [[[210,108],[252,82+w(0.6)],[298,58+w(1.4)]],[[214,134],[256,116+w(0.6)],[294,104+w(1)]]]){for(let i=0;i<14;i++){const u=i/14,v=(i+1)/14,P=x=>[(1-x)*(1-x)*a[0]+2*x*(1-x)*b[0]+x*x*c[0],(1-x)*(1-x)*a[1]+2*x*(1-x)*b[1]+x*x*c[1]];b8(P(u),P(v),1.5,1.5,HC8.redL)}}
+ // left flap border
+ const Lo=[[34,70+w(2)],[30,86+w(1.7)],[40,102+w(1.3)],[36,120+w(0.9)],[48,138+w(0.5)],[50,158],[66,174]];
+ for(let i=0;i+1<Lo.length;i++){const [x0,y0]=Lo[i],[x1,y1]=Lo[i+1];b8([x0+6,y0],[x1+6,y1],2,2,HC8.yelD)}}
+function guns8x(){const H=HC8;
+ // pointed revolver: cylinder rim light, flute shadows, barrel ring; the raised one gets grip checkering
+ for(let k=0;k<6;k++){const a=k/6*Math.PI*2+0.3+Math.PI/6;b8([244+Math.cos(a)*6,97+Math.sin(a)*6],[244+Math.cos(a)*12,97+Math.sin(a)*12],1,1,'#4a4f56')}
+ for(let k=0;k<8;k++){const a=-2.4+k*0.18;q8([[244+Math.cos(a)*12.5,97+Math.sin(a)*12.5],[244+Math.cos(a)*13.5,97+Math.sin(a)*13.5],[244+Math.cos(a+0.18)*13.5,97+Math.sin(a+0.18)*13.5],[244+Math.cos(a+0.18)*12.5,97+Math.sin(a+0.18)*12.5]],HCX.rim)}
+ c8(240,88,9.9,'#c4c9d0',24);c8(240,88,8.3,H.gun);c8(240,88,6.2,'#4a4f56');c8(240,88,4.6,H.bore);q8([[236,84],[238,83],[238,85],[236,86]],'#8a8e96');
+ for(let y=0;y<4;y++)for(let x=0;x<2;x++)q8([[60+x*3+y%2,92+y*3],[61+x*3+y%2,92+y*3],[61+x*3+y%2,93+y*3],[60+x*3+y%2,93+y*3]],'#5a3416')}
+
+// the squint close-up, drawn at full pixel detail (not scaled up)
+function squint8v2(t,sq){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};bg8(t,0);const H=HC8,w=k=>Math.sin(t*5.2+k)*1.5;
+ // poncho on the shoulders with its yellow V border, the jacket collar between
+ q8([[0,150+w(0)],[60,138],[120,132],[200,132],[262,138],[320,148+w(1)],[320,180],[0,180]],H.red);q8([[0,150+w(0)],[60,138],[120,132],[120,134],[60,141],[0,153+w(0)]],H.redL);
+ q8([[0,166],[70,152],[118,146],[118,149],[70,156],[0,170]],H.yel);q8([[320,164],[250,150],[202,146],[202,149],[250,154],[320,168]],H.yel);
+ for(let x=4;x<118;x+=5){const y=166-(x/118)*20;q8([[x,y-3],[x+1,y-3],[x+1,y-2],[x,y-2]],HCX.stitch)}for(let x=206;x<316;x+=5){const y=146+((x-202)/118)*20;q8([[x,y-3],[x+1,y-3],[x+1,y-2],[x,y-2]],HCX.stitch)}
+ q8([[0,172],[320,172],[320,173],[0,173]],H.redD);for(let x=0;x<320;x+=6)q8([[x,176],[x+3,176],[x+3,180],[x,180]],H.redDD);
+ q8([[124,134],[146,134],[150,180],[118,180]],H.sl);q8([[174,134],[196,134],[202,180],[170,180]],H.sl);q8([[124,134],[127,134],[121,180],[118,180]],HCX.jackL);q8([[196,134],[199,134],[205,180],[202,180]],HCX.rim);
+ // blue bandana with folds and a knot
+ q8([[104,112],[216,112],[222,124],[160,160],[98,124]],H.blu);q8([[104,112],[216,112],[216,115],[104,115]],H.bluL);q8([[188,112],[216,112],[222,124],[160,160],[176,128]],H.bluD);
+ for(const [a,b] of [[[118,118],[158,152]],[[140,118],[160,148]],[[182,118],[162,150]],[[204,118],[166,152]]])b8(a,b,1,1.5,'#24508e');
+ q8([[214,116],[230,112],[238,124],[226,130],[218,124]],H.bluD);q8([[222,118],[232,118],[232,124],[222,124]],H.blu);q8([[228,128],[236,140],[230,142],[224,130]],H.bluD);
+ // the orange blanket over his face: woven rows, a fold, light from the left, shade on the right
+ q8([[108,70],[212,70],[212,110],[160,124],[108,110]],H.org);
+ for(let y=72;y<118;y+=2)for(let x=108+((y/2)%2)*2;x<212;x+=4)q8([[x,y],[x+2,y],[x+2,y+1],[x,y+1]],'#d8782a');
+ for(let y=76;y<118;y+=6)q8([[108,y],[212,y],[212,y+1],[108,y+1]],'#c0661e');
+ q8([[108,70],[122,70],[120,112],[108,110]],H.orgL);q8([[192,70],[212,70],[212,110],[186,118]],'#b8641a');q8([[202,70],[212,70],[212,110],[200,112]],'#9a4e14');
+ q8([[124,104],[170,88],[172,91],[126,107]],'#b8641a');q8([[126,103],[170,87],[170,88],[126,104]],'#f6b45a');
+ // shadow under the brim, fading into the cloth
+ q8([[104,40],[216,40],[216,72],[104,72]],H.shade);for(let x=104;x<216;x+=2)q8([[x,72+(x%4?1:0)],[x+1,72+(x%4?1:0)],[x+1,74],[x,74]],H.shade);
+ // the eyes: glints that narrow to slits; brows come down in a furrow
+ const o=1-sq,ey=60;for(const [ex,f] of [[124,1],[172,-1]]){const W=24;
+  if(o>0.12){q8([[ex,ey],[ex+6,ey-3*o],[ex+W-6,ey-3*o],[ex+W,ey],[ex+W-6,ey+3*o],[ex+6,ey+3*o]],'#cfe6ff');q8([[ex+(f>0?W-9:4),ey-2*o],[ex+(f>0?W-4:9),ey-2*o],[ex+(f>0?W-4:9),ey+1*o],[ex+(f>0?W-9:4),ey+1*o]],'#ffffff')}
+  else{q8([[ex,ey+1],[ex+W,ey+f*1.5],[ex+W,ey+2+f*1.5],[ex,ey+3]],'#cfe6ff');q8([[ex+(f>0?W-9:3),ey+0.5],[ex+(f>0?W-3:9),ey+0.5+f*1],[ex+(f>0?W-3:9),ey+2+f*1],[ex+(f>0?W-9:3),ey+2]],'#ffffff')}
+  const by=ey-6-o*2;q8([[ex-2,by-1+(f>0?0:sq*4)],[ex+W+2,by-1+(f>0?sq*4:0)],[ex+W+2,by+2+(f>0?sq*4:0)],[ex-2,by+2+(f>0?0:sq*4)]],'#3a2618');
+  q8([[ex+2,ey+6],[ex+W-2,ey+6],[ex+W-2,ey+7],[ex+2,ey+7]],'#241810')}
+ if(sq>0.5){q8([[156,48],[158,48],[160,56],[158,56]],'#2a1c12');q8([[164,48],[162,48],[160,56],[162,56]],'#2a1c12')}
+ // the hat: crown, band and studs, then the curved brim with a lit edge and stitching
+ q8([[96,-6],[224,-6],[230,30],[90,30]],H.hat);q8([[96,-6],[110,-6],[104,30],[90,30]],H.hatL);q8([[208,-6],[224,-6],[230,30],[214,30]],H.hatD);q8([[152,-6],[168,-6],[166,8],[154,8]],'#3a2410');
+ q8([[90,18],[230,18],[232,30],[88,30]],H.band);for(let k=0;k<9;k++)q8([[98+k*16,22],[102+k*16,22],[102+k*16,26],[98+k*16,26]],H.stud),q8([[98+k*16,22],[100+k*16,22],[100+k*16,23],[98+k*16,23]],'#fff0a8');
+ const B=x=>30+Math.pow((x-160)/170,2)*-14+12;q8([[-10,B(-10)-14],[330,B(330)-14],[330,B(330)],[160,B(160)+2],[-10,B(-10)]],H.hat);
+ q8([[-10,B(-10)-14],[160,B(160)-12],[330,B(330)-14],[330,B(330)-12],[160,B(160)-10],[-10,B(-10)-12]],'#b08048');
+ q8([[-10,B(-10)-2],[160,B(160)],[330,B(330)-2],[330,B(330)],[160,B(160)+2],[-10,B(-10)]],H.hatD);
+ for(let x=-4;x<330;x+=6){const y=B(x)-5;q8([[x,y],[x+3,y],[x+3,y+1],[x,y+1]],'#5a3a1c')}}
+
+// ===== Beat 8 v7: the new sale script =====
+// the squint close-up
+function squint8(t,sq){X8={k:1,ox:0,oy:0};bg8(t,0);X8={k:2.5,ox:160-150*2.5,oy:96-58*2.5,r:0,cx:0,cy:0};poncho8(t,1.5);torso8();
+ q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],HC8.red);torso8x();head8(sq,2);face8x();eyes8x(sq);hat8x(2)}
+// the twirl: arms down, a revolver spinning on each trigger finger
+function twirl8(t,a0){X8={k:1,ox:0,oy:0};bg8(t,0);X8={k:0.96,ox:6,oy:8,r:0,cx:0,cy:0};const H=HC8;poncho8(t,3);poncho8x(t,3);
+ b8([114,98],[92,128],15,13,H.slD);b8([92,128],[84,140],13,12,H.sl);b8([202,98],[224,128],15,13,H.slD);b8([224,128],[234,140],13,12,H.sl);
+ torso8();torso8x();band8x([196,98],[126,176]);band8x([118,94],[190,174]);q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],H.red);head8(0.4,2);face8x();eyes8x(0.4);hat8x(2);
+ for(const [hx,hy,f] of [[82,142,1],[236,142,-1]]){const a=a0*f,s=1.7,px=-3*f,py=8;const c=Math.cos(a),sn=Math.sin(a);
+  for(let k=0;k<3;k++){const aa=a-f*(k+1)*0.35;X8.k=0.96;const R=34;const P=[];for(let i=0;i<6;i++){const u=aa-f*i*0.06;P.push([hx+Math.cos(u)*R,hy+Math.sin(u)*R])}for(let i=0;i+1<P.length;i++)b8(P[i],P[i+1],2,2,`rgba(255,248,230,${0.35-k*0.1})`)}
+  gunSide(hx-(px*c-py*sn)*s,hy-(px*sn+py*c)*s,a,s,f);c8(hx,hy,6,H.glove);q8([[hx-6,hy-2],[hx+6,hy-2],[hx+6,hy-1],[hx-6,hy-1]],H.gloveL)}}
+// first person: both revolvers held up to show them (k: 0 down .. 1 up)
+function fpGuns8(k,t){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};const H=HC8,bob=Math.sin(t*2.2)*1.2;
+ for(const [x,f] of [[62,1],[258,-1]]){const y=Math.round(214-k*104+bob);const a=f>0?-Math.PI/2-0.16:Math.PI/2+0.16;
+  b8([x+f*22,y+36],[x+f*44,y+110],18,26,H.sl);b8([x+f*18,y+36],[x+f*38,y+110],4,6,H.slL);q8([[x+f*20-12,y+30],[x+f*20+12,y+30],[x+f*20+14,y+40],[x+f*20-14,y+40]],H.slD);
+  gunSide(x,y,a,2.3,f);fistSide(x,y,a,2.3,f,false)}}
+// where Smitty walks: stool behind the counter -> round the counter end -> beside the display
+const SMP=[[2.4,20.8],[-2.4,20.9],[-8.2,18.6]],SMV=2.4;
+function smPath(d,back){const P=back?SMP.slice().reverse():SMP;let left=d;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(left<=L2){const u=left/L2;return{x:a[0]+(b[0]-a[0])*u,z:a[1]+(b[1]-a[1])*u,done:false}}left-=L2}const e=P[P.length-1];return{x:e[0],z:e[1],done:true}}
+const SMLEN=(()=>{let l=0;for(let i=0;i+1<SMP.length;i++)l+=Math.hypot(SMP[i+1][0]-SMP[i][0],SMP[i+1][1]-SMP[i][1]);return l})();
+const D8=[[0.4,'Y','What\u2019s with these bullets? He survived?'],[3.7,'S','Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.'],
+ [8.9,'S','But my only customers are outlaws and they don\u2019t like peaceful solutions.'],[13.6,'Y','I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.'],
+ [19.2,'S','They\u2019re all yours as long as you use them on the outlaws in this town.'],[24.0,'S','I can\u2019t sell them anyway and they have been taking storage space.'],
+ [28.6,'Y','Much obliged, old man.'],[34.2,'Y','It\u2019s time to hunt.']];
+const T8={walk1:0.6,hop1:0.25,pan0:2.0,pan1:4.6,raise:13.5,lower:19.0,walk2:19.2,squint:28.55,twirl:30.9,pose:32.4,freeze:34.0,end:37.4};
+function camAim(x,z){return Math.atan2(x-CAM.x,z-CAM.z)}
+function say8(g,t,cur,face,at){const me=cur[1]==='Y';g.font='800 15px system-ui';const L_=wrapPx(g,cur[2],me?560:380),w=Math.min(620,Math.max(...L_.map(l=>g.measureText(l).width))+76),h=34+L_.length*20;
+ let bx,by,tx,ty;if(me&&at){bx=at[0];by=at[1];tx=at[2];ty=at[3]}else if(me){if(face){bx=Math.max(18,Math.min(942-w,face[0]-w/2));by=face[2]?face[1]+40:Math.max(14,face[1]-h-70);tx=face[0];ty=face[1]}else{bx=480-w/2;by=330;tx=480;ty=560}}
+ else{const R=S.smR;tx=R?R.x*3+R.w*1.5:480;ty=R?R.y*3+30:200;bx=Math.max(18,Math.min(896-w,tx-w*0.25));by=Math.max(14,Math.min(300,ty-h-70))}
+ bubble(g,bx,by,w,h,tx,ty,L_,15,!!SAY8_NEXT)}
+
+function gsSale7(g,t,nextOk){const cap=()=>{};
+GSB.glow=null;CAM.roll=0;
+ let cur=null;for(let i=0;i<D8.length;i++){E(D8[i][0],D8[i][1]==='Y'?'vh':'vs',D8[i][2])}if(SAY8_LI>=0&&SAY8_LI<D8.length&&t>=D8[SAY8_LI][0])cur=D8[SAY8_LI];
+ if(t<T8.squint){
+  // Smitty: hop down, walk to the display, wait; walk back, hop up on the stool
+  let sm={x:SMP[0][0],z:SMP[0][1],img:SMS.front,lift:1.4};
+  if(t<T8.hop1){sm.img=SMS.talk}else if(t<T8.walk1){const k=(t-T8.hop1)/(T8.walk1-T8.hop1);sm.lift=1.4*(1-k)+Math.sin(k*Math.PI)*0.5;sm.img=SMS.cheer;E(T8.hop1,'hop');E(T8.walk1-0.05,'bump')}
+  else if(t<T8.walk2){const d=(t-T8.walk1)*SMV,p=smPath(d,false);sm.x=p.x;sm.z=p.z;sm.lift=0;if(!p.done){const st=Math.floor((t-T8.walk1)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk1)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}else sm.img=(t<6.6&&t>T8.pan1)?SMS.wave:(cur&&cur[1]==='S'&&t-cur[0]<3.4?SMS.talk:SMS.front)}
+  else{const d=(t-T8.walk2)*SMV,p=smPath(d,true);sm.x=p.x;sm.z=p.z;sm.lift=0;const tEnd=T8.walk2+SMLEN/SMV;if(!p.done){const st=Math.floor((t-T8.walk2)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk2)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}
+   else{const k=cl((t-tEnd)/0.3,0,1);sm.lift=1.4*k+Math.sin(k*Math.PI)*0.6;sm.img=k<1?SMS.cheer:(cur&&cur[1]==='S'&&t-cur[0]<3.6?SMS.talk:SMS.front);E(tEnd,'hop');E(tEnd+0.3,'stool')}}
+  S={smitty:sm,door:1,boxes3d:true};
+  // the camera: down at the box, pan to the display (during lines 1-2), hold; follow Smitty back to the counter
+  CAM.x=-1.5;CAM.e=5.2;CAM.z=12.4;
+  if(t<T8.pan0){CAM.yaw=-0.2;CAM.bob=-70+t*3}
+  else if(t<T8.pan1){const k=ease((t-T8.pan0)/(T8.pan1-T8.pan0));CAM.yaw=-0.2+(-1.05+0.2)*k;CAM.bob=(-70+T8.pan0*3)*(1-k)+(-4)*k;CAM.x=-1.5+0.5*k;CAM.z=12.4-0.8*k}
+  else if(t<T8.walk2){CAM.yaw=-1.05;CAM.bob=-4;CAM.x=-1.0;CAM.z=11.6+Math.min(1,(t-T8.pan1)/8)*0.4}
+  else{const z0=12.0;CAM.x=-1.0;CAM.z=z0;const k=ease(cl((t-T8.walk2)/1.0,0,1));const aim=camAim(sm.x,sm.z)+0.18;CAM.yaw=-1.05*(1-k)+aim*k;CAM.bob=-4;if(t>T8.walk2+SMLEN/SMV+0.4){const k2=cl((t-(T8.walk2+SMLEN/SMV+0.4))/4,0,1);CAM.z=z0+k2*0.8}}
+  scene();up(g);
+  if(t>=T8.raise&&t<T8.lower+0.5){const k=t<T8.lower?ease(cl((t-T8.raise)/0.6,0,1)):1-ease(cl((t-T8.lower)/0.45,0,1));E(T8.raise,'grab');E(T8.raise+0.35,'tw');fpGuns8(k,t);up(g)}
+  if(cur)say8(g,t,cur,null,(t>=T8.raise&&t<T8.walk2&&cur[1]==='Y')?[200,40,480,170]:null);
+  cap(g,'8 · The sale',t<T8.pan1?'Looking at the blue box. Smitty hops down and walks to the display while the camera pans (lines 1–2 play during the pans).':t<T8.raise?'At the display: Smitty presents the non-lethal ammo.':t<T8.walk2?'You hold up both revolvers.':'Smitty walks back while he talks (line 5), hops up on his stool, then line 6.')}
+ else if(t<T8.twirl){const sq=ease(cl((t-T8.squint-0.15)/0.6,0,1));squint8v2(t,sq);up(g);if(cur)say8(g,t,cur,null,[60,404,330,330]);cap(g,'8 · The sale','Cut to you, eyes narrowing: “Much obliged, old man.”')}
+ else if(t<T8.pose){const k=(t-T8.twirl)/(T8.pose-T8.twirl);const a=k*k*0+(t-T8.twirl)*19;E(T8.twirl,'tw');E(T8.twirl+0.45,'tw');E(T8.twirl+0.9,'tw');twirl8(t,a);up(g);if(t>T8.pose-0.12){g.fillStyle=`rgba(255,248,230,${(t-(T8.pose-0.12))/0.12})`;g.fillRect(0,0,960,540)}cap(g,'8 · The sale','He twirls both revolvers…')}
+ else{const frz=t>=T8.freeze;E(T8.pose,'snap');E(T8.pose+0.02,'pop');E(T8.freeze,'sting');
+  pose8(t-T8.pose,frz?T8.freeze-T8.pose:0,frz?T8.freeze-T8.pose:t-T8.pose);up(g);
+  if(t<T8.pose+0.1){g.fillStyle=`rgba(255,248,230,${1-(t-T8.pose)/0.1})`;g.fillRect(0,0,960,540)}
+  if(frz){const k=cl((t-T8.freeze)/0.2,0,1);g.fillStyle=`rgba(255,196,110,${0.16*k})`;g.fillRect(0,0,960,540);const vg=g.createRadialGradient(480,250,200,480,270,620);vg.addColorStop(0,'rgba(40,16,6,0)');vg.addColorStop(1,`rgba(40,16,6,${0.55*k})`);g.fillStyle=vg;g.fillRect(0,0,960,540);
+   if(t<T8.freeze+0.08){g.fillStyle=`rgba(255,255,255,${0.7*(1-(t-T8.freeze)/0.08)})`;g.fillRect(0,0,960,540)}}
+  if(cur&&cur[0]>=T8.pose)say8(g,t,cur,null,[40,300,330,190]);
+  cap(g,'8 · The sale',frz?'Freeze frame, Sting A. Then it cuts to Smitty’s counter.':'…snaps into the pose; the poncho flies.')}}
+
 function SB_glow(k){GSB.glow=k?[BX,BZ,3]:[-2.6,11,3.2]}
 function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;const open=ph!=='open'||t>1.0,hit=ph==='hit';
  const cimg=hit?cecBack({arm:0,empty:true}):(open?CECB.taunt[3]:ceTaunt(S_.clock));
@@ -511,7 +759,7 @@ SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
 // no music during the scene for now (its own track comes later)
 PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gsintro')return null;return _t()});
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
-GS_CAST={smitty:()=>SMS.front,cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
+GS_CAST={smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 // the crosshair only shows while you aim in Dead-eye
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish});

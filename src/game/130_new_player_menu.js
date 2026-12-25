@@ -34,7 +34,7 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  mnCard(g,250,140,460,108,'Campaign Trail',allDone?'All 9 stages cleared \u00b7 replay any stage':(fresh?'Start: ':'Continue: ')+(nx+1)+' \u00b7 '+STAGES[nx].name,'#f2c94c','trail',()=>{SFX.click();openTrail()},{size:30,glow:fresh?0.35+0.35*Math.sin(t*3):0,right:110});
  rr(g,594,176,100,36,18);g.fillStyle='#3a2414';g.fill();sans(g,'Ride  \u25b8',644,194,15,'#fff1b0','center',900);
  mnCard(g,128,268,224,74,'Shooting Range',SAVE.rangeBest?`Best trial ${money(SAVE.rangeBest)}`:'Lessons & practice','#9fd0e8','range',()=>openLoadout(startRange),{size:18});
- mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>{SFX.click();openGunsmith()},{size:18});
+ mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>openCounter({from:'menu'}),{size:18});
  mnCard(g,608,268,224,74,'Journal',journalSub(),'#d9a66b','journal',openJournal,{size:18});
  // modes appear only once unlocked; a new one drops in with a reveal on your next visit
  const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',soon('noon','High Noon')]);if(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);

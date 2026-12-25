@@ -7723,7 +7723,7 @@ function bb(img,x,z,h,opt){const p=proj(x,0,z);if(!p)return;opt=opt||{};const ht
 let S={};
 function scene(){renderRoom();const items=[];const add=(d,f)=>items.push({d,f});const dist=(x,z)=>{const p=proj(x,0,z);return p?p.d:-1};
  add(dist(2,23.2),()=>{S.safeR=S.safeOpen?bb(SPR.safeOpen,4.8,23.6,3.6):bb(SPR.safe,4.3,23.6,3.6)});
- if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip})});
+ if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip,lift:S.smitty.lift||0})});
  if(S.cecil&&!S.cecil.gone)add(dist(S.cecil.x,S.cecil.z),()=>{S.ceR=bb(S.cecil.img,S.cecil.x,S.cecil.z,5.9,{lift:S.cecil.lift||0,flip:S.cecil.flip})});
  add(dist(3,19.6),()=>{bb(SPR.counter,3,19.6,3.7);bb(SPR.register,5.6,19.7,1.1,{lift:3.7})});
  add(dist(8.6,19),()=>bb(SPR.bench,8.4,19.5,2.9));
@@ -7938,17 +7938,17 @@ function smBoss(o){o=o||{};const view=o.view||'front',arms=o.arms||'down',st=o.s
  R(12,9,7,1,'#e09a7a');R(8,11,3,5,SM2.hair);R(21,11,3,5,SM2.hair);R(7,12,2,3,SM2.hairD);R(23,12,2,3,SM2.hairD);
  // thin glasses, light eyes
  R(11,13,4,1,SM2.rim);R(11,16,4,1,SM2.rim);R(11,13,1,4,SM2.rim);R(14,13,1,4,SM2.rim);R(17,13,4,1,SM2.rim);R(17,16,4,1,SM2.rim);R(17,13,1,4,SM2.rim);R(20,13,1,4,SM2.rim);R(15,14,2,1,SM2.rim);R(12,14,2,2,'#fbfaf4');R(18,14,2,2,'#fbfaf4');
- if(face==='smile'){R(12,15,2,1,'#5a4a3a');R(18,15,2,1,'#5a4a3a')}else{R(13,14,1,2,SM2.eye);R(19,14,1,2,SM2.eye)}
+ if(face==='smile'){R(12,15,2,1,'#5a4a3a');R(18,15,2,1,'#5a4a3a')}else if(face==='wink'){R(12,15,2,1,'#5a4a3a');R(19,14,1,2,SM2.eye);R(17,12,4,1,SM2.hairD)}else if(face==='worried'){R(13,15,1,1,SM2.eye);R(19,15,1,1,SM2.eye);R(11,11,1,1,SM2.hairD);R(12,10,2,1,SM2.hairD);R(20,11,1,1,SM2.hairD);R(18,10,2,1,SM2.hairD)}else{R(13,14,1,2,SM2.eye);R(19,14,1,2,SM2.eye)}
  R(14,16,4,3,SM2.nose);R(15,15,2,1,SM2.nose);R(15,16,1,1,SM2.noseL);R(10,17,2,2,SM2.cheek);R(20,17,2,2,SM2.cheek);
  // white curly moustache
  R(9,18,14,2,SM2.hair);R(8,19,2,2,SM2.hair);R(22,19,2,2,SM2.hair);R(7,20,2,1,SM2.hair);R(23,20,2,1,SM2.hair);for(let x=10;x<22;x+=2)R(x,18,1,1,SM2.hairD);
- if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile')R(13,20,6,1,'#8a3a2a');return c}
+ if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile'||face==='wink')R(13,20,6,1,'#8a3a2a');else if(face==='worried'){R(15,20,2,1,'#8a3a2a');R(14,21,1,1,'#8a3a2a');R(17,21,1,1,'#8a3a2a')}return c}
 const SMS={front:smBoss({}),smile:smBoss({face:'smile'}),talk:smBoss({face:'talk'}),cheer:smBoss({arms:'up',face:'smile'}),wave:smBoss({arms:'wave',face:'talk'}),
  backUp:smBoss({view:'back',arms:'up'}),backDial:smBoss({view:'back',arms:'dial'}),back:smBoss({view:'back'}),walk:[smBoss({step:1}),smBoss({}),smBoss({step:-1}),smBoss({})]};
 
 
 // ====================== the playable scene ======================
-const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1"};
+const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1", "What\u2019s with these bullets? He survived?": "vh2", "Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.": "vs14", "But my only customers are outlaws and they don\u2019t like peaceful solutions.": "vs15", "I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.": "vh3", "They\u2019re all yours as long as you use them on the outlaws in this town.": "vs16", "I can\u2019t sell them anyway and they have been taking storage space.": "vs17", "Much obliged, old man.": "vh4", "It\u2019s time to hunt.": "vh5"};
 const GSND={buf:{},loading:false};
 function gsLoad(){if(GSND.loading)return;GSND.loading=true;const a=audio();if(!a)return;const names=['step','plant','crash','creak','dash','bump','tick','spotted','dart','turn','dialspin','dialshort','locked','snap','grab','ropen','load','rclose','safe','prompt','pop','dein','heart','deout','shot','miss','clatter','kick','hop','stool','next','tw','wind','sting'].concat(Object.values(VIDX));
  for(const n of names)fetch('audio/gsi/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(d=>{GSND.buf[n]=d}).catch(()=>{})}
@@ -7960,7 +7960,7 @@ let GS=null;
 const GUN=()=>({mag:[],reloading:false,rt:0,jam:false,clearing:false});
 function startGsIntro(){gsLoad();try{musicStop(0.6)}catch(e){}GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
 function gsGo(st){GS.st=st;GS.t=0;GS.sub=null;GS.lastDrawT=null}
-function gsFinish(){if(!GS)return;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu'}
+function gsFinish(toCounter){if(!GS)return;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu';if(toCounter&&typeof openCounter==='function')openCounter({from:'gs'})}
 function gsHold(){return !!(keys.KeyW||(GS&&GS.ptr))}
 const CYC=4.6,CL_LINES=['Hurry up!','Open that safe or you\u2019ll get it!','There better be a lot inside!','Remember the code or you get another one!','FASTER!'];
 // ---- update ----
@@ -7985,10 +7985,9 @@ function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;S_.t+=dt;S_.clo
   else if(sb.ph==='pop'&&sb.t>=0.35){sb.ph='aim';sb.t=0;gsCue('dein')}
   else if(sb.ph==='hit'&&sb.t>=2.6)gsGo('gone')}
  else if(S_.st==='gone'){if(S_.t>=10.5)gsGo('sale')}
- else if(S_.st==='sale'){if(!S_.sub){S_.sub={li:0,lt:0};gsCue('sting')}S_.sub.lt+=dt}}
+ else if(S_.st==='sale'){if(!S_.sub)S_.sub={li:0,lt:0,T:0,pT:null};const sb=S_.sub,hold=sb.li<D8.length?s8Hold(sb.li):(sb.li-1===6?D8[7][0]-0.12:T8.end-0.05);sb.pT=sb.T;if(sb.T<hold)sb.T=Math.min(hold,sb.T+dt);if(sb.li<D8.length&&sb.T>=D8[sb.li][0])sb.lt+=dt}}
 // ---- input ----
-const SALE=[['S','Outlaws don\u2019t like peaceful solutions.'],['Y','I\u2019ll take them.'],['S','Free. Long as you clear out outlaws.'],['Y','Bounties pay for live ones. And they don\u2019t deserve easy justice.'],['S','I got weapons and ammo for sale. And lessons for each.']];
-function gsAdvance(){const sb=GS&&GS.sub;if(!GS||GS.st!=='sale'||!sb||sb.lt<2)return false;gsCue('next');if(sb.li>=SALE.length-1){gsFinish();return true}sb.li++;sb.lt=0;return true}
+function gsAdvance(){const sb=GS&&GS.sub;if(!GS||GS.st!=='sale'||!sb||sb.lt<2)return false;gsCue('next');if(sb.li>=D8.length-1){gsFinish(true);return true}sb.li++;sb.lt=0;return true}
 function gsReload(){const sb=GS.sub;if(GS.st==='barrel'&&sb&&sb.ph==='reload'){GS.L.reloading=GS.R.reloading=true;GS.L.rt=GS.R.rt=0;sb.ph='reloading';sb.t=0;gsCue('ropen')}}
 function gsFire(){const sb=GS.sub;if(GS.st!=='shot'||!sb||sb.ph!=='aim'||!GS.aim)return;const L_=GS.L,R_=GS.R;let gun=keys.KeyA&&L_.mag.length?L_:keys.KeyD&&R_.mag.length?R_:(L_.mag.length>=R_.mag.length?L_:R_);if(!gun.mag.length)return;gun.mag.pop();gsCue('shot');
  const left=L_.mag.length+R_.mag.length,last=left===0,A=GS.aim;let px=mx/3,py=my/3;if(last){px=A.gun.x;py=A.gun.y}
@@ -8040,13 +8039,262 @@ function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTra
  else if(st==='shot'){drawShot(g)}
  else if(st==='gone'){if(!TB_IMG)TB_IMG=BACK;S={};stage7(S_.t);E(0.05,'vc','Hrrgh!');E(0.95,'kick');const sh=S_.t>0.95&&S_.t<1.25?Math.sin(S_.t*90)*(1-(S_.t-0.95)/0.3)*3:0;g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();hudGuns(g,0);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
   E(6.3,'vs','He got out fast.');E(8.4,'vs','Thanks for the help.');const L2=S_.t>=8.4?'Thanks for the help.':S_.t>=6.3?'He got out fast.':null;if(L2){g.font='800 15px system-ui';const w=g.measureText(L2).width+44;bubble(g,500,96,w,48,S.smR7.x*3,S.smR7.y*3+24,[L2],15)}}
- else if(st==='sale'){const sb=S_.sub||{li:0,lt:0};S={smitty:{x:-6.2,z:16.8,img:SMS.talk},door:1,boxes3d:true};GSB.glow=null;CAM.x=-1.5;CAM.z=12;CAM.e=5.2;CAM.yaw=-1.25;CAM.roll=0;CAM.bob=0;scene();up(g);
-  if(S_.lastLi!==sb.li){S_.lastLi=sb.li;const ln=SALE[sb.li];gsCue(ln[0]==='Y'?'vh':'vs',ln[1])}
-  const cur=SALE[sb.li],me=cur[0]==='Y';g.font='800 15px system-ui';const w=Math.ceil(g.measureText(cur[1]).width)+76;const tx=me?480:S.smR.x*3+S.smR.w*1.5,ty=me?560:S.smR.y*3+30;const bx=me?480-w/2:Math.min(560,930-w),by=me?330:70;bubble(g,bx,by,w,56,tx,ty,[cur[1]],15,sb.lt>=2)}
+ else if(st==='sale'){const sb=S_.sub||{li:0,lt:0,T:0,pT:null};GSB.cur=sb.T;GSB.prev=sb.pT;GSB.T=S_.t;SAY8_NEXT=sb.lt>=2;SAY8_LI=sb.li;g.save();gsSale7(g,sb.T);g.restore()}
  // pause button, top right, like the Campaign Trail
  drawPauseBtn(g);
  if(S_.paused)drawGsPause(g);
  S_.lastDrawT=S_.t;S_.lastSt=st;g.restore()}
+// ===== beat 8 v7: the new sale script (approved Dec 25) =====
+let SAY8_NEXT=false,SAY8_LI=0;
+function s8Hold(i){return i===6?T8.twirl-0.05:i+1<D8.length?D8[i+1][0]-0.12:T8.end-0.05}
+// ===== Beat 8 v7 art: the hero up close (pose v2, squint, twirl, revolvers held up) =====
+const HC8={hat:'#6e4420',hatD:'#4a2c14',hatL:'#8a5a2b',band:'#2a1a10',stud:'#c9a046',shade:'#140e0b',eye:'#f6f0e0',
+ org:'#e8862a',orgD:'#b8641a',orgL:'#f2a44a',blu:'#2f5fa8',bluD:'#1f4078',bluL:'#4a7cc4',
+ red:'#b8261e',redD:'#8a1a14',redL:'#d8442e',redDD:'#5e100c',yel:'#f2c94c',yelD:'#c9a02a',stitch:'#fff1b0',
+ sl:'#36455a',slD:'#283444',slL:'#4a5c74',glove:'#34363c',gloveD:'#24252a',gloveL:'#4a4d55',
+ shirt:'#2a3a34',shirtL:'#3a4c44',belt:'#4a2c14',beltL:'#6e4420',gold:'#c9a046',goldL:'#f2d27a',strap:'#5a3416',strapL:'#7a4a22',bul:'#e0b33a',bulL:'#f6dc8a',bulD:'#a87e20',
+ gun:'#5a5f66',gunD:'#3a3f46',gunL:'#9aa0a8',gunLL:'#c4c9d0',bore:'#1c1616',grip:'#7a4b22',gripL:'#9a6a3a',gripD:'#5a3416',smoke:'#efe9de',smokeD:'#cfc7ba'};
+// a crisp polygon with a transform (scale k about the origin, then offset)
+let X8={k:1,ox:0,oy:0,r:0,cx:160,cy:120};
+function q8(pts,col){const c=Math.cos(X8.r||0),sn=Math.sin(X8.r||0),cx=X8.cx||0,cy=X8.cy||0;polyFill(pts.map(p=>{const x=p[0]-cx,y=p[1]-cy,rx=x*c-y*sn+cx,ry=x*sn+y*c+cy;return{x:X8.ox+rx*X8.k,y:X8.oy+ry*X8.k}}),col)}
+function c8(cx,cy,r,col,n){const P=[];n=n||Math.max(10,Math.round(r*4));for(let i=0;i<n;i++){const a=i/n*Math.PI*2;P.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r])}q8(P,col)}
+function e8(cx,cy,rx,ry,col,rot){const P=[];const n=Math.max(12,Math.round((rx+ry)*2)),c=Math.cos(rot||0),s=Math.sin(rot||0);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=Math.cos(a)*rx,y=Math.sin(a)*ry;P.push([cx+x*c-y*s,cy+x*s+y*c])}q8(P,col)}
+// a thick segment (a band) from a to b, widths wa..wb
+function b8(a,b,wa,wb,col){const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d,ny=dx/d;q8([[a[0]+nx*wa/2,a[1]+ny*wa/2],[b[0]+nx*wb/2,b[1]+ny*wb/2],[b[0]-nx*wb/2,b[1]-ny*wb/2],[a[0]-nx*wa/2,a[1]-ny*wa/2]],col)}
+// a revolver seen from the side, barrel along +x; placed at (x,y), turned by a, scale s, f=-1 mirrors it
+function gunSide(x,y,a,s,f,smoke){const c=Math.cos(a),sn=Math.sin(a);f=f||1;const T=pts=>pts.map(([u,v])=>{u*=f;return[x+(u*c-v*sn)*s,y+(u*sn+v*c)*s]});const G=(pts,col)=>q8(T(pts),col);const H=HC8;
+ G([[-15,3],[-6,3],[-3,15],[-6,19],[-13,19],[-17,13]],H.grip);G([[-13,5],[-9,5],[-8,15],[-11,17]],H.gripL);G([[-17,3],[-14,3],[-16,14],[-18,12]],H.gunD);
+ G([[-8,-5],[5,-5],[5,5],[-8,5]],H.gunD);G([[-6,-6],[4,-6],[4,4],[-6,4]],H.gun);G([[-6,-6],[4,-6],[4,-5],[-6,-5]],H.gunL);G([[-6,-2.6],[4,-2.6],[4,-1.6],[-6,-1.6]],H.gunD);G([[-6,1],[4,1],[4,2],[-6,2]],H.gunD);
+ G([[-12,-8],[-8,-8],[-6,-4],[-9,-3]],H.gunD);G([[-12,-8],[-9,-8],[-9,-7],[-12,-7]],H.gunL);
+ G([[4,-5],[28,-5],[28,-1],[4,-1]],H.gun);G([[4,-5],[28,-5],[28,-4],[4,-4]],H.gunL);G([[5,-1],[21,-1],[21,1.6],[5,1.6]],H.gunD);G([[5,-1],[21,-1],[21,-0.4],[5,-0.4]],H.gun);G([[25,-7],[27,-7],[27,-5],[25,-5]],H.gunD);G([[27,-5],[28.6,-5],[28.6,-1],[27,-1]],H.gunD);
+ G([[-7,5],[1,5],[2,7],[0,11],[-5,11],[-8,8]],H.gunD);G([[-5,6],[0,6],[0,9],[-4,9]],H.gun);G([[-3,5],[-2,5],[-2,9],[-3,9]],H.gunD);
+ return T([[29,-3]])[0]}
+// a gloved fist round a revolver grip (same frame as gunSide)
+function fistSide(x,y,a,s,f,thumbUp){const c=Math.cos(a),sn=Math.sin(a);f=f||1;const T=pts=>pts.map(([u,v])=>{u*=f;return[x+(u*c-v*sn)*s,y+(u*sn+v*c)*s]});const G=(pts,col)=>q8(T(pts),col);const H=HC8;
+ G([[-16,5],[-5,4],[-2,9],[-3,16],[-7,19],[-14,19],[-18,12]],H.glove);G([[-16,5],[-5,4],[-5,5.5],[-16,6.5]],H.gloveL);
+ for(const v of [10,13,16])G([[-17,v],[-3,v],[-3,v+0.8],[-17,v+0.8]],H.gloveD);G([[-6,6],[1,7],[1,9],[-6,9.5]],H.glove);G([[-6,6],[1,7],[1,7.6],[-6,6.8]],H.gloveL);
+ if(thumbUp)G([[-14,-2],[-9,-3],[-7,1],[-13,2]],H.glove)}
+// the poncho thrown back by the wind: one big billow to the right and a smaller one left; w = the flutter phase
+function poncho8(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
+ // right: off the near shoulder, rising in an S to a curled tip top-right, the dark lining showing inside, rippled lower edge
+ const top=[[184,80],[206,70],[226,64+w(0)],[246,52+w(0.5)],[268,34+w(1)],[290,20+w(1.5)],[306,14+w(1.9)],[318,18+w(2.2)]];
+ const out=[[312,30+w(2.1)],[304,46+w(1.8)],[310,64+w(1.5)],[300,80+w(1.2)],[306,98+w(0.9)],[292,112+w(0.6)],[296,130+w(0.3)],[280,142],[282,160],[262,170],[252,182],[214,182],[206,140],[200,108]];
+ q8(top.concat(out),H.red);
+ const inner=[[212,78],[236,66+w(0.3)],[258,50+w(0.8)],[280,32+w(1.3)],[300,24+w(1.8)],[298,40+w(1.8)],[292,60+w(1.5)],[296,80+w(1.2)],[288,98+w(0.9)],[280,116+w(0.5)],[268,134],[254,152],[236,162],[222,138],[214,104]];q8(inner,H.redD);
+ q8([[238,76+w(0.4)],[262,58+w(0.9)],[286,38+w(1.4)],[284,56+w(1.4)],[276,80+w(1.1)],[270,102+w(0.7)],[258,124],[248,106],[244,90]],H.redDD);
+ // folds streaming back along the cloth
+ for(const [a,b,c] of [[[206,96],[250,70+w(0.6)],[296,44+w(1.6)]],[[210,120],[256,98+w(0.7)],[300,88+w(1.2)]],[[214,148],[250,134+w(0.4)],[284,124+w(0.5)]]]){for(let i=0;i<14;i++){const u=i/14,v=(i+1)/14,P=x=>[(1-x)*(1-x)*a[0]+2*x*(1-x)*b[0]+x*x*c[0],(1-x)*(1-x)*a[1]+2*x*(1-x)*b[1]+x*x*c[1]];b8(P(u),P(v),2,2,H.redD)}}
+ q8(top.concat(top.slice().reverse().map(([x,y])=>[x-1,y+3])),H.redL);
+ fringe8(out.slice(0,11),1);
+ // left: a smaller flap lifting off the far shoulder behind the raised arm
+ const Lt=[[124,82],[104,76],[84,74+w(0.8)],[62,70+w(1.3)],[42,60+w(1.8)],[28,56+w(2.1)]];
+ const Lo=[[34,70+w(2)],[30,86+w(1.7)],[40,102+w(1.3)],[36,120+w(0.9)],[48,138+w(0.5)],[50,158],[66,174],[72,182],[116,182],[110,124]];
+ q8(Lt.concat(Lo),H.red);
+ q8([[98,82],[80,80+w(0.8)],[60,78+w(1.3)],[46,74+w(1.8)],[48,92+w(1.5)],[56,112+w(1)],[56,132+w(0.6)],[70,150],[86,140],[96,112]],H.redD);
+ q8([[78,88+w(0.9)],[60,86+w(1.4)],[64,106+w(1.1)],[66,126+w(0.7)],[78,118],[80,100]],H.redDD);
+ q8(Lt.concat(Lt.slice().reverse().map(([x,y])=>[x+1,y+3])),H.redL);
+ fringe8(Lo.slice(0,7),-1)}
+function fringe8(edge,side){for(let i=0;i+1<edge.length;i++){const [x0,y0]=edge[i],[x1,y1]=edge[i+1],n=Math.max(1,Math.round(Math.hypot(x1-x0,y1-y0)/3));for(let k=0;k<n;k++){const u=k/n,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u,l=3+((k+i)%3);q8([[x,y],[x+side*l,y+1],[x+side*l,y+2],[x,y+2]],k%2?HC8.redD:HC8.red)}}}
+// shoulders, jacket, shirt, crossed bandoliers and belt (body turned a little away: the far shoulder is the left one)
+function torso8(){const H=HC8;
+ q8([[112,92],[136,82],[168,82],[204,94],[210,116],[202,182],[116,182],[106,116]],H.sl);
+ q8([[204,94],[210,116],[202,182],[190,182],[196,116]],H.slD);q8([[112,92],[122,88],[112,120],[106,116]],H.slL);
+ q8([[134,82],[158,84],[156,182],[122,182]],H.shirt);q8([[134,82],[139,82],[127,182],[122,182]],H.shirtL);
+ q8([[134,82],[127,106],[124,182],[120,182],[125,106]],H.slD);q8([[158,84],[166,110],[164,182],[160,182],[162,110]],H.slD);
+ const band=(a,b)=>{b8(a,b,9,9,H.strap);b8([a[0],a[1]-3],[b[0],b[1]-3],2,2,H.strapL);const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,nx=-uy,ny=ux;for(let s=6;s<d-4;s+=4){const cx=a[0]+ux*s,cy=a[1]+uy*s;q8([[cx-nx*4-ux*1,cy-ny*4-uy*1],[cx+nx*2-ux*1,cy+ny*2-uy*1],[cx+nx*2+ux*1,cy+ny*2+uy*1],[cx-nx*4+ux*1,cy-ny*4+uy*1]],H.bul);q8([[cx-nx*4-ux*1,cy-ny*4-uy*1],[cx-nx*2-ux*1,cy-ny*2-uy*1],[cx-nx*2+ux*1,cy-ny*2+uy*1],[cx-nx*4+ux*1,cy-ny*4+uy*1]],H.bulL);q8([[cx+nx*1-ux*1,cy+ny*1-uy*1],[cx+nx*2-ux*1,cy+ny*2-uy*1],[cx+nx*2+ux*1,cy+ny*2+uy*1],[cx+nx*1+ux*1,cy+ny*1+uy*1]],H.bulD)}};
+ band([196,98],[126,176]);band([118,94],[190,174]);
+ q8([[116,166],[202,166],[202,176],[116,176]],H.belt);q8([[116,166],[202,166],[202,167],[116,167]],H.beltL);q8([[136,164],[150,164],[150,178],[136,178]],H.gold);q8([[139,167],[147,167],[147,175],[139,175]],H.belt);q8([[136,164],[150,164],[150,165],[136,165]],H.goldL)}
+// head: the hat, the shadow under the brim with the eyes, the orange blanket over the face, the blue one at the neck. sq: 0 open .. 1 squint
+function head8(sq,tilt){const H=HC8;
+ q8([[130,70],[170,70],[176,80],[150,104],[126,80]],H.blu);q8([[130,70],[170,70],[170,72],[130,72]],H.bluL);q8([[160,70],[170,70],[176,80],[150,104],[156,84]],H.bluD);for(let k=0;k<3;k++)q8([[136+k*8,80+k*4],[142+k*8,80+k*4],[142+k*8,81+k*4],[136+k*8,81+k*4]],H.bluD);
+ q8([[131,48],[169,48],[169,66],[150,76],[131,66]],H.org);for(let y=53;y<68;y+=4)q8([[131,y],[169,y],[169,y+1],[131,y+1]],H.orgD);q8([[162,48],[169,48],[169,66],[160,70]],H.orgD);q8([[131,48],[137,48],[137,66],[131,66]],H.orgL);
+ q8([[130,38],[170,38],[170,50],[130,50]],H.shade);
+ const ey=45,o=1-sq;for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.2*o],[ex+7,ey-1.2*o],[ex+7,ey+1.2*o],[ex,ey+1.2*o]],H.eye)}else{q8([[ex,ey],[ex+7,ey+f*0.6],[ex+7,ey+1+f*0.6],[ex,ey+1]],H.eye);q8([[ex-1,ey-3],[ex+8,ey-3+f*1.5],[ex+8,ey-2+f*1.5],[ex-1,ey-2]],'#3a2618')}}
+ const tl=tilt||0;q8([[126,8+tl],[174,8-tl],[178,32],[122,32]],H.hat);q8([[146,6],[154,6],[154,12],[146,12]],H.hatD);q8([[126,8+tl],[134,8],[130,32],[122,32]],H.hatL);q8([[166,8],[174,8-tl],[178,32],[170,32]],H.hatD);
+ q8([[123,26],[177,26],[178,32],[122,32]],H.band);for(let k=0;k<6;k++)q8([[128+k*9,28],[130+k*9,28],[130+k*9,30],[128+k*9,30]],H.stud);
+ q8([[80,38+tl],[110,31],[190,31],[220,35-tl],[212,41-tl],[150,43],[88,43+tl]],H.hat);q8([[88,42+tl],[150,42],[212,40-tl],[212,41-tl],[150,44],[88,44+tl]],H.hatD);q8([[84,37+tl],[110,31],[150,31],[150,32],[110,33],[86,38+tl]],H.hatL)}
+// smoke from a muzzle: puffs that rise and drift right; tt = time since the shot
+function smoke8(x,y,tt){for(let k=0;k<6;k++){const a=tt*1.4+k*0.45,rise=k*8+tt*6,r=2.5+k*0.9+Math.sin(a)*0.6;const sx=x+Math.sin(a*1.7+k)*3+k*2.2+tt*3,sy=y-rise;if(sy<-10)continue;c8(sx+1,sy+1,r,HC8.smokeD);c8(sx,sy,r,HC8.smoke)}}
+// the backdrop for the close shots: dusk sky, mesas, a hot glare behind his head; freeze adds speed lines and a warm tint
+function bg8(t,frz){const R=mkR(L);for(let y=0;y<180;y++){const f=y/180;R(0,y,320,1,`rgb(${Math.round(240-70*f)},${Math.round(160-84*f)},${Math.round(76-36*f)})`)}
+ for(let x=0;x<320;x+=2){const h=Math.round(26+10*Math.sin(x*0.03)+6*Math.sin(x*0.09));R(x,128-h,2,h,'#8a4a2a');R(x,128-h,2,2,'#a65a32')}
+ R(0,128,320,52,'#c9844a');for(let k=0;k<40;k++)R((k*61)%320,132+(k*23)%46,3,1,'#b8743e');
+ for(let r=60;r>0;r-=6){X8={k:1,ox:0,oy:0};c8(150,40,r,`rgba(255,236,170,${0.05+0.02*(60-r)/6})`)}
+ if(frz){for(let k=0;k<32;k++){const a=k/32*Math.PI*2+0.05;const x0=150+Math.cos(a)*90,y0=60+Math.sin(a)*90,x1=150+Math.cos(a)*330,y1=60+Math.sin(a)*330;X8={k:1,ox:0,oy:0};b8([x0,y0],[x1,y1],1,k%2?6:3,k%2?'rgba(255,240,200,0.55)':'rgba(255,214,140,0.45)')}}}
+// pose v2: raised gun beside the head (side profile), the other pointed down the camera and smoking, poncho flying behind
+function pose8(t,frz,smokeT){const H=HC8;X8={k:1,ox:0,oy:0};bg8(t,frz);const tt=frz?frz:t;X8={k:1.1,ox:-14,oy:-4,r:-0.06,cx:160,cy:130};
+ poncho8(tt,frz?0:4.5);poncho8x(tt,frz?0:4.5);
+ // far (raised) arm: upper arm out to the elbow, forearm up to the gun hand
+ b8([114,98],[80,134],16,13,H.slD);b8([80,134],[78,112],13,13,H.sl);b8([78,112],[86,98],13,12,H.sl);b8([76,130],[80,104],4,4,H.slL);c8(80,134,7,H.slD);
+ torso8();torso8x();band8x([196,98],[126,176]);band8x([118,94],[190,174]);
+ // near shoulder drape: the poncho's collar bunched over the shoulders
+ q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],H.red);
+ q8([[136,70],[166,72],[168,76],[136,74]],H.redL);
+ for(let i=0;i<10;i++){const u=i/9;q8([[140+u*24,72+Math.abs(u-0.5)*-4+6],[142+u*24,72+Math.abs(u-0.5)*-4+6],[142+u*24,74+Math.abs(u-0.5)*-4+6],[140+u*24,74+Math.abs(u-0.5)*-4+6]],i%2?H.yel:H.yelD)}
+ head8(frz?1:Math.min(1,t*2),2);face8x();eyes8x(frz?1:Math.min(1,t*2));hat8x(2);
+ // raised gun: barrel straight up, its side to the camera
+ gunSide(60,78,-Math.PI/2,2.1,1);fistSide(60,78,-Math.PI/2,2.1,1,false);
+ // near arm: shoulder forward, forearm foreshortened toward the camera
+ b8([194,98],[214,110],18,20,H.slD);b8([212,110],[236,122],20,26,H.sl);b8([214,104],[234,114],4,6,H.slL);q8([[224,112],[250,112],[250,130],[222,130]],H.slD);
+ // the pointed revolver: grip and fist under the cylinder, the barrel coming straight at you
+ q8([[226,106],[256,104],[262,122],[250,134],[230,134],[222,120]],H.glove);q8([[226,106],[256,104],[256,107],[226,109]],H.gloveL);for(const y of [114,120,126])q8([[226,y],[258,y-1],[258,y],[226,y+1]],H.gloveD);
+ c8(244,98,14,H.gunD);c8(244,97,13,H.gun);for(let k=0;k<6;k++){const a=k/6*Math.PI*2+0.3;c8(244+Math.cos(a)*8.5,97+Math.sin(a)*8.5,2.6,H.gunD)}
+ b8([244,97],[240,90],15,16,H.gunD);c8(240,88,9.5,H.gunL);c8(240,88,8.3,H.gun);c8(240,88,4.6,H.bore);q8([[237,76],[243,76],[243,80],[237,80]],H.gunD);q8([[233,82],[236,80],[237,84],[234,86]],H.gunLL);
+ q8([[246,104],[254,98],[258,102],[250,110]],H.glove);
+ // smoke from both muzzles (the raised one stops at the freeze)
+ guns8x();smoke8(241,74,smokeT!=null?smokeT:tt);smoke8(58,12,(smokeT!=null?smokeT:tt)+0.7)}
+
+// ===== spritework pass v2: texture, folds, rim light, detail =====
+const HCX={rim:'#ffb060',rimS:'#f29a4a',jackL:'#5a6e8a',jackD:'#222c3c',brass:'#e0b33a',brassD:'#9a7418',brassL:'#fff0a8',lead:'#8a8e96',grain:'#a6702e',stitch:'#f6dc8a',cloth:'#c8341e'};
+function hat8x(tl){const H=HC8;tl=tl||0;
+ // crown pinch and creases, band shine, brim curl and a lit top edge
+ q8([[147,6],[153,6],[152,12],[148,12]],'#3a2410');q8([[141,10],[143,10],[145,20],[143,20]],'#5a3818');q8([[159,10],[157,10],[155,20],[157,20]],'#5a3818');
+ q8([[128,12],[132,12],[129,26],[125,26]],'#9a6a38');q8([[170,12],[173,12],[176,26],[172,26]],'#3a2410');
+ for(let x=124;x<178;x+=3)q8([[x,26],[x+1,26],[x+1,27],[x,27]],'#4a3020');
+ q8([[80,38+tl],[84,35+tl],[92,36+tl],[86,40+tl]],H.hatL);q8([[212,37-tl],[220,33-tl],[222,35-tl],[214,40-tl]],'#9a6a38');
+ q8([[96,33],[130,30],[130,31],[96,35]],'#b08048');q8([[90,43+tl],[150,44],[150,45],[90,45+tl]],'#2a1a0c')}
+function face8x(sq){const H=HC8;
+ // the orange blanket: woven rows, a crease, lit edge, shadow under the brim
+ for(let y=50;y<68;y+=2)for(let x=131+((y/2)%2)*2;x<169;x+=4)q8([[x,y],[x+2,y],[x+2,y+1],[x,y+1]],'#d8782a');
+ q8([[137,58],[160,52],[161,54],[138,60]],H.orgD);q8([[131,48],[169,48],[169,50],[131,50]],'#7a3e14');
+ q8([[164,52],[169,50],[169,66],[163,70]],'#a85a1a');
+ // blue bandana: knot at the side, folds
+ q8([[168,72],[176,74],[180,82],[174,84],[170,78]],H.bluD);q8([[172,76],[178,80],[176,82],[172,80]],H.blu);
+ for(const [a,b] of [[[134,74],[150,92]],[[146,74],[152,88]],[[160,74],[154,90]]])b8(a,b,1,1,H.bluL)}
+function eyes8x(sq){const H=HC8,ey=45,o=1-sq;
+ // cold glints; the squint gets a lower lid and a furrow
+ for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.4*o],[ex+7,ey-1.4*o],[ex+7,ey+1.4*o],[ex,ey+1.4*o]],'#dff0ff');q8([[ex+(f>0?5:1),ey-1*o],[ex+(f>0?7:3),ey-1*o],[ex+(f>0?7:3),ey+0.6*o],[ex+(f>0?5:1),ey+0.6*o]],'#ffffff')}
+  else{q8([[ex,ey+0.2],[ex+7,ey+f*0.7],[ex+7,ey+1.2+f*0.7],[ex,ey+1.2]],'#e8f4ff');q8([[ex+(f>0?4:1),ey],[ex+(f>0?6:3),ey],[ex+(f>0?6:3),ey+1],[ex+(f>0?4:1),ey+1]],'#ffffff');q8([[ex-1,ey-3],[ex+8,ey-3+f*1.6],[ex+8,ey-2+f*1.6],[ex-1,ey-2]],'#4a3020');q8([[ex,ey+2.5],[ex+7,ey+2.5+f*0.4],[ex+7,ey+3.2+f*0.4],[ex,ey+3.2]],'#2a1a10')}}}
+function torso8x(){const H=HC8;
+ // jacket: lit collar edges, creases, buttons; rim light down the right side
+ q8([[136,82],[140,82],[129,106],[126,106]],HCX.jackL);q8([[158,84],[162,84],[168,108],[165,108]],HCX.jackL);
+ for(const [a,b] of [[[112,130],[122,150]],[[198,128],[192,156]],[[118,160],[128,170]],[[196,140],[200,160]]])b8(a,b,1.5,1,HCX.jackD);
+ for(const y of [118,134,150])q8([[163,y],[166,y],[166,y+3],[163,y+3]],'#c9a046');
+ q8([[204,94],[207,96],[212,118],[204,182],[202,182],[209,118]],HCX.rim);
+ // shirt weave
+ for(let y=88;y<164;y+=4)q8([[130,y],[156,y],[156,y+1],[130,y+1]],'#24322c');
+ // belt: stitching, holster loops, buckle shine
+ for(let x=118;x<200;x+=4)q8([[x,168],[x+2,168],[x+2,169],[x,169]],'#8a5a2b');q8([[122,165],[127,165],[127,178],[122,178]],'#3a200c');q8([[184,165],[189,165],[189,178],[184,178]],'#3a200c');
+ q8([[137,165],[140,165],[140,168],[137,168]],'#fff0a8')}
+function band8x(a,b){// better cartridges: brass case, dark rim, lead tip, a stitched strap
+ const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,nx=-uy,ny=ux;
+ for(let s=4;s<d-2;s+=3){const cx=a[0]+ux*s,cy=a[1]+uy*s;b8([cx+nx*3.5,cy+ny*3.5],[cx+nx*4.4,cy+ny*4.4],1,1,'#7a4a22')}
+ for(let s=6;s<d-4;s+=4){const cx=a[0]+ux*s,cy=a[1]+uy*s,P=(o,w)=>[[cx-nx*o-ux*w,cy-ny*o-uy*w],[cx-nx*(o-1.6)-ux*w,cy-ny*(o-1.6)-uy*w],[cx-nx*(o-1.6)+ux*w,cy-ny*(o-1.6)+uy*w],[cx-nx*o+ux*w,cy-ny*o+uy*w]];
+  q8(P(5.2,1.2),HCX.lead);q8(P(4.2,1.1),HCX.brassL);q8(P(2.6,1.1),HCX.brass);q8(P(0.6,1.2),HCX.brassD)}}
+function poncho8x(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
+ // the blanket's woven border: a yellow stripe and a dark stripe running inside the outer edge, and lit fold ridges
+ const edge=[[312,30+w(2.1)],[304,46+w(1.8)],[310,64+w(1.5)],[300,80+w(1.2)],[306,98+w(0.9)],[292,112+w(0.6)],[296,130+w(0.3)],[280,142],[282,160],[262,170],[252,182]];
+ for(let i=0;i+1<edge.length;i++){const [x0,y0]=edge[i],[x1,y1]=edge[i+1];b8([x0-7,y0+1],[x1-7,y1+1],2,2,HC8.yelD);b8([x0-11,y0+1],[x1-11,y1+1],1.5,1.5,HC8.redDD)}
+ const top=[[206,70],[226,64+w(0)],[246,52+w(0.5)],[268,34+w(1)],[290,20+w(1.5)],[306,14+w(1.9)]];
+ for(let i=0;i+1<top.length;i++){const [x0,y0]=top[i],[x1,y1]=top[i+1];b8([x0,y0+6],[x1,y1+6],2,2,HC8.yel);for(let k=0;k<3;k++){const u=k/3;q8([[x0+(x1-x0)*u,y0+(y1-y0)*u+9],[x0+(x1-x0)*u+1,y0+(y1-y0)*u+9],[x0+(x1-x0)*u+1,y0+(y1-y0)*u+10],[x0+(x1-x0)*u,y0+(y1-y0)*u+10]],HCX.stitch)}}
+ for(const [a,b,c] of [[[210,108],[252,82+w(0.6)],[298,58+w(1.4)]],[[214,134],[256,116+w(0.6)],[294,104+w(1)]]]){for(let i=0;i<14;i++){const u=i/14,v=(i+1)/14,P=x=>[(1-x)*(1-x)*a[0]+2*x*(1-x)*b[0]+x*x*c[0],(1-x)*(1-x)*a[1]+2*x*(1-x)*b[1]+x*x*c[1]];b8(P(u),P(v),1.5,1.5,HC8.redL)}}
+ // left flap border
+ const Lo=[[34,70+w(2)],[30,86+w(1.7)],[40,102+w(1.3)],[36,120+w(0.9)],[48,138+w(0.5)],[50,158],[66,174]];
+ for(let i=0;i+1<Lo.length;i++){const [x0,y0]=Lo[i],[x1,y1]=Lo[i+1];b8([x0+6,y0],[x1+6,y1],2,2,HC8.yelD)}}
+function guns8x(){const H=HC8;
+ // pointed revolver: cylinder rim light, flute shadows, barrel ring; the raised one gets grip checkering
+ for(let k=0;k<6;k++){const a=k/6*Math.PI*2+0.3+Math.PI/6;b8([244+Math.cos(a)*6,97+Math.sin(a)*6],[244+Math.cos(a)*12,97+Math.sin(a)*12],1,1,'#4a4f56')}
+ for(let k=0;k<8;k++){const a=-2.4+k*0.18;q8([[244+Math.cos(a)*12.5,97+Math.sin(a)*12.5],[244+Math.cos(a)*13.5,97+Math.sin(a)*13.5],[244+Math.cos(a+0.18)*13.5,97+Math.sin(a+0.18)*13.5],[244+Math.cos(a+0.18)*12.5,97+Math.sin(a+0.18)*12.5]],HCX.rim)}
+ c8(240,88,9.9,'#c4c9d0',24);c8(240,88,8.3,H.gun);c8(240,88,6.2,'#4a4f56');c8(240,88,4.6,H.bore);q8([[236,84],[238,83],[238,85],[236,86]],'#8a8e96');
+ for(let y=0;y<4;y++)for(let x=0;x<2;x++)q8([[60+x*3+y%2,92+y*3],[61+x*3+y%2,92+y*3],[61+x*3+y%2,93+y*3],[60+x*3+y%2,93+y*3]],'#5a3416')}
+
+// the squint close-up, drawn at full pixel detail (not scaled up)
+function squint8v2(t,sq){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};bg8(t,0);const H=HC8,w=k=>Math.sin(t*5.2+k)*1.5;
+ // poncho on the shoulders with its yellow V border, the jacket collar between
+ q8([[0,150+w(0)],[60,138],[120,132],[200,132],[262,138],[320,148+w(1)],[320,180],[0,180]],H.red);q8([[0,150+w(0)],[60,138],[120,132],[120,134],[60,141],[0,153+w(0)]],H.redL);
+ q8([[0,166],[70,152],[118,146],[118,149],[70,156],[0,170]],H.yel);q8([[320,164],[250,150],[202,146],[202,149],[250,154],[320,168]],H.yel);
+ for(let x=4;x<118;x+=5){const y=166-(x/118)*20;q8([[x,y-3],[x+1,y-3],[x+1,y-2],[x,y-2]],HCX.stitch)}for(let x=206;x<316;x+=5){const y=146+((x-202)/118)*20;q8([[x,y-3],[x+1,y-3],[x+1,y-2],[x,y-2]],HCX.stitch)}
+ q8([[0,172],[320,172],[320,173],[0,173]],H.redD);for(let x=0;x<320;x+=6)q8([[x,176],[x+3,176],[x+3,180],[x,180]],H.redDD);
+ q8([[124,134],[146,134],[150,180],[118,180]],H.sl);q8([[174,134],[196,134],[202,180],[170,180]],H.sl);q8([[124,134],[127,134],[121,180],[118,180]],HCX.jackL);q8([[196,134],[199,134],[205,180],[202,180]],HCX.rim);
+ // blue bandana with folds and a knot
+ q8([[104,112],[216,112],[222,124],[160,160],[98,124]],H.blu);q8([[104,112],[216,112],[216,115],[104,115]],H.bluL);q8([[188,112],[216,112],[222,124],[160,160],[176,128]],H.bluD);
+ for(const [a,b] of [[[118,118],[158,152]],[[140,118],[160,148]],[[182,118],[162,150]],[[204,118],[166,152]]])b8(a,b,1,1.5,'#24508e');
+ q8([[214,116],[230,112],[238,124],[226,130],[218,124]],H.bluD);q8([[222,118],[232,118],[232,124],[222,124]],H.blu);q8([[228,128],[236,140],[230,142],[224,130]],H.bluD);
+ // the orange blanket over his face: woven rows, a fold, light from the left, shade on the right
+ q8([[108,70],[212,70],[212,110],[160,124],[108,110]],H.org);
+ for(let y=72;y<118;y+=2)for(let x=108+((y/2)%2)*2;x<212;x+=4)q8([[x,y],[x+2,y],[x+2,y+1],[x,y+1]],'#d8782a');
+ for(let y=76;y<118;y+=6)q8([[108,y],[212,y],[212,y+1],[108,y+1]],'#c0661e');
+ q8([[108,70],[122,70],[120,112],[108,110]],H.orgL);q8([[192,70],[212,70],[212,110],[186,118]],'#b8641a');q8([[202,70],[212,70],[212,110],[200,112]],'#9a4e14');
+ q8([[124,104],[170,88],[172,91],[126,107]],'#b8641a');q8([[126,103],[170,87],[170,88],[126,104]],'#f6b45a');
+ // shadow under the brim, fading into the cloth
+ q8([[104,40],[216,40],[216,72],[104,72]],H.shade);for(let x=104;x<216;x+=2)q8([[x,72+(x%4?1:0)],[x+1,72+(x%4?1:0)],[x+1,74],[x,74]],H.shade);
+ // the eyes: glints that narrow to slits; brows come down in a furrow
+ const o=1-sq,ey=60;for(const [ex,f] of [[124,1],[172,-1]]){const W=24;
+  if(o>0.12){q8([[ex,ey],[ex+6,ey-3*o],[ex+W-6,ey-3*o],[ex+W,ey],[ex+W-6,ey+3*o],[ex+6,ey+3*o]],'#cfe6ff');q8([[ex+(f>0?W-9:4),ey-2*o],[ex+(f>0?W-4:9),ey-2*o],[ex+(f>0?W-4:9),ey+1*o],[ex+(f>0?W-9:4),ey+1*o]],'#ffffff')}
+  else{q8([[ex,ey+1],[ex+W,ey+f*1.5],[ex+W,ey+2+f*1.5],[ex,ey+3]],'#cfe6ff');q8([[ex+(f>0?W-9:3),ey+0.5],[ex+(f>0?W-3:9),ey+0.5+f*1],[ex+(f>0?W-3:9),ey+2+f*1],[ex+(f>0?W-9:3),ey+2]],'#ffffff')}
+  const by=ey-6-o*2;q8([[ex-2,by-1+(f>0?0:sq*4)],[ex+W+2,by-1+(f>0?sq*4:0)],[ex+W+2,by+2+(f>0?sq*4:0)],[ex-2,by+2+(f>0?0:sq*4)]],'#3a2618');
+  q8([[ex+2,ey+6],[ex+W-2,ey+6],[ex+W-2,ey+7],[ex+2,ey+7]],'#241810')}
+ if(sq>0.5){q8([[156,48],[158,48],[160,56],[158,56]],'#2a1c12');q8([[164,48],[162,48],[160,56],[162,56]],'#2a1c12')}
+ // the hat: crown, band and studs, then the curved brim with a lit edge and stitching
+ q8([[96,-6],[224,-6],[230,30],[90,30]],H.hat);q8([[96,-6],[110,-6],[104,30],[90,30]],H.hatL);q8([[208,-6],[224,-6],[230,30],[214,30]],H.hatD);q8([[152,-6],[168,-6],[166,8],[154,8]],'#3a2410');
+ q8([[90,18],[230,18],[232,30],[88,30]],H.band);for(let k=0;k<9;k++)q8([[98+k*16,22],[102+k*16,22],[102+k*16,26],[98+k*16,26]],H.stud),q8([[98+k*16,22],[100+k*16,22],[100+k*16,23],[98+k*16,23]],'#fff0a8');
+ const B=x=>30+Math.pow((x-160)/170,2)*-14+12;q8([[-10,B(-10)-14],[330,B(330)-14],[330,B(330)],[160,B(160)+2],[-10,B(-10)]],H.hat);
+ q8([[-10,B(-10)-14],[160,B(160)-12],[330,B(330)-14],[330,B(330)-12],[160,B(160)-10],[-10,B(-10)-12]],'#b08048');
+ q8([[-10,B(-10)-2],[160,B(160)],[330,B(330)-2],[330,B(330)],[160,B(160)+2],[-10,B(-10)]],H.hatD);
+ for(let x=-4;x<330;x+=6){const y=B(x)-5;q8([[x,y],[x+3,y],[x+3,y+1],[x,y+1]],'#5a3a1c')}}
+
+// ===== Beat 8 v7: the new sale script =====
+// the squint close-up
+function squint8(t,sq){X8={k:1,ox:0,oy:0};bg8(t,0);X8={k:2.5,ox:160-150*2.5,oy:96-58*2.5,r:0,cx:0,cy:0};poncho8(t,1.5);torso8();
+ q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],HC8.red);torso8x();head8(sq,2);face8x();eyes8x(sq);hat8x(2)}
+// the twirl: arms down, a revolver spinning on each trigger finger
+function twirl8(t,a0){X8={k:1,ox:0,oy:0};bg8(t,0);X8={k:0.96,ox:6,oy:8,r:0,cx:0,cy:0};const H=HC8;poncho8(t,3);poncho8x(t,3);
+ b8([114,98],[92,128],15,13,H.slD);b8([92,128],[84,140],13,12,H.sl);b8([202,98],[224,128],15,13,H.slD);b8([224,128],[234,140],13,12,H.sl);
+ torso8();torso8x();band8x([196,98],[126,176]);band8x([118,94],[190,174]);q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],H.red);head8(0.4,2);face8x();eyes8x(0.4);hat8x(2);
+ for(const [hx,hy,f] of [[82,142,1],[236,142,-1]]){const a=a0*f,s=1.7,px=-3*f,py=8;const c=Math.cos(a),sn=Math.sin(a);
+  for(let k=0;k<3;k++){const aa=a-f*(k+1)*0.35;X8.k=0.96;const R=34;const P=[];for(let i=0;i<6;i++){const u=aa-f*i*0.06;P.push([hx+Math.cos(u)*R,hy+Math.sin(u)*R])}for(let i=0;i+1<P.length;i++)b8(P[i],P[i+1],2,2,`rgba(255,248,230,${0.35-k*0.1})`)}
+  gunSide(hx-(px*c-py*sn)*s,hy-(px*sn+py*c)*s,a,s,f);c8(hx,hy,6,H.glove);q8([[hx-6,hy-2],[hx+6,hy-2],[hx+6,hy-1],[hx-6,hy-1]],H.gloveL)}}
+// first person: both revolvers held up to show them (k: 0 down .. 1 up)
+function fpGuns8(k,t){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};const H=HC8,bob=Math.sin(t*2.2)*1.2;
+ for(const [x,f] of [[62,1],[258,-1]]){const y=Math.round(214-k*104+bob);const a=f>0?-Math.PI/2-0.16:Math.PI/2+0.16;
+  b8([x+f*22,y+36],[x+f*44,y+110],18,26,H.sl);b8([x+f*18,y+36],[x+f*38,y+110],4,6,H.slL);q8([[x+f*20-12,y+30],[x+f*20+12,y+30],[x+f*20+14,y+40],[x+f*20-14,y+40]],H.slD);
+  gunSide(x,y,a,2.3,f);fistSide(x,y,a,2.3,f,false)}}
+// where Smitty walks: stool behind the counter -> round the counter end -> beside the display
+const SMP=[[2.4,20.8],[-2.4,20.9],[-8.2,18.6]],SMV=2.4;
+function smPath(d,back){const P=back?SMP.slice().reverse():SMP;let left=d;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(left<=L2){const u=left/L2;return{x:a[0]+(b[0]-a[0])*u,z:a[1]+(b[1]-a[1])*u,done:false}}left-=L2}const e=P[P.length-1];return{x:e[0],z:e[1],done:true}}
+const SMLEN=(()=>{let l=0;for(let i=0;i+1<SMP.length;i++)l+=Math.hypot(SMP[i+1][0]-SMP[i][0],SMP[i+1][1]-SMP[i][1]);return l})();
+const D8=[[0.4,'Y','What\u2019s with these bullets? He survived?'],[3.7,'S','Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.'],
+ [8.9,'S','But my only customers are outlaws and they don\u2019t like peaceful solutions.'],[13.6,'Y','I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.'],
+ [19.2,'S','They\u2019re all yours as long as you use them on the outlaws in this town.'],[24.0,'S','I can\u2019t sell them anyway and they have been taking storage space.'],
+ [28.6,'Y','Much obliged, old man.'],[34.2,'Y','It\u2019s time to hunt.']];
+const T8={walk1:0.6,hop1:0.25,pan0:2.0,pan1:4.6,raise:13.5,lower:19.0,walk2:19.2,squint:28.55,twirl:30.9,pose:32.4,freeze:34.0,end:37.4};
+function camAim(x,z){return Math.atan2(x-CAM.x,z-CAM.z)}
+function say8(g,t,cur,face,at){const me=cur[1]==='Y';g.font='800 15px system-ui';const L_=wrapPx(g,cur[2],me?560:380),w=Math.min(620,Math.max(...L_.map(l=>g.measureText(l).width))+76),h=34+L_.length*20;
+ let bx,by,tx,ty;if(me&&at){bx=at[0];by=at[1];tx=at[2];ty=at[3]}else if(me){if(face){bx=Math.max(18,Math.min(942-w,face[0]-w/2));by=face[2]?face[1]+40:Math.max(14,face[1]-h-70);tx=face[0];ty=face[1]}else{bx=480-w/2;by=330;tx=480;ty=560}}
+ else{const R=S.smR;tx=R?R.x*3+R.w*1.5:480;ty=R?R.y*3+30:200;bx=Math.max(18,Math.min(896-w,tx-w*0.25));by=Math.max(14,Math.min(300,ty-h-70))}
+ bubble(g,bx,by,w,h,tx,ty,L_,15,!!SAY8_NEXT)}
+
+function gsSale7(g,t,nextOk){const cap=()=>{};
+GSB.glow=null;CAM.roll=0;
+ let cur=null;for(let i=0;i<D8.length;i++){E(D8[i][0],D8[i][1]==='Y'?'vh':'vs',D8[i][2])}if(SAY8_LI>=0&&SAY8_LI<D8.length&&t>=D8[SAY8_LI][0])cur=D8[SAY8_LI];
+ if(t<T8.squint){
+  // Smitty: hop down, walk to the display, wait; walk back, hop up on the stool
+  let sm={x:SMP[0][0],z:SMP[0][1],img:SMS.front,lift:1.4};
+  if(t<T8.hop1){sm.img=SMS.talk}else if(t<T8.walk1){const k=(t-T8.hop1)/(T8.walk1-T8.hop1);sm.lift=1.4*(1-k)+Math.sin(k*Math.PI)*0.5;sm.img=SMS.cheer;E(T8.hop1,'hop');E(T8.walk1-0.05,'bump')}
+  else if(t<T8.walk2){const d=(t-T8.walk1)*SMV,p=smPath(d,false);sm.x=p.x;sm.z=p.z;sm.lift=0;if(!p.done){const st=Math.floor((t-T8.walk1)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk1)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}else sm.img=(t<6.6&&t>T8.pan1)?SMS.wave:(cur&&cur[1]==='S'&&t-cur[0]<3.4?SMS.talk:SMS.front)}
+  else{const d=(t-T8.walk2)*SMV,p=smPath(d,true);sm.x=p.x;sm.z=p.z;sm.lift=0;const tEnd=T8.walk2+SMLEN/SMV;if(!p.done){const st=Math.floor((t-T8.walk2)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk2)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}
+   else{const k=cl((t-tEnd)/0.3,0,1);sm.lift=1.4*k+Math.sin(k*Math.PI)*0.6;sm.img=k<1?SMS.cheer:(cur&&cur[1]==='S'&&t-cur[0]<3.6?SMS.talk:SMS.front);E(tEnd,'hop');E(tEnd+0.3,'stool')}}
+  S={smitty:sm,door:1,boxes3d:true};
+  // the camera: down at the box, pan to the display (during lines 1-2), hold; follow Smitty back to the counter
+  CAM.x=-1.5;CAM.e=5.2;CAM.z=12.4;
+  if(t<T8.pan0){CAM.yaw=-0.2;CAM.bob=-70+t*3}
+  else if(t<T8.pan1){const k=ease((t-T8.pan0)/(T8.pan1-T8.pan0));CAM.yaw=-0.2+(-1.05+0.2)*k;CAM.bob=(-70+T8.pan0*3)*(1-k)+(-4)*k;CAM.x=-1.5+0.5*k;CAM.z=12.4-0.8*k}
+  else if(t<T8.walk2){CAM.yaw=-1.05;CAM.bob=-4;CAM.x=-1.0;CAM.z=11.6+Math.min(1,(t-T8.pan1)/8)*0.4}
+  else{const z0=12.0;CAM.x=-1.0;CAM.z=z0;const k=ease(cl((t-T8.walk2)/1.0,0,1));const aim=camAim(sm.x,sm.z)+0.18;CAM.yaw=-1.05*(1-k)+aim*k;CAM.bob=-4;if(t>T8.walk2+SMLEN/SMV+0.4){const k2=cl((t-(T8.walk2+SMLEN/SMV+0.4))/4,0,1);CAM.z=z0+k2*0.8}}
+  scene();up(g);
+  if(t>=T8.raise&&t<T8.lower+0.5){const k=t<T8.lower?ease(cl((t-T8.raise)/0.6,0,1)):1-ease(cl((t-T8.lower)/0.45,0,1));E(T8.raise,'grab');E(T8.raise+0.35,'tw');fpGuns8(k,t);up(g)}
+  if(cur)say8(g,t,cur,null,(t>=T8.raise&&t<T8.walk2&&cur[1]==='Y')?[200,40,480,170]:null);
+  cap(g,'8 · The sale',t<T8.pan1?'Looking at the blue box. Smitty hops down and walks to the display while the camera pans (lines 1–2 play during the pans).':t<T8.raise?'At the display: Smitty presents the non-lethal ammo.':t<T8.walk2?'You hold up both revolvers.':'Smitty walks back while he talks (line 5), hops up on his stool, then line 6.')}
+ else if(t<T8.twirl){const sq=ease(cl((t-T8.squint-0.15)/0.6,0,1));squint8v2(t,sq);up(g);if(cur)say8(g,t,cur,null,[60,404,330,330]);cap(g,'8 · The sale','Cut to you, eyes narrowing: “Much obliged, old man.”')}
+ else if(t<T8.pose){const k=(t-T8.twirl)/(T8.pose-T8.twirl);const a=k*k*0+(t-T8.twirl)*19;E(T8.twirl,'tw');E(T8.twirl+0.45,'tw');E(T8.twirl+0.9,'tw');twirl8(t,a);up(g);if(t>T8.pose-0.12){g.fillStyle=`rgba(255,248,230,${(t-(T8.pose-0.12))/0.12})`;g.fillRect(0,0,960,540)}cap(g,'8 · The sale','He twirls both revolvers…')}
+ else{const frz=t>=T8.freeze;E(T8.pose,'snap');E(T8.pose+0.02,'pop');E(T8.freeze,'sting');
+  pose8(t-T8.pose,frz?T8.freeze-T8.pose:0,frz?T8.freeze-T8.pose:t-T8.pose);up(g);
+  if(t<T8.pose+0.1){g.fillStyle=`rgba(255,248,230,${1-(t-T8.pose)/0.1})`;g.fillRect(0,0,960,540)}
+  if(frz){const k=cl((t-T8.freeze)/0.2,0,1);g.fillStyle=`rgba(255,196,110,${0.16*k})`;g.fillRect(0,0,960,540);const vg=g.createRadialGradient(480,250,200,480,270,620);vg.addColorStop(0,'rgba(40,16,6,0)');vg.addColorStop(1,`rgba(40,16,6,${0.55*k})`);g.fillStyle=vg;g.fillRect(0,0,960,540);
+   if(t<T8.freeze+0.08){g.fillStyle=`rgba(255,255,255,${0.7*(1-(t-T8.freeze)/0.08)})`;g.fillRect(0,0,960,540)}}
+  if(cur&&cur[0]>=T8.pose)say8(g,t,cur,null,[40,300,330,190]);
+  cap(g,'8 · The sale',frz?'Freeze frame, Sting A. Then it cuts to Smitty’s counter.':'…snaps into the pose; the poncho flies.')}}
+
 function SB_glow(k){GSB.glow=k?[BX,BZ,3]:[-2.6,11,3.2]}
 function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;const open=ph!=='open'||t>1.0,hit=ph==='hit';
  const cimg=hit?cecBack({arm:0,empty:true}):(open?CECB.taunt[3]:ceTaunt(S_.clock));
@@ -8074,7 +8322,7 @@ SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
 // no music during the scene for now (its own track comes later)
 PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gsintro')return null;return _t()});
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
-GS_CAST={smitty:()=>SMS.front,cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
+GS_CAST={smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 // the crosshair only shows while you aim in Dead-eye
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish});
@@ -8116,7 +8364,7 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  mnCard(g,250,140,460,108,'Campaign Trail',allDone?'All 9 stages cleared \u00b7 replay any stage':(fresh?'Start: ':'Continue: ')+(nx+1)+' \u00b7 '+STAGES[nx].name,'#f2c94c','trail',()=>{SFX.click();openTrail()},{size:30,glow:fresh?0.35+0.35*Math.sin(t*3):0,right:110});
  rr(g,594,176,100,36,18);g.fillStyle='#3a2414';g.fill();sans(g,'Ride  \u25b8',644,194,15,'#fff1b0','center',900);
  mnCard(g,128,268,224,74,'Shooting Range',SAVE.rangeBest?`Best trial ${money(SAVE.rangeBest)}`:'Lessons & practice','#9fd0e8','range',()=>openLoadout(startRange),{size:18});
- mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>{SFX.click();openGunsmith()},{size:18});
+ mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>openCounter({from:'menu'}),{size:18});
  mnCard(g,608,268,224,74,'Journal',journalSub(),'#d9a66b','journal',openJournal,{size:18});
  // modes appear only once unlocked; a new one drops in with a reveal on your next visit
  const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',soon('noon','High Noon')]);if(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
@@ -8151,6 +8399,287 @@ ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.
   jTitle(g,'Likes',x,y,16,'#3a6a2a');y=para(g,'Quiet shops, full safes, people who don\u2019t look back.',x,y+24,w,14,JINK,{lh:20})+16;jTitle(g,'Dislikes',x,y,16,'#9a1f18');y=para(g,'Being spotted. Bounty hunters. Smitty\u2019s memory.',x,y+24,w,14,JINK,{lh:20})+24;if(GS_CAST)fitSpr(g,GS_CAST.cecil(),P.x+P.w-130,P.y+P.h-150,100,120)};
  S_.splice(k,0,{name:'Cecil',p:[P0,P1]});return S_}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{drawNewMenu,mnUnlocked});
+/* ---------- Smitty's counter: the weapon select (approved mockups Dec 23, ws1-ws3) ----------
+   In cover you pick up to two weapons laid out on his counter (the six-shooters count as one). Pop out (W, or the button
+   where the game's Hide / Pop out button lives) to talk to Smitty: Lessons, About Dry Gulch, The outlaws.
+   Reached from the main menu's Gunsmith card, before a stage (openLoadout), and straight after the Gunsmith scene. */
+const CTR_CARDS=[['six','Six-shooters','Two revolvers. Fire both for double damage.'],['shotgun','Shotgun','Hits everything inside the circle.'],['rifle','Rifle','Heavy damage. Work the bolt.'],['bow','Bow','Hold to draw. Full draw \u00d73.'],['gatling','Gatling','Hold to spin up. Mind the heat.'],['daggers','Daggers','Throw, then Retract. Smoke freezes time.']];
+const LESSON_ORDER=['six','shotgun','rifle','bow','gatling','daggers'];
+const CTR_SAY={
+ cover:'Pick your weapons. Most you can swap between is two.',
+ hello:'Smitty W. Jensen. #1 gunsmith in the county. What can I do for you?',
+ town:'I\u2019d shut up shop and leave, but I can\u2019t. The minute I\u2019m out of town, they\u2019d ride me down and take every gun I\u2019ve got.',
+ outlaws:'Here\u2019s who you\u2019ve met. Pick one and I\u2019ll tell you what I know.',
+ none:'You ain\u2019t met any yet. Ride out and come tell me about \u2019em.',
+ lessons:'Lessons are free once the gun\u2019s yours. Out back on my range.',
+ notOwned:'That one\u2019s for sale first, partner.',
+ locked:'Beat the Campaign Trail and I\u2019ll open the gun cases.'};
+let CTR_SND={buf:{},loading:false};
+function ctrWrap(g,t,mw){const o=[];let c='';for(const w of String(t).split(' ')){const n=c?c+' '+w:w;if(g.measureText(n).width>mw&&c){o.push(c);c=w}else c=n}if(c)o.push(c);return o}
+function ctrSndLoad(){if(CTR_SND.loading)return;const a=audio();if(!a)return;CTR_SND.loading=true;
+ const L=['next','pop','grab','turn','prompt'].map(n=>['gsi/'+n,n]);fetch('audio/counter/index.json').then(r=>r.json()).then(ix=>{CTR_SND.ix=ix;for(const f of Object.values(ix))L.push(['counter/'+f,f]);go()}).catch(go);
+ function go(){for(const [p,n] of L)if(!CTR_SND.buf[n])fetch('audio/'+p+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(d=>{CTR_SND.buf[n]=d}).catch(()=>{})}}
+function ctrPlay(n,voice){const a=audio();if(!a||muted||!CTR_SND.buf[n])return;try{const s=a.createBufferSource();s.buffer=CTR_SND.buf[n];s.connect(voice?BUS.voice:BUS.sfx);s.start();if(voice){if(CTR_SND.cur)try{CTR_SND.cur.stop()}catch(e){}CTR_SND.cur=s}}catch(e){}}
+function ctrVoice(text){const f=CTR_SND.ix&&CTR_SND.ix[text];if(f)ctrPlay(f,true)}
+function openCounter(o){o=o||{};ctrSndLoad();const pick=wLoadout().slice();LO={cb:o.cb||null,pick,from:o.from||(MODE==='play'&&G&&G.range?'range':MODE),view:'cover',topic:null,say:null,sayAt:performance.now(),face:'n',sel:null,t0:performance.now(),hello:false};MODE='loadout';SFX.click();ctrSay(CTR_SAY.cover,'n')}
+function ctrSay(t,face){if(!LO)return;LO.say=t;LO.sayAt=performance.now();LO.face=face||'talk';ctrVoice(t)}
+function ctrPop(){if(!LO)return;LO.view=LO.view==='cover'?'talk':'cover';ctrPlay('pop');if(LO.view==='talk'){LO.topic=null;ctrSay(CTR_SAY.hello,'smile')}else{LO.topic=null;ctrSay(CTR_SAY.cover,'n')}}
+function ctrBack(){const L=LO;if(L){SAVE.loadout=L.pick.slice();persist()}LO=null;if(L&&L.from==='range'&&G&&G.range){MODE='play';return}MODE=L&&L.from==='title'&&G?'title':'menu'}
+function ctrRide(){const L=LO;SAVE.loadout=L.pick.slice();persist();LO=null;if(L.cb)L.cb();else openTrail()}
+// the room: plank wall, gun racks with boxes
+function ctrWall(g){g.fillStyle='#4a2e1c';g.fillRect(0,0,W,H);for(let x=0;x<W;x+=48){g.fillStyle=(x/48)%2?'#53331f':'#4a2e1c';g.fillRect(x,0,48,H)}g.fillStyle='#2b1d14';for(let x=0;x<W;x+=48)g.fillRect(x,0,2,H);
+ for(const y of [110,215]){g.fillStyle='#6e4420';g.fillRect(40,y,880,10);g.fillStyle='#8a5a2b';g.fillRect(40,y,880,3);
+  for(let k=0;k<9;k++){const x=70+k*96;g.fillStyle='#3a3f46';g.fillRect(x,y-62,6,58);g.fillStyle='#7a4b22';g.fillRect(x-2,y-22,10,20);g.fillStyle='#6b727c';g.fillRect(x+1,y-62,2,40)}
+  for(let k=0;k<4;k++){const x=118+k*200;g.fillStyle=['#c0392b','#3f72c0','#e0b33a','#5a9a40'][k];g.fillRect(x,y-18,30,18);g.fillStyle='rgba(255,255,255,0.25)';g.fillRect(x,y-18,30,4)}}}
+function ctrSmitty(g,x,y,s,clipH){const talking=LO.say&&performance.now()-LO.sayAt<Math.max(1600,LO.say.length*55);let f=LO.face;if(f==='talk'&&!talking)f='n';else if(f==='talk'&&Math.floor(performance.now()/140)%2)f='n';
+ const i=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(f==='talk'?'talk':f):null;if(!i)return;g.save();g.imageSmoothingEnabled=false;if(clipH!=null){g.beginPath();g.rect(x,y,i.width*s,clipH);g.clip()}g.drawImage(i,x,y,i.width*s,i.height*s);g.restore()}
+// a speech bubble with its tail toward (tx,ty); the text types on
+function ctrBubble(g,x,y,w,tx,ty,text,size){size=size||16;g.font=`700 ${size}px system-ui`;const lines=ctrWrap(g,text,w-36),h=26+lines.length*(size+6);
+ rr(g,x,y,w,h,16);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ const bx=Math.max(x+24,Math.min(x+w-60,tx));const below=ty>y+h&&tx>=x;g.beginPath();if(below){g.moveTo(bx,y+h-1.5);g.lineTo(tx,ty);g.lineTo(bx+30,y+h-1.5)}else{g.moveTo(x+1.5,y+h/2-12);g.lineTo(tx,ty);g.lineTo(x+1.5,y+h/2+12)}g.closePath();g.fill();
+ g.beginPath();if(below){g.moveTo(bx,y+h);g.lineTo(tx,ty);g.lineTo(bx+30,y+h)}else{g.moveTo(x,y+h/2-12);g.lineTo(tx,ty);g.lineTo(x,y+h/2+12)}g.stroke();
+ const n=Math.floor((performance.now()-LO.sayAt)/22);let left=n;let yy=y+13+size/2+3;for(const ln of lines){const s=left>=ln.length?ln:ln.slice(0,Math.max(0,left));left-=ln.length+1;sans(g,s,x+w/2,yy,size,'#3a2414','center',700);yy+=size+6}return h}
+function ctrPill(g,x,y,w,h,label,sub,fill,cb,o){o=o||{};g.save();if(o.dim)g.globalAlpha=0.6;if(o.glow){g.shadowColor=`rgba(242,201,76,${o.glow})`;g.shadowBlur=18}rr(g,x,y,w,h,h/2);const hov=!TOUCH&&mx>=x&&mx<=x+w&&my>=y&&my<=y+h&&cb;g.fillStyle=hov?'#ffe9c2':fill||'#fff8ec';g.fill();g.shadowBlur=0;g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ let fs=18;g.font=`${fs}px ${RYE}`;while(g.measureText(label).width>w-20&&fs>11){fs--;g.font=`${fs}px ${RYE}`}if(sub){txt(g,label,x+w/2,y+h/2-8,fs,'#4a2c14');let ss=11;g.font=`700 ${ss}px system-ui`;while(g.measureText(sub).width>w-20&&ss>8){ss--;g.font=`700 ${ss}px system-ui`}sans(g,sub,x+w/2,y+h/2+13,ss,'#7a4b22','center',700)}else txt(g,label,x+w/2,y+h/2,fs,'#4a2c14');g.restore();if(cb)BTNS.push({x,y,w,h,cb})}
+function ctrKey(g,x,y,k){if(TOUCH)return;rr(g,x,y,20,18,4);g.fillStyle='#fff8ec';g.fill();g.lineWidth=1.5;g.strokeStyle='#7a4b22';g.stroke();sans(g,k,x+10,y+9,11,'#1a1a1a','center',900)}
+// bottom row: the cover button where the game's Hide / Pop out lives, then Back/Exit, Lessons, Gunsmith, Ride!
+function ctrBottom(g,t){const talk=LO.view==='talk';
+ ctrPill(g,16,470,236,54,talk?'Duck \u00b7 the guns':'Pop out \u00b7 talk',talk?'back to the counter':(TOUCH?'tap to talk to Smitty':'to Smitty'),talk?'#f2c94c':'#9fd0e8',ctrPop);ctrKey(g,226,462,'W');
+ if(talk)return;
+ if(LO.from==='gs')ctrPill(g,268,470,156,54,'Exit','to the main menu','#fff1b0',ctrBack,{glow:0.5+0.4*Math.sin(t*6)});else ctrPill(g,268,470,156,54,'Back',null,'#fff8ec',ctrBack);
+ ctrPill(g,432,470,170,54,'Lessons',lessonDoneCount()+'/'+LESSON_ORDER.length+' certificates','#e7d6b8',()=>{if(LO.view!=='talk')ctrPop();LO.topic='lessons';ctrSay(CTR_SAY.lessons,'smile')});
+ ctrPill(g,610,470,156,54,'Gunsmith','guns & ammo','#c9a46a',openGunsmith);
+ ctrPill(g,774,470,170,54,'Ride!',LO.pick.map(k=>WDEF[k].short).join(' + '),'#f2c94c',ctrRide)}
+function lessonDoneCount(){const c=SAVE.lessons||{};return LESSON_ORDER.filter(k=>c[k]&&c[k].done).length}
+// the counter top with the six cards laid on it
+function ctrCards(g){g.fillStyle='#8a5a2b';g.fillRect(0,150,W,310);for(let y=170;y<460;y+=26){g.fillStyle='rgba(60,30,10,0.18)';g.fillRect(0,y,W,2)}g.fillStyle='#6e4420';g.fillRect(0,150,W,12);g.fillStyle='#a8743f';g.fillRect(0,150,W,3);
+ CTR_CARDS.forEach(([k,n,d],i)=>{const cw=140,x=36+i*148,y=186+(i%2)*6,h=250,own=wOwned(k)&&(k==='six'||wUnlocked()),idx=LO.pick.indexOf(k),on=idx>=0;g.save();g.translate(x+cw/2,y+h/2);g.rotate((i%2?1:-1)*0.025);g.translate(-x-cw/2,-y-h/2);
+  const hov=!TOUCH&&mx>=x&&mx<=x+cw&&my>=y&&my<=y+h;rr(g,x+4,y+6,cw,h,12);g.fillStyle='rgba(30,15,5,0.35)';g.fill();rr(g,x,y-(hov&&own?4:0),cw,h,12);g.fillStyle=on?'#fff3c4':own?'#f6ecd2':'#d8ccb4';g.fill();g.lineWidth=on?4:3;g.strokeStyle=on?'#f2c94c':'#7a4b22';g.stroke();
+  if(!own)g.globalAlpha=0.55;wIcon(g,k,x+cw/2,y+58,k==='six'?2.6:2.8);txt(g,n,x+cw/2,y+116,17,'#4a2c14');let yy=y+142;for(const ln of wrapLines(d,18)){sans(g,ln,x+cw/2,yy,11,'#5a3a2a','center',600);yy+=14}g.globalAlpha=1;
+  if(on){rr(g,x+24,y+h-40,cw-48,26,13);g.fillStyle='#f2c94c';g.fill();sans(g,idx?'2nd':'1st \u00b7 in hand',x+cw/2,y+h-27,11,'#4a2c14','center',800)}
+  else sans(g,own?(TOUCH?'Tap to take it':'Click to take it'):!wUnlocked()?'Locked':'Buy at the Gunsmith',x+cw/2,y+h-27,11,own?'#7a4b22':'#9a5a2a','center',800);g.restore();
+  BTNS.push({x,y,w:cw,h,cb:()=>{if(!own){ctrSay(wUnlocked()?CTR_SAY.notOwned:CTR_SAY.locked,'n');SFX.empty&&SFX.empty();return}const p=LO.pick;if(on){if(p.length>1)p.splice(idx,1)}else{p.push(k);if(p.length>2)p.shift()}ctrPlay('grab');SFX.click()}})})}
+// popped out: Smitty big behind his counter, topics on the right
+function ctrBehind(g){ctrWall(g);ctrSmitty(g,96,104,10,296);g.fillStyle='#8a5a2b';g.fillRect(0,400,W,140);g.fillStyle='#6e4420';g.fillRect(0,400,W,14);g.fillStyle='#a8743f';g.fillRect(0,400,W,3);
+ for(let k=0;k<3;k++){const x=40+k*70;g.fillStyle=['#c0392b','#3f72c0','#e0b33a'][k];g.fillRect(x,372,46,28);g.fillStyle='rgba(255,255,255,0.3)';g.fillRect(x,372,46,6)}}
+function ctrTopics(g,row){const T=[['lessons','Lessons',lessonDoneCount()+'/6 certificates'],['town','About Dry Gulch'],['outlaws','The outlaws']];
+ T.forEach(([k,t,s],i)=>{const x=row?560+i*122:560,y=row?400:236+i*54,w=row?114:360,h=row?44:44;ctrPill(g,x,y,w,h,t,row?null:(s||null),LO.topic===k?'#f2c94c':'#fff8ec',()=>{LO.topic=k;LO.sel=null;if(k==='town')ctrSay(CTR_SAY.town,'worried');else if(k==='outlaws')ctrSay(ctrMet().length?CTR_SAY.outlaws:CTR_SAY.none,'smile');else ctrSay(CTR_SAY.lessons,'smile')})})}
+function ctrMet(){const hi=SAVE.high||[],L=[];JSTN.forEach((s,i)=>{if((hi[i]||0)>0||DBG.unlocked)L.push(i)});return L}
+function ctrOutlawPanel(g){const met=ctrMet();rr(g,560,182,360,206,16);g.fillStyle='rgba(255,248,236,0.95)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ sans(g,'BOSSES',580,200,12,'#a8261e','left',900);for(let i=0;i<9;i++){const col=i%3,row=Math.floor(i/3),x=576+col*114,y=214+row*56,w=106,h=48,m=met.includes(i),nm=m?JSTN[i].b.split(':')[0]:'???';
+  rr(g,x,y,w,h,10);g.fillStyle=LO.sel===i?'#f2c94c':m?'#f0e2c4':'#e4dccc';g.fill();g.lineWidth=2;g.strokeStyle='#a07a50';g.stroke();g.font='800 11px system-ui';const L_=ctrWrap(g,nm,w-12);L_.slice(0,2).forEach((l,k)=>sans(g,l,x+w/2,y+(L_.length>1?16:24)+k*14,11,m?'#4a2c14':'#9a8a70','center',800));
+  if(m)BTNS.push({x,y,w,h,cb:()=>{LO.sel=i;ctrSay(JSTN[i].b.split(':').slice(1).join(':').trim()||JSTN[i].b,'wink')}})}}
+function ctrLessonPanel(g){rr(g,560,182,360,206,16);g.fillStyle='rgba(255,248,236,0.95)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();const C=SAVE.lessons||{};
+ LESSON_ORDER.forEach((k,i)=>{const y=192+i*32,own=wOwned(k)&&(k==='six'||wUnlocked()),ready=typeof lessonReady==='function'&&lessonReady(k),done=C[k]&&C[k].done;
+  rr(g,572,y,336,28,14);g.fillStyle=done?'#d6ecc0':'#f0e2c4';g.fill();sans(g,WDEF[k].short,588,y+14,13,'#4a2c14','left',800);
+  const st=done?'\u2713 Certificate \u00b7 replay':!own?(wUnlocked()?'Buy it first':'Locked'):ready?(TOUCH?'Tap to start':'Start \u25b8'):'Opening soon';sans(g,st,896,y+14,12,done?'#3a6a24':ready&&own?'#a8261e':'#9a8a70','right',800);
+  if(own&&ready)BTNS.push({x:572,y,w:336,h:28,cb:()=>{const L=LO;SAVE.loadout=L.pick.slice();persist();startLesson(k,{back:()=>openCounter({from:L.from==='gs'?'menu':L.from,cb:L.cb})})}})})}
+function drawCounter(g){const t=(performance.now()-LO.t0)/1000;
+ if(LO.view==='cover'){ctrWall(g);ctrSmitty(g,480-16*6,48,6,102);ctrCards(g);outlined(g,'Choose your weapons',300,34,30,'#f6e7c8');drawBank(g,W-206,14,192);
+  if(LO.say)ctrBubble(g,560,76,380,548,118,LO.say,15)}
+ else{ctrBehind(g);drawBank(g,W-206,14,192);ctrBubble(g,500,76,420,336,196,LO.say||'',16);ctrTopics(g,LO.topic==='outlaws'||LO.topic==='lessons');
+  if(LO.topic==='outlaws')ctrOutlawPanel(g);else if(LO.topic==='lessons')ctrLessonPanel(g)}
+ ctrBottom(g,t)}
+SCREEN_DRAW.loadout=g=>drawCounter(g);
+// the old loadout screen opens the counter instead
+openLoadout=function(cb){if(!wUnlocked()){cb();return}const owned=['six',...WLONG.filter(wOwned)];if(owned.length<2){cb();return}openCounter({cb})};
+PIPES.onKey.around('140_smitty_counter#keys',14000,function(_k,code,...a){if(MODE==='loadout'&&LO){if(code==='KeyW'){ctrPop();return}if(code==='Escape'){if(LO.view==='talk')ctrPop();else ctrBack();return}if(code==='Enter'&&LO.view==='cover'){ctrRide();return}}return _k(code,...a)});
+if(window.__TESTMODE){Object.assign(window.__DGX,{openCounter,drawCounter,ctrPop});Object.defineProperty(window.__DGX,'LO',{get:()=>LO,configurable:true})}
+/* ---------- Back room lessons (approved mockup Dec 25, with the Hub notes) ----------
+   Free once you own the weapon; opened from Smitty's counter. A range behind his shop: outlaw cutouts ride three rails
+   while Smitty turns a crank. Shot cutouts spin edge-on and flip back up for each new task. A checklist (any order):
+   Smitty walks you through the top unfinished task and asks about any you did early; click a ticked item to redo it.
+   Shoot at Smitty and a steel shield springs up in front of him (real time, so Dead-eye can't beat it).
+   Finishing a lesson files a certificate behind the other documents in your Journal.
+   It runs on the Shooting Range's play mode, so the guns, cover, Dead-eye, reloads, power-ups and HUD are the game's own. */
+const LES_LANES=[{y:94,x0:40,x1:194,s:1.45},{y:118,x0:28,x1:198,s:1.85},{y:146,x0:16,x1:202,s:2.35}];
+const LES_CUTS=[{l:0,ph:0.3,sp:1.0,c:'green'},{l:0,ph:3.4,sp:1.0,c:'yellow'},{l:1,ph:1.6,sp:-0.8,c:'blue'},{l:1,ph:4.6,sp:-0.8,c:'red'},{l:2,ph:0.9,sp:0.6,c:'orange'},{l:2,ph:4.0,sp:0.6,c:'purple'}];
+const LES_TOK=['gold','deadeye','star','time','health'],LES_TOKX=[300,370,440,510,580],LES_TOKY=150;
+const LES_F3={A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110101101101110',E:'111100110100111',F:'111100110100100',G:'011100101101011',H:'101101111101101',I:'111010010010111',K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'110101101101101',O:'010101101101010',P:'110101110100100',R:'110101110101101',S:'011100010001110',T:'111010010010010',U:'101101101101111',' ':'000000000000000'};
+const LES_SAY={
+ intro:'Welcome to my back room. Six-shooter lesson, on the house.',
+ list:'Here\u2019s your list. Any order you like. I\u2019ll walk you through it from the top.',
+ shield:'Whoa! Not me, partner!',shield2:'Hey!',
+ redo:'Want another go at that one? Sure thing.',
+ done:'That\u2019s the six-shooters. You\u2019re a natural. Here\u2019s your certificate.',
+ t_flip:'First: flip every outlaw. I\u2019ll keep \u2019em moving.',
+ t_rs:'Next: reload, then swap weapons. I lent you a shotgun to try.',
+ t_de:'Fresh targets! Now flip \u2019em all in a single Dead-eye.',
+ t_cover_pc:'Cover next. W ducks behind the wall, W again pops you out. S pops you straight out in Dead-eye.',
+ t_cover_tc:'Cover next. Tap Hide to duck, Pop out to come back up. The Dead-eye button pops you out in slow motion.',
+ t_pu:'Last one: shoot each power-up hanging up there and see what it does.',
+ a_flip:'You already flipped \u2019em all. Did you get how that works?',a_rs:'You already reloaded and swapped. Did you get how that works?',
+ a_de:'You already did the Dead-eye. Did you get how that works?',a_cover:'You already used your cover. Did you get how that works?',a_pu:'You already shot the power-ups. Did you get what they do?',
+ x_flip:'Each gun does 1 damage; fire both together for 2. Six shots in each.',
+ x_rs:'Reloading puts bullets back one at a time, and both guns can reload together. Swap to carry two weapons into a fight.',
+ x_de:'Dead-eye slows the world down. It burns the blue bar, so line up your shots fast.',
+ x_cover:'In cover nothing can hit you, but you can\u2019t shoot. Pop out in Dead-eye to get the jump on \u2019em.',
+ x_pu:'Golden bullets hit for 3, Dead-eye gives you a bar, the star\u2019s extra score, the clock speeds reloads, the heart heals.'};
+const LES_TASKS=[{k:'flip',t:'Flip every outlaw'},{k:'rs',t:'Reload, then swap weapons'},{k:'de',t:'Dead-eye: flip them all in one go'},{k:'cover',t:'Cover: duck, pop out, Dead-eye pop'},{k:'pu',t:'Shoot each power-up'}];
+const LES_LC=(()=>{const c=document.createElement('canvas');c.width=320;c.height=180;const g=c.getContext('2d');g.imageSmoothingEnabled=false;return c})();
+const LES_IMG={};
+function lessonReady(k){return k==='six'}
+function lesR(g){return(x,y,w,h,col)=>{if(!col)return;g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)}}
+function lesPoly(g,pts,col){g.fillStyle=col;const ys=pts.map(p=>p.y),y0=Math.max(0,Math.ceil(Math.min(...ys))),y1=Math.min(179,Math.floor(Math.max(...ys)));for(let y=y0;y<=y1;y++){const xs=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if((a.y<=y+0.5&&b.y>y+0.5)||(b.y<=y+0.5&&a.y>y+0.5))xs.push(a.x+(y+0.5-a.y)/(b.y-a.y)*(b.x-a.x))}xs.sort((p,q)=>p-q);for(let i=0;i+1<xs.length;i+=2){const xa=Math.round(xs[i]),xb=Math.round(xs[i+1]);if(xb>xa)g.fillRect(xa,y,xb-xa,1)}}}
+function lesText(R,s,x,y,col){let cx=x;for(const ch of s){const f=LES_F3[ch]||LES_F3[' '];for(let i=0;i<15;i++)if(f[i]==='1')R(cx+(i%3),y+Math.floor(i/3),1,1,col);cx+=4}}
+function lesCutImg(col){if(LES_IMG[col])return LES_IMG[col];const src=SP.enemy[col].stand,c=document.createElement('canvas');c.width=src.width+1;c.height=src.height+1;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(src,1,1);g.globalCompositeOperation='source-in';g.fillStyle='#c89a5a';g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='source-over';g.drawImage(src,0,0);return LES_IMG[col]=c}
+function lesCutX(i,th){const c=LES_CUTS[i],l=LES_LANES[c.l];return l.x0+(l.x1-l.x0)*(0.5+0.5*Math.sin(th*c.sp*0.5+c.ph))}
+function lesCutRect(i,th){const c=LES_CUTS[i],l=LES_LANES[c.l],s=l.s,img=lesCutImg(c.c),w=img.width*s,h=img.height*s,x=lesCutX(i,th),top=l.y-6*s-h+s;return{x:x-w/2,y:top,w,h}}
+// the back room, drawn at the game's pixel size (320x180) and scaled x3
+function lesRoom(L_,st){const g=LES_LC.getContext('2d'),R=lesR(g),th=st.th;g.clearRect(0,0,320,180);
+ for(let x=0;x<320;x+=10){R(x,0,10,96,(x/10)%2?'#7a5230':'#734c2c');R(x,0,1,96,'#5a3a1e')}R(0,16,320,5,'#4a2e1a');R(0,21,320,1,'#8a6238');
+ for(const lx of [96,222]){R(lx,0,1,24,'#2a1c12');R(lx-4,24,9,7,'#3a3f46');R(lx-3,30,7,3,'#ffe9a8');g.fillStyle='rgba(255,226,150,0.05)';for(let r=12;r<60;r+=12){g.beginPath();g.arc(lx,40,r,0,7);g.fill()}}
+ // the sign: FREE LESSONS, centred on a board long enough for it
+ R(126,26,68,17,'#4a2c14');R(127,27,66,15,'#8a5a2b');R(127,27,66,1,'#a8743f');R(128,41,64,1,'#6e4420');lesText(R,'FREE LESSONS',160-24+1,32,'#3a2414');lesText(R,'FREE LESSONS',160-24,31,'#f6e7c8');R(129,26,1,1,'#c9a046');R(190,26,1,1,'#c9a046');
+ // a round bullseye on the left wall
+ R(18,32,30,30,'#6e4420');R(19,33,28,28,'#8a5a2b');const rings=[[13,'#f6ecd6'],[11,'#d6332a'],[8,'#f6ecd6'],[5,'#d6332a'],[2,'#f6ecd6']];for(const [r,c] of rings){g.fillStyle=c;for(let y=-r;y<=r;y++){const hw=Math.round(Math.sqrt(r*r-y*y));g.fillRect(33-hw,47+y,hw*2,1)}}R(32,46,2,2,'#d6332a');R(28,40,1,1,'#3a2414');R(37,51,1,1,'#3a2414');
+ for(let x=0;x<320;x+=24){g.drawImage(SP.p.hay,x,74,24,16);g.drawImage(SP.p.hay,x+12,62,24,16)}
+ R(0,96,320,84,'#c8a070');for(let k=0;k<90;k++)R((k*47)%320,98+(k*31)%80,2,1,k%3?'#b8905e':'#d8b484');
+ LES_LANES.forEach((l,i)=>{for(let x=l.x0-8;x<=l.x1+8;x+=9)R(x,l.y-1,3+i,3+i,'#6e4420');R(l.x0-10,l.y-1,l.x1-l.x0+20,1,'#9aa0a8');R(l.x0-10,l.y+1+i,l.x1-l.x0+20,1,'#5a5f66');
+  for(const px of [l.x0-12,l.x1+12]){R(px-2-i,l.y-3-i,5+i*2,5+i*2,'#3a3f46');R(px-1,l.y-2-i,2,2,'#9aa0a8')}R(l.x0-12,l.y-3-i,l.x1-l.x0+24,1,'#c9a46a')});
+ // power-ups hanging on strings from the beam
+ for(let i=0;i<LES_TOK.length;i++){if(st.tok[i])continue;const tx=LES_TOKX[i]/3,ty=LES_TOKY/3+Math.sin(st.t*2+i)*1.5;R(Math.round(tx),22,1,Math.round(ty-22-8),'#c9a46a')}
+ // the crank wheel, its ropes to the pulleys
+ const wx=304,wy=104,wr=14;R(298,104,4,66,'#5a3a1c');R(308,104,4,66,'#5a3a1c');R(294,166,22,6,'#4a2c14');
+ g.strokeStyle='#c9a46a';g.lineWidth=1;LES_LANES.forEach((l,i)=>{g.beginPath();g.moveTo(l.x1+12,l.y-3-i);g.lineTo(wx-3,wy-wr+4+i*3);g.stroke()});
+ g.fillStyle='#8a5a2b';g.beginPath();g.arc(wx,wy,wr,0,7);g.fill();g.fillStyle='#c89a5a';g.beginPath();g.arc(wx,wy,wr-2,0,7);g.fill();g.fillStyle='#8a5a2b';g.beginPath();g.arc(wx,wy,wr-4,0,7);g.fill();
+ for(let k=0;k<6;k++){const a=th+k*Math.PI/3,c=Math.cos(a),s=Math.sin(a);lesPoly(g,[{x:wx+c*1.5-s*1.2,y:wy+s*1.5+c*1.2},{x:wx+c*(wr-3)-s*1.2,y:wy+s*(wr-3)+c*1.2},{x:wx+c*(wr-3)+s*1.2,y:wy+s*(wr-3)-c*1.2},{x:wx+c*1.5+s*1.2,y:wy+s*1.5-c*1.2}],'#c89a5a')}
+ R(wx-2,wy-2,4,4,'#3a3f46');R(Math.round(wx+Math.cos(th)*(wr-3))-2,Math.round(wy+Math.sin(th)*(wr-3))-2,4,4,'#4a2c14');
+ // the cutouts, far lane first: shot ones turn edge-on
+ [0,1,2,3,4,5].sort((a,b)=>LES_CUTS[a].l-LES_CUTS[b].l).forEach(i=>{const c=LES_CUTS[i],l=LES_LANES[c.l],s=l.s,x=lesCutX(i,th),f=st.flip[i];
+  R(Math.round(x-4*s),l.y-3*s,8*s,3*s,'#6e4420');R(Math.round(x-4*s),l.y-3*s,8*s,1,'#8a5a2b');R(Math.round(x-0.6*s),l.y-6*s,1.2*s,3*s,'#5a3a1c');
+  const img=lesCutImg(c.c),w=img.width*s,h=img.height*s,top=l.y-6*s-h+s,sx=Math.cos(f*Math.PI/2);
+  if(sx>0.12)g.drawImage(img,Math.round(x-w*sx/2),Math.round(top),Math.max(1,Math.round(w*sx)),Math.round(h));else{R(Math.round(x-1),Math.round(top+h*0.08),Math.max(2,Math.round(s*1.2)),Math.round(h*0.92),'#c89a5a');R(Math.round(x-1),Math.round(top+h*0.08),1,Math.round(h*0.92),'#e0b878')}});
+ // Smitty at the crank, then his shield
+ const sm=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(st.face||'n',st.arms):null;if(sm)g.drawImage(sm,234,92,68,72);
+ if(st.shield>0){const top=Math.round(166-st.shield*56),x0=236;R(x0,top,62,166-top,'#6b727c');R(x0,top,62,2,'#9aa0a8');R(x0,top,2,166-top,'#8a9098');R(x0+60,top,2,166-top,'#4a4f56');for(let y=top+6;y<166;y+=14)for(const rx of [x0+5,x0+55])R(rx,y,2,2,'#c4c9d0');if(166-top>20){R(x0+18,top+8,26,6,'#3a3f46');R(x0+19,top+9,24,1,'#2a2e34')}}
+ // the half-wall you shoot over; it rises when you duck
+ const top=Math.round(166-st.cover*130);R(0,top,320,180-top,'#8a5a2b');for(let x=0;x<320;x+=16)R(x,top,1,180-top,'#6e4420');R(0,top,320,3,'#b07a44');R(0,top+3,320,1,'#5a3a1c');
+ if(st.cover>0.5)for(let x=24;x<320;x+=64){R(x,top+20,8,8,'#9a6838');R(x+2,top+22,4,4,'#6e4420')}
+ L_.save();L_.imageSmoothingEnabled=false;L_.drawImage(LES_LC,0,0,960,540);L_.restore()}
+// ---- state ----
+function startLesson(k,o){o=o||{};if(typeof ctrSndLoad==='function')ctrSndLoad();rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:[]};RUN.deadeye=3;musicStop(0.8);
+ G={i:-1,st:{name:'Back room',type:'range'},range:null,enemies:[],civs:[],cows:[],pickups:[],proj:[],crows:[],fx:[],pops:[],tracers:[],props:[],
+  hp:12,score:0,kills:0,shots:0,hits:0,coverT:0,coverTarget:0,L:newGun(),R:newGun(),boss:null,phase:'range',shake:0,hurtT:0,hint:'',hintT:0,t:0,forceOut:false,chase:null,slow:false,smokes:null};
+ const loaner=WLONG.find(w=>wOwned(w)&&wUnlocked())||'shotgun';G.W=makeW(['six',loaner]);G.W.cur=0;
+ G.range={mode:'lesson',bottles:[],empty:[],hands:[],cans:[],mult:0,shards:[],lesson:-1,lt:0,deT:0,lives:3,time:60,cd:0,cdn:0,over:null,spitT:0,best:0,
+  les:{k,back:o.back||(()=>openCounter({from:'menu'})),th:0,t:0,flip:[0,0,0,0,0,0],ft:[0,0,0,0,0,0],tok:[0,0,0,0,0],shield:0,shT:0,shN:0,
+   tasks:LES_TASKS.map(x=>({k:x.k,done:false,ok:false,sub:{}})),ptr:-1,say:null,sayAt:0,face:'n',queue:[[LES_SAY.intro,'smile'],[LES_SAY.list,'talk']],ask:null,card:null,resetAt:null,deSet:null,wasCover:0,lastCover:0,swapFrom:null,complete:null,saidUntil:0}};
+ MODE='play';PAUSED=false}
+function lesSay(t,face){const S=G.range.les;S.say=t;S.sayAt=S.t;S.face=face||'talk';S.saidUntil=S.t+Math.max(2.4,t.length*0.06);if(typeof ctrVoice==='function')ctrVoice(t)}
+function lesLine(k){return LES_SAY[k+(TOUCH?'_tc':'_pc')]||LES_SAY[k]}
+function lesPtr(S){return S.tasks.findIndex(x=>!(x.done&&x.ok))}
+function lesReset(S,quiet){const any=S.ft.some(v=>v>=1);for(let i=0;i<6;i++)S.ft[i]=0;if(!quiet&&any){tone(300,0.06,'square',0.06);setTimeout(()=>tone(420,0.06,'square',0.06),80);S.flipBack=S.t}}
+function lesNeedsTargets(k){return k==='flip'||k==='de'||k==='cover'}
+function lesMark(S,k,sub){const T=S.tasks.find(x=>x.k===k);if(!T)return;if(sub)T.sub[sub]=true;const full=k==='rs'?T.sub.reload&&T.sub.swap:k==='cover'?T.sub.pop&&T.sub.depop:true;if(full&&!T.done){T.done=true;const cur=S.tasks[lesPtr(S)];T.ok=cur===T||lesPtr(S)===S.tasks.indexOf(T);if(T.ok){tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90)}else tone(880,0.06,'triangle',0.05)}}
+// what Smitty does when the pointer moves: explain the task, or ask about one done early
+function lesWalk(S){const p=lesPtr(S);if(p===S.ptr)return;S.ptr=p;if(p<0){lesFinish(S);return}const T=S.tasks[p];S.ask=null;
+ if(T.done&&!T.ok){S.ask=p;lesSay(LES_SAY['a_'+T.k],'smile');return}
+ if(lesNeedsTargets(T.k))lesReset(S,false);lesSay(lesLine('t_'+T.k),'talk')}
+function lesFinish(S){if(S.complete)return;S.complete={t0:S.t};SAVE.lessons=SAVE.lessons||{};SAVE.lessons[S.k]={done:true,at:Date.now()};try{persist()}catch(e){}lesSay(LES_SAY.done,'smile');setTimeout(()=>{try{SFX.coin()}catch(e){}},300)}
+function lesAnswer(S,got){const T=S.tasks[S.ask];T.ok=true;S.ask=null;if(got){ctrPlay&&ctrPlay('next');S.ptr=-2}else{lesSay(LES_SAY['x_'+T.k],'talk');S.ptr=-2;S.holdUntil=S.t+Math.max(3,LES_SAY['x_'+T.k].length*0.06)}}
+function lesUpdate(dt,rdt){const R=G.range,S=R.les;
+ for(const f of G.fx)f.t+=rdt;G.fx=G.fx.filter(f=>f.t<(f.k==='boom'?0.6:0.35));for(const p of G.pops)p.t+=rdt;G.pops=G.pops.filter(p=>p.t<1.3);for(const t of G.tracers)t.t+=rdt;G.tracers=G.tracers.filter(t=>t.t<0.09);
+ G.shake*=Math.pow(0.02,rdt);G.hurtT=0;G.hintT=Math.max(0,G.hintT-rdt);for(const p of G.pickups)p.t+=dt;G.pickups=G.pickups.filter(p=>p.t<p.life*tune('life'));
+ S.t+=rdt;const now=S.t;if(!G.slow)RUN.deadeye=Math.min(3,RUN.deadeye+0.15*rdt);
+ // Smitty's queued lines (intro), then the walk down the list
+ if(S.queue.length&&now>=S.saidUntil){const [t,f]=S.queue.shift();lesSay(t,f)}
+ if(!S.queue.length&&now>=S.saidUntil-600&&!(S.holdUntil&&now<S.holdUntil)&&!S.complete)lesWalk(S);
+ const cur=S.ptr>=0?S.tasks[S.ptr]:null;
+ // the crank turns while a task needs moving targets
+ if(cur&&lesNeedsTargets(cur.k)&&!S.complete)S.th+=dt*1.3;
+ for(let i=0;i<6;i++){const d=S.ft[i]-S.flip[i];S.flip[i]+=Math.sign(d)*Math.min(Math.abs(d),dt*4.5)}
+ // shield: real time, so Dead-eye doesn't slow it
+ S.shield=S.shT>0?Math.min(1,S.shield+rdt*9):Math.max(0,S.shield-rdt*2.5);if(S.shT>0)S.shT=Math.max(0,S.shT-rdt);
+ // all flipped: the flip task is done; with targets still needed, they flip back up
+ const allFlipped=S.ft.every(v=>v>=1);
+ if(allFlipped){lesMark(S,'flip');if(cur&&(cur.k==='de'||cur.k==='cover'||cur.k==='flip')&&!S.resetAt)S.resetAt=S.t+1.3}
+ if(S.resetAt&&S.t>=S.resetAt){S.resetAt=null;lesReset(S);hint('Flip back!')}
+ // reload and swap
+ if(G.L.reloading||G.R.reloading)lesMark(S,'rs','reload');
+ if(G.W){if(G.W.cur!==0)S.swapFrom=1;else if(S.swapFrom)lesMark(S,'rs','swap')}
+ // Dead-eye: every cutout standing when it began goes down before it ends
+ if(G.slow&&!S.deSet){S.deSet=S.ft.map((v,i)=>v<1?i:-1).filter(i=>i>=0);S.deStart=S.t}
+ if(S.deSet&&S.deSet.length>=4&&S.deSet.every(i=>S.ft[i]>=1)){lesMark(S,'de');S.deSet=[]}
+ if(!G.slow)S.deSet=null;
+ // cover: duck and pop out, then pop out in Dead-eye
+ if(G.coverT>0.85)S.wasCover=S.t;if(G.coverT<0.15&&S.wasCover&&S.t-S.wasCover<4){lesMark(S,'cover','pop');if(G.slow)lesMark(S,'cover','depop')}
+ if(G.slow&&S.wasCover&&S.t-S.wasCover<1.2)lesMark(S,'cover','depop');
+ if(S.tok.every(Boolean))lesMark(S,'pu');
+ if(S.card&&now-S.card.t0>2.6)S.card=null}
+function lesHit(x,y){const R=G.range,S=R.les;const nx=x/3,ny=y/3;
+ for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;if(Math.hypot(x-LES_TOKX[i],y-(LES_TOKY+Math.sin(S.t*2+i)*4.5))<30+(typeof HITPAD!=='undefined'?HITPAD:0)){S.tok[i]=1;const tp=LES_TOK[i];applyPickup(tp,LES_TOKX[i],LES_TOKY-30);S.card={tp,t0:S.t};return true}}
+ // Smitty: the shield pops up at once and stays up a few seconds
+ if(nx>=244&&nx<=294&&ny>=96&&ny<=166){S.shT=2.6;S.shN++;lesSay(S.shN===1?LES_SAY.shield:LES_SAY.shield2,'worried');try{tone(1800,0.05,'square',0.08);tone(2400,0.12,'triangle',0.06,900)}catch(e){}G.fx.push({k:'spark',x,y,t:0});return false}
+ if(S.shield>0.5&&nx>=236&&nx<=298&&ny>=166-S.shield*56)return false;
+ const order=[0,1,2,3,4,5].sort((a,b)=>LES_CUTS[b].l-LES_CUTS[a].l);
+ for(const i of order){if(S.ft[i]>=1)continue;const r=lesCutRect(i,S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h){S.ft[i]=1;try{noise(0.08,900,0.1);tone(220,0.06,'square',0.06)}catch(e){}return true}}
+ return false}
+// ---- drawing: the room, then the game's own HUD pieces, the checklist and Smitty's bubble ----
+function lesTaskRows(g,S){const x=640,w=258;g.font='700 12px system-ui';const rows=S.tasks.map((T,i)=>{const L_=lesWrap(g,LES_TASKS[i].t,w-58);let sub=null;if(T.k==='rs')sub=(T.sub.reload?'\u2713 Reload':'\u25cb Reload')+'   '+(T.sub.swap?'\u2713 Swap':'\u25cb Swap');if(T.k==='cover')sub=(T.sub.pop?'\u2713 Duck, pop out':'\u25cb Duck, pop out')+'   '+(T.sub.depop?'\u2713 Dead-eye pop':'\u25cb Dead-eye pop');
+  const n=T.k==='flip'?(T.done?6:S.ft.filter(v=>v>=1).length)+'/6':T.k==='pu'?S.tok.filter(Boolean).length+'/5':null;return{T,L_,sub,n,h:6+L_.length*15+(sub?14:0)}});return{x,w,rows}}
+function lesWrap(g,t,mw){const o=[];let c='';for(const w of String(t).split(' ')){const n=c?c+' '+w:w;if(g.measureText(n).width>mw&&c){o.push(c);c=w}else c=n}if(c)o.push(c);return o}
+function lesChecklist(g,S){const {x,w,rows}=lesTaskRows(g,S),y=14,facts=lesWrap(g,'6 + 6 shots \u00b7 1 damage, 2 with both \u00b7 reload 1 at a time',w-28);let h=40+facts.length*14+rows.reduce((a,r)=>a+r.h,0)+(TOUCH?6:22);
+ rr(g,x,y,w,h,12);g.fillStyle='rgba(255,248,236,0.95)';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();sans(g,'Six-shooter lesson',x+14,y+16,15,'#4a2c14','left',900);facts.forEach((l,i)=>sans(g,l,x+14,y+34+i*14,11,'#9a1f18','left',800));
+ let yy=y+36+facts.length*14;rows.forEach((r,i)=>{const T=r.T,on=i===S.ptr;if(on){rr(g,x+6,yy-2,w-12,r.h,8);g.fillStyle='rgba(242,201,76,0.35)';g.fill()}
+  rr(g,x+14,yy+3,16,16,4);g.fillStyle=T.done?'#5a9a3a':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle=T.done?'#3a6a24':'#a07a50';g.stroke();if(T.done){g.strokeStyle='#fff8ec';g.lineWidth=2.5;g.beginPath();g.moveTo(x+18,yy+11);g.lineTo(x+21,yy+15);g.lineTo(x+27,yy+7);g.stroke()}
+  r.L_.forEach((l,k)=>sans(g,l,x+38,yy+11+k*15,12,T.done?'#6a8a5a':'#3a2414','left',on?800:700));if(r.n)sans(g,r.n,x+w-12,yy+11,12,'#7a5a3a','right',800);if(r.sub)sans(g,r.sub,x+38,yy+10+r.L_.length*15,11,'#7a5a3a','left',700);
+  if(T.done&&!S.complete)BTNS.push({x:x+6,y:yy-2,w:w-12,h:r.h,quiet:true,cb:()=>{T.done=false;T.ok=false;T.sub={};if(T.k==='pu')S.tok=[0,0,0,0,0];if(T.k==='flip')lesReset(S);S.ptr=-2;S.ask=null;lesSay(LES_SAY.redo,'smile');S.holdUntil=S.t+2.2}});yy+=r.h});
+ if(!TOUCH)sans(g,'Click a ticked task to do it again',x+w/2,yy+8,10,'#9a8a70','center',700);return y+h}
+function lesBubble(g,S,ckBot){if(!S.say)return;const talking=S.t<S.saidUntil;if(!talking&&S.ask==null&&!S.complete)return;g.font='800 15px system-ui';const L_=lesWrap(g,S.say,400),ask=S.ask!=null,w=Math.min(460,Math.max(...L_.map(l=>g.measureText(l).width))+56),h=30+L_.length*20+(ask?44:0);
+ const tx=(234+68*0.3)*3,ty=(92+10)*3,bx=Math.min(700-w,tx-w-40),by=Math.min(424-h,318);rr(g,bx,by,w,h,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ const my_=by+Math.min(h-16,40);g.beginPath();g.moveTo(bx+w-1.5,my_-11);g.lineTo(tx,ty);g.lineTo(bx+w-1.5,my_+11);g.closePath();g.fill();g.beginPath();g.moveTo(bx+w,my_-11);g.lineTo(tx,ty);g.lineTo(bx+w,my_+11);g.stroke();
+ const n=Math.floor((S.t-S.sayAt)/0.022);let left=n;L_.forEach((l,i)=>{const s=left>=l.length?l:l.slice(0,Math.max(0,left));left-=l.length+1;sans(g,s,bx+w/2,by+24+i*20,15,'#3a2414','center',800)});
+ if(ask){[['Got it',true],['Explain it',false]].forEach(([t,got],i)=>{const cw=(w-48)/2,cx=bx+16+i*(cw+16),cy=by+h-44;const hov=!TOUCH&&mx>=cx&&mx<=cx+cw&&my>=cy&&my<=cy+32;rr(g,cx,cy,cw,32,10);g.fillStyle=hov?'#f2c94c':'#fff1d6';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,t,cx+cw/2,cy+16,14,'#3a2414','center',900);BTNS.push({x:cx,y:cy,w:cw,h:32,cb:()=>lesAnswer(S,got)})})}}
+function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=null||S.complete)return;let t=null;const tc=TOUCH;
+ if(G.coverT>0.6)t=tc?'In cover \u00b7 tap Pop out, or Dead-eye':'In cover \u00b7 press W to pop out, or S for Dead-eye';
+ else if(G.slow)t='Dead-eye! Flip them all before the bar runs out';
+ else if(cur.k==='flip')t=tc?'Tap to fire (taps take turns). Two-finger tap fires both guns':'Click to fire. Hold A or D to pick a gun; both fire for double damage';
+ else if(cur.k==='rs')t=!cur.sub.reload?(tc?'Tap the reload panel to reload':'Right-click to reload, one bullet at a time'):(tc?'Tap the swap button, then swap back':'Swap weapons with Q or the mouse wheel, then swap back');
+ else if(cur.k==='de')t=tc?'Tap Dead-eye (top left) for slow motion':'Hold Space for Dead-eye (slow motion)';
+ else if(cur.k==='cover')t=!cur.sub.pop?(tc?'Tap Hide to duck into cover':'Press W to duck into cover'):(tc?'Duck again, then tap Dead-eye to pop out':'Duck again (W), then press S to pop out in Dead-eye');
+ else if(cur.k==='pu')t='Shoot each power-up';
+ if(!t)return;g.font='800 15px system-ui';const L_=lesWrap(g,t,320),w=Math.min(356,Math.max(...L_.map(l=>g.measureText(l).width))+40),h=18+L_.length*20,x=455-w/2;rr(g,x,18,w,h,16);g.fillStyle='rgba(30,18,8,0.82)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();L_.forEach((l,i)=>sans(g,l,455,37+i*20,15,'#fff1b0','center',800))}
+const LES_PUC=()=>({gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
+function drawLesson(g){const R=G.range,S=R.les;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
+ const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&Math.floor(performance.now()/140)%2?'talk':'n'}
+ lesRoom(g,{th:S.th,flip:S.flip,tok:S.tok,t:S.t,shield:S.shield,cover:clamp(G.coverT,0,1),face,arms:cur&&lesNeedsTargets(cur.k)&&!S.complete&&!talking?'dial':undefined});
+ for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;const x=LES_TOKX[i],y=LES_TOKY+Math.sin(S.t*2+i)*4.5,p=SP.p[LES_TOK[i]];g.beginPath();g.arc(x,y,26,0,7);g.fillStyle='rgba(255,248,236,0.88)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sc=LES_TOK[i]==='star'||LES_TOK[i]==='time'?2.6:3.6;g.imageSmoothingEnabled=false;g.drawImage(p,x-p.width*sc/2,y-p.height*sc/2,p.width*sc,p.height*sc)}
+ for(const f of G.fx){const k=f.t/0.35;if(f.k==='flash'){g.fillStyle=`rgba(255,230,120,${1-k})`;g.beginPath();g.arc(f.x,f.y,16*(1-k)+4,0,7);g.fill()}else if(f.k==='spark'){g.strokeStyle=`rgba(255,248,200,${1-k})`;g.lineWidth=2;g.beginPath();for(let a=0;a<5;a++){const an=-Math.PI*(0.15+a*0.17);g.moveTo(f.x,f.y);g.lineTo(f.x+Math.cos(an)*18*k+Math.cos(an)*4,f.y+Math.sin(an)*18*k)}g.stroke()}}
+ for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
+ for(const p of G.pops)popDraw(g,p);
+ if(S.flipBack&&S.t-S.flipBack<1.1)outlined(g,'Flip back!',455,150,22,'#fff1b0');
+ g.restore();
+ if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
+ // HUD: the same Dead-eye panel and gun HUD the range uses
+ panel(g,10,10,262,58);txt(g,'Lesson',141,32,20,'#4a2c14');sans(g,'Free \u00b7 no damage here',141,52,12,'#7a5a3a','center',600);
+ panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
+ txt(g,G.slow?'Dead-eye!':TOUCH?'Dead-eye \u00b7 tap':'Dead-eye',56,88,15,'#2f5a94','left');const[n,fr]=deVals(RUN.deadeye);rr(g,56,100,150,11,5.5);g.fillStyle='#c9d6ea';g.fill();if(fr>0){g.save();rr(g,56,100,150,11,5.5);g.clip();g.fillStyle='#3f72c0';g.fillRect(56,100,150*fr,11);g.restore()}rr(g,214,84,48,26,13);g.fillStyle=n>0?'#3f72c0':'#9fb8dc';g.fill();txt(g,'\u00d7'+Math.max(0,n),238,98,16,'#ffffff');
+ if(typeof wHUD==='function'&&wHUD(g)){}else if(TOUCH&&!isPortrait())drawTouchGuns(g);else{panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl(g,58,482,G.L,'A',!!keys.KeyA,-1);drawCyl(g,902,482,G.R,'D',!!keys.KeyD,1)}
+ if(G.W&&G.W.slots.length>1)drawSlots(g);
+ const ckBot=lesChecklist(g,S);lesPrompt(g,S);
+ if(S.card){const P=LES_PUC()[S.card.tp],k=S.t-S.card.t0,w=400,x=480-w/2,y=250;g.save();g.globalAlpha=Math.min(1,k*4,(2.6-k)*3);rr(g,x,y,w,64,12);g.fillStyle='rgba(30,18,8,0.88)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();sans(g,P[0],480,y+20,15,'#f2c94c','center',900);g.font='700 13px system-ui';lesWrap(g,P[1],w-30).forEach((l,i)=>sans(g,l,480,y+40+i*16,13,'#fff1b0','center',700));g.restore()}
+ lesBubble(g,S,ckBot);
+ if(S.complete){const k=clamp((S.t-S.complete.t0)/0.35,0,1);g.save();g.translate(455,160);g.rotate(-0.08);g.scale(1.6-0.6*k,1.6-0.6*k);g.globalAlpha=k;rr(g,-170,-36,340,72,12);g.fillStyle='rgba(255,248,236,0.95)';g.fill();g.lineWidth=5;g.strokeStyle='#5a9a3a';g.stroke();sans(g,'LESSON COMPLETE',0,2,34,'#3a6a24','center',900);g.restore();
+  if(k>=1){button(g,330,214,250,44,'Back to Smitty\u2019s counter',()=>lesExit(),{size:15,fill:'#f2c94c',sub:'Certificate filed in your Journal'})}}
+ if(TOUCH)drawTouchHUD(g);else drawPauseBtn(g)}
+function lesExit(){const S=G&&G.range&&G.range.les;const back=S&&S.back;G=null;PAUSED=false;musicStop(0.4);if(back)back();else MODE='menu'}
+// ---- hooks into the range's play mode ----
+{const old=updRange;updRange=function(dt,rdt){if(G&&G.range&&G.range.les){lesUpdate(dt,rdt);return}return old(dt,rdt)}}
+{const old=rangeHit;rangeHit=function(x,y,dmg,both){if(G&&G.range&&G.range.les)return lesHit(x,y);return old(x,y,dmg,both)}}
+PIPES.drawRange.around('150_back_room_lessons#draw',15000,function(_d,g){if(G&&G.range&&G.range.les){drawLesson(g);return}return _d(g)});
+PIPES.rangeClick.around('150_back_room_lessons#click',15000,function(_c,x,y){if(G&&G.range&&G.range.les){for(const b of BTNS.slice().reverse())if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.cb();SFX.click();return true}return false}return _c(x,y)});
+PIPES.screenTrack.around('150_back_room_lessons#music',15001,function(_t){if(MODE==='play'&&G&&G.range&&G.range.les)return 'range-practice';return _t()});
+// ---- the certificate, filed behind the other documents in the Journal ----
+{const old=jDocList;jDocList=function(){const L=old(),C=SAVE.lessons||{};for(const k of LESSON_ORDER)if(C[k]&&C[k].done)L.push('cert_'+k);return L}}
+{const old=jDoc;jDoc=function(g,t,cx,cy,rot){if(typeof t!=='string'||t.indexOf('cert_')!==0)return old(g,t,cx,cy,rot);const k=t.slice(5),w=300,h=220;g.save();g.translate(cx,cy);g.rotate(rot);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(-w/2+8,-h/2+10,w,h);g.fillStyle='#f8efd6';g.fillRect(-w/2,-h/2,w,h);
+ g.strokeStyle='#a8743f';g.lineWidth=3;g.strokeRect(-w/2+10,-h/2+10,w-20,h-20);g.strokeStyle='#d8b878';g.lineWidth=1;g.strokeRect(-w/2+16,-h/2+16,w-32,h-32);
+ txt(g,'Certificate',0,-h/2+42,22,'#4a2c14');sans(g,'OF MARKSMANSHIP',0,-h/2+64,11,'#9a1f18','center',900);sans(g,'This here bounty hunter has learned the',0,-h/2+92,12,'#5a3a1c','center',700);txt(g,WDEF[k].name,0,-h/2+118,18,'#3a2414');
+ sans(g,'in Smitty\u2019s back room, Dry Gulch',0,-h/2+140,11,'#7a5a3a','center',700);g.font='italic 14px Georgia, serif';g.fillStyle='#2b3a6a';g.textAlign='center';g.fillText('Smitty W. Jensen',-56,h/2-34);g.fillStyle='#7a4b22';g.fillRect(-116,h/2-28,120,1);sans(g,'gunsmith',-56,h/2-18,9,'#9a8a70','center',700);
+ g.fillStyle='#c9a046';g.beginPath();g.arc(84,h/2-44,24,0,7);g.fill();g.fillStyle='#e0b33a';g.beginPath();g.arc(84,h/2-44,18,0,7);g.fill();g.fillStyle='#c0392b';g.fillRect(70,h/2-24,8,22);g.fillRect(90,h/2-24,8,22);sans(g,'\u2605',84,h/2-44,18,'#8a5a14','center',900);g.restore()}}
+{const old=jReplayEnding;jReplayEnding=function(t){if(typeof t==='string'&&t.indexOf('cert_')===0){startLesson(t.slice(5),{back:()=>{MODE='menu';openJournal()}});return}return old(t)}}
+{const old=jBackDocs;jBackDocs=function(g){old(g);const L=jDocList();if(!L.length||!JN)return;const k=clamp(JN.docK||0,0,L.length-1);if(typeof L[k]==='string'&&L[k].indexOf('cert_')===0){const RX=688;button(g,RX-110,66,220,30,'Replay this lesson',()=>jReplayEnding(L[k]),{size:13,r:10,fill:'#f2c94c'})}}}
+if(window.__TESTMODE){Object.assign(window.__DGX,{startLesson,lesExit,lesHit,lesCutRect});Object.defineProperty(window.__DGX,'LES',{get:()=>G&&G.range&&G.range.les,configurable:true});window.__DGX.btns=()=>BTNS.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}))}
 })();
-</script><script>window.DG_APP_VERSION='20261225-0700';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-0720';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

@@ -126,6 +126,10 @@ async def t_modes(b, port):
     record('smoke: Treasure Hunt', not pg.errs, f'{r} {pg.errs[:2]}')
     r = await pg.evaluate("""() => { const X = window.__DGX, out = []; X.startGsIntro(); for (const st of ['street','door','crawl0','cover0','dash0','cover1','dash1','barrel','shot','gone','sale']) { X.gsGo(st); window.__step(90); X.render(); out.push(X.gsState() ? X.gsState().st : 'none'); } X.gsFinish(); window.__step(5); return [out.join(','), window.__DG.MODE]; }""")
     record('smoke: Gunsmith intro plays through every part', not pg.errs and r[1] == 'menu', f'{r} {pg.errs[:2]}')
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; X.openCounter({from:'menu'}); window.__step(10); X.render(); out.cover = D.MODE === 'loadout' && X.LO.view === 'cover'; X.ctrPop(); window.__step(10); X.render(); out.talk = X.LO.view === 'talk'; X.ctrPop(); window.__step(5);
+        X.startLesson('six'); window.__step(400); const S = X.LES; out.lesson = !!S && S.ptr === 0; for (let i = 0; i < 6; i++) { const r = X.lesCutRect(i, S.th); X.setMX((r.x + r.w / 2) * 3, (r.y + r.h * 0.4) * 3); D.keys.KeyA = true; X.onLeft(); D.keys.KeyA = false; window.__step(12); } out.flip = S.tasks[0].done;
+        X.setMX(810, 390); D.keys.KeyD = true; X.onLeft(); D.keys.KeyD = false; window.__step(5); out.shield = S.shield > 0; X.render(); X.lesExit(); window.__step(5); out.back = D.MODE === 'loadout'; return out; }""")
+    record('smoke: Smitty\'s counter and the six-shooter lesson', not pg.errs and all(r.values()), f'{r} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const D = window.__DG; D.MODE = 'menu'; D.openJournal(); window.__step(60); return D.MODE; }")
     ok, info = await shot(pg, 'journal'); record('smoke: Journal opens', not pg.errs and ok, f'{r} {info} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const X = window.__DGX; X.testStart(0); window.__step(120); return window.__DG.MODE; }")
