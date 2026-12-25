@@ -29,7 +29,7 @@ function shdInit(){if(SHD.ok!==null)return SHD.ok;try{const c=document.createEle
  const fs='precision mediump float;varying vec2 v;uniform sampler2D s;uniform float t,haze;uniform vec2 sun,res;float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}'+
   'void main(){vec2 uv=v;float band=smoothstep(0.28,0.44,uv.y)*(1.0-smoothstep(0.5,0.62,uv.y));'+
   'vec3 c=texture2D(s,uv).rgb;c=c*vec3(1.05,1.0,0.9)+vec3(0.02,0.008,-0.015);float l=dot(c,vec3(0.3,0.59,0.11));c=mix(vec3(l),c,1.08);'+
-  'float g=exp(-length((v-sun)*vec2(1.0,res.y/res.x*1.8))*7.0);c+=vec3(1.0,0.82,0.5)*g*0.22*haze;'+
+  'float g=exp(-length((v-sun)*vec2(1.0,res.y/res.x*1.8))*7.0);c+=vec3(1.0,0.82,0.5)*g*0.0*haze;'+
   'float vg=smoothstep(0.95,0.3,length((v-0.5)*vec2(1.0,0.9)));c*=mix(0.86,1.0,vg);c+=(h(floor(v*res)+fract(t))-0.5)*0.028;gl_FragColor=vec4(c,1.0);}';
  const mk=(ty,sr)=>{const sh=gl.createShader(ty);gl.shaderSource(sh,sr);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh};
  const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,vs));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error('link');gl.useProgram(pr);

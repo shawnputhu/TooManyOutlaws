@@ -1591,7 +1591,7 @@ function buildSprites(){
 // smoother, more natural mountain range for every stage backdrop (approved in the Review Hub, Dec 8)
 function mkBackdrop(w,h,opt){opt=opt||{};const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
  const sky=g.createLinearGradient(0,0,0,h*0.8);sky.addColorStop(0,'#f8e4bc');sky.addColorStop(0.55,'#f4d9a6');sky.addColorStop(1,'#f0cc90');g.fillStyle=sky;g.fillRect(0,0,w,h);
- if(!opt.noSun){const sx=w*0.77,sy=h*0.27,sr=h*0.13;const hl=g.createRadialGradient(sx,sy,sr*0.6,sx,sy,sr*3);hl.addColorStop(0,'rgba(255,241,176,0.6)');hl.addColorStop(1,'rgba(255,241,176,0)');g.fillStyle=hl;g.fillRect(0,0,w,h);g.fillStyle='#fff1b0';g.beginPath();g.arc(sx,sy,sr,0,7);g.fill();g.fillStyle='#f2c94c';g.beginPath();g.arc(sx,sy,sr,0.3,2.6);g.fill();g.fillStyle='#fff6cc';g.beginPath();g.arc(sx,sy,sr*0.8,0,7);g.fill()}
+ if(!opt.noSun){/* the opening intro's sun glare (approved Dec 25 for the Campaign Trail) */const sx=w*0.77,sy=h*0.27,k=w/960,r0=6*k,r1=130*k;const r=g.createRadialGradient(sx,sy,r0,sx,sy,r1);r.addColorStop(0,'rgba(255,250,225,1)');r.addColorStop(0.12,'rgba(255,240,190,0.9)');r.addColorStop(0.4,'rgba(255,230,170,0.25)');r.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=r;g.fillRect(sx-r1,sy-r1,r1*2,r1*2)}
  const col=(x,top,bot,fill)=>{g.fillStyle=fill;g.fillRect(x,Math.round(top),1,Math.round(bot-top)+1)};
  const N=(u,s)=>Math.sin(u*s[0]+1.3)*s[1]+Math.sin(u*s[2]+0.4)*s[3]+Math.sin(u*s[4]+2.1)*s[5];
  // far range: jagged, hazy lavender peaks
@@ -4113,7 +4113,7 @@ const FROWS=[
  ['rfNoLimit','Rifle: no time limit on the scope (sway stays steady)','Rifle',[]],
  ['rfLine','Rifle: line \'em up (collateral bonus)','Rifle',[['rfLineB','Bonus per extra outlaw',0,1000,50,250,'']]],
  ['sgSpread','Shotgun: 9 pellet lines and puffs','Shotgun',[]]];
-const FDEF={on:{},v:{}};FROWS.forEach(r=>{FDEF.on[r[0]]=true;r[3].forEach(p=>FDEF.v[p[0]]=p[5])});FDEF.on.rfNoLimit=false;
+const FDEF={on:{},v:{}};FROWS.forEach(r=>{FDEF.on[r[0]]=true;r[3].forEach(p=>FDEF.v[p[0]]=p[5])});FDEF.on.rfNoLimit=false;FDEF.on.active=false;/* active reload: off by default (Dec 25); the tuner box turns it on */
 let FEEL=JSON.parse(JSON.stringify(FDEF));
 let FUDEF=JSON.parse(JSON.stringify(FDEF));try{const t=JSON.parse(localStorage.getItem('tmo_fdef')||'null');if(t){Object.assign(FUDEF.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FUDEF.v[k]=t.v[k]}}catch(e){}
 function feelSaveDefaults(){FUDEF=JSON.parse(JSON.stringify(FEEL));try{localStorage.setItem('tmo_fdef',JSON.stringify(FUDEF))}catch(e){}}
@@ -6491,7 +6491,7 @@ function shdInit(){if(SHD.ok!==null)return SHD.ok;try{const c=document.createEle
  const fs='precision mediump float;varying vec2 v;uniform sampler2D s;uniform float t,haze;uniform vec2 sun,res;float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}'+
   'void main(){vec2 uv=v;float band=smoothstep(0.28,0.44,uv.y)*(1.0-smoothstep(0.5,0.62,uv.y));'+
   'vec3 c=texture2D(s,uv).rgb;c=c*vec3(1.05,1.0,0.9)+vec3(0.02,0.008,-0.015);float l=dot(c,vec3(0.3,0.59,0.11));c=mix(vec3(l),c,1.08);'+
-  'float g=exp(-length((v-sun)*vec2(1.0,res.y/res.x*1.8))*7.0);c+=vec3(1.0,0.82,0.5)*g*0.22*haze;'+
+  'float g=exp(-length((v-sun)*vec2(1.0,res.y/res.x*1.8))*7.0);c+=vec3(1.0,0.82,0.5)*g*0.0*haze;'+
   'float vg=smoothstep(0.95,0.3,length((v-0.5)*vec2(1.0,0.9)));c*=mix(0.86,1.0,vg);c+=(h(floor(v*res)+fract(t))-0.5)*0.028;gl_FragColor=vec4(c,1.0);}';
  const mk=(ty,sr)=>{const sh=gl.createShader(ty);gl.shaderSource(sh,sr);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh};
  const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,vs));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error('link');gl.useProgram(pr);
@@ -7548,5 +7548,5 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
 
 if (window.__TESTMODE) { Object.assign(window.__DGX, { throwSmoke, gatState, dagState }); Object.defineProperty(window.__DGX, 'SMOKE', { get: () => G && G.smoke, configurable: true }); }
 })();
-</script><script>window.DG_APP_VERSION='20261222-2159';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-0155';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

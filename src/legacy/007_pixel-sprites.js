@@ -118,7 +118,7 @@ function buildSprites(){
 // smoother, more natural mountain range for every stage backdrop (approved in the Review Hub, Dec 8)
 function mkBackdrop(w,h,opt){opt=opt||{};const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
  const sky=g.createLinearGradient(0,0,0,h*0.8);sky.addColorStop(0,'#f8e4bc');sky.addColorStop(0.55,'#f4d9a6');sky.addColorStop(1,'#f0cc90');g.fillStyle=sky;g.fillRect(0,0,w,h);
- if(!opt.noSun){const sx=w*0.77,sy=h*0.27,sr=h*0.13;const hl=g.createRadialGradient(sx,sy,sr*0.6,sx,sy,sr*3);hl.addColorStop(0,'rgba(255,241,176,0.6)');hl.addColorStop(1,'rgba(255,241,176,0)');g.fillStyle=hl;g.fillRect(0,0,w,h);g.fillStyle='#fff1b0';g.beginPath();g.arc(sx,sy,sr,0,7);g.fill();g.fillStyle='#f2c94c';g.beginPath();g.arc(sx,sy,sr,0.3,2.6);g.fill();g.fillStyle='#fff6cc';g.beginPath();g.arc(sx,sy,sr*0.8,0,7);g.fill()}
+ if(!opt.noSun){/* the opening intro's sun glare (approved Dec 25 for the Campaign Trail) */const sx=w*0.77,sy=h*0.27,k=w/960,r0=6*k,r1=130*k;const r=g.createRadialGradient(sx,sy,r0,sx,sy,r1);r.addColorStop(0,'rgba(255,250,225,1)');r.addColorStop(0.12,'rgba(255,240,190,0.9)');r.addColorStop(0.4,'rgba(255,230,170,0.25)');r.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=r;g.fillRect(sx-r1,sy-r1,r1*2,r1*2)}
  const col=(x,top,bot,fill)=>{g.fillStyle=fill;g.fillRect(x,Math.round(top),1,Math.round(bot-top)+1)};
  const N=(u,s)=>Math.sin(u*s[0]+1.3)*s[1]+Math.sin(u*s[2]+0.4)*s[3]+Math.sin(u*s[4]+2.1)*s[5];
  // far range: jagged, hazy lavender peaks
