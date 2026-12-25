@@ -1,0 +1,68 @@
+/* ---------- New-player main menu, Journal receipt + Cecil, (approved Dec 25) ----------
+   First visit: only Campaign Trail, Shooting Range, Gunsmith and Journal. Other modes stay hidden until unlocked:
+   High Noon after the first level, Hotel Highscore after the Deputy, Jailbreak after the Campaign. A newly unlocked mode
+   drops in with a reveal the next time you're on the menu, and keeps a NEW! badge until you finish a level of it.
+   No control list at the bottom any more; a small Credits button sits in the corner. */
+const MENU_NEW={t0:performance.now(),toast:null};
+function mnUnlocked(){const S_=SAVE,dbg=DBG.unlocked,hi=S_.high||[];return{noon:dbg||(hi[0]||0)>0,hotel:dbg||(hi[3]||0)>0,rush:dbg||!!S_.won}}
+function mnPlayed(k){const S_=SAVE;if(k==='rush')return !!(S_.rushBest&&S_.rushBest.beaten>0);if(k==='hotel')return (S_.hotelBest||0)>0;if(k==='noon')return !!(S_.modeDone&&S_.modeDone.noon);return true}
+function mnRevealed(k){return !!(SAVE.revealed&&SAVE.revealed[k])}
+function mnSetRevealed(k){SAVE.revealed=SAVE.revealed||{};if(!SAVE.revealed[k]){SAVE.revealed[k]=true;try{persist()}catch(e){}}}
+function mnIcon(g,k,x,y){g.save();g.imageSmoothingEnabled=false;
+ if(k==='trail'){const i=SP.p.horseSide;g.drawImage(i,x-i.width*1.5,y-i.height*1.5,i.width*3,i.height*3)}
+ else if(k==='range'){for(let r=4,c=0;r>0;r--,c++){g.fillStyle=c%2?'#fff8ec':'#c0392b';g.beginPath();g.arc(x,y,r*3.6,0,7);g.fill()}g.fillStyle='#7a4b22';g.fillRect(x-1,y+16,3,8)}
+ else if(k==='smith'){const i=GS_CAST&&GS_CAST.smitty();if(i)g.drawImage(i,x-16,y-22,32,40)}
+ else if(k==='journal'){g.fillStyle='#5a2e18';g.fillRect(x-16,y-20,32,40);g.fillStyle='#7a3e1e';g.fillRect(x-14,y-18,28,36);g.fillStyle='#f6ecd2';g.fillRect(x+12,y-17,3,34);g.fillStyle='#e0b33a';g.fillRect(x-8,y-6,16,3);g.fillRect(x-6,y,12,2)}
+ else if(k==='noon'){g.fillStyle='#fff1b0';g.beginPath();g.arc(x,y,14,0,7);g.fill();g.fillStyle='#f2c94c';g.beginPath();g.arc(x,y,10,0,7);g.fill();g.strokeStyle='#4a2c14';g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-8);g.stroke()}
+ else if(k==='hotel'){const b=SP.bld.saloon;g.drawImage(b,x-b.width*0.35,y-b.height*0.35,b.width*0.7,b.height*0.7)}
+ else if(k==='rush'){const b=SP.bld.jail;g.drawImage(b,x-b.width*0.35,y-b.height*0.35,b.width*0.7,b.height*0.7)}
+ g.restore()}
+function mnBadge(g,x,y,t){g.save();g.translate(x,y+Math.sin(t*5)*2);g.rotate(0.18);g.fillStyle='#c0392b';g.beginPath();for(let k=0;k<24;k++){const a=k/24*Math.PI*2,r=k%2?20:26;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.lineWidth=2;g.strokeStyle='#fff8ec';g.stroke();sans(g,'NEW!',0,1,13,'#fff8ec','center',900);g.restore()}
+function mnCard(g,x,y,w,h,title,sub,fill,icon,cb,o){o=o||{};const hov=!TOUCH&&mx>=x&&mx<=x+w&&my>=y&&my<=y+h;g.save();if(o.glow){g.shadowColor=`rgba(255,230,120,${o.glow})`;g.shadowBlur=26}rr(g,x,y,w,h,18);g.fillStyle=hov?'#ffe9c2':fill;g.fill();g.shadowBlur=0;g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.restore();
+ rr(g,x+10,y+10,h-20,h-20,12);g.fillStyle='rgba(255,248,236,0.45)';g.fill();mnIcon(g,icon,x+h/2,y+h/2);
+ const room=w-h-(o.right||0)-12,tx=x+h-2;let fs=o.size||20;g.font=`${fs}px ${RYE}`;while(g.measureText(title).width>room&&fs>11){fs--;g.font=`${fs}px ${RYE}`}txt(g,title,tx,y+h/2-(sub?9:0),fs,'#3a2414','left');if(sub){let ss=12;g.font=`700 ${ss}px system-ui`;while(g.measureText(sub).width>room&&ss>9){ss--;g.font=`700 ${ss}px system-ui`}sans(g,sub,tx,y+h/2+15,ss,'#5a3a1c','left',700)}
+ if(o.shine!=null){g.save();rr(g,x,y,w,h,18);g.clip();const sx=x-80+(w+160)*o.shine,gr=g.createLinearGradient(sx-40,0,sx+40,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(0.5,'rgba(255,255,255,0.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x,y,w,h);g.restore()}
+ if(cb)BTNS.push({x,y,w,h,cb})}
+function mnToast(t){MENU_NEW.toast={t,at:performance.now()}}
+function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(MENUBG)g.drawImage(MENUBG,0,0);g.fillStyle='rgba(43,29,20,0.42)';g.fillRect(0,0,W,H);
+ outlined(g,'Too Many Outlaws',480,76,52,'#f6e7c8');txt(g,'A dual six-shooter showdown',480,114,17,'#f2c94c');
+ if(DBG.unlocked)button(g,14,12,186,48,'Turn debug off',()=>{DBG.unlocked=false;DBG.inv=DBG.ammo=DBG.de=false;dbgSave()},{size:16,fill:'#e7c9a0',sub:'Debug is on · all unlocked'});drawBank(g,14,DBG.unlocked?66:12);
+ const nx=trailNext(),allDone=SAVE.high.every(v=>v>0),fresh=!(SAVE.high||[]).some(v=>v>0);
+ mnCard(g,250,140,460,108,'Campaign Trail',allDone?'All 9 stages cleared \u00b7 replay any stage':(fresh?'Start: ':'Continue: ')+(nx+1)+' \u00b7 '+STAGES[nx].name,'#f2c94c','trail',()=>{SFX.click();openTrail()},{size:30,glow:fresh?0.35+0.35*Math.sin(t*3):0,right:110});
+ rr(g,594,176,100,36,18);g.fillStyle='#3a2414';g.fill();sans(g,'Ride  \u25b8',644,194,15,'#fff1b0','center',900);
+ mnCard(g,128,268,224,74,'Shooting Range',SAVE.rangeBest?`Best trial ${money(SAVE.rangeBest)}`:'Lessons & practice','#9fd0e8','range',()=>openLoadout(startRange),{size:18});
+ mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>{SFX.click();openGunsmith()},{size:18});
+ mnCard(g,608,268,224,74,'Journal',journalSub(),'#d9a66b','journal',openJournal,{size:18});
+ // modes appear only once unlocked; a new one drops in with a reveal on your next visit
+ const U=mnUnlocked(),M=[];if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',()=>mnToast('High Noon is coming soon')]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
+ if(M.length){sans(g,'MORE WAYS TO PLAY',480,364,11,'#f6e7c8','center',900);const n=M.length,w=224,x0=480-(n*w+(n-1)*16)/2;let revealing=null;
+  M.forEach(([k,nm,sb,c,cb],i)=>{let x=x0+i*(w+16),y=378,o={size:17};const fresh_=!mnRevealed(k)&&!DBG.unlocked;if(fresh_&&!revealing){revealing=k;MENU_NEW.rev=MENU_NEW.rev&&MENU_NEW.rev.k===k?MENU_NEW.rev:{k,t0:now};const rt=(now-MENU_NEW.rev.t0)/1000,d=Math.max(0,Math.min(1,(rt-0.6)/0.45));if(rt<0.02)SFX.click();if(d<=0)return;y=378-(1-(1-Math.pow(1-d,2)))*90;o.glow=0.5+0.5*Math.sin(rt*4);o.shine=rt>1.1?((rt-1.1)%1.6)/1.6:null;
+    if(rt>1.05&&rt<1.6){const k2=(rt-1.05)/0.55;g.fillStyle=`rgba(226,196,150,${0.7*(1-k2)})`;for(let p=0;p<8;p++){const a=p/8*Math.PI*2;g.beginPath();g.arc(x+w/2+Math.cos(a)*(60+k2*80),y+70+Math.sin(a)*(10+k2*16),8+k2*6,0,7);g.fill()}}
+    if(rt<3.9){const dd=Math.min(1,rt/0.35),u=rt>3.6?Math.min(1,(rt-3.6)/0.3):0,ty=560-dd*92+u*92;rr(g,300,ty,360,52,14);g.fillStyle='#3a2414';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();txt(g,'New mode unlocked!',480,ty+18,19,'#f2c94c');sans(g,nm,480,ty+38,12,'#fff1b0','center',800)}else mnSetRevealed(k)}
+   else if(fresh_)return;else if(!mnPlayed(k))o.glow=0.25+0.2*Math.sin(t*3);
+   mnCard(g,x,y,w,70,nm,sb,c,k,cb,o);if(!mnPlayed(k))mnBadge(g,x+w-8,y+4,t)})}
+ // first visit: Smitty points you at the Campaign Trail
+ if(fresh){const b=Math.sin(t*4)*3;rr(g,736,156,206,60,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.beginPath();g.moveTo(739,176);g.lineTo(718+b,186);g.lineTo(739,196);g.closePath();g.fill();g.beginPath();g.moveTo(736,175);g.lineTo(718+b,186);g.lineTo(736,197);g.stroke();
+  const i=GS_CAST&&GS_CAST.smitty();if(i){g.save();g.imageSmoothingEnabled=false;g.drawImage(i,0,0,32,22,742,164,40,28);g.restore()}sans(g,'New in town?',856,174,14,'#3a2414','center',900);sans(g,'Start here, partner.',856,196,13,'#5a3a1c','center',700)}
+ // small credits button, nothing else down here
+ button(g,14,496,108,30,'\u2605 Credits',()=>{SFX.click();ENDING={scene:4,st:0,sum:[0,0],debug:false};MODE='ending';creditsStart()},{size:12,r:15});
+ if(MENU_NEW.toast){const a=(now-MENU_NEW.toast.at)/1000;if(a<2.2){rr(g,330,470,300,40,14);g.fillStyle='rgba(58,36,20,0.9)';g.fill();sans(g,MENU_NEW.toast.t,480,490,14,'#fff1b0','center',800)}else MENU_NEW.toast=null}}
+SCREEN_DRAW.menu=g=>{drawNewMenu(g);drawDebugLink(g)};
+ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.now()});
+// ---- Journal: Smitty's receipt comes first among the documents, and replays the Gunsmith scene ----
+{const old=jDocList;jDocList=function(){const L=old();return SAVE.gsDone||DBG.unlocked?['gs'].concat(L):L}}
+{const old=jDoc;jDoc=function(g,t,cx,cy,rot){if(t!=='gs')return old(g,t,cx,cy,rot);const w=250,h=330;g.save();g.translate(cx,cy);g.rotate(rot);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(-w/2+8,-h/2+10,w,h);g.fillStyle='#fffdf4';g.fillRect(-w/2,-h/2,w,h);for(let x=-w/2;x<w/2;x+=10){g.beginPath();g.moveTo(x,h/2);g.lineTo(x+5,h/2+7);g.lineTo(x+10,h/2);g.fill()}
+ g.fillStyle='rgba(160,120,60,0.10)';for(let y=-h/2+30;y<h/2;y+=22)g.fillRect(-w/2+14,y,w-28,1);txt(g,'SMITTY W. JENSEN',0,-h/2+30,17,'#3a2414');sans(g,'GUNSMITH \u00b7 DRY GULCH',0,-h/2+52,11,'#7a4b22','center',800);g.fillStyle='#7a4b22';g.fillRect(-w/2+20,-h/2+66,w-40,2);
+ sans(g,'RECEIPT No. 1',-w/2+22,-h/2+88,12,'#3a2414','left',900);sans(g,'Non-lethal ammo',-w/2+22,-h/2+118,13,'#3a2414','left',800);sans(g,'clearance \u00b7 as many as you need',-w/2+22,-h/2+136,11,'#7a5a3a','left',700);sans(g,'$0.00',w/2-22,-h/2+118,14,'#3a2414','right',900);
+ g.fillStyle='#7a4b22';g.fillRect(-w/2+20,-h/2+156,w-40,1);sans(g,'TOTAL',-w/2+22,-h/2+176,13,'#3a2414','left',900);sans(g,'$0.00',w/2-22,-h/2+176,15,'#3a2414','right',900);sans(g,'Paid in full by: clearing out outlaws',0,-h/2+206,11,'#7a5a3a','center',700);
+ g.font='italic 15px Georgia, serif';g.fillStyle='#2b3a6a';g.textAlign='center';g.fillText('Smitty Werbenj\u00e4germanjensen',0,-h/2+248);g.fillStyle='#7a4b22';g.fillRect(-80,-h/2+256,160,1);sans(g,'signed',0,-h/2+268,9,'#9a8a70','center',700);
+ g.save();g.translate(64,h/2-46);g.rotate(-0.3);g.strokeStyle='rgba(180,40,30,0.8)';g.lineWidth=3;g.strokeRect(-40,-16,80,32);g.font=`20px ${RYE}`;g.fillStyle='rgba(180,40,30,0.8)';g.textAlign='center';g.textBaseline='middle';g.fillText('PAID',0,1);g.restore();g.restore()}}
+{const old=jReplayEnding;jReplayEnding=function(t){if(t==='gs'){if(GS_CAST)GS_CAST.start();return}return old(t)}}
+{const old=jBackDocs;jBackDocs=function(g){old(g);const L=jDocList();if(!L.length||!JN)return;const k=clamp(JN.docK||0,0,L.length-1);if(L[k]==='gs'){const RX=688;button(g,RX-110,66,220,30,'Replay the Gunsmith scene',()=>jReplayEnding('gs'),{size:13,r:10,fill:'#f2c94c'})}}}
+// ---- Journal: Cecil's spread, before the Bosses ----
+{const old=jSpreads;jSpreads=function(){const S_=old(),k=S_.findIndex(s=>s.name==='Bosses');if(k<0)return S_;const ok=SAVE.gsDone||DBG.unlocked;
+ const P0=(g,P)=>{if(!ok)return jLock(g,P,'Finish the Gunsmith scene');const x=P.x+40,y=P.y+30,w=P.w-80,h=P.h-60;g.fillStyle='#e9d29c';g.fillRect(x,y,w,h);g.strokeStyle='#8a5a2b';g.lineWidth=4;g.strokeRect(x+8,y+8,w-16,h-16);txt(g,'WANTED',x+w/2,y+44,40,'#4a1f10');sans(g,'ALIVE \u00b7 HE GOT AWAY ONCE',x+w/2,y+76,13,'#6e4420','center',800);jFrame(g,x+w/2-80,y+92,160,160);if(GS_CAST)fitSpr(g,GS_CAST.cecil(),x+w/2-74,y+98,148,148);txt(g,'Cecil \u201cthe Crosshair\u201d Sullivan',x+w/2,y+278,17,'#4a1f10');para(g,'Robbing Smitty\u2019s gun shop, and threatening a man over a safe combination.',x+24,y+296,w-48,12,'#4a2c14',{align:'center',italic:1});txt(g,'$??? REWARD',x+w/2,y+h-34,24,'#9a1f18')};
+ const P1=(g,P)=>{if(!ok)return jLock(g,P,'Finish the Gunsmith scene');const x=P.x+28,w=P.w-56;jHead(g,'Cecil Sullivan',x,P.y+22,w);let y=P.y+80;jTitle(g,'The story',x,y,16,'#6e2a14');y=para(g,'Lost an eye to a rival\u2019s bullet; the scars around the other look like a gunsight. Held up Smitty the day you rode in, and kicked the back door off its hinges getting away.',x,y+24,w,15,JINK,{lh:22})+18;
+  jTitle(g,'Likes',x,y,16,'#3a6a2a');y=para(g,'Quiet shops, full safes, people who don\u2019t look back.',x,y+24,w,14,JINK,{lh:20})+16;jTitle(g,'Dislikes',x,y,16,'#9a1f18');y=para(g,'Being spotted. Bounty hunters. Smitty\u2019s memory.',x,y+24,w,14,JINK,{lh:20})+24;if(GS_CAST)fitSpr(g,GS_CAST.cecil(),P.x+P.w-130,P.y+P.h-150,100,120)};
+ S_.splice(k,0,{name:'Cecil',p:[P0,P1]});return S_}}
+if(window.__TESTMODE)Object.assign(window.__DGX,{drawNewMenu,mnUnlocked});
