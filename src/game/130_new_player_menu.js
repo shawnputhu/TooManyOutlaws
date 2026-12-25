@@ -1,11 +1,12 @@
 /* ---------- New-player main menu, Journal receipt + Cecil, (approved Dec 25) ----------
    First visit: only Campaign Trail, Shooting Range, Gunsmith and Journal. Other modes stay hidden until unlocked:
-   High Noon after the first level, Hotel Highscore after the Deputy, Jailbreak after the Campaign. A newly unlocked mode
+   Saloon Poker after level 1, High Noon after level 2, Daily Challenge after level 3, Hotel Highscore after the Deputy,
+   Jailbreak after the Campaign (Treasure Hunt stays hidden for now). A newly unlocked mode
    drops in with a reveal the next time you're on the menu, and keeps a NEW! badge until you finish a level of it.
    No control list at the bottom any more; a small Credits button sits in the corner. */
 const MENU_NEW={t0:performance.now(),toast:null};
-function mnUnlocked(){const S_=SAVE,dbg=DBG.unlocked,hi=S_.high||[];return{noon:dbg||(hi[0]||0)>0,hotel:dbg||(hi[3]||0)>0,rush:dbg||!!S_.won}}
-function mnPlayed(k){const S_=SAVE;if(k==='rush')return !!(S_.rushBest&&S_.rushBest.beaten>0);if(k==='hotel')return (S_.hotelBest||0)>0;if(k==='noon')return !!(S_.modeDone&&S_.modeDone.noon);return true}
+function mnUnlocked(){const S_=SAVE,dbg=DBG.unlocked,hi=S_.high||[];return{poker:dbg||(hi[0]||0)>0,noon:dbg||(hi[1]||0)>0,daily:dbg||(hi[2]||0)>0,hotel:dbg||(hi[3]||0)>0,rush:dbg||!!S_.won}}
+function mnPlayed(k){const S_=SAVE;if(k==='rush')return !!(S_.rushBest&&S_.rushBest.beaten>0);if(k==='hotel')return (S_.hotelBest||0)>0;if(k==='noon'||k==='poker')return !!(S_.modeDone&&S_.modeDone[k]);if(k==='daily')return !!(S_.daily&&S_.daily.runs&&Object.keys(S_.daily.runs).length);return true}
 function mnRevealed(k){return !!(SAVE.revealed&&SAVE.revealed[k])}
 function mnSetRevealed(k){SAVE.revealed=SAVE.revealed||{};if(!SAVE.revealed[k]){SAVE.revealed[k]=true;try{persist()}catch(e){}}}
 function mnIcon(g,k,x,y){g.save();g.imageSmoothingEnabled=false;
@@ -14,10 +15,12 @@ function mnIcon(g,k,x,y){g.save();g.imageSmoothingEnabled=false;
  else if(k==='smith'){const i=GS_CAST&&GS_CAST.smitty();if(i)g.drawImage(i,x-16,y-22,32,40)}
  else if(k==='journal'){g.fillStyle='#5a2e18';g.fillRect(x-16,y-20,32,40);g.fillStyle='#7a3e1e';g.fillRect(x-14,y-18,28,36);g.fillStyle='#f6ecd2';g.fillRect(x+12,y-17,3,34);g.fillStyle='#e0b33a';g.fillRect(x-8,y-6,16,3);g.fillRect(x-6,y,12,2)}
  else if(k==='noon'){g.fillStyle='#fff1b0';g.beginPath();g.arc(x,y,14,0,7);g.fill();g.fillStyle='#f2c94c';g.beginPath();g.arc(x,y,10,0,7);g.fill();g.strokeStyle='#4a2c14';g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-8);g.stroke()}
+ else if(k==='poker'){for(const [dx,r,c] of [[-6,-0.25,'#fff8ec'],[6,0.25,'#fff8ec']]){g.save();g.translate(x+dx,y);g.rotate(r);g.fillStyle=c;g.fillRect(-9,-13,18,26);g.fillStyle='#c0392b';g.fillRect(-3,-4,6,8);g.restore()}}
+ else if(k==='daily'){g.fillStyle='#fff8ec';g.fillRect(x-14,y-14,28,28);g.fillStyle='#c0392b';g.fillRect(x-14,y-14,28,8);sans(g,String(new Date().getDate()),x,y+5,13,'#3a2414','center',900)}
  else if(k==='hotel'){const b=SP.bld.saloon;g.drawImage(b,x-b.width*0.35,y-b.height*0.35,b.width*0.7,b.height*0.7)}
  else if(k==='rush'){const b=SP.bld.jail;g.drawImage(b,x-b.width*0.35,y-b.height*0.35,b.width*0.7,b.height*0.7)}
  g.restore()}
-function mnBadge(g,x,y,t){g.save();g.translate(x,y+Math.sin(t*5)*2);g.rotate(0.18);g.fillStyle='#c0392b';g.beginPath();for(let k=0;k<24;k++){const a=k/24*Math.PI*2,r=k%2?20:26;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.lineWidth=2;g.strokeStyle='#fff8ec';g.stroke();sans(g,'NEW!',0,1,13,'#fff8ec','center',900);g.restore()}
+function mnBadge(g,x,y,t,sc){g.save();g.translate(x,y+Math.sin(t*5)*2);g.rotate(0.18);if(sc)g.scale(sc,sc);g.fillStyle='#c0392b';g.beginPath();for(let k=0;k<24;k++){const a=k/24*Math.PI*2,r=k%2?20:26;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.lineWidth=2;g.strokeStyle='#fff8ec';g.stroke();sans(g,'NEW!',0,1,13,'#fff8ec','center',900);g.restore()}
 function mnCard(g,x,y,w,h,title,sub,fill,icon,cb,o){o=o||{};const hov=!TOUCH&&mx>=x&&mx<=x+w&&my>=y&&my<=y+h;g.save();if(o.glow){g.shadowColor=`rgba(255,230,120,${o.glow})`;g.shadowBlur=26}rr(g,x,y,w,h,18);g.fillStyle=hov?'#ffe9c2':fill;g.fill();g.shadowBlur=0;g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.restore();
  rr(g,x+10,y+10,h-20,h-20,12);g.fillStyle='rgba(255,248,236,0.45)';g.fill();mnIcon(g,icon,x+h/2,y+h/2);
  const room=w-h-(o.right||0)-12,tx=x+h-2;let fs=o.size||20;g.font=`${fs}px ${RYE}`;while(g.measureText(title).width>room&&fs>11){fs--;g.font=`${fs}px ${RYE}`}txt(g,title,tx,y+h/2-(sub?9:0),fs,'#3a2414','left');if(sub){let ss=12;g.font=`700 ${ss}px system-ui`;while(g.measureText(sub).width>room&&ss>9){ss--;g.font=`700 ${ss}px system-ui`}sans(g,sub,tx,y+h/2+15,ss,'#5a3a1c','left',700)}
@@ -34,13 +37,13 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>{SFX.click();openGunsmith()},{size:18});
  mnCard(g,608,268,224,74,'Journal',journalSub(),'#d9a66b','journal',openJournal,{size:18});
  // modes appear only once unlocked; a new one drops in with a reveal on your next visit
- const U=mnUnlocked(),M=[];if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',()=>mnToast('High Noon is coming soon')]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
- if(M.length){sans(g,'MORE WAYS TO PLAY',480,364,11,'#f6e7c8','center',900);const n=M.length,w=224,x0=480-(n*w+(n-1)*16)/2;let revealing=null;
-  M.forEach(([k,nm,sb,c,cb],i)=>{let x=x0+i*(w+16),y=378,o={size:17};const fresh_=!mnRevealed(k)&&!DBG.unlocked;if(fresh_&&!revealing){revealing=k;MENU_NEW.rev=MENU_NEW.rev&&MENU_NEW.rev.k===k?MENU_NEW.rev:{k,t0:now};const rt=(now-MENU_NEW.rev.t0)/1000,d=Math.max(0,Math.min(1,(rt-0.6)/0.45));if(rt<0.02)SFX.click();if(d<=0)return;y=378-(1-(1-Math.pow(1-d,2)))*90;o.glow=0.5+0.5*Math.sin(rt*4);o.shine=rt>1.1?((rt-1.1)%1.6)/1.6:null;
+ const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',soon('noon','High Noon')]);if(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
+ if(M.length){sans(g,'MORE WAYS TO PLAY',480,364,11,'#f6e7c8','center',900);const n=M.length,w=Math.min(224,(924-(n-1)*12)/n),gap=n>3?12:16,x0=480-(n*w+(n-1)*gap)/2;let revealing=null;
+  M.forEach(([k,nm,sb,c,cb],i)=>{let x=x0+i*(w+gap),y=378,o={size:17,right:n>3&&!mnPlayed(k)?24:0};const fresh_=!mnRevealed(k)&&!DBG.unlocked;if(fresh_&&!revealing){revealing=k;MENU_NEW.rev=MENU_NEW.rev&&MENU_NEW.rev.k===k?MENU_NEW.rev:{k,t0:now};const rt=(now-MENU_NEW.rev.t0)/1000,d=Math.max(0,Math.min(1,(rt-0.6)/0.45));if(rt<0.02)SFX.click();if(d<=0)return;y=378-(1-(1-Math.pow(1-d,2)))*90;o.glow=0.5+0.5*Math.sin(rt*4);o.shine=rt>1.1?((rt-1.1)%1.6)/1.6:null;
     if(rt>1.05&&rt<1.6){const k2=(rt-1.05)/0.55;g.fillStyle=`rgba(226,196,150,${0.7*(1-k2)})`;for(let p=0;p<8;p++){const a=p/8*Math.PI*2;g.beginPath();g.arc(x+w/2+Math.cos(a)*(60+k2*80),y+70+Math.sin(a)*(10+k2*16),8+k2*6,0,7);g.fill()}}
     if(rt<3.9){const dd=Math.min(1,rt/0.35),u=rt>3.6?Math.min(1,(rt-3.6)/0.3):0,ty=560-dd*92+u*92;rr(g,300,ty,360,52,14);g.fillStyle='#3a2414';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();txt(g,'New mode unlocked!',480,ty+18,19,'#f2c94c');sans(g,nm,480,ty+38,12,'#fff1b0','center',800)}else mnSetRevealed(k)}
    else if(fresh_)return;else if(!mnPlayed(k))o.glow=0.25+0.2*Math.sin(t*3);
-   mnCard(g,x,y,w,70,nm,sb,c,k,cb,o);if(!mnPlayed(k))mnBadge(g,x+w-8,y+4,t)})}
+   mnCard(g,x,y,w,70,nm,sb,c,k,cb,o);if(!mnPlayed(k)){if(n>3)mnBadge(g,x+w-20,y+5,t,0.72);else mnBadge(g,x+w-8,y+4,t)}})}
  // first visit: Smitty points you at the Campaign Trail
  if(fresh){const b=Math.sin(t*4)*3;rr(g,736,156,206,60,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.beginPath();g.moveTo(739,176);g.lineTo(718+b,186);g.lineTo(739,196);g.closePath();g.fill();g.beginPath();g.moveTo(736,175);g.lineTo(718+b,186);g.lineTo(736,197);g.stroke();
   const i=GS_CAST&&GS_CAST.smitty();if(i){g.save();g.imageSmoothingEnabled=false;g.drawImage(i,0,0,32,22,742,164,40,28);g.restore()}sans(g,'New in town?',856,174,14,'#3a2414','center',900);sans(g,'Start here, partner.',856,196,13,'#5a3a1c','center',700)}
