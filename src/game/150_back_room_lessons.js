@@ -34,14 +34,15 @@ const LES_TASKS=[{k:'flip',t:'Flip every outlaw'},{k:'rs',t:'Reload, then swap w
 const LES_DEF={
  six:{name:'Six-shooter',facts:'6 + 6 shots \u00b7 1 damage, 2 with both \u00b7 reload 1 at a time',tasks:LES_TASKS,tok:['gold','deadeye','star','time','health'],slots:['six',null],say:{}},
  shotgun:{name:'Shotgun',facts:'2 shells \u00b7 2 damage to everything in the circle \u00b7 shells come back 1 at a time',
-  tasks:[{k:'two',t:'Flip two with one blast'},{k:'sgrel',t:'Reload both shells'},{k:'hostage',t:'Flip them all, but miss Daisy'},{k:'cover',t:'Cover: duck, pop out, Dead-eye pop'},{k:'pu',t:'Shoot each power-up'}],
+  tasks:[{k:'two',t:'Flip two with one blast'},{k:'sgrel',t:'Reload both shells'},{k:'hostage',t:'Flip them all, but miss Daisy'},{k:'knock',t:'Knock one cutout into another'},{k:'cover',t:'Cover: duck, pop out, Dead-eye pop'},{k:'pu',t:'Shoot each power-up'}],
   tok:['amS','deadeye','star','time','health'],slots:['shotgun','six'],
   say:{intro:'Shotgun lesson, on the house. Everything inside that circle gets it.',done:'That\u2019s the shotgun. Mind who\u2019s in your circle. Here\u2019s your certificate.',
    t_two:'Wait till two line up close, then flip \u2019em both with one blast.',t_sgrel:'Two shells is all she holds. Reload \u2019em, they go back in one at a time.',
    t_hostage:'That\u2019s Daisy out there, a cardboard one. Flip every outlaw and don\u2019t you touch her.',
    a_two:'You already got two with one blast. Did you get how the circle works?',a_sgrel:'You already reloaded her. Did you get how that works?',a_hostage:'You already cleared them and missed Daisy. Did you get why?',
    x_two:'Anything inside the circle takes 2 damage. Line up outlaws that stand close together.',x_sgrel:'Right-click or R puts the shells back one at a time. Empty, she reloads by herself.',
-   x_hostage:'The circle hits folks too. Wait till the hostage is clear before you pull the trigger.',x_pu:'The shell box puts more shells in your bank. The rest work like with your six-shooters.'}}};
+   x_hostage:'The circle hits folks too. Wait till the hostage is clear before you pull the trigger.',x_pu:'The shell box puts more shells in your bank. The rest work like with your six-shooters.',
+   t_knock:'Big hits knock \u2019em flying. Flip one right next to another and it takes his neighbour down too.',a_knock:'You already knocked one into another. Did you see how?',x_knock:'When two ride close on the same rail, the one you hit swings into the other. Same with outlaws out there.'}}};
 const LES_LC=(()=>{const c=document.createElement('canvas');c.width=320;c.height=180;const g=c.getContext('2d');g.imageSmoothingEnabled=false;return c})();
 const LES_IMG={};
 function lessonReady(k){return !!LES_DEF[k]}
@@ -50,7 +51,7 @@ function lesPoly(g,pts,col){g.fillStyle=col;const ys=pts.map(p=>p.y),y0=Math.max
 function lesText(R,s,x,y,col){let cx=x;for(const ch of s){const f=LES_F3[ch]||LES_F3[' '];for(let i=0;i<15;i++)if(f[i]==='1')R(cx+(i%3),y+Math.floor(i/3),1,1,col);cx+=4}}
 function lesCutImg(col){if(LES_IMG[col])return LES_IMG[col];const src=SP.enemy[col].stand,c=document.createElement('canvas');c.width=src.width+1;c.height=src.height+1;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(src,1,1);g.globalCompositeOperation='source-in';g.fillStyle='#c89a5a';g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='source-over';g.drawImage(src,0,0);return LES_IMG[col]=c}
 function lesCutX(i,th){const c=LES_CUTS[i],l=LES_LANES[c.l];return l.x0+(l.x1-l.x0)*(0.5+0.5*Math.sin(th*c.sp*0.5+c.ph))}
-function lesDaisyX(th){const l=LES_LANES[1];return l.x0+(l.x1-l.x0)*(0.5+0.5*Math.sin(th*0.45+2.2))}
+function lesDaisyX(th){const l=LES_LANES[1];return l.x0+(l.x1-l.x0)*(0.5+0.5*Math.sin(th*-0.8*0.5+3.1))}
 function lesDaisyRect(th){const l=LES_LANES[1],s=l.s,img=SP.civ[0],w=img.width*s,h=img.height*s,x=lesDaisyX(th);return{x:x-w/2,y:l.y-6*s-h+s,w,h}}
 function lesCutRect(i,th){const c=LES_CUTS[i],l=LES_LANES[c.l],s=l.s,img=lesCutImg(c.c),w=img.width*s,h=img.height*s,x=lesCutX(i,th),top=l.y-6*s-h+s;return{x:x-w/2,y:top,w,h}}
 // the back room, drawn at the game's pixel size (320x180) and scaled x3
@@ -79,7 +80,7 @@ function lesRoom(L_,st){const g=LES_LC.getContext('2d'),R=lesR(g),th=st.th;g.cle
   const img=lesCutImg(c.c),w=img.width*s,h=img.height*s,top=l.y-6*s-h+s,sx=Math.cos(f*Math.PI/2);
   if(sx>0.12)g.drawImage(img,Math.round(x-w*sx/2),Math.round(top),Math.max(1,Math.round(w*sx)),Math.round(h));else{R(Math.round(x-1),Math.round(top+h*0.08),Math.max(2,Math.round(s*1.2)),Math.round(h*0.92),'#c89a5a');R(Math.round(x-1),Math.round(top+h*0.08),1,Math.round(h*0.92),'#e0b878')}});
  if(st.daisy){const l=LES_LANES[1],s=l.s,x=lesDaisyX(th),img=SP.civ[0],w=img.width*s,h=img.height*s,top=l.y-6*s-h+s,sx=Math.cos(st.daisy.f*Math.PI/2);R(Math.round(x-4*s),l.y-3*s,8*s,3*s,'#6e4420');R(Math.round(x-0.6*s),l.y-6*s,1.2*s,3*s,'#5a3a1c');
-  if(sx>0.12)g.drawImage(img,Math.round(x-w*sx/2),Math.round(top),Math.max(1,Math.round(w*sx)),Math.round(h));else R(Math.round(x-1),Math.round(top+h*0.08),2,Math.round(h*0.92),'#c89a5a');if(st.daisy.hurt>0){g.fillStyle=`rgba(214,51,42,${st.daisy.hurt})`;g.fillRect(Math.round(x-w/2),Math.round(top),Math.round(w),Math.round(h))}}
+  if(sx>0.12)g.drawImage(img,Math.round(x-w*sx/2),Math.round(top),Math.max(1,Math.round(w*sx)),Math.round(h));else R(Math.round(x-1),Math.round(top+h*0.08),2,Math.round(h*0.92),'#c89a5a');if(sx>0.12){const pw=31,px=Math.round(x-pw/2),py=Math.round(top-9);R(px,py,pw,8,'#a8743f');R(px+1,py+1,pw-2,6,'#fff8ec');lesText(R,'HOSTAGE',px+2,py+2,'#c0392b')}if(st.daisy.hurt>0){g.fillStyle=`rgba(214,51,42,${st.daisy.hurt})`;g.fillRect(Math.round(x-w/2),Math.round(top),Math.round(w),Math.round(h))}}
  // Smitty at the crank, then his shield
  const lv=st.lever||0;R(310,122,8,14,'#3a3f46');R(311,123,6,12,'#5a5f66');{const a=-0.9+lv*1.8,hx=314+Math.sin(a)*13,hy=129-Math.cos(a)*13;g.strokeStyle='#2a2e34';g.lineWidth=2;g.beginPath();g.moveTo(314,129);g.lineTo(hx,hy);g.stroke();R(Math.round(hx)-2,Math.round(hy)-2,4,4,'#c0392b')}
  const sm=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(st.face||'n',st.arms):null;if(sm)g.drawImage(sm,234,92+(st.bob||0),68,72);
@@ -103,7 +104,7 @@ function lesSay(t,face,instant){const S=G.range.les;S.say=t;S.sayAt=instant?S.t-
 function lesLine(k){const d=G&&G.range&&G.range.les?G.range.les.def.say:{};return d[k+(TOUCH?'_tc':'_pc')]||d[k]||LES_SAY[k+(TOUCH?'_tc':'_pc')]||LES_SAY[k]}
 function lesPtr(S){return S.tasks.findIndex(x=>!(x.done&&x.ok))}
 function lesReset(S,quiet){const any=S.ft.some(v=>v>=1);S.clean=true;for(let i=0;i<6;i++)S.ft[i]=0;if(!quiet&&any){tone(300,0.06,'square',0.06);setTimeout(()=>tone(420,0.06,'square',0.06),80);S.flipBack=S.t}}
-function lesNeedsTargets(k){return k==='flip'||k==='de'||k==='cover'||k==='two'||k==='hostage'}
+function lesNeedsTargets(k){return k==='flip'||k==='de'||k==='cover'||k==='two'||k==='hostage'||k==='knock'}
 function lesMark(S,k,sub){const T=S.tasks.find(x=>x.k===k);if(!T)return;if(sub)T.sub[sub]=true;const full=k==='rs'?T.sub.reload&&T.sub.swap:k==='cover'?T.sub.pop&&T.sub.depop:true;if(full&&!T.done){T.done=true;const cur=S.tasks[lesPtr(S)];T.ok=cur===T||lesPtr(S)===S.tasks.indexOf(T);if(T.ok){tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90)}else tone(880,0.06,'triangle',0.05)}}
 // what Smitty does when the pointer moves: explain the task, or ask about one done early
 function lesWalk(S){const p=lesPtr(S);if(p===S.ptr)return;S.ptr=p;if(p<0){lesFinish(S);return}const T=S.tasks[p];S.ask=null;
@@ -124,7 +125,7 @@ function lesUpdate(dt,rdt){const R=G.range,S=R.les;LES_TOK=S.def.tok;
  if(cur&&lesNeedsTargets(cur.k)&&!S.complete)S.th+=dt*1.3;
  for(let i=0;i<6;i++){const d=S.ft[i]-S.flip[i];S.flip[i]+=Math.sign(d)*Math.min(Math.abs(d),dt*4.5)}
  // shield: real time, so Dead-eye doesn't slow it
- if(!TOUCH&&!S.complete&&mx>=702-60&&mx<=906+40&&my>=276-60&&my<=498){S.shT=Math.max(S.shT,1.2);lesWarn(S)}
+ if(!TOUCH&&!S.complete&&mx>=732&&mx<=880&&my>=292&&my<=498){S.shT=Math.max(S.shT,1.2);lesWarn(S)}
  S.shield=S.shT>0?Math.min(1,S.shield+rdt*9):Math.max(0,S.shield-rdt*2.5);if(S.shT>0)S.shT=Math.max(0,S.shT-rdt);
  // all flipped: the flip task is done; with targets still needed, they flip back up
  const allFlipped=S.ft.every(v=>v>=1);
@@ -142,17 +143,19 @@ function lesUpdate(dt,rdt){const R=G.range,S=R.les;LES_TOK=S.def.tok;
  if(G.coverT>0.85)S.wasCover=S.t;if(G.coverT<0.15&&S.wasCover&&S.t-S.wasCover<4){lesMark(S,'cover','pop');if(G.slow)lesMark(S,'cover','depop')}
  if(G.slow&&S.wasCover&&S.t-S.wasCover<1.2)lesMark(S,'cover','depop');
  {const d=S.daisy,dd=d.ft-d.f;d.f+=Math.sign(dd)*Math.min(Math.abs(dd),dt*4.5);if(S.daisyBack&&S.t>=S.daisyBack){d.ft=0;S.daisyBack=null}}
- if(G.W&&G.W.sg&&G.W.sg.rel)lesMark(S,'sgrel');
+ if(G.W&&G.W.sg){if(G.W.sg.rel)S.sawRel=true;else if(S.sawRel&&G.W.sg.shells>=2){S.sawRel=false;lesMark(S,'sgrel')}}
+ if(S.knockQ&&S.knockQ.length){for(const q of S.knockQ.filter(q=>S.t>=q.t)){if(S.ft[q.i]<1){S.ft[q.i]=1;const r=lesCutRect(q.i,S.th);pop('Knocked over!',(r.x+r.w/2)*3,r.y*3-10,'#fff1b0',18);try{noise(0.1,600,0.12);tone(160,0.08,'square',0.06)}catch(e){}lesMark(S,'knock')}}S.knockQ=S.knockQ.filter(q=>S.t<q.t)}
  if(S.clean==null)S.clean=true;
  if(S.tok.every(Boolean))lesMark(S,'pu');
  if(S.card&&now-S.card.t0>2.6)S.card=null}
 function lesDaisyHit(S){if(S.daisy.ft>0)return;S.daisy.ft=1;S.daisy.hurtT=S.t+0.6;S.clean=false;S.daisyBack=S.t+1.2;S.warnNext=S.t+2.6;lesSay(LES_SAY.hostage,'worried',true);try{tone(330,0.15,'square',0.08,180)}catch(e){}}
 // a shotgun blast in the lesson: everything inside the circle (cutouts, power-ups, Daisy; Smitty gets his shield)
+function lesKnockCheck(S,i){if(S.def.slots[0]!=='shotgun')return;const c=LES_CUTS[i],xi=lesCutX(i,S.th);S.knockQ=S.knockQ||[];for(let j=0;j<6;j++){if(j===i||S.ft[j]>=1||LES_CUTS[j].l!==c.l)continue;if(Math.abs(lesCutX(j,S.th)-xi)<36*LES_LANES[c.l].s/1.8&&!S.knockQ.some(q=>q.i===j))S.knockQ.push({i:j,t:S.t+0.16,from:i})}}
 function lesSgHit(x,y,R){const S=G.range.les;LES_TOK=S.def.tok;let n=0,cuts=0;const inC=r=>sgIn({x:r.x*3,y:r.y*3,w:r.w*3,h:r.h*3},x,y,R);
- for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;if(Math.hypot(x-LES_TOKX[i],y-(LES_TOKY+Math.sin(S.t*2+i)*4.5))<=R+26){S.tok[i]=1;applyPickup(LES_TOK[i],LES_TOKX[i],LES_TOKY-30);S.card={tp:LES_TOK[i],t0:S.t};n++}}
+ for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;if(Math.hypot(x-LES_TOKX[i],y-(LES_TOKY+Math.sin(S.t*2+i)*4.5))<=R*0.55){S.tok[i]=1;applyPickup(LES_TOK[i],LES_TOKX[i],LES_TOKY-30);S.card={tp:LES_TOK[i],t0:S.t};n++}}
  if(inC({x:244,y:96,w:50,h:70})){S.shT=2.6;lesWarn(S,true)}
  if(S.def.slots[0]==='shotgun'&&inC(lesDaisyRect(S.th)))lesDaisyHit(S);
- for(let i=0;i<6;i++){if(S.ft[i]>=1)continue;if(inC(lesCutRect(i,S.th))){S.ft[i]=1;cuts++;n++}}
+ const hitNow=[];for(let i=0;i<6;i++){if(S.ft[i]>=1)continue;if(inC(lesCutRect(i,S.th))){S.ft[i]=1;cuts++;n++;hitNow.push(i)}}for(const i of hitNow)lesKnockCheck(S,i);
  if(cuts){try{noise(0.1,900,0.12);tone(200,0.07,'square',0.06)}catch(e){}}if(cuts>=2)lesMark(S,'two');return n}
 function lesWarn(S,force){if(!force&&S.t<(S.warnNext||0))return;S.warnNext=S.t+2.6;const L_=LES_SAY.warn;lesSay(L_[(S.warnI=(S.warnI||0)+1)%L_.length],'worried',true)}
 function lesHit(x,y){const R=G.range,S=R.les;LES_TOK=S.def.tok;const nx=x/3,ny=y/3;
@@ -162,7 +165,7 @@ function lesHit(x,y){const R=G.range,S=R.les;LES_TOK=S.def.tok;const nx=x/3,ny=y
  if(S.shield>0.5&&nx>=236&&nx<=298&&ny>=166-S.shield*56)return false;
  if(S.def.slots[0]==='shotgun'){const r=lesDaisyRect(S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h&&S.daisy.ft<1){lesDaisyHit(S);return true}}
  const order=[0,1,2,3,4,5].sort((a,b)=>LES_CUTS[b].l-LES_CUTS[a].l);
- for(const i of order){if(S.ft[i]>=1)continue;const r=lesCutRect(i,S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h){S.ft[i]=1;try{noise(0.08,900,0.1);tone(220,0.06,'square',0.06)}catch(e){}return true}}
+ for(const i of order){if(S.ft[i]>=1)continue;const r=lesCutRect(i,S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h){S.ft[i]=1;lesKnockCheck(S,i);try{noise(0.08,900,0.1);tone(220,0.06,'square',0.06)}catch(e){}return true}}
  return false}
 // ---- drawing: the room, then the game's own HUD pieces, the checklist and Smitty's bubble ----
 function lesTaskRows(g,S){const x=640,w=258;g.font='12px '+RYE;const rows=S.tasks.map((T,i)=>{const L_=lesWrap(g,S.def.tasks[i].t,w-58);let sub=null;if(T.k==='rs')sub=(T.sub.reload?'\u2713 Reload':'\u25cb Reload')+'   '+(T.sub.swap?'\u2713 Swap':'\u25cb Swap');if(T.k==='cover')sub=(T.sub.pop?'\u2713 Duck, pop out':'\u25cb Duck, pop out')+'   '+(T.sub.depop?'\u2713 Dead-eye pop':'\u25cb Dead-eye pop');
@@ -190,6 +193,7 @@ function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=n
  else if(cur.k==='two')t=tc?'Tap to fire: everything inside the circle is hit':'Click to fire: everything inside the circle is hit';
  else if(cur.k==='sgrel')t=tc?'Tap the reload corner to reload':'Right-click or R reloads, one shell at a time';
  else if(cur.k==='hostage')t='Flip every outlaw. Keep Daisy out of the circle';
+ else if(cur.k==='knock')t='Hit a cutout riding right next to another: it knocks him over too';
  if(!t)return;g.font='800 15px system-ui';const L_=lesWrap(g,t,320),w=Math.min(356,Math.max(...L_.map(l=>g.measureText(l).width))+40),h=18+L_.length*20,x=455-w/2;rr(g,x,18,w,h,16);g.fillStyle='rgba(30,18,8,0.82)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();L_.forEach((l,i)=>sans(g,l,455,37+i*20,15,'#fff1b0','center',800))}
 const LES_PUC=()=>({amS:['Shell box','+'+(typeof ammoBox==='function'?ammoBox('shotgun'):10)+' shells in your bank.'],gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
 function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
