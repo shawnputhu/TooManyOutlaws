@@ -8806,16 +8806,16 @@ function lesChecklist(g,S){const {x,w,rows}=lesTaskRows(g,S),y=14,facts=(g.font=
   r.L_.forEach((l,k)=>txt(g,l,x+38,yy+11+k*15,12,T.done?'#6a8a5a':'#3a2414','left'));if(r.n)txt(g,r.n,x+w-12,yy+11,12,'#7a5a3a','right');if(r.sub)txt(g,r.sub,x+38,yy+10+r.L_.length*15,10,'#7a5a3a','left');
   if(T.done&&!S.complete)BTNS.push({x:x+6,y:yy-2,w:w-12,h:r.h,quiet:true,cb:()=>{T.done=false;T.ok=false;T.sub={};if(T.k==='pu')S.tok=[0,0,0,0,0];if(T.k==='flip')lesReset(S);S.ptr=-2;S.ask=null;lesSay(LES_SAY.redo,'smile');S.holdUntil=S.t+2.2}});yy+=r.h});
  if(!TOUCH)txt(g,'Click a ticked task to do it again',x+w/2,yy+8,10,'#9a8a70','center');return y+h}
-function lesBubble(g,S,ckBot){if(!S.say)return;const talking=S.t<S.saidUntil;if(!talking&&S.ask==null&&!S.complete&&!S.cont)return;const size=15,L_=speechWrap(g,S.say,400,size),ask=S.ask!=null,cont=!ask&&!S.complete&&S.cont;g.font=size+'px '+RYE;const w=Math.min(470,Math.max(200,Math.max(...L_.map(l=>g.measureText(l).width))+56)),h=26+L_.length*22+(ask||cont?46:0);
+function lesBubble(g,S,ckBot){if(!S.say)return;const talking=S.t<S.saidUntil;if(!talking&&S.ask==null&&!S.complete&&!S.cont)return;const size=15,L_=speechWrap(g,S.say,400,size),ask=S.ask!=null,cont=!ask&&!S.complete&&S.cont;g.font=size+'px '+RYE;const w=Math.min(470,Math.max(200,Math.max(...L_.map(l=>g.measureText(l).width))+56)),h=26+L_.length*22+(ask?46:0)+(cont?6:0);
  const tx=(234+68*0.3)*3,ty=(92+34+(S.bob||0))*3;let bx=Math.min(700-w,tx-w-40),by=Math.min(424-h,318);
  // scoped in: move the bubble clear of the scope (its ring reaches about 180 px from the centre)
  if(typeof RS!=='undefined'&&RS.on){const sx=clamp(RS.cx,160,800),sy=clamp(RS.cy,160,380),Rr=184,over=(x,y)=>{const cx=clamp(sx,x,x+w),cy=clamp(sy,y,y+h);return Math.max(0,Rr-Math.hypot(cx-sx,cy-sy))+(x+w>636&&y<(ckBot||0)?400:0)};
   const C_=[[bx,by],[bx,128],[12,128],[12,Math.min(424-h,318)],[Math.max(12,sx+Rr+8),Math.min(424-h,318)],[Math.min(700-w,Math.max(12,sx+Rr+8)),128],[Math.max(12,sx-Rr-8-w),Math.min(424-h,318)],[Math.max(12,sx-Rr-8-w),128]];
   let best=C_[0],bo=1e9;for(const c of C_){c[0]=clamp(c[0],12,Math.max(12,700-w));const o=over(c[0],c[1]);if(o<bo){bo=o;best=c}if(o===0)break}bx=best[0];by=best[1]}
- const scoped=typeof RS!=='undefined'&&RS.on;let ptx=tx,pty=ty;if(scoped){const ex=clamp(tx,bx,bx+w),ey=clamp(ty,by,by+h),dx=tx-ex,dy=ty-ey,d=Math.hypot(dx,dy)||1;if(d>26){ptx=ex+dx/d*26;pty=ey+dy/d*26}}speechBubble(g,bx,by,w,h,ptx,pty,L_,size,{typed:Math.floor((S.t-S.sayAt)/0.022),textY:by+24});
+ const scoped=typeof RS!=='undefined'&&RS.on;let ptx=tx,pty=ty;if(scoped){const ex=clamp(tx,bx,bx+w),ey=clamp(ty,by,by+h),dx=tx-ex,dy=ty-ey,d=Math.hypot(dx,dy)||1;if(d>26){ptx=ex+dx/d*26;pty=ey+dy/d*26}}speechBubble(g,bx,by,w,h,ptx,pty,L_,size,{typed:Math.floor((S.t-S.sayAt)/0.022),textY:by+24,next:!!cont});
  if(ask){[['Got it',true],['Explain it',false]].forEach(([t,got],i)=>{const cw=(w-48)/2,cx=bx+16+i*(cw+16),cy=by+h-44;const hov=!TOUCH&&mx>=cx&&mx<=cx+cw&&my>=cy&&my<=cy+32;rr(g,cx,cy,cw,32,10);g.fillStyle=hov?'#f2c94c':'#fff1d6';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,t,cx+cw/2,cy+17,14,'#3a2414','center');BTNS.push({x:cx,y:cy,w:cw,h:32,cb:()=>lesAnswer(S,got)})})}
- if(cont){const lab=S.cont.label+' \u25b8',cw=Math.max(150,(g.font='15px '+RYE,g.measureText(lab).width+36)),cx=bx+w-16-cw,cy=by+h-44,pulse=0.5+0.5*Math.sin(S.t*5);const hov=!TOUCH&&mx>=cx&&mx<=cx+cw&&my>=cy&&my<=cy+32;rr(g,cx,cy,cw,32,10);g.fillStyle=hov?'#f2c94c':`rgba(242,201,76,${0.55+0.35*pulse})`;g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,lab,cx+cw/2,cy+17,15,'#3a2414','center');
-  if(!TOUCH&&cx-10-60>bx+16)sans(g,'or Enter',cx-10,cy+17,11,'#9a8a70','right',700);BTNS.push({x:cx,y:cy,w:cw,h:32,cb:()=>lesCont(S)})}}
+ // the small continue arrow; press the bubble itself (or Enter) to go on
+ if(cont)BTNS.push({x:bx,y:by,w,h,quiet:true,cb:()=>lesCont(S)})}
 function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=null||S.complete)return;let t=null;const tc=TOUCH;
  const bw=G.W&&G.W.bw,drawing=bw&&curW()==='bow'&&bw.st==='draw';
  const dgm=G.W&&G.W.dg?G.W.dg.marks.length:0,frz=G.smoke&&G.smoke.ph==='freeze';
@@ -8918,5 +8918,5 @@ addEventListener('touchend',e=>{if(RST.id==null)return;for(const t of e.changedT
 addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===RST.id)RST.id=null},true);
 if(window.__TESTMODE)Object.assign(window.__DGX,{RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});
 })();
-</script><script>window.DG_APP_VERSION='20261225-1248';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-1302';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
