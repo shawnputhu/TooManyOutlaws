@@ -147,13 +147,16 @@ function gatBelt(phase, left) { return (g, ry) => { const pts = t => { const a =
 function gatSteam(g, t, pts) { for (const [ox, oy, dir] of pts) for (let k = 0; k < 6; k++) { const a = ((t * 2.2 + k / 6) % 1), x = ox + dir * a * 18, y = oy - a * 16 - k % 2 * 2, r = 1.2 + a * 5; g.globalAlpha = (1 - a) * 0.85; gdisk(g, x, y, r, '#f4f4ee'); g.globalAlpha = 1; } }
 function gatCursorDraw(g, x, y, tx, ty) { const d = Math.hypot(tx - x, ty - y); g.save(); g.translate(x, y); g.strokeStyle = '#3a2414'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke(); g.strokeStyle = '#e8c977'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke(); g.fillStyle = '#e8c977'; g.beginPath(); g.arc(0, 0, 2.5, 0, 7); g.fill();
   if (d > 12) { const a = Math.atan2(ty - y, tx - x), al = Math.min(1, (d - 12) / 14); g.globalAlpha = al; g.rotate(a); g.fillStyle = '#3a2414'; g.beginPath(); g.moveTo(21, 0); g.lineTo(13, -6.5); g.lineTo(13, 6.5); g.closePath(); g.fill(); g.fillStyle = '#f2c94c'; g.beginPath(); g.moveTo(19, 0); g.lineTo(14, -4.5); g.lineTo(14, 4.5); g.closePath(); g.fill(); } g.restore(); }
-function gatHeatPanel(g, st, inCover, noAmmo) { const x = 716, y = 468, w = 216, h = 26, state = st.hot ? 'hot' : st.held && st.w < 1 ? 'spin' : st.held ? 'fire' : st.w > 0 ? 'down' : 'idle';
+// the heat gauge sits just left of the Gatling (its right edge clear of the gun), on every screen; on touch it starts right of the
+// Hide / Pop out button. The round count rides inside the bar so the labels never run together.
+function gatHeatRect() { const r = 410, x = TOUCH ? 270 : 194; return { x, y: 468, w: r - x, h: 26 }; }
+function gatHeatPanel(g, st, inCover, noAmmo) { if (noAmmo == null) noAmmo = !!(G && G.range && G.range.les); const R = gatHeatRect(), x = R.x, y = R.y, w = R.w, h = R.h, state = st.hot ? 'hot' : st.held && st.w < 1 ? 'spin' : st.held ? 'fire' : st.w > 0 ? 'down' : 'idle';
   outlined(g, state === 'hot' ? 'OVERHEATED' : state === 'spin' ? 'Spinning up…' : state === 'down' ? 'Spinning down' : 'Heat', x + 4, 452, 15, state === 'hot' ? '#ff7a5a' : '#fff8ec', 'left');
-  if (!noAmmo) outlined(g, ammoOf('gatling') + ' rounds', x + w - 4, 452, 15, '#fff8ec', 'right');
   rr(g, x, y, w, h, 13); g.fillStyle = '#3a2414'; g.fill(); g.save(); rr(g, x + 3, y + 3, w - 6, h - 6, 10); g.clip(); const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#f2c94c'); gr.addColorStop(0.55, '#e67e22'); gr.addColorStop(1, '#d6332a'); g.fillStyle = gr; g.fillRect(x + 3, y + 3, (w - 6) * st.heat, h - 6); for (const f of [0.5, 0.8]) { g.fillStyle = 'rgba(255,248,236,0.6)'; g.fillRect(x + w * f, y + 3, 2, h - 6); } g.restore();
   let wob = 0; if (st.hot) wob = Math.sin(performance.now() / 40) * 2; g.save(); g.translate(wob, 0); g.lineWidth = 2; g.strokeStyle = st.hot ? '#d6332a' : '#7a4b22'; rr(g, x, y, w, h, 13); g.stroke(); g.restore();
   if (st.hot) { const t = performance.now() / 1000; for (const [ox, dir] of [[x + 4, -1], [x + w - 4, 1]]) for (let k = 0; k < 4; k++) { const a = (t * 1.8 + k / 4) % 1; g.globalAlpha = (1 - a) * 0.7; g.fillStyle = '#f4f4ee'; g.beginPath(); g.arc(ox + dir * a * 26, y - a * 22, 3 + a * 8, 0, 7); g.fill(); } g.globalAlpha = 1; }
-  if (st.noCoverT > 0) outlined(g, 'No Cover for Gatling', x + w / 2, 514, 14, '#ff7a5a'); }
+  if (!noAmmo) { g.save(); g.font = '800 12px system-ui'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(30,18,8,0.85)'; const t = ammoOf('gatling') + ' rounds'; g.strokeText(t, x + w - 10, y + h / 2 + 1); g.fillStyle = '#fff8ec'; g.fillText(t, x + w - 10, y + h / 2 + 1); g.restore(); }
+  if (st.noCoverT > 0) outlined(g, 'No Cover for Gatling', x + 4, 428, 14, '#ff7a5a', 'left'); }
 function gatView(g, W) { const st = W.gt, t = performance.now() / 1000, cover = clamp(G.coverT || 0, 0, 1), chase = !!G.chase;
   const piv = chase ? [196, 172] : [160, 170], PX = piv[0] * 3, PY = piv[1] * 3; st.rot = Math.atan2(st.gx - PX, PY - st.gy); const pitch = (Math.hypot(st.gx - PX, PY - st.gy) - 230) / 120;
   GBG.clearRect(0, 0, 320, 180); GBG.imageSmoothingEnabled = false;
@@ -165,7 +168,7 @@ function gatView(g, W) { const st = W.gt, t = performance.now() / 1000, cover = 
   g.save(); g.imageSmoothingEnabled = false;
   for (const r of st.tr) { const k = r.t / 0.1; if (k > 1) continue; const x = r.x0 + (r.x1 - r.x0) * k, y = r.y0 + (r.y1 - r.y0) * k, x2 = r.x0 + (r.x1 - r.x0) * Math.max(0, k - 0.35), y2 = r.y0 + (r.y1 - r.y0) * Math.max(0, k - 0.35); g.strokeStyle = '#ffe9a0'; g.lineWidth = 3; g.beginPath(); g.moveTo(x2, y2); g.lineTo(x, y); g.stroke(); }
   if (cover > 0 && st.pile > 0) { const seeds = [[60, 8], [118, 5], [170, 10], [232, 6], [284, 7]], n = Math.min(st.pile, 220); for (let i = 0; i < n; i++) { const [cx, w] = seeds[i % 5]; const a = Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1), b = Math.abs(Math.sin(i * 78.233) * 12543.23 % 1); const m = Math.floor(i / 5), H = Math.min(10, Math.sqrt(m + 1) * 1.4); gpx(GBG, cx + (a - 0.5) * 2 * w * (1 + m * 0.04), 180 - b * H, 2.2, 1, i % 3 ? '#c9a046' : '#e8c977'); } }
-  g.drawImage(GBUF, 0, 0, 960, 540); g.restore(); if (!G.range) gatHeatPanel(g, st); }
+  g.drawImage(GBUF, 0, 0, 960, 540); g.restore(); gatHeatPanel(g, st); }
 
 /* =================================================================== Smoke & Daggers */
 const DSIDE = { [-1]: 70, [1]: 250 };
@@ -206,6 +209,7 @@ class DaggersWeapon extends Weapon {
       if (d.st === 'fly') { d.t += dt; if (d.t >= d.T) { d.st = 'stuck'; dResolve(ctx, st, d); } }
       else if (d.st === 'back') { d.t += dt; }
       if (d.st === 'stuck' && d.tgt) { const p = dTgtPos(d); if (p) { d.x = p.x; d.y = p.y; d.slack = false; } else d.slack = true; }
+      else if (d.st === 'stuck' && d.fall) { const F = d.fall; F.t = Math.min(F.T, F.t + dt); const k = F.t / F.T; d.x = F.x0 + (F.lx - F.x0) * k; d.y = F.y0 + (F.ly - F.y0) * k - Math.sin(k * Math.PI) * F.arc; if (k >= 1) d.slack = true; }
     }
     if (st.ret) { st.ret.f += dt * 30; if (st.ret.f >= 12 && !st.ret.caught) { st.ret.caught = true; st.hand[-1] = 5; st.hand[1] = 5; st.list = []; tone(1500, 0.05, 'triangle', 0.1); } if (st.ret.f >= 31) { st.ret = null; st.pos = { [-1]: DSIDE[-1], [1]: DSIDE[1] }; } }
     // a marked volley flies once Dead-eye or the frozen smoke ends
@@ -229,7 +233,7 @@ function dTgtPos(d) { const T = d.tgt; if (T === 'boss') { const B = G.boss; if 
   if (!G.enemies.includes(T)) return null; if (T.state === 'hidden' || (T.state === 'hide' && T.rise < 0.4)) return null; if (T.x < -20 || T.x > 980) return null; return { x: T.x + d.u * T.s, y: T.footY + d.v * T.s }; }
 function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.enemies.includes(d.aim.e) ? dAnchorPos(d.aim) : { x: d.tx, y: d.ty }; d.x = a.x; d.y = a.y;
   if (ctx.dagHit) { const r = ctx.dagHit(a.x, a.y); d.hit = !!r; try { tone(r ? 700 : 300, 0.04, 'square', 0.06); } catch (e) {} return; }
-  if (G.range) { d.hit = !!rangeHit(a.x, a.y, tune('dgDmg'), false); return; }
+  if (G.range) { d.hit = !!rangeHit(a.x, a.y, tune('dgDmg'), false); if (!d.hit && !(G.range.les)) dFall(d, a.x, a.y); return; }
   // snap to the closer of head or body of the outlaw under the dagger
   const e = G.enemies.filter(q => hittable(q) && inR(a.x, a.y, (() => { const r = enemyRect(q); return { x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 }; })())).sort((p, q) => q.footY - p.footY)[0];
   if (e && !(e.jumper && !e.jumped)) { const top = eTop(e), head = { x: e.x, y: top + 3.2 * e.s }, body = { x: e.x, y: top + 9 * e.s }; const P = Math.hypot(a.x - head.x, a.y - head.y) < Math.hypot(a.x - body.x, a.y - body.y) ? head : body;
@@ -238,7 +242,9 @@ function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.ene
     comboHit(); if (typeof mark === 'function') mark(d.x, d.y, false); return; }
   const B = G.boss, bh = B && B.hit; let bossHit = false; if (bh) B.hit = function (x, y, dm, both) { const r = bh.call(B, x, y, dm, both); if (r) bossHit = true; return r; };
   DAG_FLAG = { e: null }; let hit = false; try { hit = hitAt(a.x, a.y, tune('dgDmg'), false); } finally { if (bh) B.hit = bh; DAG_FLAG = null; }
-  d.hit = hit; if (bossHit) { d.tgt = 'boss'; d.bx = a.x - B.x; d.by = a.y - B.footY - (B.dy || 0); comboHit(); } else if (hit) comboHit(); else { comboBreak(); try { const s = surfaceAt(a.x, a.y); if (s) parts(a.x, a.y, s === 'metal' ? 'spark' : s, 4); } catch (e2) {} } }
+  d.hit = hit; if (bossHit) { d.tgt = 'boss'; d.bx = a.x - B.x; d.by = a.y - B.footY - (B.dy || 0); comboHit(); } else if (hit) comboHit(); else { comboBreak(); try { const s = surfaceAt(a.x, a.y); if (s) parts(a.x, a.y, s === 'metal' ? 'spark' : s, 4); } catch (e2) {} dFall(d, a.x, a.y); } }
+// a dagger that hits nothing keeps going like a missed arrow: it arcs down to the ground and its rope goes slack
+function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f) return; d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
 function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
   if (!ctx.canShoot()) { ctx.hint("Can't retract in cover: pop out first"); return; }
   st.ret = { f: 0, caught: false, x0: { [-1]: st.pose ? st.pose[-1][0] : DSIDE[-1], [1]: st.pose ? st.pose[1][0] : DSIDE[1] } }; st.marks = [];
@@ -267,7 +273,8 @@ function dDrawWorld(g, st) { const W2 = 3;
     // rope from the glove: taut, or slack when its outlaw has gone off screen or into hiding
     const jerk = st.ret && st.ret.f < 8 ? (8 - st.ret.f) * 1.2 : 0;
     g.strokeStyle = 'rgba(255,241,208,0.85)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(h.x, hy);
-    if (d.slack && d.st === 'stuck') g.quadraticCurveTo((h.x + x) / 2, Math.max(hy, y) + 60, x, y);
+    if (d.slack && d.st === 'stuck' && d.fall) { const L = Math.hypot(x - h.x, y - hy) || 1, nx = -(y - hy) / L, ny = (x - h.x) / L; for (let i = 1; i <= 24; i++) { const u = i / 24, w = Math.sin(u * Math.PI * 3.5) * 9 * Math.sin(u * Math.PI) + Math.sin(u * Math.PI) * 14; g.lineTo(h.x + (x - h.x) * u + nx * w, hy + (y - hy) * u + ny * w); } } // a dropped dagger: its rope lies loose
+    else if (d.slack && d.st === 'stuck') g.quadraticCurveTo((h.x + x) / 2, Math.max(hy, y) + 60, x, y);
     else if (jerk) { for (let i = 1; i <= 12; i++) { const u = i / 12, px2 = h.x + (x - h.x) * u, py2 = hy + (y - hy) * u, off = Math.sin(u * Math.PI * 3 - st.ret.f) * jerk * (1 - u); g.lineTo(px2 + off, py2 - off); } }
     else g.lineTo(x, y);
     g.stroke();

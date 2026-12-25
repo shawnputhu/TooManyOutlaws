@@ -333,17 +333,12 @@ function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.s
  if(typeof wHUD==='function'&&wHUD(g)){}else if(TOUCH&&!isPortrait())drawTouchGuns(g);else{panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl(g,58,482,G.L,'A',!!keys.KeyA,-1);drawCyl(g,902,482,G.R,'D',!!keys.KeyD,1)}
  if(G.W&&G.W.slots.length>1)drawSlots(g);
  if(G.W&&curW()==='daggers'&&typeof smokeBtnDraw==='function'){smokeBtnDraw(g);const b=SMOKE_BTN;if(!G.smoke)BTNS.push({x:b.x,y:b.y,w:b.w,h:b.h,quiet:true,cb:()=>throwSmoke()})}
- if(G.W&&curW()==='gatling'){const wp=WEAPONS.get('gatling');rr(g,400,440,160,52,26);g.fillStyle=wp.pill.fill;g.fill();g.lineWidth=3;g.strokeStyle=wp.pill.stroke;g.stroke();wp.drawAmmo(g,UI_KIT,SHOOTER_CTX,G.W,400,440,160,52);lesHeat(g,G.W.gt)}
  const ckBot=lesChecklist(g,S);lesPrompt(g,S);
  if(S.card){const P=LES_PUC()[S.card.tp],k=S.t-S.card.t0,w=400,x=480-w/2,y=250;g.save();g.globalAlpha=Math.min(1,k*4,(2.6-k)*3);rr(g,x,y,w,64,12);g.fillStyle='rgba(30,18,8,0.88)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();sans(g,P[0],480,y+20,15,'#f2c94c','center',900);g.font='700 13px system-ui';lesWrap(g,P[1],w-30).forEach((l,i)=>sans(g,l,480,y+40+i*16,13,'#fff1b0','center',700));g.restore()}
  if(!TOUCH&&G.W&&(curW()==='rifle'||(curW()==='bow'&&G.W.bw.st==='draw'&&G.W.bw.charge>=1))&&canShoot()&&!(typeof RS!=='undefined'&&RS.on)){const n=lesUnder(mx,my).length;if(n>=2){g.save();g.strokeStyle='#f2c94c';g.lineWidth=3;g.beginPath();g.arc(mx,my,34,0,7);g.stroke();g.restore();outlined(g,'\u00d7'+n,mx+40,my-24,20,'#f2c94c','left')}}
  lesBubble(g,S,ckBot);
  if(S.complete){const k=S.t-S.complete.t0;if(k>=1.1)lesStamp(g,clamp((k-1.1)/0.25,0,1),ckBot);if(k>=2.2)button(g,330,214,250,44,'Back to Smitty\u2019s counter',()=>lesExit(),{size:15,fill:'#f2c94c',sub:'Certificate filed in your Journal'})}
  if(TOUCH)drawTouchHUD(g);else drawPauseBtn(g)}
-// the Gatling's heat gauge, in the slot left of the ammo pill (where the daggers' smoke button sits)
-function lesHeat(g,st){const x=236,y=446,w=156,h=40,hot=st.hot,wob=hot?Math.sin(performance.now()/40)*2:0;g.save();g.translate(wob,0);rr(g,x,y,w,h,20);g.fillStyle='rgba(43,29,20,0.88)';g.fill();g.lineWidth=2;g.strokeStyle=hot?'#d6332a':'#7a4b22';g.stroke();
- sans(g,hot?'OVERHEATED':'HEAT',x+w/2,y+12,11,hot?'#ff7a5a':'#fff8ec','center',900);rr(g,x+12,y+21,w-24,11,5.5);g.fillStyle='#3a2414';g.fill();g.save();rr(g,x+12,y+21,w-24,11,5.5);g.clip();const gr=g.createLinearGradient(x+12,0,x+w-12,0);gr.addColorStop(0,'#f2c94c');gr.addColorStop(0.55,'#e67e22');gr.addColorStop(1,'#d6332a');g.fillStyle=gr;g.fillRect(x+12,y+21,(w-24)*clamp(st.heat,0,1),11);g.restore();
- g.fillStyle='rgba(255,248,236,0.7)';g.fillRect(x+12+(w-24)*0.5-1,y+19,2,15);g.restore()}
 // the pixel PASS stamp that lands across the checklist
 let LES_STAMP=null;function lesStampImg(){if(LES_STAMP)return LES_STAMP;const c=document.createElement('canvas');c.width=60;c.height=26;const g=c.getContext('2d'),R=lesR(g),col='#c8281e';R(2,2,56,22,'rgba(255,248,236,0.7)');R(0,0,60,2,col);R(0,24,60,2,col);R(0,0,2,26,col);R(58,0,2,26,col);
  const F={P:['11110','10001','10001','11110','10000','10000','10000'],A:['01110','10001','10001','11111','10001','10001','10001'],S:['01111','10000','10000','01110','00001','00001','11110']};let x=6;for(const ch of 'PASS'){F[ch].forEach((row,ry)=>{for(let cx=0;cx<5;cx++)if(row[cx]==='1')R(x+cx*2,5+ry*2,3,3,col)});x+=12}
@@ -354,7 +349,7 @@ function lesExit(){const S=G&&G.range&&G.range.les;const back=S&&S.back;G=null;P
 {const old=throwSmoke;throwSmoke=function(){if(G&&G.range&&G.range.les){const keep=SAVE.smoke;G.smokeN=Math.max(1,G.smokeN||0);try{return old()}finally{SAVE.smoke=keep;G.smokeN=9;try{persist()}catch(e){}}}return old()}}
 {const old=applyPickup;applyPickup=function(type,x,y){if(type==='smoke'&&G&&G.range&&G.range.les){SFX.coin();G.smokeN=9;pop('Smoke bomb +1',x,y,'#fff1b0',22);return}return old(type,x,y)}}
 let LES_LASTCUT=null;
-{const old=dResolve;dResolve=function(ctx,st,d){if(!(G&&G.range&&G.range.les))return old(ctx,st,d);LES_LASTCUT=null;old(ctx,st,d);if(LES_LASTCUT){d.lesCut=LES_LASTCUT;LES_LASTCUT=null}}}
+{const old=dResolve;dResolve=function(ctx,st,d){if(!(G&&G.range&&G.range.les))return old(ctx,st,d);LES_LASTCUT=null;old(ctx,st,d);if(LES_LASTCUT){d.lesCut=LES_LASTCUT;LES_LASTCUT=null}else if(typeof dFall==='function'){const ly=d.y<300?306+Math.random()*24:Math.min(430,d.y+8+Math.random()*10);dFall(d,d.x,d.y,{lx:d.x+(d.x-480)*0.08,ly,T:0.45,arc:18})}}}
 function lesDagFollow(S){const st=G.W&&G.W.dg;if(!st)return;for(const d of st.list){if(d.st!=='stuck'||!d.lesCut)continue;const c=d.lesCut,r=lesCutRect(c.i,S.th),sx=Math.cos(S.flip[c.i]*Math.PI/2);d.x=(r.x+r.w/2+c.u*r.w*Math.max(0.08,sx))*3;d.y=(r.y+c.v*r.h)*3}}
 {const old=updRange;updRange=function(dt,rdt){if(G&&G.range&&G.range.les){lesUpdate(dt,rdt);return}return old(dt,rdt)}}
 {const old=sgRange;sgRange=function(x,y,R,dmg){if(G&&G.range&&G.range.les)return lesSgHit(x,y,R);return old(x,y,R,dmg)}}
