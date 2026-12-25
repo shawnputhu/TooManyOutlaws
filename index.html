@@ -8016,7 +8016,7 @@ function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTra
  else if(st==='door'||st==='crawl0'){const cyc=S_.clock%CYC,pc=S_.lastCyc;const n=Math.floor(S_.clock/CYC);
   S={smitty:{x:3.8,z:22.6,img:smPose(cyc,0.8)},cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},door:0,hands:null};GSB.glow=[-6.3,5,3];
   const sinceReset=((cyc-1.8)%CYC+CYC)%CYC,rfrac=cl(1-sinceReset/5,0,1);
-  if(st==='door'){CAM.x=0;CAM.z=-1.2;CAM.e=2.4;CAM.yaw=0.05;CAM.roll=0;CAM.bob=0;scene();const gap=Math.round(16+S_.lean*234);L.fillStyle='#2b1d14';L.fillRect(0,0,160-gap/2,LH);L.fillRect(160+gap/2,0,LW,LH);L.fillStyle='#7a4b22';L.fillRect(160+gap/2,0,10,LH);L.fillRect(160-gap/2-10,0,10,LH);up(g);hudGuns(g,0);leanMeter(g,S_.lean);prompt(g,'His back is turned. Lean out (hold W)');
+  if(st==='door'){CAM.x=0;CAM.z=-1.2;CAM.e=2.4;CAM.yaw=0.05;CAM.roll=0;CAM.bob=0;scene();const gap=Math.round(16+S_.lean*234);L.fillStyle='#2b1d14';L.fillRect(0,0,160-gap/2,LH);L.fillRect(160+gap/2,0,LW,LH);L.fillStyle='#7a4b22';L.fillRect(160+gap/2,0,10,LH);L.fillRect(160-gap/2-10,0,10,LH);up(g);hudGuns(g,0);leanMeter(g,S_.lean);prompt(g,TOUCH?'His back is turned. Lean out (hold a finger down)':'His back is turned. Lean out (hold W)');
    if(S_.lean>0.02&&S_.t<0.1)gsCue('creak');if(S.ceR&&Math.abs((S.ceR.x+S.ceR.w/2)-160)<gap/2)ringAt(g,S.ceR,rfrac,Math.ceil(rfrac*5))}
   else{const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');CAM.x=COVER[0].x*ease(f);CAM.z=-1.2+(COVER[0].z+1.2)*ease(f);CAM.e=1.6;CAM.bob=Math.sin(f*Math.PI*6)*3;CAM.roll=Math.sin(f*Math.PI*3)*0.05;scene();up(g);hudGuns(g,0)}
   gsCycleTiming(cyc,pc);const P=[['Got it!','\u2026 Oops. Let me try again.'],['There!','Hmm. Nope.']][n%2];smAttempt(g,cyc,0.8,P[0],P[1]);ceSay(g,cyc,[[3.4,CL_LINES[n%3]]]);S_.lastCyc=cyc}
@@ -8035,7 +8035,7 @@ function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTra
  else if(st==='barrel'){const sb=S_.sub||{ph:'reach',t:0};S={cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:(S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial},door:0};GSB.glow=null;atCover(2,0);CAM.e=2.4;CAM.yaw=0.04;
   const got=sb.ph!=='reach';S.hideBox=got;const h=S_.h;S.hands=()=>{if(S.boxR&&!got)GSB.lastBox=Object.assign({},S.boxR);const B=(got?GSB.lastBox:S.boxR)||GSB.lastBox||{x:120,y:60,w:16,h:12},tx=B.x+B.w*0.5,ty=B.y+B.h+10,hx=Math.round(tx),hy=Math.round(200+(ty-200)*h);if(h>0.01||sb.ph==='got')armReach(hx,hy,!got,got);if(got&&sb.ph==='got')L.drawImage(SPR.box,Math.round(hx-B.w/2),Math.round(hy-8-B.h),Math.round(B.w),Math.round(B.h))};
   scene();up(g);hudGuns(g,0);const full=S_.L.mag.length>=6&&S_.R.mag.length>=6;
-  if(sb.ph==='reach'){if(gsHold()){GSB.gauge=S_.h;GSB.gaugeLab='Reach'}prompt(g,gsHold()?'Holding W: reaching up\u2026':'Hold W to reach for the box')}else if(sb.ph==='got'||sb.ph==='reload')prompt(g,TOUCH?'Got the box! Tap to reload both guns':'Got the box! Right-click to reload both guns');else if(sb.ph==='reloading'){GSB.gauge=(S_.L.mag.length+S_.L.rt/(1.6/6))/6;GSB.gaugeLab='Reloading';prompt(g,'Reloading both guns\u2026')}else prompt(g,'Loaded. Six and six');
+  if(sb.ph==='reach'){if(gsHold()){GSB.gauge=S_.h;GSB.gaugeLab='Reach'}prompt(g,gsHold()?(TOUCH?'Holding on: reaching up\u2026':'Holding W: reaching up\u2026'):(TOUCH?'Hold a finger down to reach for the box':'Hold W to reach for the box'))}else if(sb.ph==='got'||sb.ph==='reload')prompt(g,TOUCH?'Got the box! Tap to reload both guns':'Got the box! Right-click or R to reload both guns');else if(sb.ph==='reloading'){GSB.gauge=(S_.L.mag.length+S_.L.rt/(1.6/6))/6;GSB.gaugeLab='Reloading';prompt(g,'Reloading both guns\u2026')}else prompt(g,'Loaded. Six and six');
   const cc=S_.clock%6;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[1.0,'FASTER!']]);S_.lastCc=cc}
  else if(st==='shot'){drawShot(g)}
  else if(st==='gone'){if(!TB_IMG)TB_IMG=BACK;S={};stage7(S_.t);E(0.05,'vc','Hrrgh!');E(0.95,'kick');const sh=S_.t>0.95&&S_.t<1.25?Math.sin(S_.t*90)*(1-(S_.t-0.95)/0.3)*3:0;g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();hudGuns(g,0);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
@@ -8062,8 +8062,8 @@ function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;cons
  const total=S_.L.mag.length+S_.R.mag.length;hudGuns(g,0,deOn,deOn?Math.max(0.25,1-t*0.05):(hit?0.4:1));
  GSB.prev=S_.lastShT!=null&&S_.lastShT<=t&&S_.lastShPh===ph?S_.lastShT:null;GSB.cur=t;
  if(ph==='open'){E(0,'dialspin',0.45);E(0.5,'vs','Got it! It\u2019s open!');E(1.0,'safe');E(1.4,'vc','Heh heh!');smSay(g,t,0.5,1.1,['Got it! It\u2019s open!']);if(t>1.4&&S.ceR){const [x,y]=freeSpot(150,48,(S.ceR.x+S.ceR.w/2)*3,S.ceR.y*3);bubble(g,x,y,150,48,(S.ceR.x+S.ceR.w/2)*3,S.ceR.y*3+10,['Heh heh!'],15)}}
- if(ph==='await')keyPrompt(g,TOUCH?'\u261d':'S',TOUCH?'He\u2019s looking at the safe: tap to pop out in Dead-eye!':'He\u2019s looking at the safe: pop out in Dead-eye!');
- if(ph==='aim'){if(S_.missT>0){S_.missT-=1/60;prompt(g,'Missed! Aim at Cecil or his gun','#ff7a5a')}else prompt(g,total<=1?'Last bullet: it\u2019s locked on his gun':'Shoot Cecil or the gun in his hand');
+ if(ph==='await')keyPrompt(g,TOUCH?'\u261d':'S',TOUCH?'He\u2019s looking at the safe: tap to pop out in Dead-eye!':'He\u2019s looking at the safe: press S to pop out in Dead-eye!');
+ if(ph==='aim'){if(S_.missT>0){S_.missT-=1/60;prompt(g,TOUCH?'Missed! Tap on Cecil or his gun':'Missed! Aim at Cecil or his gun','#ff7a5a')}else prompt(g,total<=1?(TOUCH?'Last bullet: tap anywhere, it\u2019s locked on his gun':'Last bullet: it\u2019s locked on his gun'):(TOUCH?'Tap on Cecil or the gun in his hand':'Click on Cecil or the gun in his hand'));
   if(total<=1&&S_.aim){const gx=S_.aim.gun.x*3,gy=S_.aim.gun.y*3,p=1+Math.sin(S_.clock*8)*0.15;g.strokeStyle='#ff4a3a';g.lineWidth=3;g.beginPath();g.arc(gx,gy,20*p,0,7);g.stroke();g.beginPath();g.moveTo(gx-30,gy);g.lineTo(gx-12,gy);g.moveTo(gx+12,gy);g.lineTo(gx+30,gy);g.moveTo(gx,gy-30);g.lineTo(gx,gy-12);g.moveTo(gx,gy+12);g.lineTo(gx,gy+30);g.stroke()}}
  if(hit){if(t<0.1){g.fillStyle='rgba(255,241,176,0.55)';g.fillRect(0,0,960,540)}smSay(g,t,0.8,1.4,['Whoa!'])}
  S_.lastShT=t;S_.lastShPh=ph}
@@ -8149,5 +8149,5 @@ ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.
  S_.splice(k,0,{name:'Cecil',p:[P0,P1]});return S_}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{drawNewMenu,mnUnlocked});
 })();
-</script><script>window.DG_APP_VERSION='20261225-0620';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-0644';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
