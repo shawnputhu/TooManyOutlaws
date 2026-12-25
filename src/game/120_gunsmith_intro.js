@@ -541,7 +541,7 @@ function head8(sq,tilt){const H=HC8;
  q8([[130,70],[170,70],[176,80],[150,104],[126,80]],H.blu);q8([[130,70],[170,70],[170,72],[130,72]],H.bluL);q8([[160,70],[170,70],[176,80],[150,104],[156,84]],H.bluD);for(let k=0;k<3;k++)q8([[136+k*8,80+k*4],[142+k*8,80+k*4],[142+k*8,81+k*4],[136+k*8,81+k*4]],H.bluD);
  q8([[131,48],[169,48],[169,66],[150,76],[131,66]],H.org);for(let y=53;y<68;y+=4)q8([[131,y],[169,y],[169,y+1],[131,y+1]],H.orgD);q8([[162,48],[169,48],[169,66],[160,70]],H.orgD);q8([[131,48],[137,48],[137,66],[131,66]],H.orgL);
  q8([[130,38],[170,38],[170,50],[130,50]],H.shade);
- const ey=45,o=1-sq;for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.2*o],[ex+7,ey-1.2*o],[ex+7,ey+1.2*o],[ex,ey+1.2*o]],H.eye)}else{if(f>0)q8([[ex,ey-1.2],[ex+7,ey+0.5],[ex,ey+2.2]],H.eye);else q8([[ex+7,ey-1.2],[ex,ey+0.5],[ex+7,ey+2.2]],H.eye)}}
+ const ey=45,o=1-sq;for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.2*o],[ex+7,ey-1.2*o],[ex+7,ey+1.2*o],[ex,ey+1.2*o]],H.eye)}else{if(f>0)q8([[ex,ey-1.6],[ex+7,ey+1.4],[ex+1,ey+1.4]],H.eye);else q8([[ex+7,ey-1.6],[ex,ey+1.4],[ex+6,ey+1.4]],H.eye)}}
  const tl=tilt||0;q8([[126,8+tl],[174,8-tl],[178,32],[122,32]],H.hat);q8([[146,6],[154,6],[154,12],[146,12]],H.hatD);q8([[126,8+tl],[134,8],[130,32],[122,32]],H.hatL);q8([[166,8],[174,8-tl],[178,32],[170,32]],H.hatD);
  q8([[123,26],[177,26],[178,32],[122,32]],H.band);for(let k=0;k<6;k++)q8([[128+k*9,28],[130+k*9,28],[130+k*9,30],[128+k*9,30]],H.stud);
  q8([[80,38+tl],[110,31],[190,31],[220,35-tl],[212,41-tl],[150,43],[88,43+tl]],H.hat);q8([[88,42+tl],[150,42],[212,40-tl],[212,41-tl],[150,44],[88,44+tl]],H.hatD);q8([[84,37+tl],[110,31],[150,31],[150,32],[110,33],[86,38+tl]],H.hatL)}
@@ -596,7 +596,7 @@ function face8x(sq){const H=HC8;
 function eyes8x(sq){const H=HC8,ey=45,o=1-sq;
  // cold glints; the squint gets a lower lid and a furrow
  for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.4*o],[ex+7,ey-1.4*o],[ex+7,ey+1.4*o],[ex,ey+1.4*o]],'#dff0ff');q8([[ex+(f>0?5:1),ey-1*o],[ex+(f>0?7:3),ey-1*o],[ex+(f>0?7:3),ey+0.6*o],[ex+(f>0?5:1),ey+0.6*o]],'#ffffff')}
-  else{if(f>0)q8([[ex,ey-1.2],[ex+7,ey+0.5],[ex,ey+2.2]],'#e8f4ff');else q8([[ex+7,ey-1.2],[ex,ey+0.5],[ex+7,ey+2.2]],'#e8f4ff')}}}
+  else{if(f>0)q8([[ex,ey-1.6],[ex+7,ey+1.4],[ex+1,ey+1.4]],'#e8f4ff');else q8([[ex+7,ey-1.6],[ex,ey+1.4],[ex+6,ey+1.4]],'#e8f4ff')}}}
 function torso8x(){const H=HC8;
  // jacket: lit collar edges, creases, buttons; rim light down the right side
  q8([[136,82],[140,82],[129,106],[126,106]],HCX.jackL);q8([[158,84],[162,84],[168,108],[165,108]],HCX.jackL);
@@ -653,7 +653,7 @@ function squint8v2(t,sq){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};bg8(t,0);const H=HC8,w
  // the eyes: glints that narrow to slits; brows come down in a furrow
  const o=1-sq,ey=60;for(const [ex,f] of [[124,1],[172,-1]]){const W=24;
   if(o>0.12){q8([[ex,ey],[ex+6,ey-3*o],[ex+W-6,ey-3*o],[ex+W,ey],[ex+W-6,ey+3*o],[ex+6,ey+3*o]],'#cfe6ff');q8([[ex+(f>0?W-9:4),ey-2*o],[ex+(f>0?W-4:9),ey-2*o],[ex+(f>0?W-4:9),ey+1*o],[ex+(f>0?W-9:4),ey+1*o]],'#ffffff')}
-  else{const hh=4.5;if(f>0)q8([[ex,ey-hh+1],[ex+W,ey+1],[ex,ey+hh+1]],'#e8f4ff');else q8([[ex+W,ey-hh+1],[ex,ey+1],[ex+W,ey+hh+1]],'#e8f4ff')}}
+  else{if(f>0)q8([[ex,ey-5],[ex+W,ey+3],[ex+2,ey+3]],'#e8f4ff');else q8([[ex+W,ey-5],[ex,ey+3],[ex+W-2,ey+3]],'#e8f4ff')}}
  // the hat: crown, band and studs, then the curved brim with a lit edge and stitching
  q8([[96,-6],[224,-6],[230,30],[90,30]],H.hat);q8([[96,-6],[110,-6],[104,30],[90,30]],H.hatL);q8([[208,-6],[224,-6],[230,30],[214,30]],H.hatD);q8([[152,-6],[168,-6],[166,8],[154,8]],'#3a2410');
  q8([[90,18],[230,18],[232,30],[88,30]],H.band);for(let k=0;k<9;k++)q8([[98+k*16,22],[102+k*16,22],[102+k*16,26],[98+k*16,26]],H.stud),q8([[98+k*16,22],[100+k*16,22],[100+k*16,23],[98+k*16,23]],'#fff0a8');
