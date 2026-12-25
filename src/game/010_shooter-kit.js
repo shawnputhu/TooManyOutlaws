@@ -88,4 +88,4 @@ for (const w of [new WarnFlashWidget(), new HealthBar(), new DeadEyeBar(), new S
 const HUD_VIEW = { hp: 0, slow: false, touch: false, deadEyeBars: [0, 0], time: 0, t: 0, phase: '', score: 0, hint: '', hintT: 0 };
 function hudView() { const v = HUD_VIEW; v.hp = G.hp; v.slow = !!G.slow; v.touch = TOUCH; v.deadEyeBars = deVals(RUN.deadeye); v.time = G.time; v.t = G.t; v.phase = G.phase; v.score = G.score; v.hint = G.hint; v.hintT = G.hintT; return v; }
 
-if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_HUD, PLAYER: () => ENGINE.player, Health, Invulnerable, Cover, WEAPON_DEFS });
+if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_HUD, PLAYER: () => ENGINE.player, Health, Invulnerable, Cover, WEAPON_DEFS, PIPES, eTop });

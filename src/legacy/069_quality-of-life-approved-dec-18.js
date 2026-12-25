@@ -39,7 +39,7 @@ function drawBadge(g,kind,x,y,r){g.save();g.lineWidth=2.5;g.strokeStyle='#1a120a
  else if(kind==='star'){for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2,rr_=q%2?r*0.5:r*1.2;g.lineTo(x+Math.cos(an)*rr_,y+Math.sin(an)*rr_)}g.closePath()}else g.arc(x,y,r,0,7);
  g.fill();g.stroke();if(kind==='q'){g.font=`900 ${r*1.5}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#5b2c6f';g.fillText('?',x,y+0.5)}g.restore()}
 PIPES.drawEnemyRing.around('069_quality-of-life-approved-dec-18#151',6951,function(_dr,g,e){_dr(g,e);if(!qOn('badges',false)||e.state!=='active'&&!(e.state==='appear'&&e.rise>0.6))return;
- let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip)y=Math.min(y,e.clip.y-14);const k=e.look?BADGE[e.look]:e.jumper?'square':BADGE[e.tier];if(k)drawBadge(g,k,e.x-26,y,6)});
+ let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip&&e.clip.y-14>=24)y=Math.min(y,e.clip.y-14);y=Math.max(24,y);const k=e.look?BADGE[e.look]:e.jumper?'square':BADGE[e.tier];if(k)drawBadge(g,k,e.x-26,y,6)});
 function jBadgeLegend(g,P){const x=P.x+24,w=P.w-48;let y=P.y+40;txt(g,'Telling them apart',x,y,24,'#4a2c14','left');y+=34;
  para(g,'Turn on Outlaw badges in Settings › More settings and each outlaw shows a shape next to his ring, so you don\'t need colours to tell them apart.',x,y,w,14,'#5a3a1c');y+=86;
  [['circle','Greenhorn','green'],['diamond','Bluecoat','blue'],['triangle','Bottle Slinger','orange'],['star','Redeye','red'],['square','Jumper','yellow'],['q','Wildcard','purple']].forEach(([k,n,t],i)=>{const yy=y+i*44;drawBadge(g,k,x+16,yy,9);g.imageSmoothingEnabled=false;g.drawImage(SP.enemy[t].stand,x+40,yy-20,24,36);sans(g,n,x+76,yy,15,'#4a2c14','left',800)})}

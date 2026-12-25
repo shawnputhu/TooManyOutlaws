@@ -2525,7 +2525,7 @@ function drawEnemy__core(g,e){if(e.jumper&&(e.prone||e.state==='jump'||e.state==
  g.save();if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}
  let a=1;if(e.hideDist===0&&e.state!=='dying')a=e.rise;if(e.state==='dying')a=Math.max(0,1-e.t/0.7);g.globalAlpha=a;const dy=e.state==='dying'?e.t*40:0;
  if(e.lean){g.translate(e.x,e.footY);g.rotate(e.lean);g.translate(-e.x,-e.footY)}if(e.dir<0){g.translate(e.x*2,0);g.scale(-1,1)}drawSpr(g,spr,x0,top+dy,w,h,e.smooth);if(e.blinkT>0&&e.state!=='dying')drawBlink(g,x0,top+dy,e.s,e.tier);if(e.band>0)drawBandoliers(g,x0,top+dy,e.s,e.band);if(e.hatOn)tallHat(g,e.x,top+dy,e.s,TIERS[e.tier].hat,TIERS[e.tier].band);for(const hl of e.holes)bulletHole(g,e.x+hl.u*e.s,top+dy+hl.v*e.s,Math.max(2.5,e.s*0.85));g.restore()}
-function drawEnemyRing__core(g,e){if(e.state!=='active'&&!(e.state==='appear'&&e.rise>0.6))return;let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip)y=Math.min(y,e.clip.y-14);if(e.stun>0){const t=performance.now()/1000;for(let k=0;k<3;k++){const a=t*5+k*2.1,sx=e.x+Math.cos(a)*e.s*4,sy=eTop(e)+Math.sin(a)*e.s*1.2;g.fillStyle='#f2c94c';g.beginPath();for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2,r=q%2?2.5:6;g.lineTo(sx+Math.cos(an)*r,sy+Math.sin(an)*r)}g.closePath();g.fill()}g.globalAlpha=0.8;ring(g,e.x,y-6,9+e.s*0.8,e.timer/e.tmax,Math.max(1,Math.ceil(e.timer)),true);g.globalAlpha=1;return}ring(g,e.x,y,9+e.s*0.8,e.timer/e.tmax,Math.max(1,Math.ceil(e.timer)),e.held)}
+function drawEnemyRing__core(g,e){if(e.state!=='active'&&!(e.state==='appear'&&e.rise>0.6))return;let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip&&e.clip.y-14>=24)y=Math.min(y,e.clip.y-14);y=Math.max(24,y);if(e.stun>0){const t=performance.now()/1000;for(let k=0;k<3;k++){const a=t*5+k*2.1,sx=e.x+Math.cos(a)*e.s*4,sy=eTop(e)+Math.sin(a)*e.s*1.2;g.fillStyle='#f2c94c';g.beginPath();for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2,r=q%2?2.5:6;g.lineTo(sx+Math.cos(an)*r,sy+Math.sin(an)*r)}g.closePath();g.fill()}g.globalAlpha=0.8;ring(g,e.x,y-6,9+e.s*0.8,e.timer/e.tmax,Math.max(1,Math.ceil(e.timer)),true);g.globalAlpha=1;return}ring(g,e.x,y,9+e.s*0.8,e.timer/e.tmax,Math.max(1,Math.ceil(e.timer)),e.held)}
 function drawCiv__core(g,c){const sh=c.state==='held'?Math.sin(c.t*30)*1:0;g.save();
  if(c.cow){if(c.dir<0){g.translate(c.x*2,0);g.scale(-1,1)}g.drawImage((c.state==='bolt'||c.state==='free')&&(c.t*10%2<1)?SP.p.cow2:SP.p.cow,c.x-8*c.s+sh,c.footY-10*c.s,16*c.s,10*c.s);g.restore()}
  else if(c.state==='ko'||c.state==='drag'){g.translate(c.x,c.footY);g.rotate(c.dir>0?Math.PI/2:-Math.PI/2);g.drawImage(SP.civ[c.k],-6*c.s,-18*c.s,12*c.s,18*c.s);g.restore();stars(g,c.x,c.footY-8*c.s,c.t)}
@@ -3761,7 +3761,7 @@ const TROWS=[
  ['ptsK','Score: outlaw and hat points ×',0.2,2,0.05,0.6],['deFrz','Dead-eye: freeze time (1) or slow it (0)',0,1,1,1,0,'on'],['deSlow','Dead-eye: slow-motion speed',0.05,1,0.05,0.35],
  ['gtRate','Gatling: rounds per second',2,20,1,10,0,'v'],['gtSpin','Gatling: spin-up time',0.2,5,0.1,2,1,'s'],['gtDown','Gatling: spin-down time',0.2,6,0.1,3,1,'s'],['gtHeat','Gatling: seconds of fire to overheat',2,30,0.5,10,1,'s'],['gtCool','Gatling: cool-down from near max',1,20,0.5,5,1,'s'],['gtLock','Gatling: locked after overheating',1,20,0.5,10,1,'s'],
  ['gtCur','Gatling: cursor chase speed',1,15,0.5,5,0,'v'],['gtCurMax','Gatling: cursor top speed (px/s)',200,2000,50,900,0,'v'],['gtKick','Gatling: kick per round',0,3,0.1,1,0,'v'],['gtShake','Gatling: screen shake',0,3,0.1,1],['gtFlash','Gatling: muzzle flash size',0,2,0.1,1],['gtCasings','Gatling: casings shown',0,100,5,100,0,'pc'],
- ['gtBoss','Gatling: damage to bosses per round',0,1,0.05,0.1,0,'v'],['gtOverPts','Gatling: points per round past zero',0,50,1,5,0,'v'],['gtOverMax','Gatling: paid rounds past zero per outlaw',0,200,5,30,0,'v'],['gtPerCombo','Gatling: hits in a row per combo hit',1,100,1,30,0,'v'],
+ ['gtBoss','Gatling: damage to bosses per round',0,1,0.05,0.2,0,'v'],['gtOverPts','Gatling: points per round past zero',0,50,1,5,0,'v'],['gtOverMax','Gatling: paid rounds past zero per outlaw',0,200,5,30,0,'v'],['gtPerCombo','Gatling: hits in a row per combo hit',1,100,1,30,0,'v'],
  ['amStartG','Ammo: starting Gatling rounds',0,10000,100,3000,0,''],['amBoxG','Ammo: rounds per Gatling belt',50,2000,50,500,0,''],['amPriceG','Gunsmith: Gatling belt price',0,500,5,100,0,'$'],
  ['dgRate','Daggers: throws per second',1,15,0.5,6,0,'v'],['dgFly','Daggers: flight time',0.04,0.5,0.01,0.12,1,'s'],['dgDmg','Daggers: damage',1,5,1,1,0,'v'],['dgPU','Daggers: power-up chance on retract',0,100,5,10,0,'pc'],['dgBossSlow','Daggers: boss slow per dagger',0,20,1,8,0,'pc'],['dgBossMax','Daggers: boss slow cap',0,80,5,40,0,'pc'],
  ['smFuse','Smoke: fuse',0.5,5,0.1,2,1,'s'],['smFreeze','Smoke: frozen time',1,8,0.5,3,1,'s'],['smStart','Smoke: bombs you start with',0,20,1,5,0,'v'],['smMax','Smoke: most bombs into a level',1,20,1,10,0,'v'],['smPrice','Gunsmith: smoke bomb price',0,300,5,50,0,'$'],
@@ -6209,7 +6209,7 @@ function drawBadge(g,kind,x,y,r){g.save();g.lineWidth=2.5;g.strokeStyle='#1a120a
  else if(kind==='star'){for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2,rr_=q%2?r*0.5:r*1.2;g.lineTo(x+Math.cos(an)*rr_,y+Math.sin(an)*rr_)}g.closePath()}else g.arc(x,y,r,0,7);
  g.fill();g.stroke();if(kind==='q'){g.font=`900 ${r*1.5}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#5b2c6f';g.fillText('?',x,y+0.5)}g.restore()}
 PIPES.drawEnemyRing.around('069_quality-of-life-approved-dec-18#151',6951,function(_dr,g,e){_dr(g,e);if(!qOn('badges',false)||e.state!=='active'&&!(e.state==='appear'&&e.rise>0.6))return;
- let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip)y=Math.min(y,e.clip.y-14);const k=e.look?BADGE[e.look]:e.jumper?'square':BADGE[e.tier];if(k)drawBadge(g,k,e.x-26,y,6)});
+ let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip&&e.clip.y-14>=24)y=Math.min(y,e.clip.y-14);y=Math.max(24,y);const k=e.look?BADGE[e.look]:e.jumper?'square':BADGE[e.tier];if(k)drawBadge(g,k,e.x-26,y,6)});
 function jBadgeLegend(g,P){const x=P.x+24,w=P.w-48;let y=P.y+40;txt(g,'Telling them apart',x,y,24,'#4a2c14','left');y+=34;
  para(g,'Turn on Outlaw badges in Settings › More settings and each outlaw shows a shape next to his ring, so you don\'t need colours to tell them apart.',x,y,w,14,'#5a3a1c');y+=86;
  [['circle','Greenhorn','green'],['diamond','Bluecoat','blue'],['triangle','Bottle Slinger','orange'],['star','Redeye','red'],['square','Jumper','yellow'],['q','Wildcard','purple']].forEach(([k,n,t],i)=>{const yy=y+i*44;drawBadge(g,k,x+16,yy,9);g.imageSmoothingEnabled=false;g.drawImage(SP.enemy[t].stand,x+40,yy-20,24,36);sans(g,n,x+76,yy,15,'#4a2c14','left',800)})}
@@ -6686,7 +6686,7 @@ for (const w of [new WarnFlashWidget(), new HealthBar(), new DeadEyeBar(), new S
 const HUD_VIEW = { hp: 0, slow: false, touch: false, deadEyeBars: [0, 0], time: 0, t: 0, phase: '', score: 0, hint: '', hintT: 0 };
 function hudView() { const v = HUD_VIEW; v.hp = G.hp; v.slow = !!G.slow; v.touch = TOUCH; v.deadEyeBars = deVals(RUN.deadeye); v.time = G.time; v.t = G.t; v.phase = G.phase; v.score = G.score; v.hint = G.hint; v.hintT = G.hintT; return v; }
 
-if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_HUD, PLAYER: () => ENGINE.player, Health, Invulnerable, Cover, WEAPON_DEFS });
+if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_HUD, PLAYER: () => ENGINE.player, Health, Invulnerable, Cover, WEAPON_DEFS, PIPES, eTop });
 /* ---------- Weapons through the shooter kit (engine rebuild, stage 3b) ----------
    The shotgun, rifle and bow are classes in shooter/weapons/LongGuns.js. This file is the Campaign/Range/Daily/
    Jailbreak side: the registry, and the ShooterContext that tells the weapons how this game aims, hits, sounds and
@@ -7221,7 +7221,8 @@ function gatShoot(ctx, st) {
 // a round in the campaign: hitAt with no jolt, riddling instead of killing, bosses at 0.1
 function gatHitAt(x, y, st) {
   const B = G.boss, bh = B && B.hit; GAT_FLAG = st; LASTW = 'gatling';
-  if (bh) B.hit = function (a, b, d, both) { const r = bh.call(B, a, b, d * tune('gtBoss'), both); if (r) gatStreak(st, B); return r; };
+  // no invincibility frames from the Gatling: each round lands, and the boss keeps whatever cover-off timer he had before
+  if (bh) B.hit = function (a, b, d, both) { const inv = B.inv || 0; B.inv = 0; const r = bh.call(B, a, b, d * tune('gtBoss'), both); if (r) { B.inv = inv; gatStreak(st, B); } else if (!B.inv) B.inv = inv; return r; };
   try { return hitAt(x, y, 1, false); } finally { GAT_FLAG = false; if (bh) B.hit = bh; }
 }
 function gatStreak(st, tgt) { if (st.last !== tgt) { st.last = tgt; st.streak = 0; } st.streak++; const n = Math.max(1, Math.round(tune('gtPerCombo'))); if (st.streak % n === 0 && MODE === 'play') comboHit(); }
@@ -7377,7 +7378,11 @@ function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0;
   try { noise(0.12, 900, 0.06); tone(400, 0.12, 'sawtooth', 0.05, 900); } catch (e) {} }
 // pinned outlaws stop moving and can't hide (they still shoot); riddled ones are held by the Gatling
 PIPES.updEnemy.around('110_gatling_daggers#pin', 9100, function (_u, e, dt) {
-  if (!e.pinned) return _u(e, dt); const x = e.x, was = e.state; const r = _u(e, dt); e.x = x;
+  if (!e.pinned) { if (e._pinPat != null) { e.patrol = e._pinPat; e._pinPat = null; } return _u(e, dt); }
+  // held in place: no walking (feet or legs), no sliding, no ducking away
+  if (e._pinPat == null) e._pinPat = !!e.patrol; e.patrol = false; e.walking = false;
+  const x = e.x, fy = e.footY, was = e.state; const r = _u(e, dt); if (e.state !== 'dying' && e.state !== 'kb' && !(e.sp && e.sp.dyn)) { e.x = x; e.footY = fy; } e.walking = false;
+  if (was === 'active' && (e.state === 'flee' || e.state === 'run' || e.state === 'scatter')) e.state = 'active';
   if (was === 'active' && e.state === 'hide') { e.state = 'active'; e.rise = 1; e.tmax = e.timer = tune('ring') * rand(2.6, 3.6) * (TM[e.tier] || 1); }
   return r; });
 // daggers stuck in the boss slow his movement and throws, 8% each up to 40% (red rings are not touched)
@@ -7457,7 +7462,9 @@ function wEnsure(W) { if (W && !W.gt) W.gt = gatState(); if (W && !W.dg) W.dg = 
 PIPES.startStage.around('110_gatling_daggers#start', 9100, function (_ss, ...a) { const r = _ss.apply(this, a); if (G) { if (SAVE.smoke == null) SAVE.smoke = tune('smStart'); G.smokeN = Math.min(tune('smMax'), SAVE.smoke); G.smoke = null; G.berserk = 0; } return r; });
 
 // the first-person view
-PIPES.fpView.around('110_gatling_daggers#fp', 9100, function (_fp, g) { const k = curW(); if (k === 'gatling') return gatView(g, G.W); if (k === 'daggers') return dView(g, G.W); return _fp(g); });
+// thrown daggers stay in their outlaws after a swap: the ropes run down to the hands below the screen
+function dDrawAway(g, st) { if (!st || !st.list.length) return; const p0 = st.pose; st.pose = { [-1]: [DSIDE[-1], 215], [1]: [DSIDE[1], 215] }; try { dDrawWorld(g, st); } finally { st.pose = p0; } }
+PIPES.fpView.around('110_gatling_daggers#fp', 9100, function (_fp, g) { const k = curW(); if (k !== 'daggers' && G.W && G.W.dg) dDrawAway(g, G.W.dg); if (k === 'gatling') return gatView(g, G.W); if (k === 'daggers') return dView(g, G.W); return _fp(g); });
 // the HUD: heat gauge (Gatling), smoke button (daggers), smoke and frozen-time overlays
 PIPES.drawHUD.around('110_gatling_daggers#hud', 9100, function (_h, g) {
   const play = MODE === 'play' && G && G.W; if (play && G.smoke) { smokeDrawCloud(g, G.smoke); }
@@ -7491,6 +7498,7 @@ PIPES.update.around('110_gatling_daggers#tick', 9990, function (next, rdt) {
     if (G.smokeFlash > 0) G.smokeFlash -= rdt;
     gatSound(W.gt, k === 'gatling');
     if (G.berserkT > 0) G.berserkT -= rdt;
+    if (k !== 'daggers' && W.dg && (W.dg.list.length || W.dg.ret)) DaggersWeapon.prototype.update.call(null, {}, W.dg, rdt);
     const frozen = smokeTick(rdt); if (frozen) { W.dg.clock = (W.dg.clock || 0) + rdt; return next(0); }
   } else gatSound(null, false);
   if (MODE === 'hotel' && typeof HT !== 'undefined' && HT && HT.W && !HT.paused) { wEnsure(HT.W); const st = HT.W.gt, k = htWeapon(); if (k !== 'gatling') st.held = false; else if (st.held && HT.coverTgt > 0.5) { HT.coverTgt = 0; st.noCoverT = 1.2; } st.noCoverT = Math.max(0, (st.noCoverT || 0) - rdt); gatSound(st, k === 'gatling'); if (HOTEL_HOST.smoke) { const H0 = G; G = HOTEL_HOST; let fz; try { fz = smokeTick(rdt); } finally { G = H0; } if (fz) { HT.W.dg.clock = (HT.W.dg.clock || 0) + rdt; return next(0); } } }
@@ -8141,5 +8149,5 @@ ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.
  S_.splice(k,0,{name:'Cecil',p:[P0,P1]});return S_}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{drawNewMenu,mnUnlocked});
 })();
-</script><script>window.DG_APP_VERSION='20261225-0546';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-0620';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

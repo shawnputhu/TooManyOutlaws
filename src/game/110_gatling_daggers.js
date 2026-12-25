@@ -92,7 +92,8 @@ function gatShoot(ctx, st) {
 // a round in the campaign: hitAt with no jolt, riddling instead of killing, bosses at 0.1
 function gatHitAt(x, y, st) {
   const B = G.boss, bh = B && B.hit; GAT_FLAG = st; LASTW = 'gatling';
-  if (bh) B.hit = function (a, b, d, both) { const r = bh.call(B, a, b, d * tune('gtBoss'), both); if (r) gatStreak(st, B); return r; };
+  // no invincibility frames from the Gatling: each round lands, and the boss keeps whatever cover-off timer he had before
+  if (bh) B.hit = function (a, b, d, both) { const inv = B.inv || 0; B.inv = 0; const r = bh.call(B, a, b, d * tune('gtBoss'), both); if (r) { B.inv = inv; gatStreak(st, B); } else if (!B.inv) B.inv = inv; return r; };
   try { return hitAt(x, y, 1, false); } finally { GAT_FLAG = false; if (bh) B.hit = bh; }
 }
 function gatStreak(st, tgt) { if (st.last !== tgt) { st.last = tgt; st.streak = 0; } st.streak++; const n = Math.max(1, Math.round(tune('gtPerCombo'))); if (st.streak % n === 0 && MODE === 'play') comboHit(); }
@@ -248,7 +249,11 @@ function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0;
   try { noise(0.12, 900, 0.06); tone(400, 0.12, 'sawtooth', 0.05, 900); } catch (e) {} }
 // pinned outlaws stop moving and can't hide (they still shoot); riddled ones are held by the Gatling
 PIPES.updEnemy.around('110_gatling_daggers#pin', 9100, function (_u, e, dt) {
-  if (!e.pinned) return _u(e, dt); const x = e.x, was = e.state; const r = _u(e, dt); e.x = x;
+  if (!e.pinned) { if (e._pinPat != null) { e.patrol = e._pinPat; e._pinPat = null; } return _u(e, dt); }
+  // held in place: no walking (feet or legs), no sliding, no ducking away
+  if (e._pinPat == null) e._pinPat = !!e.patrol; e.patrol = false; e.walking = false;
+  const x = e.x, fy = e.footY, was = e.state; const r = _u(e, dt); if (e.state !== 'dying' && e.state !== 'kb' && !(e.sp && e.sp.dyn)) { e.x = x; e.footY = fy; } e.walking = false;
+  if (was === 'active' && (e.state === 'flee' || e.state === 'run' || e.state === 'scatter')) e.state = 'active';
   if (was === 'active' && e.state === 'hide') { e.state = 'active'; e.rise = 1; e.tmax = e.timer = tune('ring') * rand(2.6, 3.6) * (TM[e.tier] || 1); }
   return r; });
 // daggers stuck in the boss slow his movement and throws, 8% each up to 40% (red rings are not touched)
@@ -328,7 +333,9 @@ function wEnsure(W) { if (W && !W.gt) W.gt = gatState(); if (W && !W.dg) W.dg = 
 PIPES.startStage.around('110_gatling_daggers#start', 9100, function (_ss, ...a) { const r = _ss.apply(this, a); if (G) { if (SAVE.smoke == null) SAVE.smoke = tune('smStart'); G.smokeN = Math.min(tune('smMax'), SAVE.smoke); G.smoke = null; G.berserk = 0; } return r; });
 
 // the first-person view
-PIPES.fpView.around('110_gatling_daggers#fp', 9100, function (_fp, g) { const k = curW(); if (k === 'gatling') return gatView(g, G.W); if (k === 'daggers') return dView(g, G.W); return _fp(g); });
+// thrown daggers stay in their outlaws after a swap: the ropes run down to the hands below the screen
+function dDrawAway(g, st) { if (!st || !st.list.length) return; const p0 = st.pose; st.pose = { [-1]: [DSIDE[-1], 215], [1]: [DSIDE[1], 215] }; try { dDrawWorld(g, st); } finally { st.pose = p0; } }
+PIPES.fpView.around('110_gatling_daggers#fp', 9100, function (_fp, g) { const k = curW(); if (k !== 'daggers' && G.W && G.W.dg) dDrawAway(g, G.W.dg); if (k === 'gatling') return gatView(g, G.W); if (k === 'daggers') return dView(g, G.W); return _fp(g); });
 // the HUD: heat gauge (Gatling), smoke button (daggers), smoke and frozen-time overlays
 PIPES.drawHUD.around('110_gatling_daggers#hud', 9100, function (_h, g) {
   const play = MODE === 'play' && G && G.W; if (play && G.smoke) { smokeDrawCloud(g, G.smoke); }
@@ -362,6 +369,7 @@ PIPES.update.around('110_gatling_daggers#tick', 9990, function (next, rdt) {
     if (G.smokeFlash > 0) G.smokeFlash -= rdt;
     gatSound(W.gt, k === 'gatling');
     if (G.berserkT > 0) G.berserkT -= rdt;
+    if (k !== 'daggers' && W.dg && (W.dg.list.length || W.dg.ret)) DaggersWeapon.prototype.update.call(null, {}, W.dg, rdt);
     const frozen = smokeTick(rdt); if (frozen) { W.dg.clock = (W.dg.clock || 0) + rdt; return next(0); }
   } else gatSound(null, false);
   if (MODE === 'hotel' && typeof HT !== 'undefined' && HT && HT.W && !HT.paused) { wEnsure(HT.W); const st = HT.W.gt, k = htWeapon(); if (k !== 'gatling') st.held = false; else if (st.held && HT.coverTgt > 0.5) { HT.coverTgt = 0; st.noCoverT = 1.2; } st.noCoverT = Math.max(0, (st.noCoverT || 0) - rdt); gatSound(st, k === 'gatling'); if (HOTEL_HOST.smoke) { const H0 = G; G = HOTEL_HOST; let fz; try { fz = smokeTick(rdt); } finally { G = H0; } if (fz) { HT.W.dg.clock = (HT.W.dg.clock || 0) + rdt; return next(0); } } }
