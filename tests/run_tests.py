@@ -124,6 +124,8 @@ async def t_modes(b, port):
     ok, info = await shot(pg, 'hotel'); record('smoke: Hotel Highscore', not pg.errs, f'{r} {info} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const X = window.__DGX; X.startTreasure(); window.__step(120); return window.__DG.MODE; }")
     record('smoke: Treasure Hunt', not pg.errs, f'{r} {pg.errs[:2]}')
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = []; X.startGsIntro(); for (const st of ['street','door','crawl0','cover0','dash0','cover1','dash1','barrel','shot','gone','sale']) { X.gsGo(st); window.__step(90); X.render(); out.push(X.gsState() ? X.gsState().st : 'none'); } X.gsFinish(); window.__step(5); return [out.join(','), window.__DG.MODE]; }""")
+    record('smoke: Gunsmith intro plays through every part', not pg.errs and r[1] == 'menu', f'{r} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const D = window.__DG; D.MODE = 'menu'; D.openJournal(); window.__step(60); return D.MODE; }")
     ok, info = await shot(pg, 'journal'); record('smoke: Journal opens', not pg.errs and ok, f'{r} {info} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const X = window.__DGX; X.testStart(0); window.__step(120); return window.__DG.MODE; }")
