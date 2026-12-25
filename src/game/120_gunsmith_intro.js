@@ -296,7 +296,7 @@ function door7(o){const R=mkR(L);R(28,50,56,94,'#4a2e1a');R(30,52,52,92,'#3a2414
  if(o>0.02){for(let y=0;y<oh;y++){const f=y/oh;R(ox,oy+y,ow,1,y<oh*0.55?`rgb(${Math.round(244-14*f)},${Math.round(214-30*f)},${Math.round(160-40*f)})`:(y%5?'#e2b886':'#dcae7c'))}for(let x=0;x<ow;x+=2){const hh=Math.round(8+Math.sin(x*0.3)*4);R(ox+x,oy+Math.round(oh*0.55)-hh,2,hh,'#c98a5a')}
   R(ox+26,oy+14,22,36,'#9a6a3a');for(let x=ox+26;x<ox+48;x+=4)R(x,oy+14,1,36,'#7a4b22');R(ox+24,oy+10,24,5,'#6e4420');R(ox+30,oy+30,8,20,'#3a2414');R(ox+31,oy+18,6,6,'#2b3a4a');R(ox+2,oy+44,24,2,'#8a6a44');R(ox+2,oy+38,24,1,'#8a6a44');for(let x=ox+3;x<ox+26;x+=6)R(x,oy+36,2,14,'#7a5a34');R(ox+10,oy+70,2,1,'#c89a68');R(ox+30,oy+80,2,1,'#c89a68')}
  const lw=Math.round(ow*(1-o)),sw=Math.round(o*14);// leaf closing the gap, and its swung edge on the hinge side
- if(lw>0){R(ox+ow-lw,oy,lw,oh,'#7a4b22');R(ox+ow-lw+3,oy+4,Math.max(0,lw-6),36,'#6e4420');R(ox+ow-lw+3,oy+46,Math.max(0,lw-6),40,'#6e4420');R(ox+ow-lw+2,oy+42,2,4,C.brass)}
+ if(lw>0){const lx=ox+ow-lw,k=lw/ow;R(lx,oy,lw,oh,'#8a5a2b');R(lx,oy,lw,2,'#a06a38');const pw=Math.max(1,Math.round(16*k)),g1=Math.round(4*k),g2=Math.round(24*k);for(const [px_,py_,ph] of [[lx+g1,oy+4,32],[lx+g2,oy+4,32],[lx+g1,oy+42,40],[lx+g2,oy+42,40]]){if(px_+pw>lx+lw)continue;R(px_,py_,pw,ph,'#6e4420');R(px_,py_,pw,1,'#5a3a1c');R(px_,py_,1,ph,'#5a3a1c');R(px_+1,py_+ph-1,Math.max(1,pw-1),1,'#a06a38');R(px_+pw-1,py_+1,1,ph-1,'#a06a38')}R(lx,oy+38,lw,2,'#6e4420');if(lw>8){R(ox+ow-6,oy+8,6,3,C.ironD);R(ox+ow-6,oy+70,6,3,C.ironD)}if(lw>14){R(lx+3,oy+42,4,5,C.brass);R(lx+4,oy+43,2,2,'#f6d870')}}
  if(sw>0){R(ox+ow,oy-4,sw,oh+6,'#7a4b22');R(ox+ow,oy-4,2,oh+6,'#5a3a1c');R(ox+ow+sw-2,oy-4,2,oh+6,'#9a6a3a')}}
 function stage7(t){const R=mkR(L);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,144);
  // Cecil: pops up behind the counter, runs left, kicks the back door, and he's gone (gun in hand)
@@ -382,10 +382,10 @@ const SMS={front:smBoss({}),smile:smBoss({face:'smile'}),talk:smBoss({face:'talk
 // ====================== the playable scene ======================
 const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1", "What\u2019s with these bullets? He survived?": "vh2", "Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.": "vs14", "But my only customers are outlaws and they don\u2019t like peaceful solutions.": "vs15", "I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.": "vh3", "They\u2019re all yours as long as you use them on the outlaws in this town.": "vs16", "I can\u2019t sell them anyway and they have been taking storage space.": "vs17", "Much obliged, old man.": "vh4", "It\u2019s time to hunt.": "vh5"};
 const GSND={buf:{},loading:false};
-function gsLoad(){if(GSND.loading)return;GSND.loading=true;const a=audio();if(!a)return;const names=['step','plant','crash','creak','dash','bump','tick','spotted','dart','turn','dialspin','dialshort','locked','snap','grab','ropen','load','rclose','safe','prompt','pop','dein','heart','deout','shot','miss','clatter','kick','hop','stool','next','tw','wind','sting'].concat(Object.values(VIDX));
+function gsLoad(){if(GSND.loading)return;GSND.loading=true;const a=audio();if(!a)return;const names=['step','plant','crash','creak','dash','bump','tick','spotted','dart','turn','dialspin','dialshort','locked','snap','grab','ropen','load','rclose','safe','prompt','pop','dein','heart','deout','shot','miss','clatter','kick','hop','stool','next','tw','wind','sting','sting125'].concat(Object.values(VIDX));
  for(const n of names)fetch('audio/gsi/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(d=>{GSND.buf[n]=d}).catch(()=>{})}
 function gsPlay(n,gain,voice){const a=audio();if(!a||muted||!GSND.buf[n])return;try{const src=a.createBufferSource();src.buffer=GSND.buf[n];const gn=a.createGain();gn.gain.value=gain==null?1:gain;src.connect(gn);gn.connect(voice?BUS.voice:BUS.sfx);src.start()}catch(e){}}
-function gsCue(type,arg){if(!GS)return;if(type==='vc'||type==='vs'||type==='vh'){const n=VIDX[arg];if(n)gsPlay(n,1,true);return}
+function gsCue(type,arg){if(!GS)return;if(type==='bang'){gsPlay('shot',1.9);gsPlay('shot',1.2);return}if(type==='sting125'){gsPlay('sting125',0.9);return}if(type==='vc'||type==='vs'||type==='vh'){const n=VIDX[arg];if(n)gsPlay(n,1,true);return}
  if(type==='dialspin'){gsPlay((arg||1)>=0.8?'dialspin':'dialshort',0.9);return}if(type==='clunk')type='locked';if(type==='step'){gsPlay('step',arg==null?0.7:arg);return}
  if(type==='dein'){gsPlay('dein');gsPlay('heart',0.9);return}gsPlay(type,1)}
 let GS=null;
@@ -695,7 +695,7 @@ function say8(g,t,cur,face,at){const me=cur[1]==='Y';g.font='15px '+RYE;const L_
 
 function gsSale7(g,t,nextOk){const cap=()=>{};
 GSB.glow=null;CAM.roll=0;
- let cur=null;for(let i=0;i<D8.length;i++){E(D8[i][0],D8[i][1]==='Y'?'vh':'vs',D8[i][2])}if(SAY8_LI>=0&&SAY8_LI<D8.length&&t>=D8[SAY8_LI][0])cur=D8[SAY8_LI];
+ let cur=null;for(let i=0;i<D8.length;i++){E(D8[i][0],D8[i][1]==='Y'?'vh':'vs',D8[i][2])}E(D8[1][0]+1.2,'sting125');if(SAY8_LI>=0&&SAY8_LI<D8.length&&t>=D8[SAY8_LI][0])cur=D8[SAY8_LI];
  if(t<T8.squint){
   // Smitty: hop down, walk to the display, wait; walk back, hop up on the stool
   let sm={x:SMP[0][0],z:SMP[0][1],img:SMS.front,lift:1.4};
@@ -716,7 +716,7 @@ GSB.glow=null;CAM.roll=0;
   cap(g,'8 · The sale',t<T8.pan1?'Looking at the blue box. Smitty hops down and walks to the display while the camera pans (lines 1–2 play during the pans).':t<T8.raise?'At the display: Smitty presents the non-lethal ammo.':t<T8.walk2?'You hold up both revolvers.':'Smitty walks back while he talks (line 5), hops up on his stool, then line 6.')}
  else if(t<T8.twirl){const sq=ease(cl((t-T8.squint-0.15)/0.6,0,1));squint8v2(t,sq);up(g);if(cur)say8(g,t,cur,null,[60,404,330,330]);cap(g,'8 · The sale','Cut to you, eyes narrowing: “Much obliged, old man.”')}
  else if(t<T8.pose){const k=(t-T8.twirl)/(T8.pose-T8.twirl);const a=k*k*0+(t-T8.twirl)*19;E(T8.twirl,'tw');E(T8.twirl+0.45,'tw');E(T8.twirl+0.9,'tw');twirl8(t,a);up(g);if(t>T8.pose-0.12){g.fillStyle=`rgba(255,248,230,${(t-(T8.pose-0.12))/0.12})`;g.fillRect(0,0,960,540)}cap(g,'8 · The sale','He twirls both revolvers…')}
- else{const frz=t>=T8.freeze;E(T8.pose,'snap');E(T8.pose+0.02,'pop');E(T8.freeze,'sting');
+ else{const frz=t>=T8.freeze;E(T8.pose,'snap');E(T8.pose+0.02,'pop');E(T8.freeze,'bang');
   pose8(t-T8.pose,frz?T8.freeze-T8.pose:0,frz?T8.freeze-T8.pose:t-T8.pose);up(g);
   if(t<T8.pose+0.1){g.fillStyle=`rgba(255,248,230,${1-(t-T8.pose)/0.1})`;g.fillRect(0,0,960,540)}
   if(frz){const k=cl((t-T8.freeze)/0.2,0,1);g.fillStyle=`rgba(255,196,110,${0.16*k})`;g.fillRect(0,0,960,540);const vg=g.createRadialGradient(480,250,200,480,270,620);vg.addColorStop(0,'rgba(40,16,6,0)');vg.addColorStop(1,`rgba(40,16,6,${0.55*k})`);g.fillStyle=vg;g.fillRect(0,0,960,540);
