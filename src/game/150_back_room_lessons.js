@@ -44,12 +44,15 @@ const LES_DEF={
    x_hostage:'The circle hits folks too. Wait till the hostage is clear before you pull the trigger.',x_pu:'The shell box puts more shells in your bank. The rest work like with your six-shooters.',
    t_knock:'Big hits knock \u2019em flying. Flip one right next to another and it takes his neighbour down too.',a_knock:'You already knocked one into another. Did you see how?',x_knock:'When two ride close on the same rail, the one you hit swings into the other. Same with outlaws out there.'}},
  rifle:{name:'Rifle',facts:'5 rounds \u00b7 3 damage \u00b7 work the bolt after each shot \u00b7 the bullet goes through everyone in line',
-  tasks:[{k:'rf3',t:'Flip three, waiting for the bolt each time'},{k:'scope',t:'Hold to scope, then flip one'},{k:'line',t:'Two in a line with one bullet'},{k:'rfrel',t:'Reload: rounds go in one by one'},{k:'cover',t:'Cover: duck, pop out, Dead-eye pop'},{k:'pu',t:'Shoot each power-up'}],
+  tasks:[{k:'rf3',t:'Flip three, waiting for the bolt each time'},{k:'scope',t:'Hold to scope, then flip one'},{k:'scope2',t:'Stay scoped: fire twice in one scope'},{k:'line',t:'Two in a line with one bullet'},{k:'rfrel',t:'Reload: rounds go in one by one'},{k:'cover',t:'Cover: duck, pop out, Dead-eye pop'},{k:'pu',t:'Shoot each power-up'}],
   tok:['amR','deadeye','star','time','health'],slots:['rifle','six'],
   say:{intro:'Rifle lesson, on the house. One bullet, and it don\u2019t stop at the first fella.',done:'That\u2019s the rifle. Patience and a straight line. Here\u2019s your certificate.',
    t_rf3:'Flip three. After every shot you work the bolt, so wait for it.',
    t_scope_pc:'Now hold the mouse button to look down the scope, and let go to fire. The longer you hold, the more it sways.',
    t_scope_tc:'Now hold your finger down to look down the scope. Drag to aim, let go to fire. The longer you hold, the more it sways.',
+   t_scope2_pc:'You don\u2019t have to lower it. Stay in the scope, wait for the bolt, and fire again. It only comes down when your arms tire, or you lower it or reload.',
+   t_scope2_tc:'You don\u2019t have to lower it. Stay in the scope, wait for the bolt, then tap anywhere to fire again. Drag to nudge your aim.',
+   a_scope2:'You already fired twice in one scope. Did you get how that works?',x_scope2:'The scope stays up between shots. Wait for the gold bolt ring, then fire again. Tired arms or a reload bring it down.',
    t_line:'Here\u2019s the trick. Wait till two line up, one behind the other, and put one bullet through both.',
    t_rfrel:'Reload her. The rounds go in one at a time, five of \u2019em.',
    a_rf3:'You already flipped three. Did you see the bolt work?',a_scope:'You already used the scope. Did you get how it sways?',a_line:'You already got two in a line. Did you see how?',a_rfrel:'You already reloaded her. Did you get how that works?',
@@ -58,7 +61,23 @@ const LES_DEF={
    x_line:'The bullet goes right through. Everyone behind your aim gets hit, and out there each extra outlaw pays a bonus.',
    x_rfrel:'Right-click or R starts it, and the rounds go in one by one. Run her empty and she reloads by herself.',
    x_rfrel_tc:'Tap the reload corner and the rounds go in one by one. Run her empty and she reloads by herself.',
-   x_pu:'The cartridge box puts more rounds in your bank. The rest work like with your six-shooters.'}}};
+   x_pu:'The cartridge box puts more rounds in your bank. The rest work like with your six-shooters.'}},
+ bow:{name:'Bow and arrows',facts:'Arrows from your bank \u00b7 hold to draw: \u00d71, \u00d72 freezes, \u00d73 pierces \u00b7 nocks the next arrow by itself',
+  tasks:[{k:'b1',t:'Quick shot: flip one with a \u00d71'},{k:'b2',t:'Draw to \u00d72 and flip one'},{k:'b3',t:'Full draw \u00d73: pierce two in a line'},{k:'bcov',t:'Draw in cover, pop out, let go'},{k:'pu',t:'Shoot each power-up'}],
+  tok:['amA','deadeye','star','time','health'],slots:['bow','six'],
+  say:{intro:'Bow lesson, on the house. Quiet as a church mouse, and it hits harder the longer you draw.',done:'That\u2019s the bow. Steady hands, full draw. Here\u2019s your certificate.',
+   t_b1_pc:'Start easy. A quick click looses a \u00d71 arrow. Flip one.',t_b1_tc:'Start easy. A quick tap looses a \u00d71 arrow. Flip one.',
+   t_b2_pc:'Now hold the mouse button to draw. Past the first line it\u2019s a \u00d72: double damage, and it freezes an outlaw in his boots. Let go to fire.',
+   t_b2_tc:'Now hold your finger down to draw. Past the first line it\u2019s a \u00d72: double damage, and it freezes an outlaw in his boots. Lift to fire.',
+   t_b3:'Draw all the way for a \u00d73. That arrow goes clean through. Wait till two line up and get \u2019em both.',
+   t_bcov_pc:'Here\u2019s the bow\u2019s secret. Duck with W, start your draw behind the wall, press W to pop out still holding, then let go.',
+   t_bcov_tc:'Here\u2019s the bow\u2019s secret. Tap Hide, start your draw behind the wall, tap Pop out with your other hand, then lift.',
+   a_b1:'You already flipped one with a quick shot. Did you get how that works?',a_b2:'You already hit with a \u00d72. Did you get how the draw works?',a_b3:'You already pierced two. Did you see how?',a_bcov:'You already drew in cover. Did you get how that works?',
+   x_b1:'A quick shot does 1 damage. The next arrow nocks by itself, so give it a moment.',
+   x_b2:'The longer you draw, the harder it hits. \u00d72 is double damage, and out there it freezes the outlaw for a spell.',
+   x_b3:'A full \u00d73 is triple damage. It pierces everybody lined up behind your aim, and freezes \u2019em too.',
+   x_bcov:'Behind cover nothing can hit you, so draw there. Pop out with the arrow already back and let it fly.',
+   x_pu:'The quiver puts more arrows in your bank. The rest work like with your six-shooters.'}}};
 const LES_LC=(()=>{const c=document.createElement('canvas');c.width=320;c.height=180;const g=c.getContext('2d');g.imageSmoothingEnabled=false;return c})();
 const LES_IMG={};
 function lessonReady(k){return !!LES_DEF[k]}
@@ -120,7 +139,7 @@ function lesSay(t,face,instant){const S=G.range.les;S.say=t;S.sayAt=instant?S.t-
 function lesLine(k){const d=G&&G.range&&G.range.les?G.range.les.def.say:{};return d[k+(TOUCH?'_tc':'_pc')]||d[k]||LES_SAY[k+(TOUCH?'_tc':'_pc')]||LES_SAY[k]}
 function lesPtr(S){return S.tasks.findIndex(x=>!(x.done&&x.ok))}
 function lesReset(S,quiet){const any=S.ft.some(v=>v>=1);S.clean=true;for(let i=0;i<6;i++)S.ft[i]=0;if(!quiet&&any){tone(300,0.06,'square',0.06);setTimeout(()=>tone(420,0.06,'square',0.06),80);S.flipBack=S.t}}
-function lesNeedsTargets(k){return k==='flip'||k==='de'||k==='cover'||k==='two'||k==='hostage'||k==='knock'||k==='rf3'||k==='scope'||k==='line'}
+function lesNeedsTargets(k){return k==='b1'||k==='b2'||k==='b3'||k==='bcov'||k==='scope2'||k==='flip'||k==='de'||k==='cover'||k==='two'||k==='hostage'||k==='knock'||k==='rf3'||k==='scope'||k==='line'}
 function lesMark(S,k,sub){const T=S.tasks.find(x=>x.k===k);if(!T)return;if(sub)T.sub[sub]=true;const full=k==='rs'?T.sub.reload&&T.sub.swap:k==='cover'?T.sub.pop&&T.sub.depop:true;if(full&&!T.done){T.done=true;const cur=S.tasks[lesPtr(S)];T.ok=cur===T||lesPtr(S)===S.tasks.indexOf(T);if(T.ok){tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90)}else tone(880,0.06,'triangle',0.05)}}
 // what Smitty does when the pointer moves: explain the task, or ask about one done early
 function lesWalk(S){const p=lesPtr(S);if(p===S.ptr)return;S.ptr=p;if(p<0){lesFinish(S);return}const T=S.tasks[p];S.ask=null;
@@ -162,7 +181,8 @@ function lesUpdate(dt,rdt){const R=G.range,S=R.les;LES_TOK=S.def.tok;
  if(G.W&&G.W.sg){if(G.W.sg.rel)S.sawRel=true;else if(S.sawRel&&G.W.sg.shells>=2){S.sawRel=false;lesMark(S,'sgrel')}}
  if(S.knockQ&&S.knockQ.length){for(const q of S.knockQ.filter(q=>S.t>=q.t)){if(S.ft[q.i]<1){S.ft[q.i]=1;const r=lesCutRect(q.i,S.th);pop('Knocked over!',(r.x+r.w/2)*3,r.y*3-10,'#fff1b0',18);try{noise(0.1,600,0.12);tone(160,0.08,'square',0.06)}catch(e){}lesMark(S,'knock')}}S.knockQ=S.knockQ.filter(q=>S.t<q.t)}
  if(G.W&&G.W.rf&&S.def.slots[0]==='rifle'){if(G.W.rf.rel)S.sawRfRel=true;else if(S.sawRfRel){S.sawRfRel=false;if(G.W.rf.n>=5)lesMark(S,'rfrel')}}
- if(typeof RS!=='undefined'&&RS.on)S.scopeT=S.t;
+ if(typeof RS!=='undefined'){if(RS.on){S.scopeT=S.t;if(!S.wasScoped)S.sessShots=0}S.wasScoped=RS.on}
+ if(G.W&&G.W.bw&&curW()==='bow'){const b=G.W.bw;if(b.st==='draw'&&G.coverT>0.85)S.bcov=true;if(b.st==='loose'&&S.bPrev!=='loose'&&S.bcov)lesMark(S,'bcov');if(b.st==='nock'||(b.st==='ready'&&S.bPrev==='draw'))S.bcov=false;S.bPrev=b.st}
  if(S.clean==null)S.clean=true;
  if(S.tok.every(Boolean))lesMark(S,'pu');
  if(S.card&&now-S.card.t0>2.6)S.card=null}
@@ -183,16 +203,17 @@ function lesHit(x,y){const R=G.range,S=R.les;LES_TOK=S.def.tok;const nx=x/3,ny=y
  if(S.shield>0.5&&nx>=236&&nx<=298&&ny>=166-S.shield*56)return false;
  if(S.def.slots[0]==='shotgun'){const r=lesDaisyRect(S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h&&S.daisy.ft<1){lesDaisyHit(S);return true}}
  const order=[0,1,2,3,4,5].sort((a,b)=>LES_CUTS[b].l-LES_CUTS[a].l);
- for(const i of order){if(S.ft[i]>=1)continue;const r=lesCutRect(i,S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h){S.ft[i]=1;lesKnockCheck(S,i);try{noise(0.08,900,0.1);tone(220,0.06,'square',0.06)}catch(e){}return true}}
+ for(const i of order){if(S.ft[i]>=1)continue;const r=lesCutRect(i,S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h){S.ft[i]=1;lesKnockCheck(S,i);if(G.W&&curW()==='bow'){const c=G.W.bw.charge;lesMark(S,c>=1?'b3x':c>=1/3?'b2':'b1')}try{noise(0.08,900,0.1);tone(220,0.06,'square',0.06)}catch(e){}return true}}
  return false}
 // a rifle bullet in the lesson goes through every cutout under the crosshair
 function lesUnder(x,y){const S=G.range.les,nx=x/3,ny=y/3,o=[];for(let i=0;i<6;i++){if(S.ft[i]>=1)continue;const r=lesCutRect(i,S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h)o.push(i)}return o}
 function lesPierce(x,y){const S=G.range.les;LES_TOK=S.def.tok;const scoped=S.scopeT!=null&&S.t-S.scopeT<0.25;
  const nx=x/3,ny=y/3,hitTok=()=>{for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;if(Math.hypot(x-LES_TOKX[i],y-(LES_TOKY+Math.sin(S.t*2+i)*4.5))<30){S.tok[i]=1;applyPickup(LES_TOK[i],LES_TOKX[i],LES_TOKY-30);S.card={tp:LES_TOK[i],t0:S.t};return true}}return false};
+ if(scoped&&RS.on){S.sessShots=(S.sessShots||0)+1;if(S.sessShots>=2)lesMark(S,'scope2')}
  if(hitTok())return{n:1,list:[]};
  if(nx>=244&&nx<=294&&ny>=96&&ny<=166){S.shT=2.6;lesWarn(S,true);try{tone(1800,0.05,'square',0.08)}catch(e){}G.fx.push({k:'spark',x,y,t:0});return{n:0,list:[]}}
  const L_=lesUnder(x,y);for(const i of L_)S.ft[i]=1;
- if(L_.length){try{noise(0.08,900,0.1);tone(180,0.08,'square',0.07)}catch(e){}S.rfHits=(S.rfHits||0)+L_.length;if(S.rfHits>=3)lesMark(S,'rf3');if(scoped)lesMark(S,'scope');if(L_.length>=2)lesMark(S,'line')}
+ if(L_.length){try{noise(0.08,900,0.1);tone(180,0.08,'square',0.07)}catch(e){}S.rfHits=(S.rfHits||0)+L_.length;if(S.rfHits>=3)lesMark(S,'rf3');if(scoped)lesMark(S,'scope');if(L_.length>=2)lesMark(S,'line');if(G.W&&curW()==='bow'&&L_.length>=2)lesMark(S,'b3')}
  return{n:L_.length,list:L_.length>1?L_:[]}}
 {const old=pierceAt;pierceAt=function(x,y,d){if(G&&G.range&&G.range.les)return lesPierce(x,y);return old(x,y,d)}}
 // ---- drawing: the room, then the game's own HUD pieces, the checklist and Smitty's bubble ----
@@ -207,11 +228,17 @@ function lesChecklist(g,S){const {x,w,rows}=lesTaskRows(g,S),y=14,facts=(g.font=
   if(T.done&&!S.complete)BTNS.push({x:x+6,y:yy-2,w:w-12,h:r.h,quiet:true,cb:()=>{T.done=false;T.ok=false;T.sub={};if(T.k==='pu')S.tok=[0,0,0,0,0];if(T.k==='flip')lesReset(S);S.ptr=-2;S.ask=null;lesSay(LES_SAY.redo,'smile');S.holdUntil=S.t+2.2}});yy+=r.h});
  if(!TOUCH)txt(g,'Click a ticked task to do it again',x+w/2,yy+8,10,'#9a8a70','center');return y+h}
 function lesBubble(g,S,ckBot){if(!S.say)return;const talking=S.t<S.saidUntil;if(!talking&&S.ask==null&&!S.complete)return;const size=15,L_=speechWrap(g,S.say,400,size),ask=S.ask!=null;g.font=size+'px '+RYE;const w=Math.min(470,Math.max(...L_.map(l=>g.measureText(l).width))+56),h=26+L_.length*22+(ask?46:0);
- const tx=(234+68*0.3)*3,ty=(92+34+(S.bob||0))*3,bx=Math.min(700-w,tx-w-40),by=Math.min(424-h,318);
- speechBubble(g,bx,by,w,h,tx,ty,L_,size,{typed:Math.floor((S.t-S.sayAt)/0.022),textY:by+24});
+ const tx=(234+68*0.3)*3,ty=(92+34+(S.bob||0))*3;let bx=Math.min(700-w,tx-w-40),by=Math.min(424-h,318);
+ // scoped in: move the bubble clear of the scope (its ring reaches about 180 px from the centre)
+ if(typeof RS!=='undefined'&&RS.on){const sx=clamp(RS.cx,160,800),sy=clamp(RS.cy,160,380),Rr=184,over=(x,y)=>{const cx=clamp(sx,x,x+w),cy=clamp(sy,y,y+h);return Math.max(0,Rr-Math.hypot(cx-sx,cy-sy))+(x+w>636&&y<(ckBot||0)?400:0)};
+  const C_=[[bx,by],[bx,128],[12,128],[12,Math.min(424-h,318)],[Math.max(12,sx+Rr+8),Math.min(424-h,318)],[Math.min(700-w,Math.max(12,sx+Rr+8)),128],[Math.max(12,sx-Rr-8-w),Math.min(424-h,318)],[Math.max(12,sx-Rr-8-w),128]];
+  let best=C_[0],bo=1e9;for(const c of C_){c[0]=clamp(c[0],12,Math.max(12,700-w));const o=over(c[0],c[1]);if(o<bo){bo=o;best=c}if(o===0)break}bx=best[0];by=best[1]}
+ const scoped=typeof RS!=='undefined'&&RS.on;let ptx=tx,pty=ty;if(scoped){const ex=clamp(tx,bx,bx+w),ey=clamp(ty,by,by+h),dx=tx-ex,dy=ty-ey,d=Math.hypot(dx,dy)||1;if(d>26){ptx=ex+dx/d*26;pty=ey+dy/d*26}}speechBubble(g,bx,by,w,h,ptx,pty,L_,size,{typed:Math.floor((S.t-S.sayAt)/0.022),textY:by+24});
  if(ask){[['Got it',true],['Explain it',false]].forEach(([t,got],i)=>{const cw=(w-48)/2,cx=bx+16+i*(cw+16),cy=by+h-44;const hov=!TOUCH&&mx>=cx&&mx<=cx+cw&&my>=cy&&my<=cy+32;rr(g,cx,cy,cw,32,10);g.fillStyle=hov?'#f2c94c':'#fff1d6';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,t,cx+cw/2,cy+17,14,'#3a2414','center');BTNS.push({x:cx,y:cy,w:cw,h:32,cb:()=>lesAnswer(S,got)})})}}
 function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=null||S.complete)return;let t=null;const tc=TOUCH;
- if(G.coverT>0.6)t=tc?'In cover \u00b7 tap Pop out, or Dead-eye':'In cover \u00b7 press W to pop out, or S for Dead-eye';
+ const bw=G.W&&G.W.bw,drawing=bw&&curW()==='bow'&&bw.st==='draw';
+ if(cur.k==='bcov')t=G.coverT<0.6&&!drawing?(tc?'Tap Hide to duck into cover':'Press W to duck into cover'):!drawing?(tc?'Hold your finger down to draw behind the wall':'Hold the mouse button to draw behind the wall'):G.coverT>0.3?(tc?'Keep holding, tap Pop out, then lift':'Keep holding, press W to pop out, then let go'):(tc?'Now lift to fire!':'Now let go to fire!');
+ else if(G.coverT>0.6)t=tc?'In cover \u00b7 tap Pop out, or Dead-eye':'In cover \u00b7 press W to pop out, or S for Dead-eye';
  else if(G.slow)t='Dead-eye! Flip them all before the bar runs out';
  else if(cur.k==='flip')t=tc?'Tap to fire (taps take turns). Two-finger tap fires both guns':'Click to fire. Hold A or D to pick a gun; both fire for double damage';
  else if(cur.k==='rs')t=!cur.sub.reload?(tc?'Tap the reload panel to reload':'Right-click to reload, one bullet at a time'):(tc?'Tap the swap button, then swap back':'Swap weapons with Q or the mouse wheel, then swap back');
@@ -224,10 +251,14 @@ function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=n
  else if(cur.k==='knock')t='Hit a cutout riding right next to another: it knocks him over too';
  else if(cur.k==='rf3')t=tc?'Tap to fire. Wait for the bolt (the gold ring) before the next shot':'Click to fire. Wait for the bolt (the gold ring) before the next shot';
  else if(cur.k==='scope')t=tc?'Hold your finger down to scope, drag to aim, let go to fire':'Hold the mouse button to scope, let go to fire (D also raises it)';
+ else if(cur.k==='scope2')t=tc?'Stay scoped: after the bolt ring fills, tap anywhere to fire again':'Stay scoped: after the bolt ring fills, click to fire again (D lowers it)';
+ else if(cur.k==='b1')t=tc?'A quick tap fires a \u00d71 arrow':'A quick click fires a \u00d71 arrow';
+ else if(cur.k==='b2')t=tc?'Hold to draw past the first line (\u00d72), lift to fire':'Hold the mouse to draw past the first line (\u00d72), let go to fire';
+ else if(cur.k==='b3')t='Draw all the way (\u00d73) and fire through two lined-up cutouts';
  else if(cur.k==='line')t='Wait till two cutouts line up, one behind the other, then fire through both';
  else if(cur.k==='rfrel')t=tc?'Tap the reload corner to reload':'Right-click or R to reload, one round at a time';
  if(!t)return;g.font='800 15px system-ui';const L_=lesWrap(g,t,320),w=Math.min(356,Math.max(...L_.map(l=>g.measureText(l).width))+40),h=18+L_.length*20,x=455-w/2;rr(g,x,18,w,h,16);g.fillStyle='rgba(30,18,8,0.82)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();L_.forEach((l,i)=>sans(g,l,455,37+i*20,15,'#fff1b0','center',800))}
-const LES_PUC=()=>({amR:['Cartridges','+'+(typeof ammoBox==='function'?ammoBox('rifle'):5)+' rounds in your bank.'],amS:['Shell box','+'+(typeof ammoBox==='function'?ammoBox('shotgun'):10)+' shells in your bank.'],gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
+const LES_PUC=()=>({amA:['Quiver','+'+(typeof ammoBox==='function'?ammoBox('bow'):5)+' arrows in your bank.'],amR:['Cartridges','+'+(typeof ammoBox==='function'?ammoBox('rifle'):5)+' rounds in your bank.'],amS:['Shell box','+'+(typeof ammoBox==='function'?ammoBox('shotgun'):10)+' shells in your bank.'],gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
 function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
  const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&Math.floor(performance.now()/140)%2?'talk':'n'}
  const ck=S.complete?S.t-S.complete.t0:-1,pull=ck>=0&&ck<0.9;S.bob=talking&&Math.floor(S.t*7)%2?-1:0;
@@ -247,7 +278,7 @@ function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.s
  if(G.W&&G.W.slots.length>1)drawSlots(g);
  const ckBot=lesChecklist(g,S);lesPrompt(g,S);
  if(S.card){const P=LES_PUC()[S.card.tp],k=S.t-S.card.t0,w=400,x=480-w/2,y=250;g.save();g.globalAlpha=Math.min(1,k*4,(2.6-k)*3);rr(g,x,y,w,64,12);g.fillStyle='rgba(30,18,8,0.88)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();sans(g,P[0],480,y+20,15,'#f2c94c','center',900);g.font='700 13px system-ui';lesWrap(g,P[1],w-30).forEach((l,i)=>sans(g,l,480,y+40+i*16,13,'#fff1b0','center',700));g.restore()}
- if(!TOUCH&&G.W&&curW()==='rifle'&&canShoot()&&!(typeof RS!=='undefined'&&RS.on)){const n=lesUnder(mx,my).length;if(n>=2){g.save();g.strokeStyle='#f2c94c';g.lineWidth=3;g.beginPath();g.arc(mx,my,34,0,7);g.stroke();g.restore();outlined(g,'\u00d7'+n,mx+40,my-24,20,'#f2c94c','left')}}
+ if(!TOUCH&&G.W&&(curW()==='rifle'||(curW()==='bow'&&G.W.bw.st==='draw'&&G.W.bw.charge>=1))&&canShoot()&&!(typeof RS!=='undefined'&&RS.on)){const n=lesUnder(mx,my).length;if(n>=2){g.save();g.strokeStyle='#f2c94c';g.lineWidth=3;g.beginPath();g.arc(mx,my,34,0,7);g.stroke();g.restore();outlined(g,'\u00d7'+n,mx+40,my-24,20,'#f2c94c','left')}}
  lesBubble(g,S,ckBot);
  if(S.complete){const k=S.t-S.complete.t0;if(k>=1.1)lesStamp(g,clamp((k-1.1)/0.25,0,1),ckBot);if(k>=2.2)button(g,330,214,250,44,'Back to Smitty\u2019s counter',()=>lesExit(),{size:15,fill:'#f2c94c',sub:'Certificate filed in your Journal'})}
  if(TOUCH)drawTouchHUD(g);else drawPauseBtn(g)}

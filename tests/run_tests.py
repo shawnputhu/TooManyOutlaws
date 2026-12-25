@@ -138,6 +138,10 @@ async def t_modes(b, port):
         let n = 0; while (!S.tasks[0].done && n < 40) { n++; let w = 0; while ((G.W.rf.bolt > 0 || G.W.rf.rel) && w < 400) { window.__step(5); w++; } const i = S.ft.findIndex(v => v < 1); if (i < 0) { window.__step(60); continue; } const r = X.lesCutRect(i, S.th); X.setMX((r.x + r.w / 2) * 3, (r.y + r.h * 0.6) * 3); X.onLeft(); window.__step(5); }
         out.rf3 = S.tasks[0].done; X.render(); X.lesExit(); window.__step(5); return out; }""")
     record('smoke: rifle lesson', not pg.errs and all(r.values()), f'{r} {pg.errs[:2]}')
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; const S0 = D.SAVE(); S0.won = true; S0.weapons = Object.assign({}, S0.weapons, {bow: true}); X.startLesson('bow'); window.__step(400); const S = X.LES, G = X.get_G(), b = G.W.bw; out.gun = G.W.slots[G.W.cur] === 'bow';
+        let n = 0; while (!S.tasks[0].done && n < 10) { n++; let w = 0; while (b.st !== 'ready' && w < 600) { window.__step(2); w++; } const i = S.ft.findIndex(v => v < 1); const r = X.lesCutRect(i, S.th); X.setMX((r.x + r.w / 2) * 3, (r.y + r.h * 0.6) * 3); X.bowStart(); X.bowLoose(); window.__step(5); }
+        out.b1 = S.tasks[0].done; X.render(); X.lesExit(); window.__step(5); return out; }""")
+    record('smoke: bow lesson', not pg.errs and all(r.values()), f'{r} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const D = window.__DG; D.MODE = 'menu'; D.openJournal(); window.__step(60); return D.MODE; }")
     ok, info = await shot(pg, 'journal'); record('smoke: Journal opens', not pg.errs and ok, f'{r} {info} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const X = window.__DGX; X.testStart(0); window.__step(120); return window.__DG.MODE; }")

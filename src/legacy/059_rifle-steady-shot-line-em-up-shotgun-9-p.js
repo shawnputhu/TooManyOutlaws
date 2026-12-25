@@ -11,7 +11,7 @@ function rsLower(msg){if(!RS.on)return;RS.on=false;if(msg)pop(msg,RS.cx,RS.cy-40
 function rsUnder(x,y){return G.enemies.filter(e=>hittable(e)&&!e.dead).filter(e=>{const r=enemyRect(e);return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h}).length}
 PIPES.wFire.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#87',5987,function(_f){if(!G||!G.W||curW()!=='rifle'||!fOn('rfSteady'))return rifleLine(_f);
  if(!RS.on)return rifleLine(_f);
- const a=rsAim(),ox=mx,oy=my;RS.on=false;mx=a.x;my=a.y;try{rifleLine(_f)}finally{mx=ox;my=oy}});
+ const a=rsAim(),ox=mx,oy=my;mx=a.x;my=a.y;try{rifleLine(_f)}finally{mx=ox;my=oy}}); // the scope stays up (Dec 25): it lowers only when your arms tire, you lower it (D) or you reload
 // line 'em up: every extra outlaw one bullet drops pays a bonus and a little gold
 function rifleLine(fire){if(!G||curW()!=='rifle'||!fOn('rfLine'))return fire();const k0=G.kills;fire();const n=G.kills-k0;if(n>=2){const b=(n-1)*fV('rfLineB')*cm();G.score+=b;stat&&stat('collaterals');pop('Collateral ×'+n+'! +$'+b,mx,my-60,'#f2c94c',24);G.pickups.push({type:'gold',x:mx,y:my-20,t:0,life:7,float:true})}}
 PIPES.onKey.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#88',5988,function(_k,code){if(code==='KeyD'&&MODE==='play'&&G&&G.W&&curW()==='rifle'&&fOn('rfSteady')&&!PAUSED){if(RS.on)rsLower();else rsRaise(mx,my);return}return _k(code)});
@@ -30,7 +30,8 @@ function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.h
   const nl=fOn('rfNoLimit'),calm=fV('rfCalm'),steady=nl||RS.t<calm,f=nl?1:steady?1-RS.t/calm:Math.max(0,1-(RS.t-calm)/Math.max(0.1,fV('rfLimit')-calm));g.lineWidth=6;g.strokeStyle='rgba(0,0,0,0.4)';g.beginPath();g.arc(sx,sy,rr2+20,0,7);g.stroke();
   g.strokeStyle=steady?'#7fd07a':f>0.45?'#f2c94c':'#e0563a';g.beginPath();g.arc(sx,sy,rr2+20,-Math.PI/2,-Math.PI/2+Math.PI*2*f);g.stroke();
   const n=fOn('rfLine')?rsUnder(a.x,a.y):0;if(n>=2)outlined(g,'×'+n,sx+30,sy-26,20,'#f2c94c','left');
-  outlined(g,T(steady?'Steady…':f>0.45?'Breathing':'Arms tiring!'),sx,sy+rr2+42,15,'#fff8ec');
+  {let ly=sy+rr2+42;if(ly>418)ly=sy-rr2-34;if(ly<96)ly=sy+rr2*0.78;outlined(g,T(steady?'Steady…':f>0.45?'Breathing':'Arms tiring!'),sx,ly,15,'#fff8ec')}
+  {const r=G.W&&G.W.rf;if(r&&r.bolt>0){g.lineWidth=5;g.strokeStyle='#f2c94c';g.beginPath();g.arc(sx,sy,rr2*0.5,-Math.PI/2,-Math.PI/2+(1-r.bolt)*Math.PI*2);g.stroke();outlined(g,T('Bolt…'),sx,sy+rr2*0.5+24,15,'#f2c94c')}else if(r&&r.n>0&&RS.t>0.3&&r.n<5)outlined(g,T(TOUCH?'Tap to fire':'Click to fire'),sx,sy+rr2*0.5+24,14,'#fff1b0')}
 }
 PIPES.drawHUD.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#91',5991,function(_h,g){if(RS.on&&MODE==='play'&&G&&G.W){rsScope(g);
   const ox=mx,oy=my;mx=-9999;my=-9999;try{_h(g)}finally{mx=ox;my=oy}return}
