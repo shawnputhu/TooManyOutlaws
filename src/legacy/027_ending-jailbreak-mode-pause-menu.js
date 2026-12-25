@@ -19,7 +19,7 @@ function updEnding__core(rdt){const E=ENDING;if(E.scene>=3){if(E.replay){E.repla
  if(E.st>=sceneDur()){E.scene++;E.st=0;BUBS=[]}}
 const JAIL=['Lemme outta here!','Still got ya in my sights.','Shoo! Shoo!','This used to be MY jail!','Bessie? Is that you?',"This cell is runnin' late.",'Wanna play for the key?','Anybody got a match?','*cough* Darn smoke.'];
 function jailT(k){return 0.7+k*1.1}
-function speech(g,tx,x,y){g.font=`14px ${RYE}`;const w=g.measureText(tx).width+24,bx=clamp(x-w/2,6,W-w-6);rr(g,bx,y-15,w,30,14);g.fillStyle='#fff';g.fill();g.lineWidth=2;g.strokeStyle='#3a2414';g.stroke();g.beginPath();g.moveTo(x-7,y+14);g.lineTo(x,y+26);g.lineTo(x+6,y+14);g.closePath();g.fill();g.beginPath();g.moveTo(x-7,y+15);g.lineTo(x,y+26);g.lineTo(x+6,y+15);g.stroke();txt(g,tx,bx+w/2,y+1,14,'#3a2414','center')}
+function speech(g,tx,x,y){g.font=`14px ${RYE}`;const w=g.measureText(tx).width+24,bx=clamp(x-w/2,6,W-w-6);speechBubble(g,bx,y-15,w,30,x,y+26,[tx],14,{fill:'#fff',line:'#3a2414',lw:2,half:7,maxLen:12,minLen:11})}
 function rye(g,s,x,y,size,col,align){txt(g,s,x,y,size+1,col,align)}
 function endCaption(g,s,y){outlined(g,s,480,y||40,26,'#f6e7c8')}
 function riderUpper__core(g,spr,x,y,s){g.drawImage(spr,0,0,16,13,x-8*s,y-13*s,16*s,13*s)}

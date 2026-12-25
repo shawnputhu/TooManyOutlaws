@@ -12,7 +12,7 @@ const LES_F3={A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110
 const LES_SAY={
  intro:'Welcome to my back room. Six-shooter lesson, on the house.',
  list:'Here\u2019s your list. Any order you like. I\u2019ll walk you through it from the top.',
- shield:'Whoa! Not me, partner!',shield2:'Hey!',
+ warn:['Careful!','Shoot the outlaws!','Watch your aim!'],
  redo:'Want another go at that one? Sure thing.',
  done:'That\u2019s the six-shooters. You\u2019re a natural. Here\u2019s your certificate.',
  t_flip:'First: flip every outlaw. I\u2019ll keep \u2019em moving.',
@@ -64,11 +64,14 @@ function lesRoom(L_,st){const g=LES_LC.getContext('2d'),R=lesR(g),th=st.th;g.cle
   const img=lesCutImg(c.c),w=img.width*s,h=img.height*s,top=l.y-6*s-h+s,sx=Math.cos(f*Math.PI/2);
   if(sx>0.12)g.drawImage(img,Math.round(x-w*sx/2),Math.round(top),Math.max(1,Math.round(w*sx)),Math.round(h));else{R(Math.round(x-1),Math.round(top+h*0.08),Math.max(2,Math.round(s*1.2)),Math.round(h*0.92),'#c89a5a');R(Math.round(x-1),Math.round(top+h*0.08),1,Math.round(h*0.92),'#e0b878')}});
  // Smitty at the crank, then his shield
- const sm=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(st.face||'n',st.arms):null;if(sm)g.drawImage(sm,234,92,68,72);
+ const lv=st.lever||0;R(310,122,8,14,'#3a3f46');R(311,123,6,12,'#5a5f66');{const a=-0.9+lv*1.8,hx=314+Math.sin(a)*13,hy=129-Math.cos(a)*13;g.strokeStyle='#2a2e34';g.lineWidth=2;g.beginPath();g.moveTo(314,129);g.lineTo(hx,hy);g.stroke();R(Math.round(hx)-2,Math.round(hy)-2,4,4,'#c0392b')}
+ const sm=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(st.face||'n',st.arms):null;if(sm)g.drawImage(sm,234,92+(st.bob||0),68,72);
  if(st.shield>0){const top=Math.round(166-st.shield*56),x0=236;R(x0,top,62,166-top,'#6b727c');R(x0,top,62,2,'#9aa0a8');R(x0,top,2,166-top,'#8a9098');R(x0+60,top,2,166-top,'#4a4f56');for(let y=top+6;y<166;y+=14)for(const rx of [x0+5,x0+55])R(rx,y,2,2,'#c4c9d0');if(166-top>20){R(x0+18,top+8,26,6,'#3a3f46');R(x0+19,top+9,24,1,'#2a2e34')}}
  // the half-wall you shoot over; it rises when you duck
  const top=Math.round(166-st.cover*130);R(0,top,320,180-top,'#8a5a2b');for(let x=0;x<320;x+=16)R(x,top,1,180-top,'#6e4420');R(0,top,320,3,'#b07a44');R(0,top+3,320,1,'#5a3a1c');
  if(st.cover>0.5)for(let x=24;x<320;x+=64){R(x,top+20,8,8,'#9a6838');R(x+2,top+22,4,4,'#6e4420')}
+ if(st.party){const P=st.party,k=st.pk;for(const b of P.B){const y=b.y+k*b.v,x=b.x+Math.sin(k*1.3+b.ph)*4;if(y>190)continue;g.strokeStyle='#e8dcc0';g.lineWidth=1;g.beginPath();g.moveTo(x,y+7);g.lineTo(x+Math.sin(k*2+b.ph)*2,y+20);g.stroke();for(let yy=-7;yy<=7;yy++){const hw=Math.round(5*Math.sqrt(1-(yy/7.5)**2));R(Math.round(x-hw),Math.round(y+yy),hw*2,1,b.c)}R(Math.round(x-2),Math.round(y-4),2,2,'rgba(255,255,255,0.6)');R(Math.round(x-1),Math.round(y+7),2,2,b.c)}
+  for(const c of P.C){const y=c.y+k*c.v,x=c.x+Math.sin(k*3+c.ph)*5;if(y>182||y<-2)continue;R(Math.round(x),Math.round(y),Math.abs(Math.sin(k*6+c.ph))>0.5?2:1,1,c.c)}}
  L_.save();L_.imageSmoothingEnabled=false;L_.drawImage(LES_LC,0,0,960,540);L_.restore()}
 // ---- state ----
 function startLesson(k,o){o=o||{};if(typeof ctrSndLoad==='function')ctrSndLoad();rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:[]};RUN.deadeye=3;musicStop(0.8);
@@ -89,7 +92,8 @@ function lesMark(S,k,sub){const T=S.tasks.find(x=>x.k===k);if(!T)return;if(sub)T
 function lesWalk(S){const p=lesPtr(S);if(p===S.ptr)return;S.ptr=p;if(p<0){lesFinish(S);return}const T=S.tasks[p];S.ask=null;
  if(T.done&&!T.ok){S.ask=p;lesSay(LES_SAY['a_'+T.k],'smile');return}
  if(lesNeedsTargets(T.k))lesReset(S,false);lesSay(lesLine('t_'+T.k),'talk')}
-function lesFinish(S){if(S.complete)return;S.complete={t0:S.t};SAVE.lessons=SAVE.lessons||{};SAVE.lessons[S.k]={done:true,at:Date.now()};try{persist()}catch(e){}lesSay(LES_SAY.done,'smile');setTimeout(()=>{try{SFX.coin()}catch(e){}},300)}
+function lesFinish(S){if(S.complete)return;S.complete={t0:S.t};S.party=lesParty();if(typeof ctrPlay==='function'){setTimeout(()=>ctrPlay('lever'),350);setTimeout(()=>ctrPlay('fanfare'),650)}setTimeout(()=>{try{SFX.coin()}catch(e){}},1150);SAVE.lessons=SAVE.lessons||{};SAVE.lessons[S.k]={done:true,at:Date.now()};try{persist()}catch(e){}lesSay(LES_SAY.done,'smile')}
+function lesParty(){const B=[],C=[],cols=['#d6332a','#3f72c0','#f2c94c','#5a9a3a','#e07ab0','#f6ecd6'];for(let i=0;i<12;i++)B.push({x:12+i*17+(i*37)%11,y:-16-(i*23)%40,c:cols[i%cols.length],ph:i*1.7,v:34+(i*5)%14});for(let i=0;i<110;i++)C.push({x:(i*53)%300+4,y:-4-(i*29)%110,c:cols[i%cols.length],ph:i*0.9,v:48+(i*13)%30});return{B,C}}
 function lesAnswer(S,got){const T=S.tasks[S.ask];T.ok=true;S.ask=null;if(got){ctrPlay&&ctrPlay('next');S.ptr=-2}else{lesSay(LES_SAY['x_'+T.k],'talk');S.ptr=-2;S.holdUntil=S.t+Math.max(3,LES_SAY['x_'+T.k].length*0.06)}}
 function lesUpdate(dt,rdt){const R=G.range,S=R.les;
  for(const f of G.fx)f.t+=rdt;G.fx=G.fx.filter(f=>f.t<(f.k==='boom'?0.6:0.35));for(const p of G.pops)p.t+=rdt;G.pops=G.pops.filter(p=>p.t<1.3);for(const t of G.tracers)t.t+=rdt;G.tracers=G.tracers.filter(t=>t.t<0.09);
@@ -103,6 +107,7 @@ function lesUpdate(dt,rdt){const R=G.range,S=R.les;
  if(cur&&lesNeedsTargets(cur.k)&&!S.complete)S.th+=dt*1.3;
  for(let i=0;i<6;i++){const d=S.ft[i]-S.flip[i];S.flip[i]+=Math.sign(d)*Math.min(Math.abs(d),dt*4.5)}
  // shield: real time, so Dead-eye doesn't slow it
+ if(!TOUCH&&!S.complete&&mx>=702-60&&mx<=906+40&&my>=276-60&&my<=498){S.shT=Math.max(S.shT,1.2);if(S.shield<0.5||S.t>=(S.warnNext||0))lesWarn(S)}
  S.shield=S.shT>0?Math.min(1,S.shield+rdt*9):Math.max(0,S.shield-rdt*2.5);if(S.shT>0)S.shT=Math.max(0,S.shT-rdt);
  // all flipped: the flip task is done; with targets still needed, they flip back up
  const allFlipped=S.ft.every(v=>v>=1);
@@ -120,10 +125,11 @@ function lesUpdate(dt,rdt){const R=G.range,S=R.les;
  if(G.slow&&S.wasCover&&S.t-S.wasCover<1.2)lesMark(S,'cover','depop');
  if(S.tok.every(Boolean))lesMark(S,'pu');
  if(S.card&&now-S.card.t0>2.6)S.card=null}
+function lesWarn(S,force){if(!force&&S.t<(S.warnNext||0))return;S.warnNext=S.t+2.6;const L_=LES_SAY.warn;lesSay(L_[(S.warnI=(S.warnI||0)+1)%L_.length],'worried')}
 function lesHit(x,y){const R=G.range,S=R.les;const nx=x/3,ny=y/3;
  for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;if(Math.hypot(x-LES_TOKX[i],y-(LES_TOKY+Math.sin(S.t*2+i)*4.5))<30+(typeof HITPAD!=='undefined'?HITPAD:0)){S.tok[i]=1;const tp=LES_TOK[i];applyPickup(tp,LES_TOKX[i],LES_TOKY-30);S.card={tp,t0:S.t};return true}}
  // Smitty: the shield pops up at once and stays up a few seconds
- if(nx>=244&&nx<=294&&ny>=96&&ny<=166){S.shT=2.6;S.shN++;lesSay(S.shN===1?LES_SAY.shield:LES_SAY.shield2,'worried');try{tone(1800,0.05,'square',0.08);tone(2400,0.12,'triangle',0.06,900)}catch(e){}G.fx.push({k:'spark',x,y,t:0});return false}
+ const pad=TOUCH?14:0;if(nx>=244-pad&&nx<=294+pad&&ny>=96-pad&&ny<=166){S.shT=2.6;lesWarn(S,true);try{tone(1800,0.05,'square',0.08);tone(2400,0.12,'triangle',0.06,900)}catch(e){}G.fx.push({k:'spark',x,y,t:0});return false}
  if(S.shield>0.5&&nx>=236&&nx<=298&&ny>=166-S.shield*56)return false;
  const order=[0,1,2,3,4,5].sort((a,b)=>LES_CUTS[b].l-LES_CUTS[a].l);
  for(const i of order){if(S.ft[i]>=1)continue;const r=lesCutRect(i,S.th);if(nx>=r.x&&nx<=r.x+r.w&&ny>=r.y&&ny<=r.y+r.h){S.ft[i]=1;try{noise(0.08,900,0.1);tone(220,0.06,'square',0.06)}catch(e){}return true}}
@@ -139,11 +145,10 @@ function lesChecklist(g,S){const {x,w,rows}=lesTaskRows(g,S),y=14,facts=lesWrap(
   r.L_.forEach((l,k)=>sans(g,l,x+38,yy+11+k*15,12,T.done?'#6a8a5a':'#3a2414','left',on?800:700));if(r.n)sans(g,r.n,x+w-12,yy+11,12,'#7a5a3a','right',800);if(r.sub)sans(g,r.sub,x+38,yy+10+r.L_.length*15,11,'#7a5a3a','left',700);
   if(T.done&&!S.complete)BTNS.push({x:x+6,y:yy-2,w:w-12,h:r.h,quiet:true,cb:()=>{T.done=false;T.ok=false;T.sub={};if(T.k==='pu')S.tok=[0,0,0,0,0];if(T.k==='flip')lesReset(S);S.ptr=-2;S.ask=null;lesSay(LES_SAY.redo,'smile');S.holdUntil=S.t+2.2}});yy+=r.h});
  if(!TOUCH)sans(g,'Click a ticked task to do it again',x+w/2,yy+8,10,'#9a8a70','center',700);return y+h}
-function lesBubble(g,S,ckBot){if(!S.say)return;const talking=S.t<S.saidUntil;if(!talking&&S.ask==null&&!S.complete)return;g.font='800 15px system-ui';const L_=lesWrap(g,S.say,400),ask=S.ask!=null,w=Math.min(460,Math.max(...L_.map(l=>g.measureText(l).width))+56),h=30+L_.length*20+(ask?44:0);
- const tx=(234+68*0.3)*3,ty=(92+10)*3,bx=Math.min(700-w,tx-w-40),by=Math.min(424-h,318);rr(g,bx,by,w,h,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
- const my_=by+Math.min(h-16,40);g.beginPath();g.moveTo(bx+w-1.5,my_-11);g.lineTo(tx,ty);g.lineTo(bx+w-1.5,my_+11);g.closePath();g.fill();g.beginPath();g.moveTo(bx+w,my_-11);g.lineTo(tx,ty);g.lineTo(bx+w,my_+11);g.stroke();
- const n=Math.floor((S.t-S.sayAt)/0.022);let left=n;L_.forEach((l,i)=>{const s=left>=l.length?l:l.slice(0,Math.max(0,left));left-=l.length+1;sans(g,s,bx+w/2,by+24+i*20,15,'#3a2414','center',800)});
- if(ask){[['Got it',true],['Explain it',false]].forEach(([t,got],i)=>{const cw=(w-48)/2,cx=bx+16+i*(cw+16),cy=by+h-44;const hov=!TOUCH&&mx>=cx&&mx<=cx+cw&&my>=cy&&my<=cy+32;rr(g,cx,cy,cw,32,10);g.fillStyle=hov?'#f2c94c':'#fff1d6';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,t,cx+cw/2,cy+16,14,'#3a2414','center',900);BTNS.push({x:cx,y:cy,w:cw,h:32,cb:()=>lesAnswer(S,got)})})}}
+function lesBubble(g,S,ckBot){if(!S.say)return;const talking=S.t<S.saidUntil;if(!talking&&S.ask==null&&!S.complete)return;const size=15,L_=speechWrap(g,S.say,400,size),ask=S.ask!=null;g.font=size+'px '+RYE;const w=Math.min(470,Math.max(...L_.map(l=>g.measureText(l).width))+56),h=26+L_.length*22+(ask?46:0);
+ const tx=(234+68*0.3)*3,ty=(92+34+(S.bob||0))*3,bx=Math.min(700-w,tx-w-40),by=Math.min(424-h,318);
+ speechBubble(g,bx,by,w,h,tx,ty,L_,size,{typed:Math.floor((S.t-S.sayAt)/0.022),textY:by+24});
+ if(ask){[['Got it',true],['Explain it',false]].forEach(([t,got],i)=>{const cw=(w-48)/2,cx=bx+16+i*(cw+16),cy=by+h-44;const hov=!TOUCH&&mx>=cx&&mx<=cx+cw&&my>=cy&&my<=cy+32;rr(g,cx,cy,cw,32,10);g.fillStyle=hov?'#f2c94c':'#fff1d6';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,t,cx+cw/2,cy+17,14,'#3a2414','center');BTNS.push({x:cx,y:cy,w:cw,h:32,cb:()=>lesAnswer(S,got)})})}}
 function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=null||S.complete)return;let t=null;const tc=TOUCH;
  if(G.coverT>0.6)t=tc?'In cover \u00b7 tap Pop out, or Dead-eye':'In cover \u00b7 press W to pop out, or S for Dead-eye';
  else if(G.slow)t='Dead-eye! Flip them all before the bar runs out';
@@ -156,7 +161,8 @@ function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=n
 const LES_PUC=()=>({gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
 function drawLesson(g){const R=G.range,S=R.les;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
  const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&Math.floor(performance.now()/140)%2?'talk':'n'}
- lesRoom(g,{th:S.th,flip:S.flip,tok:S.tok,t:S.t,shield:S.shield,cover:clamp(G.coverT,0,1),face,arms:cur&&lesNeedsTargets(cur.k)&&!S.complete&&!talking?'dial':undefined});
+ const ck=S.complete?S.t-S.complete.t0:-1,pull=ck>=0&&ck<0.9;S.bob=talking&&Math.floor(S.t*7)%2?-1:0;
+ lesRoom(g,{th:S.th,flip:S.flip,tok:S.tok,t:S.t,shield:S.shield,cover:clamp(G.coverT,0,1),face:pull?'smile':face,arms:pull?'up':cur&&lesNeedsTargets(cur.k)&&!S.complete&&!talking?'dial':undefined,bob:S.bob,lever:ck<0?0:clamp((ck-0.3)/0.15,0,1),party:ck>=0.55?S.party:null,pk:ck-0.55});
  for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;const x=LES_TOKX[i],y=LES_TOKY+Math.sin(S.t*2+i)*4.5,p=SP.p[LES_TOK[i]];g.beginPath();g.arc(x,y,26,0,7);g.fillStyle='rgba(255,248,236,0.88)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sc=LES_TOK[i]==='star'||LES_TOK[i]==='time'?2.6:3.6;g.imageSmoothingEnabled=false;g.drawImage(p,x-p.width*sc/2,y-p.height*sc/2,p.width*sc,p.height*sc)}
  for(const f of G.fx){const k=f.t/0.35;if(f.k==='flash'){g.fillStyle=`rgba(255,230,120,${1-k})`;g.beginPath();g.arc(f.x,f.y,16*(1-k)+4,0,7);g.fill()}else if(f.k==='spark'){g.strokeStyle=`rgba(255,248,200,${1-k})`;g.lineWidth=2;g.beginPath();for(let a=0;a<5;a++){const an=-Math.PI*(0.15+a*0.17);g.moveTo(f.x,f.y);g.lineTo(f.x+Math.cos(an)*18*k+Math.cos(an)*4,f.y+Math.sin(an)*18*k)}g.stroke()}}
  for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
@@ -173,9 +179,13 @@ function drawLesson(g){const R=G.range,S=R.les;g.save();if(G.shake>0.5)g.transla
  const ckBot=lesChecklist(g,S);lesPrompt(g,S);
  if(S.card){const P=LES_PUC()[S.card.tp],k=S.t-S.card.t0,w=400,x=480-w/2,y=250;g.save();g.globalAlpha=Math.min(1,k*4,(2.6-k)*3);rr(g,x,y,w,64,12);g.fillStyle='rgba(30,18,8,0.88)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();sans(g,P[0],480,y+20,15,'#f2c94c','center',900);g.font='700 13px system-ui';lesWrap(g,P[1],w-30).forEach((l,i)=>sans(g,l,480,y+40+i*16,13,'#fff1b0','center',700));g.restore()}
  lesBubble(g,S,ckBot);
- if(S.complete){const k=clamp((S.t-S.complete.t0)/0.35,0,1);g.save();g.translate(455,160);g.rotate(-0.08);g.scale(1.6-0.6*k,1.6-0.6*k);g.globalAlpha=k;rr(g,-170,-36,340,72,12);g.fillStyle='rgba(255,248,236,0.95)';g.fill();g.lineWidth=5;g.strokeStyle='#5a9a3a';g.stroke();sans(g,'LESSON COMPLETE',0,2,34,'#3a6a24','center',900);g.restore();
-  if(k>=1){button(g,330,214,250,44,'Back to Smitty\u2019s counter',()=>lesExit(),{size:15,fill:'#f2c94c',sub:'Certificate filed in your Journal'})}}
+ if(S.complete){const k=S.t-S.complete.t0;if(k>=1.1)lesStamp(g,clamp((k-1.1)/0.25,0,1),ckBot);if(k>=2.2)button(g,330,214,250,44,'Back to Smitty\u2019s counter',()=>lesExit(),{size:15,fill:'#f2c94c',sub:'Certificate filed in your Journal'})}
  if(TOUCH)drawTouchHUD(g);else drawPauseBtn(g)}
+// the pixel PASS stamp that lands across the checklist
+let LES_STAMP=null;function lesStampImg(){if(LES_STAMP)return LES_STAMP;const c=document.createElement('canvas');c.width=60;c.height=26;const g=c.getContext('2d'),R=lesR(g),col='#c8281e';R(2,2,56,22,'rgba(255,248,236,0.7)');R(0,0,60,2,col);R(0,24,60,2,col);R(0,0,2,26,col);R(58,0,2,26,col);
+ const F={P:['11110','10001','10001','11110','10000','10000','10000'],A:['01110','10001','10001','11111','10001','10001','10001'],S:['01111','10000','10000','01110','00001','00001','11110']};let x=6;for(const ch of 'PASS'){F[ch].forEach((row,ry)=>{for(let cx=0;cx<5;cx++)if(row[cx]==='1')R(x+cx*2,5+ry*2,3,3,col)});x+=12}
+ g.globalCompositeOperation='destination-out';for(const [x,y] of [[3,1],[21,0],[41,25],[59,8],[0,15],[30,24],[12,1],[50,13]])g.fillRect(x,y,1,1);return LES_STAMP=c}
+function lesStamp(g,k,ckBot){const img=lesStampImg(),sc=k>=1?3:3*(1.8-0.8*k),x=769,y=Math.min(ckBot-60,150);g.save();g.globalAlpha=Math.min(1,k*2)*0.92;g.translate(Math.round(x),Math.round(y));g.imageSmoothingEnabled=false;g.drawImage(img,-img.width*sc/2,-img.height*sc/2,img.width*sc,img.height*sc);g.restore()}
 function lesExit(){const S=G&&G.range&&G.range.les;const back=S&&S.back;G=null;PAUSED=false;musicStop(0.4);if(back)back();else MODE='menu'}
 // ---- hooks into the range's play mode ----
 {const old=updRange;updRange=function(dt,rdt){if(G&&G.range&&G.range.les){lesUpdate(dt,rdt);return}return old(dt,rdt)}}

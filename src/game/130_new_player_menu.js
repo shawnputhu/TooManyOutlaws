@@ -45,8 +45,8 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
    else if(fresh_)return;else if(!mnPlayed(k))o.glow=0.25+0.2*Math.sin(t*3);
    mnCard(g,x,y,w,70,nm,sb,c,k,cb,o);if(!mnPlayed(k)){if(n>3)mnBadge(g,x+w-20,y+5,t,0.72);else mnBadge(g,x+w-8,y+4,t)}})}
  // first visit: Smitty points you at the Campaign Trail
- if(fresh){const b=Math.sin(t*4)*3;rr(g,736,156,206,60,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.beginPath();g.moveTo(739,176);g.lineTo(718+b,186);g.lineTo(739,196);g.closePath();g.fill();g.beginPath();g.moveTo(736,175);g.lineTo(718+b,186);g.lineTo(736,197);g.stroke();
-  const i=GS_CAST&&GS_CAST.smitty();if(i){g.save();g.imageSmoothingEnabled=false;g.drawImage(i,0,0,32,22,742,164,40,28);g.restore()}sans(g,'New in town?',856,174,14,'#3a2414','center',900);sans(g,'Start here, partner.',856,196,13,'#5a3a1c','center',700)}
+ if(fresh){const b=Math.sin(t*4)*3;speechBubble(g,736,156,206,60,712+b,186,[],14,{maxLen:24,minLen:18});
+  const i=GS_CAST&&GS_CAST.smitty();if(i){g.save();g.imageSmoothingEnabled=false;g.drawImage(i,0,0,32,22,742,164,40,28);g.restore()}txt(g,'New in town?',856,174,14,'#3a2414','center');txt(g,'Start here, partner.',856,196,12,'#5a3a1c','center')}
  // small credits button, nothing else down here
  button(g,838,496,108,30,'\u2605 Credits',()=>{SFX.click();ENDING={scene:4,st:0,sum:[0,0],debug:false};MODE='ending';creditsStart()},{size:12,r:15});
  if(MENU_NEW.toast){const a=(now-MENU_NEW.toast.at)/1000;if(a<2.2){rr(g,330,470,300,40,14);g.fillStyle='rgba(58,36,20,0.9)';g.fill();sans(g,MENU_NEW.toast.t,480,490,14,'#fff1b0','center',800)}else MENU_NEW.toast=null}}

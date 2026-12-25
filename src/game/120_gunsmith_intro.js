@@ -151,7 +151,7 @@ function polyFill(pts,col){if(pts.some(p=>!p))return;L.fillStyle=col;const ys=pt
 function cuboid(x0,x1,y0,y1,z0,z1,cF,cT,cS){const P=(x,y,z)=>proj(x,y,z);const fr=[P(x1,y0,z0),P(x1,y0,z1),P(x1,y1,z1),P(x1,y1,z0)];if(fr.some(p=>!p))return null;
  if(CAM.z<z0)polyFill([P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0)],cS);if(CAM.z>z1)polyFill([P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)],cS);
  polyFill(fr,cF);if(CAM.e>y1)polyFill([P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],cT);
- const xs=fr.map(p=>p.x),ys=fr.map(p=>p.y);L.fillStyle='rgba(255,255,255,0.22)';L.fillRect(Math.round(Math.min(...xs)),Math.round(Math.min(...ys)),Math.max(1,Math.round(Math.max(...xs)-Math.min(...xs))),1);return{cx:(Math.min(...xs)+Math.max(...xs))/2,cy:(Math.min(...ys)+Math.max(...ys))/2,w:Math.max(...xs)-Math.min(...xs)}}
+ const xs=fr.map(p=>p.x),ys=fr.map(p=>p.y);return{cx:(Math.min(...xs)+Math.max(...xs))/2,cy:(Math.min(...ys)+Math.max(...ys))/2,w:Math.max(...xs)-Math.min(...xs)}}
 // project a world point to the low-res screen
 function proj(x,y,z){const dx=x-CAM.x,dz=z-CAM.z,cy=Math.cos(CAM.yaw),sy=Math.sin(CAM.yaw);const cx=dx*cy-dz*sy,cz=dx*sy+dz*cy;if(cz<0.15)return null;const k=FOC/cz;return{x:160+cx*k,y:HOR0+CAM.bob-(y-CAM.e)*k,k,d:cz}}
 // billboard: anchor bottom-centre at (x,z) on the floor, height h feet
@@ -186,12 +186,7 @@ function up(g){g.save();g.imageSmoothingEnabled=false;g.drawImage(LR,0,0,960,540
 function hudGuns(g,n,slow,frac){const GL=GS.L,GR=GS.R;try{const v={hp:12,slow:!!slow,touch:TOUCH,deadEyeBars:deVals(frac==null?1:frac)};for(const w of GAME_HUD.widgets)if(w instanceof HealthBar||w instanceof DeadEyeBar)w.draw(g,v,UI_KIT)}catch(e){}
  panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl__core(g,58,482,GL,'A',!!keys.KeyA,-1);drawCyl__core(g,902,482,GR,'D',!!keys.KeyD,1);
 }
-function bubble(g,x,y,w,h,tx,ty,lines,size,next){rr(g,x,y,w,h,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
- if(tx!=null){let a,b,p;const W2=13;if(ty>=y+h){const bx=Math.max(x+22,Math.min(x+w-22,tx));a=[bx-W2,y+h];b=[bx+W2,y+h];p=[bx+(tx-bx)*0.5,Math.min(ty,y+h+60)]}else if(ty<=y){const bx=Math.max(x+22,Math.min(x+w-22,tx));a=[bx-W2,y];b=[bx+W2,y];p=[bx+(tx-bx)*0.5,Math.max(ty,y-60)]}else if(tx<x){const by=Math.max(y+16,Math.min(y+h-16,ty));a=[x,by-W2*0.8];b=[x,by+W2*0.8];p=[Math.max(tx,x-60),by]}else{const by=Math.max(y+16,Math.min(y+h-16,ty));a=[x+w,by-W2*0.8];b=[x+w,by+W2*0.8];p=[Math.min(tx,x+w+60),by]}
-  {const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dd=Math.hypot(p[0]-mx,p[1]-my);if(dd<26){const ux=a[0]===b[0]?(a[0]===x?-1:1):0,uy=a[1]===b[1]?(a[1]===y?-1:1):0;p=[mx+ux*26+(p[0]-mx)*0.3*(ux?0:1),my+uy*26+(p[1]-my)*0.3*(uy?0:1)]}}
-  const ix=(a[0]===b[0])?(a[0]===x?3:-3):0,iy=(a[1]===b[1])?(a[1]===y?3:-3):0;g.beginPath();g.moveTo(a[0]+ix,a[1]+iy);g.lineTo(p[0],p[1]);g.lineTo(b[0]+ix,b[1]+iy);g.closePath();g.fillStyle='#fff8ec';g.fill();g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(p[0],p[1]);g.lineTo(b[0],b[1]);g.lineJoin='round';g.stroke()}
- let yy=y+h/2-(lines.length-1)*(size+5)/2;for(const ln of lines){sans(g,ln,x+w/2-(next?8:0),yy,size,'#3a2414','center',800);yy+=size+5}
- if(next){const bob=Math.round(Math.abs(Math.sin(GSB.T*5))*4),ax=x+w-24,ay=y+h-18+bob;const P_=[[0,0,9],[1,1,7],[2,2,5],[3,3,3],[4,4,1]];g.fillStyle='#e08a2b';for(const [dy,dx,ww] of P_)g.fillRect(ax+dx*2-9,ay+dy*2-4,ww*2,2);g.fillStyle='#7a4b22';g.fillRect(ax-9,ay-6,18,2)}}
+function bubble(g,x,y,w,h,tx,ty,lines,size,next){speechBubble(g,x,y,w,h,tx,ty,lines,size,{next})}
 function wrapPx(g,t,mw){const o=[];let c='';for(const w of t.split(' ')){const n=c?c+' '+w:w;if(g.measureText(n).width>mw&&c){o.push(c);c=w}else c=n}if(c)o.push(c);return o}
 function prompt(g,t,col){g.font='800 15px system-ui';const L_=wrapPx(g,t,350);const gg=GSB.gauge;const w=Math.min(396,Math.max(gg!=null?300:220,...L_.map(l=>g.measureText(l).width))+48),h=18+L_.length*20+(gg!=null?20:0);rr(g,480-w/2,18,w,h,16);g.fillStyle='rgba(30,18,8,0.82)';g.fill();g.lineWidth=2;g.strokeStyle=col||'#f2c94c';g.stroke();L_.forEach((l,i)=>sans(g,l,480,18+9+10+i*20,15,col||'#fff1b0','center',800));
  if(gg!=null){const bx=480-w/2+22,bw=w-44,by=18+h-22;rr(g,bx,by,bw,12,6);g.fillStyle='rgba(255,248,236,0.18)';g.fill();const f=Math.max(0,Math.min(1,gg));if(f>0){rr(g,bx,by,Math.max(12,bw*f),12,6);g.fillStyle=f>=1?'#9fd06a':'#e08a2b';g.fill();rr(g,bx,by,Math.max(12,bw*f),4,2);g.fillStyle='rgba(255,255,255,0.28)';g.fill()}for(let k=1;k<4;k++){g.fillStyle='rgba(30,18,8,0.5)';g.fillRect(bx+bw*k/4,by+2,1,8)}sans(g,GSB.gaugeLab||'',bx+bw/2,by+6,9,'#2b1d14','center',900)}GSB.gauge=null}
@@ -324,12 +319,12 @@ function keyPrompt(g,key,t,col){g.font='800 15px system-ui';const L_=wrapPx(g,t,
 // Cecil's lines: bubble beside him, tail to his head
 function freeSpot(w,h,tx,ty){const bad=[[0,0,282,128],[0,420,282,120],[680,420,280,120],[268,10,424,96],[0,488,960,52]];if(S.ceR)bad.push([(S.ceR.x+S.ceR.w/2)*3-24,Math.max(150,S.ceR.y*3-24)-24,48,48]);if(S.boxR&&!S.hideBox)bad.push([S.boxR.x*3-10,S.boxR.y*3-10,S.boxR.w*3+20,S.boxR.h*3+20]);
  const hit=(x,y)=>x<12||y<12||x+w>948||y+h>484||bad.some(([bx,by,bw,bh])=>x<bx+bw&&x+w>bx&&y<by+bh&&y+h>by);const C_=[[tx-w-50,ty-h-40],[tx+50,ty-h-40],[tx-w-80,ty-h/2],[tx+80,ty-h/2],[tx-w/2,ty-h-60],[tx-w-40,ty+30],[tx+40,ty+30],[300,130],[640,130],[300,330],[620,330]];for(const [x,y] of C_)if(!hit(x,y))return[x,y];return[Math.max(12,Math.min(948-w,tx-w/2)),140]}
-function ceSay(g,t,sched){for(const [t0,txt_] of sched){E(t0,'vc',txt_);if(t>=t0&&t<t0+2.0&&S.ceR){g.font='800 15px system-ui';const w=Math.ceil(g.measureText(txt_).width)+40,cx=S.ceR.x*3,cy=S.ceR.y*3+6;const [bx,by]=freeSpot(w,48,cx,cy);bubble(g,bx,by,w,48,cx,cy+10,[txt_],15)}}}
-function smAttempt(g,t,t0,l1,l2){E(t0,'dialspin',1.0);E(t0+1.0,'vs',l1);E(t0+1.3,'locked');E(t0+1.85,'vs',l2);const show=(a,b,txt_)=>{if(t>=a&&t<b){g.font='800 15px system-ui';const w=g.measureText(txt_).width+44,tx=S.smR?S.smR.x*3+S.smR.w*1.5:700,ty=S.smR?S.smR.y*3+8:150;const [x,y]=freeSpot(w,48,tx,ty);bubble(g,x,y,w,48,tx,ty,[txt_],15)}};show(t0+1.0,t0+1.8,l1);show(t0+1.85,t0+3.2,l2);if(t>=t0+1.3&&t<t0+1.7)outlined(g,'CLUNK',S.smR?S.smR.x*3+40:820,S.smR?S.smR.y*3+40:200,15,'#c9ced6')}
+function ceSay(g,t,sched){for(const [t0,txt_] of sched){E(t0,'vc',txt_);if(t>=t0&&t<t0+2.0&&S.ceR){g.font='15px '+RYE;const w=Math.ceil(g.measureText(txt_).width)+40,cx=S.ceR.x*3,cy=S.ceR.y*3+6;const [bx,by]=freeSpot(w,48,cx,cy);bubble(g,bx,by,w,48,cx,cy+10,[txt_],15)}}}
+function smAttempt(g,t,t0,l1,l2){E(t0,'dialspin',1.0);E(t0+1.0,'vs',l1);E(t0+1.3,'locked');E(t0+1.85,'vs',l2);const show=(a,b,txt_)=>{if(t>=a&&t<b){g.font='15px '+RYE;const w=g.measureText(txt_).width+44,tx=S.smR?S.smR.x*3+S.smR.w*1.5:700,ty=S.smR?S.smR.y*3+8:150;const [x,y]=freeSpot(w,48,tx,ty);bubble(g,x,y,w,48,tx,ty,[txt_],15)}};show(t0+1.0,t0+1.8,l1);show(t0+1.85,t0+3.2,l2);if(t>=t0+1.3&&t<t0+1.7)outlined(g,'CLUNK',S.smR?S.smR.x*3+40:820,S.smR?S.smR.y*3+40:200,15,'#c9ced6')}
 function smPose(t,t0){return (t>=t0&&t<t0+1.0)?SMS.backDial:(t>=t0+1.0&&t<t0+1.8)?SMS.backUp:SMS.backDial}
 const ceSway=t=>[Math.sin(t*2.3)*1.0,0.5+0.5*Math.sin(t*3.7)];
 function ceImg(t){return ceTaunt(t)}
-function smSay(g,t,t0,dur,lines,ox,oy){E(t0,'vs',lines.join(' '));if(t>=t0&&t<t0+dur){g.font='800 15px system-ui';const w=Math.max(...lines.map(l=>g.measureText(l).width))+44;const tx=S.smR?S.smR.x*3+S.smR.w*1.5:null,ty=S.smR?S.smR.y*3+8:null,bh=30+lines.length*20;let [x,y]=tx!=null?freeSpot(w,bh,tx,ty):[660,140];if(ox!=null){x=ox;y=oy}bubble(g,x,y,w,30+lines.length*20,tx,ty,lines,15)}}
+function smSay(g,t,t0,dur,lines,ox,oy){E(t0,'vs',lines.join(' '));if(t>=t0&&t<t0+dur){g.font='15px '+RYE;const w=Math.max(...lines.map(l=>g.measureText(l).width))+44;const tx=S.smR?S.smR.x*3+S.smR.w*1.5:null,ty=S.smR?S.smR.y*3+8:null,bh=30+lines.length*20;let [x,y]=tx!=null?freeSpot(w,bh,tx,ty):[660,140];if(ox!=null){x=ox;y=oy}bubble(g,x,y,w,30+lines.length*20,tx,ty,lines,15)}}
 
 // ===== Cecil "the Crosshair" Sullivan: boss style (same shapes/colours as the other bosses), 2x detail =====
 const CEC2={hat:'#1a1a1a',hatL:'#2e2a2e',band:'#5e2a72',bandL:'#7e449a',skin:'#d89a6a',skinD:'#b87a52',skinS:'#c08458',hair:'#2a1c12',coat:'#5e2a72',coatD:'#3e1a4e',coatL:'#7e449a',shirt:'#2a1a2e',pants:'#2b2b30',boot:'#111',patch:'#141010',scar:'#d0302a',gun:'#5a5f66',gunL:'#9aa0a8',grip:'#7a4b22',buckle:'#e0b33a'};
@@ -375,7 +370,7 @@ function smBoss(o){o=o||{};const view=o.view||'front',arms=o.arms||'down',st=o.s
  R(12,9,7,1,'#e09a7a');R(8,11,3,5,SM2.hair);R(21,11,3,5,SM2.hair);R(7,12,2,3,SM2.hairD);R(23,12,2,3,SM2.hairD);
  // thin glasses, light eyes
  R(11,13,4,1,SM2.rim);R(11,16,4,1,SM2.rim);R(11,13,1,4,SM2.rim);R(14,13,1,4,SM2.rim);R(17,13,4,1,SM2.rim);R(17,16,4,1,SM2.rim);R(17,13,1,4,SM2.rim);R(20,13,1,4,SM2.rim);R(15,14,2,1,SM2.rim);R(12,14,2,2,'#fbfaf4');R(18,14,2,2,'#fbfaf4');
- if(face==='smile'){R(12,15,2,1,'#5a4a3a');R(18,15,2,1,'#5a4a3a')}else if(face==='wink'){R(12,15,2,1,'#5a4a3a');R(19,14,1,2,SM2.eye);R(17,12,4,1,SM2.hairD)}else if(face==='worried'){R(13,15,1,1,SM2.eye);R(19,15,1,1,SM2.eye);R(11,11,1,1,SM2.hairD);R(12,10,2,1,SM2.hairD);R(20,11,1,1,SM2.hairD);R(18,10,2,1,SM2.hairD)}else{R(13,14,1,2,SM2.eye);R(19,14,1,2,SM2.eye)}
+ if(face==='smile'){R(12,15,2,1,'#5a4a3a');R(18,15,2,1,'#5a4a3a')}else if(face==='wink'){R(11,15,1,1,'#5a4a3a');R(12,14,2,1,'#5a4a3a');R(14,15,1,1,'#5a4a3a');R(12,15,2,1,SM2.skin);R(19,14,1,2,SM2.eye);R(18,11,3,1,SM2.hairD);R(17,12,1,1,SM2.hairD);R(10,16,3,1,SM2.cheek)}else if(face==='worried'){R(13,15,1,1,SM2.eye);R(19,15,1,1,SM2.eye);R(11,11,1,1,SM2.hairD);R(12,10,2,1,SM2.hairD);R(20,11,1,1,SM2.hairD);R(18,10,2,1,SM2.hairD)}else{R(13,14,1,2,SM2.eye);R(19,14,1,2,SM2.eye)}
  R(14,16,4,3,SM2.nose);R(15,15,2,1,SM2.nose);R(15,16,1,1,SM2.noseL);R(10,17,2,2,SM2.cheek);R(20,17,2,2,SM2.cheek);
  // white curly moustache
  R(9,18,14,2,SM2.hair);R(8,19,2,2,SM2.hair);R(22,19,2,2,SM2.hair);R(7,20,2,1,SM2.hair);R(23,20,2,1,SM2.hair);for(let x=10;x<22;x+=2)R(x,18,1,1,SM2.hairD);
@@ -475,7 +470,7 @@ function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTra
   const cc=S_.clock%6;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[1.0,'FASTER!']]);S_.lastCc=cc}
  else if(st==='shot'){drawShot(g)}
  else if(st==='gone'){if(!TB_IMG)TB_IMG=BACK;S={};stage7(S_.t);E(0.05,'vc','Hrrgh!');E(0.95,'kick');const sh=S_.t>0.95&&S_.t<1.25?Math.sin(S_.t*90)*(1-(S_.t-0.95)/0.3)*3:0;g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();hudGuns(g,0);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
-  E(6.3,'vs','He got out fast.');E(8.4,'vs','Thanks for the help.');const L2=S_.t>=8.4?'Thanks for the help.':S_.t>=6.3?'He got out fast.':null;if(L2){g.font='800 15px system-ui';const w=g.measureText(L2).width+44;bubble(g,500,96,w,48,S.smR7.x*3,S.smR7.y*3+24,[L2],15)}}
+  E(6.3,'vs','He got out fast.');E(8.4,'vs','Thanks for the help.');const L2=S_.t>=8.4?'Thanks for the help.':S_.t>=6.3?'He got out fast.':null;if(L2){g.font='15px '+RYE;const w=g.measureText(L2).width+44;bubble(g,500,96,w,48,S.smR7.x*3,S.smR7.y*3+24,[L2],15)}}
  else if(st==='sale'){const sb=S_.sub||{li:0,lt:0,T:0,pT:null};GSB.cur=sb.T;GSB.prev=sb.pT;GSB.T=S_.t;SAY8_NEXT=sb.lt>=2;SAY8_LI=sb.li;g.save();gsSale7(g,sb.T);g.restore()}
  // pause button, top right, like the Campaign Trail
  drawPauseBtn(g);
@@ -546,17 +541,17 @@ function head8(sq,tilt){const H=HC8;
  q8([[130,70],[170,70],[176,80],[150,104],[126,80]],H.blu);q8([[130,70],[170,70],[170,72],[130,72]],H.bluL);q8([[160,70],[170,70],[176,80],[150,104],[156,84]],H.bluD);for(let k=0;k<3;k++)q8([[136+k*8,80+k*4],[142+k*8,80+k*4],[142+k*8,81+k*4],[136+k*8,81+k*4]],H.bluD);
  q8([[131,48],[169,48],[169,66],[150,76],[131,66]],H.org);for(let y=53;y<68;y+=4)q8([[131,y],[169,y],[169,y+1],[131,y+1]],H.orgD);q8([[162,48],[169,48],[169,66],[160,70]],H.orgD);q8([[131,48],[137,48],[137,66],[131,66]],H.orgL);
  q8([[130,38],[170,38],[170,50],[130,50]],H.shade);
- const ey=45,o=1-sq;for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.2*o],[ex+7,ey-1.2*o],[ex+7,ey+1.2*o],[ex,ey+1.2*o]],H.eye)}else{q8([[ex,ey],[ex+7,ey+f*0.6],[ex+7,ey+1+f*0.6],[ex,ey+1]],H.eye);q8([[ex-1,ey-3],[ex+8,ey-3+f*1.5],[ex+8,ey-2+f*1.5],[ex-1,ey-2]],'#3a2618')}}
+ const ey=45,o=1-sq;for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.2*o],[ex+7,ey-1.2*o],[ex+7,ey+1.2*o],[ex,ey+1.2*o]],H.eye)}else{if(f>0)q8([[ex,ey-1.2],[ex+7,ey+0.5],[ex,ey+2.2]],H.eye);else q8([[ex+7,ey-1.2],[ex,ey+0.5],[ex+7,ey+2.2]],H.eye)}}
  const tl=tilt||0;q8([[126,8+tl],[174,8-tl],[178,32],[122,32]],H.hat);q8([[146,6],[154,6],[154,12],[146,12]],H.hatD);q8([[126,8+tl],[134,8],[130,32],[122,32]],H.hatL);q8([[166,8],[174,8-tl],[178,32],[170,32]],H.hatD);
  q8([[123,26],[177,26],[178,32],[122,32]],H.band);for(let k=0;k<6;k++)q8([[128+k*9,28],[130+k*9,28],[130+k*9,30],[128+k*9,30]],H.stud);
  q8([[80,38+tl],[110,31],[190,31],[220,35-tl],[212,41-tl],[150,43],[88,43+tl]],H.hat);q8([[88,42+tl],[150,42],[212,40-tl],[212,41-tl],[150,44],[88,44+tl]],H.hatD);q8([[84,37+tl],[110,31],[150,31],[150,32],[110,33],[86,38+tl]],H.hatL)}
 // smoke from a muzzle: puffs that rise and drift right; tt = time since the shot
 function smoke8(x,y,tt){for(let k=0;k<6;k++){const a=tt*1.4+k*0.45,rise=k*8+tt*6,r=2.5+k*0.9+Math.sin(a)*0.6;const sx=x+Math.sin(a*1.7+k)*3+k*2.2+tt*3,sy=y-rise;if(sy<-10)continue;c8(sx+1,sy+1,r,HC8.smokeD);c8(sx,sy,r,HC8.smoke)}}
 // the backdrop for the close shots: dusk sky, mesas, a hot glare behind his head; freeze adds speed lines and a warm tint
-function bg8(t,frz){const R=mkR(L);for(let y=0;y<180;y++){const f=y/180;R(0,y,320,1,`rgb(${Math.round(240-70*f)},${Math.round(160-84*f)},${Math.round(76-36*f)})`)}
- for(let x=0;x<320;x+=2){const h=Math.round(26+10*Math.sin(x*0.03)+6*Math.sin(x*0.09));R(x,128-h,2,h,'#8a4a2a');R(x,128-h,2,2,'#a65a32')}
- R(0,128,320,52,'#c9844a');for(let k=0;k<40;k++)R((k*61)%320,132+(k*23)%46,3,1,'#b8743e');
- for(let r=60;r>0;r-=6){X8={k:1,ox:0,oy:0};c8(150,40,r,`rgba(255,236,170,${0.05+0.02*(60-r)/6})`)}
+function bg8(t,frz){const R=mkR(L);for(let y=0;y<180;y++){const f=y/180;R(0,y,320,1,`rgb(${Math.round(252-28*f)},${Math.round(222-70*f)},${Math.round(130-80*f)})`)}
+ for(let x=0;x<320;x+=2){const h=Math.round(26+10*Math.sin(x*0.03)+6*Math.sin(x*0.09));R(x,128-h,2,h,'#a8743a');R(x,128-h,2,2,'#c8924a')}
+ R(0,128,320,52,'#d8a85a');for(let k=0;k<40;k++)R((k*61)%320,132+(k*23)%46,3,1,'#c8964a');
+ for(let r=60;r>0;r-=6){X8={k:1,ox:0,oy:0};c8(150,40,r,`rgba(255,246,200,${0.05+0.02*(60-r)/6})`)}
  if(frz){for(let k=0;k<32;k++){const a=k/32*Math.PI*2+0.05;const x0=150+Math.cos(a)*90,y0=60+Math.sin(a)*90,x1=150+Math.cos(a)*330,y1=60+Math.sin(a)*330;X8={k:1,ox:0,oy:0};b8([x0,y0],[x1,y1],1,k%2?6:3,k%2?'rgba(255,240,200,0.55)':'rgba(255,214,140,0.45)')}}}
 // pose v2: raised gun beside the head (side profile), the other pointed down the camera and smoking, poncho flying behind
 function pose8(t,frz,smokeT){const H=HC8;X8={k:1,ox:0,oy:0};bg8(t,frz);const tt=frz?frz:t;X8={k:1.1,ox:-14,oy:-4,r:-0.06,cx:160,cy:130};
@@ -601,7 +596,7 @@ function face8x(sq){const H=HC8;
 function eyes8x(sq){const H=HC8,ey=45,o=1-sq;
  // cold glints; the squint gets a lower lid and a furrow
  for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.4*o],[ex+7,ey-1.4*o],[ex+7,ey+1.4*o],[ex,ey+1.4*o]],'#dff0ff');q8([[ex+(f>0?5:1),ey-1*o],[ex+(f>0?7:3),ey-1*o],[ex+(f>0?7:3),ey+0.6*o],[ex+(f>0?5:1),ey+0.6*o]],'#ffffff')}
-  else{q8([[ex,ey+0.2],[ex+7,ey+f*0.7],[ex+7,ey+1.2+f*0.7],[ex,ey+1.2]],'#e8f4ff');q8([[ex+(f>0?4:1),ey],[ex+(f>0?6:3),ey],[ex+(f>0?6:3),ey+1],[ex+(f>0?4:1),ey+1]],'#ffffff');q8([[ex-1,ey-3],[ex+8,ey-3+f*1.6],[ex+8,ey-2+f*1.6],[ex-1,ey-2]],'#4a3020');q8([[ex,ey+2.5],[ex+7,ey+2.5+f*0.4],[ex+7,ey+3.2+f*0.4],[ex,ey+3.2]],'#2a1a10')}}}
+  else{if(f>0)q8([[ex,ey-1.2],[ex+7,ey+0.5],[ex,ey+2.2]],'#e8f4ff');else q8([[ex+7,ey-1.2],[ex,ey+0.5],[ex+7,ey+2.2]],'#e8f4ff')}}}
 function torso8x(){const H=HC8;
  // jacket: lit collar edges, creases, buttons; rim light down the right side
  q8([[136,82],[140,82],[129,106],[126,106]],HCX.jackL);q8([[158,84],[162,84],[168,108],[165,108]],HCX.jackL);
@@ -658,10 +653,7 @@ function squint8v2(t,sq){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};bg8(t,0);const H=HC8,w
  // the eyes: glints that narrow to slits; brows come down in a furrow
  const o=1-sq,ey=60;for(const [ex,f] of [[124,1],[172,-1]]){const W=24;
   if(o>0.12){q8([[ex,ey],[ex+6,ey-3*o],[ex+W-6,ey-3*o],[ex+W,ey],[ex+W-6,ey+3*o],[ex+6,ey+3*o]],'#cfe6ff');q8([[ex+(f>0?W-9:4),ey-2*o],[ex+(f>0?W-4:9),ey-2*o],[ex+(f>0?W-4:9),ey+1*o],[ex+(f>0?W-9:4),ey+1*o]],'#ffffff')}
-  else{q8([[ex,ey+1],[ex+W,ey+f*1.5],[ex+W,ey+2+f*1.5],[ex,ey+3]],'#cfe6ff');q8([[ex+(f>0?W-9:3),ey+0.5],[ex+(f>0?W-3:9),ey+0.5+f*1],[ex+(f>0?W-3:9),ey+2+f*1],[ex+(f>0?W-9:3),ey+2]],'#ffffff')}
-  const by=ey-6-o*2;q8([[ex-2,by-1+(f>0?0:sq*4)],[ex+W+2,by-1+(f>0?sq*4:0)],[ex+W+2,by+2+(f>0?sq*4:0)],[ex-2,by+2+(f>0?0:sq*4)]],'#3a2618');
-  q8([[ex+2,ey+6],[ex+W-2,ey+6],[ex+W-2,ey+7],[ex+2,ey+7]],'#241810')}
- if(sq>0.5){q8([[156,48],[158,48],[160,56],[158,56]],'#2a1c12');q8([[164,48],[162,48],[160,56],[162,56]],'#2a1c12')}
+  else{const hh=4.5;if(f>0)q8([[ex,ey-hh+1],[ex+W,ey+1],[ex,ey+hh+1]],'#e8f4ff');else q8([[ex+W,ey-hh+1],[ex,ey+1],[ex+W,ey+hh+1]],'#e8f4ff')}}
  // the hat: crown, band and studs, then the curved brim with a lit edge and stitching
  q8([[96,-6],[224,-6],[230,30],[90,30]],H.hat);q8([[96,-6],[110,-6],[104,30],[90,30]],H.hatL);q8([[208,-6],[224,-6],[230,30],[214,30]],H.hatD);q8([[152,-6],[168,-6],[166,8],[154,8]],'#3a2410');
  q8([[90,18],[230,18],[232,30],[88,30]],H.band);for(let k=0;k<9;k++)q8([[98+k*16,22],[102+k*16,22],[102+k*16,26],[98+k*16,26]],H.stud),q8([[98+k*16,22],[100+k*16,22],[100+k*16,23],[98+k*16,23]],'#fff0a8');
@@ -696,7 +688,7 @@ const D8=[[0.4,'Y','What\u2019s with these bullets? He survived?'],[3.7,'S','Non
  [28.6,'Y','Much obliged, old man.'],[34.2,'Y','It\u2019s time to hunt.']];
 const T8={walk1:0.6,hop1:0.25,pan0:2.0,pan1:4.6,raise:13.5,lower:19.0,walk2:19.2,squint:28.55,twirl:30.9,pose:32.4,freeze:34.0,end:37.4};
 function camAim(x,z){return Math.atan2(x-CAM.x,z-CAM.z)}
-function say8(g,t,cur,face,at){const me=cur[1]==='Y';g.font='800 15px system-ui';const L_=wrapPx(g,cur[2],me?560:380),w=Math.min(620,Math.max(...L_.map(l=>g.measureText(l).width))+76),h=34+L_.length*20;
+function say8(g,t,cur,face,at){const me=cur[1]==='Y';g.font='15px '+RYE;const L_=wrapPx(g,cur[2],me?560:380),w=Math.min(620,Math.max(...L_.map(l=>g.measureText(l).width))+76),h=34+L_.length*20;
  let bx,by,tx,ty;if(me&&at){bx=at[0];by=at[1];tx=at[2];ty=at[3]}else if(me){if(face){bx=Math.max(18,Math.min(942-w,face[0]-w/2));by=face[2]?face[1]+40:Math.max(14,face[1]-h-70);tx=face[0];ty=face[1]}else{bx=480-w/2;by=330;tx=480;ty=560}}
  else{const R=S.smR;tx=R?R.x*3+R.w*1.5:480;ty=R?R.y*3+30:200;bx=Math.max(18,Math.min(896-w,tx-w*0.25));by=Math.max(14,Math.min(300,ty-h-70))}
  bubble(g,bx,by,w,h,tx,ty,L_,15,!!SAY8_NEXT)}
@@ -759,7 +751,7 @@ SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
 // no music during the scene for now (its own track comes later)
 PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gsintro')return null;return _t()});
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
-GS_CAST={smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
+GS_CAST={wall:()=>BACK,smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 // the crosshair only shows while you aim in Dead-eye
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish});
