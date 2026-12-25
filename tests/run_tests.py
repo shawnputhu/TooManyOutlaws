@@ -146,6 +146,10 @@ async def t_modes(b, port):
         st.held = true; let k = 0; while (!S.tasks[1].done && k < 900) { const i = S.ft.findIndex(v => v < 1); if (i >= 0) { const r = X.lesCutRect(i, S.th); X.setMX((r.x + r.w / 2) * 3, (r.y + r.h * 0.6) * 3); } window.__step(1); k++; } st.held = false;
         out.sweep = S.tasks[1].done; X.render(); X.lesExit(); window.__step(5); return out; }""")
     record('smoke: Gatling lesson', not pg.errs and all(r.values()), f'{r} {pg.errs[:2]}')
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; const S0 = D.SAVE(); S0.won = true; S0.weapons = Object.assign({}, S0.weapons, {daggers: true}); const sm0 = S0.smoke; X.startLesson('daggers'); window.__step(400); const S = X.LES, G = X.get_G(); out.gun = G.W.slots[G.W.cur] === 'daggers';
+        let k = 0; while (!S.tasks[0].done && k < 40) { k++; const i = S.ft.findIndex(v => v < 1); if (i >= 0) { const r = X.lesCutRect(i, S.th); X.setMX((r.x + r.w / 2) * 3, (r.y + r.h * 0.6) * 3); } X.onLeft(); window.__step(12); }
+        out.dthrow = S.tasks[0].done; X.onKey('KeyD'); window.__step(60); out.smoke = !!G.smoke; out.saveKept = D.SAVE().smoke === sm0; X.setMX(480, 300); X.render(); X.lesExit(); window.__step(5); return out; }""")
+    record('smoke: Smoke & Daggers lesson', not pg.errs and all(r.values()), f'{r} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const D = window.__DG; D.MODE = 'menu'; D.openJournal(); window.__step(60); return D.MODE; }")
     ok, info = await shot(pg, 'journal'); record('smoke: Journal opens', not pg.errs and ok, f'{r} {info} {pg.errs[:2]}')
     r = await pg.evaluate("() => { const X = window.__DGX; X.testStart(0); window.__step(120); return window.__DG.MODE; }")
