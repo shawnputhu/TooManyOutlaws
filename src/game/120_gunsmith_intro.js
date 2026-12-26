@@ -3,29 +3,71 @@
    Drawn at 320x180 native pixels and scaled x3 (real pixel art), first person with the Campaign Trail HUD.
    Lean out (hold W) from cover while Smitty keeps Cecil busy; the ring above Cecil is the Campaign Trail ring.
    Sounds and voice lines are files in audio/gsi/. The art is the sprite set in sprites/cast. */
+/*
+ * HOW THIS FILE IS BUILT, in simple terms:
+ *  - Everything is drawn on a small 320 × 180 canvas (LR) as real pixel art, then scaled up 3× to the screen.
+ *  - The gun shop is a simple 3D room. The floor, ceiling and walls are drawn pixel by pixel, looking up each pixel
+ *    in a wall texture (renderRoom), like old first-person games. People and props are flat pictures standing in
+ *    the room ("billboards", bb), drawn far-to-near so nearer things cover farther ones.
+ *  - The scene is a series of "beats", one after another: street (riding into town) → door → cover0 (first cover,
+ *    lean out while Cecil's back is turned) → crawl0 / dash0 (moving between cover) → cover1 → dash1 → barrel
+ *    (reaching for the ammo) → shot (Dead-eye pop-out on Cecil) → gone (he runs; the back door slams) → sale (Smitty's
+ *    counter and the hero shots). GS.st = the current beat, GS.t = seconds into it.
+ *  - Sounds are cued by an event log (E): "at 2.5 s into this beat, play the slam". Because drawing happens every
+ *    frame, E remembers the last time it checked (GSB.prev) and fires an event only when its moment is crossed, so
+ *    each sound plays exactly once even if frames are uneven.
+ *  - The whole file is wrapped in (function(){ ... })(), an "immediately run function": everything inside is private
+ *    to this file, so its many short names (L, S, C, E...) can't clash with the rest of the game. The only things
+ *    shared outside are GS_CAST (pictures and entry points other screens use) and the game hooks at the end.
+ */
+/** What other screens borrow from the scene (set at the end of the file): the street picture, Smitty's and Cecil's sprites, the wall art, and ways to start the scene. */
 let GS_CAST=null;
 (function(){
 /* Hold-up at the Gunsmith · animated first-person storyboard (Dec 24). Rendered at 320x180 native pixels, shown at 3x. */
+/**
+ * GSB = shared per-frame scratch values: cur / prev (the event clock now and last time, for E), gauge / gaugeLab (the
+ * lean-out meter), glow (the highlight on the thing to interact with).
+ */
 const GSB={};
+/** The small canvas: LW × LH = 320 × 180; LR = the canvas, L = its drawing context. */
 const LW=320,LH=180,LR=document.createElement('canvas');LR.width=LW;LR.height=LH;const L=LR.getContext('2d');L.imageSmoothingEnabled=false;
+/**
+ * IMG = a raw image the size of the small canvas, and BUF = the same pixels seen as one 32-bit number each. The room
+ * renderer writes colours straight into BUF (much faster than drawing thousands of 1-pixel rectangles), then puts IMG
+ * on the canvas in one go.
+ */
 const IMG=L.createImageData(LW,LH),BUF=new Uint32Array(IMG.data.buffer);
+/** '#rrggbb' → [red, green, blue]. */
 const rgb=h=>{h=h.replace('#','');return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]};
+/** Packs red, green, blue into one 32-bit pixel value (fully opaque) in the order the browser stores pixels. */
 const pk=(r,g,b)=>(255<<24)|(Math.min(255,b|0)<<16)|(Math.min(255,g|0)<<8)|Math.min(255,r|0);
+/** Makes a w × h picture by running a drawing function f(R, g) on a fresh canvas (R = paint a pixel block). Used for every sprite and texture. */
 function mk(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.imageSmoothingEnabled=false;const R=(x,y,ww,hh,col)=>{if(!col)return;g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),ww,hh)};f(R,g);return c}
+/** Turns a texture picture into raw pixel numbers { w, h, u }, so the renderer can look up a colour quickly. */
 function texData(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,u=new Uint32Array(d.buffer.slice(0));return{w:c.width,h:c.height,u}}
 // ---------- tiny pixel fonts (3x5 and 5x7) ----------
+/** Tiny 3 × 5 pixel font (each letter = 15 ones and zeros, row by row), for signs and labels in the art. */
 const F3={A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110101101101110',E:'111100110100111',F:'111100110100100',G:'011100101101011',H:'101101111101101',I:'111010010010111',J:'001001001101010',K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'110101101101101',O:'010101101101010',P:'110101110100100',Q:'010101101110011',R:'110101110101101',S:'011100010001110',T:'111010010010010',U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',Y:'101101010010010',Z:'111001010100111','0':'111101101101111','1':'010110010010111','2':'110001010100111','3':'110001010001110','4':'101101111001001','5':'111100110001110','6':'011100111101111','7':'111001010010010','8':'111101111101111','9':'111101111001110','%':'101001010100101','-':'000000111000000','.':'000000000000010','·':'000000010000000',' ':'000000000000000','$':'011110010011110',"'":'010010000000000','!':'010010010000010'};
+/** Paints text in the tiny font; sc = pixel size. */
 function txt3(R,s,x,y,col,sc){sc=sc||1;let cx=x;for(const ch of s.toUpperCase()){const g=F3[ch]||F3[' '];for(let i=0;i<15;i++)if(g[i]==='1')R(cx+(i%3)*sc,y+Math.floor(i/3)*sc,sc,sc,col);cx+=4*sc}return cx-x}
+/** How wide text is in the tiny font. */
 const w3=(s,sc)=>s.length*4*(sc||1)-(sc||1);
 // ---------- palette ----------
+/** The scene's colour palette: planks, floor, iron, brass, the lamp, and so on (one place to tweak the look). */
 const C={plank:'#a8743f',plank2:'#9a6838',seam:'#6e4626',base:'#6e4420',floor:'#b07a44',floor2:'#a26e3c',fseam:'#7a4e28',ceil:'#5a3a22',beam:'#4a2e1a',
  glass:'#bfe0ea',glassD:'#8fc0cc',brass:'#e0b33a',brassD:'#a8802a',iron:'#5a5f66',ironD:'#3a3f46',green:'#2f5a44',greenL:'#3f7058',kraft:'#c9a066',kraftD:'#a8804a',red:'#c0392b',white:'#f6f0e4',blue:'#2f5fd0',blueD:'#1f3f9a',blueL:'#5a86e8',yel:'#f2c94c',yelD:'#c99a1c'};
 // ---------- textures for the walls ----------
+// The walls are textured at 16 texture pixels per foot of wall (the room is measured in feet).
 const PXF=16; // texture pixels per foot
+/** Vertical wall planks: alternating shades, with dark seams. */
 function planks(R,w,h,top){for(let x=0;x<w;x+=12){R(x,0,12,h,(x/12)%2?C.plank:C.plank2);R(x,0,1,h,C.seam);for(let k=0;k<3;k++){const y=(x*7+k*41)%h;R(x+4,y,1,1,C.seam)}}R(0,h-10,w,10,C.base);R(0,h-10,w,1,'#8a5a2b')}
+/** A rifle on the wall rack: barrel, receiver, lever and stock. */
 function rifle(R,x,y,len){/* barrel, receiver, lever, shaped stock */R(x,y,len-16,2,C.ironD);R(x,y,len-16,1,'#8a9098');R(x+2,y+2,len-22,1,'#5a3a1c');R(x+len-18,y-1,6,4,C.iron);R(x+len-18,y-1,6,1,'#c9ced6');R(x+len-16,y+3,4,2,C.ironD);R(x+len-12,y,10,3,'#8a5a2b');R(x+len-12,y,10,1,'#b07a44');R(x+len-4,y+1,4,4,'#7a4b22');R(x+len-3,y+5,3,1,'#5a3a1c')}
+/** A small revolver on the pegboard. */
 function revolver(R,x,y){R(x,y,7,2,C.ironD);R(x,y,7,1,'#8a9098');R(x+6,y-1,4,4,C.iron);R(x+7,y,2,1,'#c9ced6');R(x+9,y+2,3,4,'#7a4b22');R(x+9,y+2,1,4,'#9a6a3a');R(x+7,y+3,2,2,C.ironD)}
+/** A Wanted poster on the wall, with a little face. */
 function poster(R,x,y,face){R(x,y,27,30,'#efe0bc');R(x,y,27,1,'#d8c49a');R(x+26,y,1,30,'#d8c49a');R(x,y+29,27,1,'#cbb488');txt3(R,'WANTED',x+2,y+2,'#6a3a1c');R(x+8,y+9,11,11,'#d8c49a');R(x+10,y+11,7,7,face||'#c98f6a');R(x+9,y+9,9,3,'#3a2414');R(x+11,y+14,1,1,'#2b1d14');R(x+15,y+14,1,1,'#2b1d14');R(x+5,y+22,17,1,'#8a6a44');R(x+7,y+25,13,1,'#8a6a44');R(x+12,y-1,3,2,'#5a5f66')}
+/** The back wall's texture (20 ft × 9 ft): planks, the shop sign, gun racks, shelves of ammo, posters. Also used as the counter screen's wall. */
 const BACK=mk(20*PXF,9*PXF,(R,g)=>{const W=320,H=144;planks(R,W,H);
  // painted sign board
  R(110,8,100,16,'#3a2414');R(111,9,98,14,'#4a2e1a');txt3(R,'SMITTY W. JENSEN',160-w3('SMITTY W. JENSEN')/2,11,'#f6e7c8');txt3(R,'GUNSMITH',160-w3('GUNSMITH')/2,17,C.yel);
@@ -40,6 +82,7 @@ const BACK=mk(20*PXF,9*PXF,(R,g)=>{const W=320,H=144;planks(R,W,H);
  
  // the safe recess shadow
  R(232,96,52,38,'#5a3a20')});
+/** The left wall's texture (26 ft × 9 ft): planks, a window, racks. */
 const LEFT=mk(26*PXF,9*PXF,(R,g)=>{const W=416,H=144;planks(R,W,H);
  // the loud NON-LETHAL AMMO display (z 10..18 ft -> x 160..288)
  R(156,14,136,74,'#1a2a6a');R(158,16,132,70,C.blue);R(160,18,128,66,C.blueD);R(162,20,124,62,C.blue);
@@ -54,11 +97,14 @@ const LEFT=mk(26*PXF,9*PXF,(R,g)=>{const W=416,H=144;planks(R,W,H);
  // 90% OFF tag
  R(252,92,30,16,'#fff8ec');R(252,92,30,1,C.red);txt3(R,'90%',255,95,C.red);txt3(R,'OFF',268,95,C.red);R(254,102,26,1,C.red);txt3(R,'SALE',258,103,'#8a2a1c');
  poster(R,40,50);poster(R,80,56,'#e0b090');R(330,40,40,30,'#e8dcc0');R(332,42,36,26,'#cfe0c8');txt3(R,'DRY GULCH',334,44,'#3a5a2a')});
+/** The right wall's texture: planks and the back door's frame. */
 const RIGHT=mk(26*PXF,9*PXF,(R,g)=>{const W=416,H=144;planks(R,W,H);
  const win=x=>{R(x,30,52,50,'#4a2e1a');R(x+3,33,46,44,'#fff1c8');R(x+3,33,46,10,'#ffe7a0');R(x+25,33,2,44,'#4a2e1a');R(x+3,54,46,2,'#4a2e1a')};win(100);win(212);
  R(300,60,60,3,'#6e4420');for(let k=0;k<4;k++){R(306+k*12,40,2,20,C.ironD);R(305+k*12,52,4,8,'#7a4b22')}poster(R,30,46)});
+// The three wall textures as raw pixel numbers, for the renderer.
 const TB=texData(BACK),TLf=texData(LEFT),TRt=texData(RIGHT);
 // ---------- sprites (billboards); h = height in feet ----------
+/** The props drawn as billboards in the room (counter, barrel, crates, safe, display case...), each with its height in feet. */
 const SPR={};
 SPR.case=mk(100,50,R=>{R(0,14,100,36,'#7a4b22');R(0,14,100,3,'#9a6a3a');R(2,1,96,14,'#5a3a1c');R(4,2,92,12,C.glass);R(4,2,92,1,'#ffffff');R(4,11,92,3,'#c95a4a');for(let k=0;k<4;k++)revolver(R,10+k*22,5);R(3,19,45,27,'#6e4420');R(52,19,45,27,'#6e4420');R(5,21,41,23,'#7a4b22');R(54,21,41,23,'#7a4b22');R(43,29,3,6,C.brass);R(54,29,3,6,C.brass);for(let y=23;y<43;y+=5){R(6,y,39,1,'#6a4020');R(55,y,39,1,'#6a4020')}[0,96].forEach(x=>{R(x,14,4,4,C.brass);R(x,46,4,4,C.brass)})});
 SPR.crates=mk(80,64,R=>{const cr=(x,y,w,h,lab)=>{R(x,y,w,h,'#b88a4e');R(x,y,w,2,'#d0a466');R(x,y+h-2,w,2,'#8a5a2b');R(x,y,2,h,'#8a5a2b');R(x+w-2,y,2,h,'#8a5a2b');for(let k=1;k<4;k++)R(x,y+k*h/4,w,1,'#9a6c38');R(x+1,y+1,2,2,C.brassD);R(x+w-3,y+1,2,2,C.brassD);R(x+1,y+h-3,2,2,C.brassD);R(x+w-3,y+h-3,2,2,C.brassD);if(lab)lab(x,y,w,h)};
@@ -78,7 +124,9 @@ SPR.bench=mk(70,44,R=>{R(0,14,70,6,'#8a5a2b');R(4,20,4,24,'#6e4420');R(62,20,4,2
 SPR.lamp=mk(14,26,R=>{R(6,0,2,10,'#3a3f46');R(3,10,8,3,'#5a5f66');R(2,13,10,9,'#fff1b0');R(3,14,8,7,'#ffe080');R(2,22,10,3,'#5a5f66')});
 SPR.post=mk(10,150,R=>{R(0,0,10,150,'#7a4b22');R(0,0,3,150,'#8a5a2b');R(8,0,2,150,'#5a3a1c')});
 // ---------- characters ----------
+/** Cecil's colours (the first sprite version; the boss-style set below, CEC2, replaced most uses). */
 const CE={hat:'#1e1a1e',hatD:'#121014',band:'#5e2a72',coat:'#5e2a72',coatD:'#3e1a4e',coatL:'#7e449a',hair:'#2a1c12',skin:'#d89a6a',skinD:'#b87a52',vest:'#2a1a2e',pants:'#2b2b30',boot:'#141010',nec:'#2a1a2e',gun:'#5a5f66',patch:'#141010',scar:'#d0302a',scarD:'#8a1a14'};
+/** The first-version Cecil sprite: front or back view, gun arm raised or not, walking step, sway. */
 function cecil(view,arm,step,sway){return mk(28,50,R=>{const s=step||0,sw=sway||0;
  R(8,40,4,8-(s>0?2:0),CE.pants);R(15,40,4,8-(s<0?2:0),CE.pants);R(7,47-(s>0?2:0),6,3,CE.boot);R(14,47-(s<0?2:0),6,3,CE.boot);
  R(6,17,15,25,CE.coat);R(6,17,3,25,CE.coatD);R(18,17,3,25,CE.coatL);R(5,38,17,4,CE.coatD);
@@ -94,7 +142,9 @@ function cecil(view,arm,step,sway){return mk(28,50,R=>{const s=step||0,sw=sway||
  // arms: right arm waves the gun up high (arm 0..1)
  R(4,18,3,12,CE.coatD);R(3,30,3,3,CE.skin);
  const a=arm==null?0.5:arm;if(view==='back'){const hy=Math.round(2+(1-a)*8),hx=15+Math.round(sw*6);for(let y=hy+4;y<22;y++){const k=(y-hy-4)/Math.max(1,18-hy);R(Math.round(hx+(21-hx)*k),y,3,1,CE.coatL)}R(hx,hy,3,4,CE.skin);if(sw>0.35){R(hx+2,hy-2,7,2,CE.gun);R(hx+7,hy-3,2,1,CE.gun);R(hx+2,hy,2,3,'#7a4b22')}else if(sw<-0.35){R(hx-6,hy-2,7,2,CE.gun);R(hx-6,hy-3,2,1,CE.gun);R(hx+1,hy,2,3,'#7a4b22')}else{R(hx+1,hy-6,2,7,CE.gun);R(hx,hy-6,4,2,CE.gun)}}else{R(21,18,3,12,CE.coatL);R(21,30,3,3,CE.skin);R(22,32,2,6,CE.gun)}})}
+/** Smitty's colours (first version). */
 const SM={skin:'#f0b090',skinD:'#d08a6a',hair:'#d8d4c8',hairD:'#a8a498',shirt:'#f2eee4',shirtD:'#cfc8b8',ap:'#3e804a',apL:'#8ac08a',pants:'#242226',shoe:'#141214',nose:'#d6604a',gl:'#6a6256'};
+/** The first-version Smitty sprite: front or back, arm pose, walking step. */
 function smitty(view,arms,step){return mk(28,44,R=>{const s=step||0;
  R(10,34,2,7-(s>0?2:0),SM.pants);R(16,34,2,7-(s<0?2:0),SM.pants);R(8,40-(s>0?2:0),5,2,SM.shoe);R(15,40-(s<0?2:0),5,2,SM.shoe);
  for(let y=0;y<16;y++){const w=Math.round(Math.sin((y+1)/17*Math.PI)*7)+4;R(14-w,19+y,w*2,1,SM.shirt)}
@@ -110,25 +160,41 @@ function smitty(view,arms,step){return mk(28,44,R=>{const s=step||0;
  else if(arms==='yank'){R(20,22,7,1,SM.shirt);R(26,20,2,3,SM.skin);R(6,22,1,8,SM.shirtD)}
  else{R(5,20,1,10,SM.shirtD);R(22,20,1,10,SM.shirt);R(5,30,1,1,SM.skin);R(22,30,1,1,SM.skin)}})}
 // gloved first-person hand (hunter's glove colours)
+/**
+ * Your own arm reaching out from the bottom right of the screen to the point (hx, hy): the sleeve runs from off-screen
+ * to the hand. open = how open the hand is; holdBox = holding the ammo box.
+ */
 function armReach(hx,hy,open,holdBox){const sx=hx+26,sy=212,dx=hx-sx,dy=hy-sy,d=Math.hypot(dx,dy)||1,nx=-dy/d,ny=dx/d,w=6;
  polyFill([{x:sx+nx*w*1.4,y:sy+ny*w*1.4},{x:hx+nx*w,y:hy+ny*w+4},{x:hx-nx*w,y:hy-ny*w+4},{x:sx-nx*w*1.4,y:sy-ny*w*1.4}],'#36455a');polyFill([{x:sx+nx*w*1.4,y:sy+ny*w*1.4},{x:hx+nx*w,y:hy+ny*w+4},{x:hx+nx*w*0.4,y:hy+ny*w*0.4+4},{x:sx+nx*w*0.5,y:sy+ny*w*0.5}],'#4a5c74');
  const R=mkR(L),g1='#34363c',g2='#4a4d55',g3='#1e1f23';R(hx-7,hy+2,14,5,'#2a3446');R(hx-7,hy+2,14,1,'#5a6c84');// cuff
  R(hx-6,hy-6,12,9,g1);R(hx-6,hy-6,12,2,g2);R(hx+5,hy-5,1,8,g3);
  if(open){for(let k=0;k<4;k++){const fx=hx-6+k*3+(k-1.5)*0.6,fl=k===1||k===2?9:7;R(Math.round(fx),hy-6-fl,3,fl,g1);R(Math.round(fx),hy-6-fl,3,1,g2);R(Math.round(fx)+2,hy-6-fl+1,1,fl-1,g3)}R(hx-10,hy-6,4,3,g1);R(hx-12,hy-9,3,4,g1);R(hx-12,hy-9,3,1,g2)}
  else{R(hx-6,hy-10,12,5,g1);R(hx-6,hy-10,12,1,g2);for(let k=1;k<4;k++)R(hx-6+k*3,hy-10,1,4,g3);R(hx-9,hy-7,4,4,g1)}}
+/** Your gloved hand in first person (reach = how far forward; flip = the left hand). */
 function hand(R,x,y,reach,flip){const g='#34363c',gL='#4a4d55',sl='#36455a',slL='#4a5c74';const f=flip?-1:1;
  for(let k=0;k<40;k++)R(x+f*(k*0.15)-6,y+k,14,1,sl);R(x-6,y,14,40,null);R(x-5,y+2,3,30,slL);
  R(x-7,y-10,16,11,g);R(x-7,y-10,16,2,gL);for(let k=0;k<4;k++){R(x-6+k*4,y-14-(reach?2:0),3,5+(reach?2:0),g);R(x-6+k*4,y-14-(reach?2:0),3,1,gL)}R(x+(flip?-10:8),y-8,4,6,g)}
 // ---------- the room renderer ----------
+/** The room's size in feet: 20 wide, 24 deep, 9 high. */
 const ROOM={W:20,D:24,H:9};
+/** The camera (your eyes): x, z = where you are on the floor; e = eye height; yaw = turning left/right; roll = tilt; bob = up/down bounce. */
 const CAM={x:0,z:0.5,e:2.4,yaw:0,roll:0,bob:0};
+/** FOC = the lens (how much is in view; bigger = more zoomed); HOR0 = the horizon's height on the small canvas. */
 const FOC=160,HOR0=90;
+/** How bright a spot in the room is (warm daylight, a pool of light under the counter lamp, sun shafts from the window). Multiplies the texture colour. */
 function lightAt(x,z,y){let l=0.92;// warm daylight; lamp pool over the counter; window shafts on the floor
  const lp=Math.hypot(x-2,z-19);l+=Math.max(0,1-lp/7)*0.18;
  if(y===0){for(const [wz0,wz1] of [[6.2,9.4],[13.2,16.4]]){const zz=z-(x-10)*0.45*-1;if(zz>wz0&&zz<wz1&&x>-6&&x<10)l+=0.22}
   if(GSB.glow){const d=Math.hypot(x-GSB.glow[0],z-GSB.glow[1]);l+=Math.max(0,1-d/GSB.glow[2])*0.28}}
  return l}
+/** One pixel from a texture at (u, v), wrapping round sideways (so walls tile). */
 function sample(T,u,v){const x=((u%T.w)+T.w)%T.w|0,y=Math.max(0,Math.min(T.h-1,v|0));return T.u[y*T.w+x]}
+/**
+ * Draws the floor, ceiling and three walls into BUF, pixel by pixel, for the camera's position and direction. For every
+ * pixel it sends out an imaginary line of sight ("ray casting"), finds the nearest wall, floor or ceiling it hits,
+ * takes the texture colour at that spot, and shades it with lightAt. Then IMG goes onto the small canvas.
+ * (320 × 180 = 57,600 rays a frame; that's why it works on the small canvas and writes raw pixel numbers.)
+ */
 function renderRoom(){const cy=Math.cos(CAM.yaw),sy=Math.sin(CAM.yaw),hor=HOR0+CAM.bob;
  for(let py=0;py<LH;py++){for(let px=0;px<LW;px++){
   const rx=(px-160)/FOC,ry=-(py-hor)/FOC; // ray in camera space (z forward = 1)
@@ -144,20 +210,31 @@ function renderRoom(){const cy=Math.cos(CAM.yaw),sy=Math.sin(CAM.yaw),hor=HOR0+C
   let r=col&255,g=(col>>8)&255,b=(col>>16)&255;const l=isFloor===2?0.9:lightAt(lx,lz,isFloor?0:yy);
   const fog=Math.min(0.18,tBest*0.006);r=r*l*(1-fog)+40*fog;g=g*l*(1-fog)+26*fog;b=b*l*(1-fog)+16*fog;BUF[py*LW+px]=pk(r,g,b)}}
  L.putImageData(IMG,0,0)}
+// Pre-packed floor, seam and ceiling colours (so the renderer doesn't convert them for every pixel).
 const FA=pk(...rgb(C.floor)),FB=pk(...rgb(C.floor2)),FS=pk(...rgb(C.fseam)),CL=pk(...rgb(C.ceil)),BM=pk(...rgb(C.beam));
 // crisp pixel polygon fill (no anti-aliased edges)
+/** Fills a polygon on the small canvas row by row with hard pixel edges (no blurry anti-aliasing). Skips it if any corner is behind the camera. */
 function polyFill(pts,col){if(pts.some(p=>!p))return;L.fillStyle=col;const ys=pts.map(p=>p.y),y0=Math.max(0,Math.ceil(Math.min(...ys))),y1=Math.min(LH-1,Math.floor(Math.max(...ys)));for(let y=y0;y<=y1;y++){const xs=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if((a.y<=y+0.5&&b.y>y+0.5)||(b.y<=y+0.5&&a.y>y+0.5)){xs.push(a.x+(y+0.5-a.y)/(b.y-a.y)*(b.x-a.x))}}xs.sort((p,q)=>p-q);for(let i=0;i+1<xs.length;i+=2){const xa=Math.round(xs[i]),xb=Math.round(xs[i+1]);if(xb>xa)L.fillRect(xa,y,xb-xa,1)}}}
 // an axis-aligned box: front faces the room (+x), plus the top and whichever end faces the camera
+/** A box in the room (the counter, crates): its front face, top, and whichever end faces the camera, each in its own shade. */
 function cuboid(x0,x1,y0,y1,z0,z1,cF,cT,cS){const P=(x,y,z)=>proj(x,y,z);const fr=[P(x1,y0,z0),P(x1,y0,z1),P(x1,y1,z1),P(x1,y1,z0)];if(fr.some(p=>!p))return null;
  if(CAM.z<z0)polyFill([P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0)],cS);if(CAM.z>z1)polyFill([P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)],cS);
  polyFill(fr,cF);if(CAM.e>y1)polyFill([P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],cT);
  const xs=fr.map(p=>p.x),ys=fr.map(p=>p.y);return{cx:(Math.min(...xs)+Math.max(...xs))/2,cy:(Math.min(...ys)+Math.max(...ys))/2,w:Math.max(...xs)-Math.min(...xs)}}
 // project a world point to the low-res screen
+/**
+ * Projects a point in the room (feet) to the small canvas: moves it relative to the camera, turns it by the camera's
+ * yaw, then divides by distance (things twice as far look half as big). Returns { x, y, k = size scale, d = distance },
+ * or null if the point is behind or right at the camera.
+ */
 function proj(x,y,z){const dx=x-CAM.x,dz=z-CAM.z,cy=Math.cos(CAM.yaw),sy=Math.sin(CAM.yaw);const cx=dx*cy-dz*sy,cz=dx*sy+dz*cy;if(cz<0.15)return null;const k=FOC/cz;return{x:160+cx*k,y:HOR0+CAM.bob-(y-CAM.e)*k,k,d:cz}}
 // billboard: anchor bottom-centre at (x,z) on the floor, height h feet
+/** Draws a billboard picture standing on the floor at (x, z), h feet tall, facing the camera. opt.flip mirrors it; opt.lift raises it. */
 function bb(img,x,z,h,opt){const p=proj(x,0,z);if(!p)return;opt=opt||{};const ht=h*p.k,wd=img.width/img.height*ht;L.save();L.imageSmoothingEnabled=false;if(opt.flip){L.translate(Math.round(p.x),0);L.scale(-1,1);L.drawImage(img,Math.round(-wd/2),Math.round(p.y-ht-(opt.lift||0)*p.k),Math.round(wd),Math.round(ht))}else L.drawImage(img,Math.round(p.x-wd/2),Math.round(p.y-ht-(opt.lift||0)*p.k),Math.round(wd),Math.round(ht));L.restore();return{x:p.x,y:p.y-ht-(opt.lift||0)*p.k,k:p.k,w:wd,h:ht}}
 // the scene contents; S holds per-frame state of the people and props
+/** S = per-frame state of the people and props (where Cecil and Smitty stand, their pictures, Cecil's screen box ceR for the ring...). */
 let S={};
+/** Draws one frame of the shop: the room, then every prop and person sorted far to near (items), so nearer ones are drawn on top. */
 function scene(){renderRoom();const items=[];const add=(d,f)=>items.push({d,f});const dist=(x,z)=>{const p=proj(x,0,z);return p?p.d:-1};
  add(dist(2,23.2),()=>{S.safeR=S.safeOpen?bb(SPR.safeOpen,4.8,23.6,3.6):bb(SPR.safe,4.3,23.6,3.6)});
  if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip,lift:S.smitty.lift||0})});
@@ -181,29 +258,49 @@ function scene(){renderRoom();const items=[];const add=(d,f)=>items.push({d,f});
  if(S.hands)S.hands();
  if(CAM.roll){const c=document.createElement('canvas');c.width=LW;c.height=LH;const g=c.getContext('2d');g.drawImage(LR,0,0);L.save();L.fillStyle='#3a2414';L.fillRect(0,0,LW,LH);L.translate(160,180);L.rotate(CAM.roll);L.drawImage(c,-160,-180);L.restore()}}
 // ---------- full-res overlays (game UI) ----------
+// (OG: kept from an earlier version.)
 let OG=null;
+/** Scales the small canvas up 3× onto the real screen, keeping pixels sharp. */
 function up(g){g.save();g.imageSmoothingEnabled=false;g.drawImage(LR,0,0,960,540);g.restore()}
+/** The Campaign Trail's HUD during the scene (hearts, Dead-eye, the six-shooters' cylinders), using the game's own widgets. */
 function hudGuns(g,n,slow,frac){const GL=GS.L,GR=GS.R;try{const v={hp:12,slow:!!slow,touch:TOUCH,deadEyeBars:deVals(frac==null?1:frac)};for(const w of GAME_HUD.widgets)if(w instanceof HealthBar||w instanceof DeadEyeBar)w.draw(g,v,UI_KIT)}catch(e){}
  panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl__core(g,58,482,GL,'A',!!keys.KeyA,-1);drawCyl__core(g,902,482,GR,'D',!!keys.KeyD,1);
 }
+/** A speech bubble (the game's shared bubble), with the continue arrow if `next`. */
 function bubble(g,x,y,w,h,tx,ty,lines,size,next){speechBubble(g,x,y,w,h,tx,ty,lines,size,{next})}
+/** Splits text into lines that fit `mw` pixels in the current font. */
 function wrapPx(g,t,mw){const o=[];let c='';for(const w of t.split(' ')){const n=c?c+' '+w:w;if(g.measureText(n).width>mw&&c){o.push(c);c=w}else c=n}if(c)o.push(c);return o}
+/** The how-to prompt at the bottom of the screen (e.g. "Hold W to lean out"), with the lean-out meter when there is one. */
 function prompt(g,t,col){g.font='800 15px system-ui';const L_=wrapPx(g,t,350);const gg=GSB.gauge;const w=Math.min(396,Math.max(gg!=null?300:220,...L_.map(l=>g.measureText(l).width))+48),h=18+L_.length*20+(gg!=null?20:0);rr(g,480-w/2,18,w,h,16);g.fillStyle='rgba(30,18,8,0.82)';g.fill();g.lineWidth=2;g.strokeStyle=col||'#f2c94c';g.stroke();L_.forEach((l,i)=>sans(g,l,480,18+9+10+i*20,15,col||'#fff1b0','center',800));
  if(gg!=null){const bx=480-w/2+22,bw=w-44,by=18+h-22;rr(g,bx,by,bw,12,6);g.fillStyle='rgba(255,248,236,0.18)';g.fill();const f=Math.max(0,Math.min(1,gg));if(f>0){rr(g,bx,by,Math.max(12,bw*f),12,6);g.fillStyle=f>=1?'#9fd06a':'#e08a2b';g.fill();rr(g,bx,by,Math.max(12,bw*f),4,2);g.fillStyle='rgba(255,255,255,0.28)';g.fill()}for(let k=1;k<4;k++){g.fillStyle='rgba(30,18,8,0.5)';g.fillRect(bx+bw*k/4,by+2,1,8)}sans(g,GSB.gaugeLab||'',bx+bw/2,by+6,9,'#2b1d14','center',900)}GSB.gauge=null}
+/** Sets the lean-out meter shown in the prompt: v = how far out you're leaning (0–1); "Out!" at 1. */
 function leanMeter(g,v){GSB.gauge=v;GSB.gaugeLab=v>=1?'Out!':'Lean out'}
+/** The Campaign Trail's red ring over a person (R = their box on the small canvas), showing a countdown. */
 function ringAt(g,R,frac,num){if(!R)return;const x=(R.x+R.w/2)*3,y=Math.max(150,R.y*3-24);ring(g,x,y,16,frac,Math.max(1,num),false)}
+/** ease: smooth in-and-out curve (0 → 1). cl: keep a value between a and b. */
 const ease=f=>f<0.5?2*f*f:1-Math.pow(-2*f+2,2)/2,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+/** The cover spots you move between: where you crouch (x, z), your eye height (e) and how far you lean out sideways (lean). */
 const COVER=[{x:-5.0,z:3.3,e:2.2,lean:1.6},{x:-3.1,z:9.2,e:2.4,lean:1.9},{x:-1.8,z:12.6,e:2.4,lean:1.5}];const BX=-0.9,BZ=16.2;
+/** Puts the camera at cover spot i, leaning out by `lean` (0 = hidden, 1 = fully out). */
 function atCover(i,lean){const c=COVER[i];CAM.x=c.x+lean*c.lean;CAM.z=c.z;CAM.e=c.e+lean*0.35;CAM.yaw=0.12-lean*0.05;CAM.roll=-lean*0.09;CAM.bob=0}
+/** The camera during a quick crawl from cover i to i+1 (f = progress 0–1): low, bobbing, hands pushing along the floor. */
 function dash(i,f){// quick crawl from cover i to i+1: camera low, bobbing, hands pushing
  const a=COVER[i],b=COVER[i+1],e=ease(f);CAM.x=a.x+a.lean+(b.x-a.x-a.lean)*e;CAM.z=a.z+(b.z-a.z)*e;CAM.e=1.6+Math.sin(f*Math.PI)*0.2;CAM.bob=Math.sin(f*Math.PI*6)*3;CAM.roll=Math.sin(f*Math.PI*3)*0.05;CAM.yaw=0.1;
  S.hands=null}
+/** A pixel-block painter for a canvas: R(x, y, w, h, colour), rounded to whole pixels. */
 function mkR(g){return(x,y,w,h,col)=>{if(!col)return;g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)}}
 // ---------- event log (drives the sound track) ----------
 GSB.prev=null;GSB.cur=0;
+/**
+ * The event log: fire event `type` (a sound cue) once, at `at` seconds into the current beat. It fires when the clock
+ * crosses `at` between the last check (GSB.prev) and now (GSB.cur). Returns whether that moment has passed (handy for
+ * "after the slam, do this").
+ */
 function E(at,type,arg){if(GSB.cur>=at&&(GSB.prev==null?at<=GSB.cur&&at>=GSB.cur-0.04:GSB.prev<at))gsCue(type,arg);return GSB.cur>=at}
+/** Fires a sound cue right now. */
 function EX(type,arg){gsCue(type,arg)}
 // ---------- Main Street, with the Campaign Trail buildings ----------
+/** The opening street picture (Main Street with the Campaign Trail's buildings and Smitty's shop), drawn once. */
 const STREET=mk(320,180,(R,g)=>{for(let y=0;y<120;y++){const f=y/120;R(0,y,320,1,`rgb(${Math.round(246-26*f)},${Math.round(214-50*f)},${Math.round(160-50*f)})`)}
  for(let x=0;x<320;x+=2){const h=Math.round(20+Math.sin(x*0.04)*9+Math.sin(x*0.11)*4);R(x,104-h,2,h,'#c98a5a');R(x,104-h,2,1,'#d9a070')}
  for(let x=0;x<320;x+=2){const h=Math.round(10+Math.sin(x*0.07+2)*5);R(x,112-h,2,h,'#b8784a')}
@@ -219,17 +316,23 @@ const STREET=mk(320,180,(R,g)=>{for(let y=0;y<120;y++){const f=y/120;R(0,y,320,1
  board(-6,28,60,10,'SALOON','#f6e7c8');board(268,41,56,10,'BANK',C.yel);
  // a small rifle under the GUNSMITH word sign
  R(141,47,38,6,'#3a2414');R(142,48,36,4,'#4a2e1a');rifle(R,144,49,32)});
+/** The shop's front door, open a crack (gap) on the latch side. */
 function storeDoor(gap){// door frame (150..170 x 86..120) with a small gap on the latch side and a CLOSED sign
  const R=mkR(L);R(149,85,22,36,'#3a2414');R(150,86,20,34,'#ffe7b0');R(150,86,20,34,'#f0c880');
  const lw=Math.round(20-gap);R(150,86,20,34,'#1e1410');R(150,86,lw,34,'#6e4420');R(151,87,lw-2,14,'#7a4b22');R(151,103,lw-2,15,'#7a4b22');R(152,89,lw-4,6,'#2b3a4a');R(150+lw-1,86,1,34,'#4a2e1a');R(150+lw-3,104,1,2,C.brass);
  if(gap>0.5){R(150+lw,86,Math.ceil(gap),34,'#1a120c')}
  R(157,88,1,4,'#2b1d14');R(163,88,1,4,'#2b1d14');R(146,92,28,9,'#efe2c0');R(146,92,28,1,'#fff6dc');R(146,100,28,1,'#c9b48a');txt3(R,'CLOSED',148,94,'#a8261e')}
+/** The tumbleweed's 8 rotation frames. */
 const TW=[0,1,2,3,4,5,6,7].map(k=>mk(16,16,R=>{const a0=k/8*Math.PI/2;for(let i=0;i<9;i++){const a=a0+i*0.7,r=6.5;for(let s_=-1;s_<=1;s_+=0.08){const x=8+Math.cos(a)*r*s_+Math.cos(a+1.6)*Math.sin(s_*3+i)*1.5,y=8+Math.sin(a)*r*s_+Math.sin(a+1.6)*Math.sin(s_*3+i)*1.5;if(Math.hypot(x-8,y-8)<7.5)R(Math.floor(x),Math.floor(y),1,1,i%3?'#b08a50':'#8a6a3a')}}R(7,7,2,2,'#7a5a30')}));
+/** The sun and its glow in the street sky. */
 function sunSky(t){const R=mkR(L),cx=272,cy=24;for(let r=22;r>10;r-=3){L.fillStyle=`rgba(255,240,190,${0.10+(22-r)*0.01})`;for(let y=-r;y<=r;y++){const w=Math.floor(Math.sqrt(r*r-y*y));L.fillRect(cx-w,cy+y,w*2,1)}}
  for(let k=0;k<12;k++){const a=k/12*Math.PI*2+t*0.15,len=k%2?12:18;for(let d=13;d<13+len;d+=2){if((d+k)%4===0)continue;R(Math.round(cx+Math.cos(a)*d),Math.round(cy+Math.sin(a)*d),1,1,'#fff6cc')}}
  for(let y=-9;y<=9;y++){const w=Math.floor(Math.sqrt(81-y*y));R(cx-w,cy+y,w*2,1,'#fff4c0')}for(let y=-7;y<=7;y++){const w=Math.floor(Math.sqrt(49-y*y));R(cx-w,cy+y,w*2,1,'#fffbe6')}}
+/** Drifting dust specks along the street. */
 function dust(t){for(let i=0;i<5;i++){const sp=14+i*5,x=((t*sp+i*90)%420)-60,y=118+i*12+Math.sin(t*1.3+i)*2,r=6+i*2;L.fillStyle=`rgba(226,196,150,${0.32-i*0.03})`;for(let k=0;k<4;k++){const ox=x+k*r*0.8,oy=y-Math.sin(k*1.4+t)*2,rr_=r-k;for(let yy=-rr_;yy<=rr_;yy++){const w=Math.floor(Math.sqrt(rr_*rr_-yy*yy)*1.6);L.fillRect(Math.round(ox-w),Math.round(oy+yy*0.6),w*2,1)}}}}
+/** The tumbleweed rolling and hopping across the street (t = seconds; null before it starts). */
 function tumble(t){if(t<0.3)return null;const k=(t-0.3)/6.2,x=-20+k*360,ph=(t-0.3)*2.6,hop=Math.abs(Math.sin(ph*Math.PI)),y=158-hop*16;const fl=Math.floor(Math.floor(ph)),pf=GSB.prev!=null?Math.floor((GSB.prev-0.3)*2.6):fl;if(fl!==pf&&GSB.prev>0.3)EX('tw',0.5);return{x,y,img:TW[Math.floor(t*14)%8]}}
+/** One frame of the opening street shot: the street, wind sound, the door, sun, dust, tumbleweed and the walk up to the door. */
 function streetFrame(g,t){L.drawImage(STREET,0,0);E(0,'wind');storeDoor(t>4.9?2.2:1.6);
 
  // the hunter walks up, slows, and plants his feet in front of the door
@@ -243,9 +346,11 @@ function streetFrame(g,t){L.drawImage(STREET,0,0);E(0,'wind');storeDoor(t>4.9?2.
  if(t>4.2&&t<4.7){const k=(t-4.2)/0.5;L.fillStyle=`rgba(214,180,130,${0.8*(1-k)})`;L.fillRect(Math.round(x-8-k*6),Math.round(fy-2),3,2);L.fillRect(Math.round(x+5+k*6),Math.round(fy-2),3,2)}
  E(4.9,'crash');let sx=0;if(t>4.9&&t<5.2)sx=Math.round(Math.sin(t*90)*2);
  g.save();g.translate(sx*3,0);up(g);g.restore();openingSun(g,880,24);if(t>4.9&&t<6.6)outlined(g,'CRASH!',330,300,40,'#fff1b0')}
+/** A warm sun flare over the opening shot. */
 function openingSun(g,x,y){const r=g.createRadialGradient(x,y,6,x,y,130);r.addColorStop(0,'rgba(255,250,225,1)');r.addColorStop(0.12,'rgba(255,240,190,0.9)');r.addColorStop(0.4,'rgba(255,230,170,0.25)');r.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=r;g.fillRect(x-130,y-130,260,260)}
 
 // ---------- the close-up of Cecil's eye ----------
+/** The close-up of Cecil's eye when he spots you: his face in the bosses' flat style, the scarred "crosshair" eye squinting. */
 function closeUp(t){// flat boss-style face, matching the sprite: black hat + purple band, patch with strap, red crosshair ticks
  const R=mkR(L),C2=CEC2;L.fillStyle='#9a7048';L.fillRect(0,0,LW,LH);for(let x=0;x<LW;x+=12){R(x,0,1,LH,'#7e5a38')}
  const sq=t<0.75?0.25:Math.max(0.25,Math.min(1,0.25+(t-0.85)*2.4)),dart=t<0.8?0:Math.min(1,(t-0.8)*5);
@@ -263,6 +368,7 @@ function closeUp(t){// flat boss-style face, matching the sprite: black hat + pu
  // nose, stubble, scowl
  R(150,96,22,40,C2.skinS);R(146,132,30,8,C2.skinD);for(let k=0;k<70;k++){const x=84+(k*37)%150,y=146+(k*13)%26;R(x,y,3,3,'#a87a52')}R(124,160,72,5,'#7a4a30')}
 // ---------- bigger sprites for the staged counter shot (16 px per foot, like the walls) ----------
+/** A bigger Smitty (16 px per foot, like the walls) for the counter shots: walking step, face, arm pose, front or back view. */
 function smittyBig(step,face,arms,view){return mk(32,66,R=>{const s=step||0,back=view==='back',bob=s!==0?1:0,Y=bob;
  // legs + shoes (stepping)
  const lA=s>0?-3:0,lB=s<0?-3:0;R(10,50+Y,5,12+lA,SM.pants);R(17,50+Y,5,12+lB,SM.pants);R(8,61+Y+lA,8,4,SM.shoe);R(16,61+Y+lB,8,4,SM.shoe);R(8,61+Y+lA,8,1,'#3a3438');R(16,61+Y+lB,8,1,'#3a3438');
@@ -284,12 +390,16 @@ function smittyBig(step,face,arms,view){return mk(32,66,R=>{const s=step||0,back
  if(face==='smile'){R(12,11+Y,2,1,'#5a4a3a');R(18,11+Y,2,1,'#5a4a3a')}else{R(13,10+Y,1,2,'#3a8a8a');R(19,10+Y,1,2,'#3a8a8a')}
  R(14,11+Y,4,4,SM.nose);R(15,12+Y,1,1,'#f09080');R(11,13+Y,2,2,'#f09a80');R(19,13+Y,2,2,'#f09a80');
  R(10,15+Y,12,3,'#efeee8');R(9,16+Y,2,3,'#efeee8');R(21,16+Y,2,3,'#efeee8');for(let x=11;x<21;x+=2)R(x,15+Y,1,2,'#cfcdc4');if(face==='smile')R(14,17+Y,4,1,'#8a3a2a')})}
+/** Smitty's big sprites from behind (working the safe's dial, hands up, down). */
 const SMB={back:{up:smittyBig(0,'n','up','back'),dial:smittyBig(0,'n','dial','back'),down:smittyBig(0,'n','down','back')},front:smittyBig(0,'n'),smile:smittyBig(0,'smile'),frontUp:smittyBig(0,'smile','up')};
+/** Smitty's big sprites from the front for the sale scene (standing, smiling, walking frames...). */
 const SMB7={stand:smittyBig(0,'n'),smile:smittyBig(0,'smile'),w:[smittyBig(1,'n'),smittyBig(0,'n'),smittyBig(-1,'n'),smittyBig(0,'n')]};const SMSTEP=6;
 
 SPR.gunFloor=mk(14,6,R=>{R(0,1,9,2,CE.gun);R(0,1,9,1,'#8a9098');R(8,1,3,4,'#5a5f66');R(10,2,4,4,'#7a4b22');R(10,2,4,1,'#9a6a3a')});
 // the counter, seen straight on: everything drawn 1:1 at native pixels
+/** The floor strip for the straight-on counter shot. */
 const FLOOR7=mk(320,36,R=>{R(0,0,320,36,C.floor);const rows=[0,4,9,15,22,30];rows.forEach((y,i)=>{R(0,y,320,1,C.fseam);const n=8+i*2;for(let k=0;k<n;k++){const x=Math.round((k+(i%2)*0.5)*320/n);R(x,y,1,(rows[i+1]||36)-y,C.fseam)}});for(let k=0;k<40;k++)R((k*61)%320,(k*17)%36,2,1,C.floor2)});
+/** The back door in the straight-on shot, swung open by o (0 shut … 1 wide open). */
 function door7(o){const R=mkR(L);R(28,50,56,94,'#4a2e1a');R(30,52,52,92,'#3a2414');
  const ox=32,ow=48,oy=54,oh=90;// opening
  R(ox,oy,ow,oh,'#4a2e1a');
@@ -298,11 +408,18 @@ function door7(o){const R=mkR(L);R(28,50,56,94,'#4a2e1a');R(30,52,52,92,'#3a2414
  const lw=Math.round(ow*(1-o)),sw=Math.round(o*14);// leaf closing the gap, and its swung edge on the hinge side
  if(lw>0){const lx=ox+ow-lw,k=lw/ow;R(lx,oy,lw,oh,'#8a5a2b');R(lx,oy,lw,2,'#a06a38');const pw=Math.max(1,Math.round(16*k)),g1=Math.round(4*k),g2=Math.round(24*k);for(const [px_,py_,ph] of [[lx+g1,oy+4,32],[lx+g2,oy+4,32],[lx+g1,oy+42,40],[lx+g2,oy+42,40]]){if(px_+pw>lx+lw)continue;R(px_,py_,pw,ph,'#6e4420');R(px_,py_,pw,1,'#5a3a1c');R(px_,py_,1,ph,'#5a3a1c');R(px_+1,py_+ph-1,Math.max(1,pw-1),1,'#a06a38');R(px_+pw-1,py_+1,1,ph-1,'#a06a38')}R(lx,oy+38,lw,2,'#6e4420');if(lw>8){R(ox+ow-6,oy+8,6,3,C.ironD);R(ox+ow-6,oy+70,6,3,C.ironD)}if(lw>14){R(lx+3,oy+42,4,5,C.brass);R(lx+4,oy+43,2,2,'#f6d870')}}
  if(sw>0){R(ox+ow,oy-4,sw,oh+6,'#7a4b22');R(ox+ow,oy-4,2,oh+6,'#5a3a1c');R(ox+ow+sw-2,oy-4,2,oh+6,'#9a6a3a')}}
+/** When the back door slams shut after Cecil runs off: 2.5 s into the 'gone' beat. */
 const SLAM7=2.5;
+/**
+ * How open the back door is at time t: shut until Cecil kicks it (0.95 s), flung open, held while he runs out, then it
+ * swings shut, slamming at SLAM7 with a little bounce.
+ */
 function gsDoorO(t){if(t<0.95)return 0;if(t<2.22)return Math.min(1,(t-0.95)/0.1);if(t<SLAM7){const k=(t-2.22)/(SLAM7-2.22);return 1-k*k}if(t<SLAM7+0.11){const k=(t-SLAM7)/0.11;return 0.16*Math.sin(k*Math.PI/2)}if(t<SLAM7+0.22){const k=(t-SLAM7-0.11)/0.11;return 0.16*Math.cos(k*Math.PI/2)}return 0}
 // dust from the slam: puffs at the foot of the door and specks shaken off the top of the frame (native px)
+/** Dust from the slam: puffs at the foot of the door and specks shaken off the top of the frame, for 0.9 s. */
 function slamDust(t){const k=t-SLAM7;if(k<0||k>0.9)return;const R=mkR(L);for(let i=0;i<9;i++){const a=(i/9)*Math.PI,sp=10+((i*37)%9),r=Math.round(2+k*6),x=Math.round(56+Math.cos(a)*(sp*k*2.2)*1.4),y=Math.round(143-Math.sin(a)*sp*k*1.6+k*k*6);L.globalAlpha=Math.max(0,0.75*(1-k/0.9));R(x-r,y-r,r*2,r*2,i%2?'#d9bb8c':'#c9a476')}
  for(let i=0;i<7;i++){const x=34+((i*13)%46),y=Math.round(50+k*k*120+((i*7)%5)*k*8);L.globalAlpha=Math.max(0,1-k/0.9);R(x,y,1+(i%2),1+(i%2),'#8a6a44')}L.globalAlpha=1}
+/** The straight-on view of the counter and back door (used in the 'gone' beat): wall, floor, door, Cecil running, dust. */
 function stage7(t){const R=mkR(L);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,144);
  // Cecil: pops up behind the counter, runs left, kicks the back door, and he's gone (gun in hand)
  let cx=150,cy=150,img=null,clip=false;
@@ -318,24 +435,37 @@ function stage7(t){const R=mkR(L);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,1
  if(img){L.save();if(clip){L.beginPath();L.rect(32,54,48,90);L.clip()}else if(cx>=86){L.beginPath();L.rect(0,0,320,150);L.clip()}L.imageSmoothingEnabled=false;L.drawImage(img,Math.round(cx-img.width*sc_/2),Math.round(cy-img.height*sc_),Math.round(img.width*sc_),Math.round(img.height*sc_));L.restore()}
  // the counter in front
  L.drawImage(SPR.counter,92,114);L.drawImage(SPR.register,200,94);L.drawImage(SPR.gunFloor,128,170);slamDust(t)}
+/** The back wall as a ready picture for the straight-on shot (made when first needed). */
 let TB_IMG=null;
 // ---------- Dead-eye, exactly as on the Campaign Trail ----------
+/** The Dead-eye blue tint, the same one the Hotel and the campaign use. */
 function deadEyeFx(g){htSlowTint(g)}
+/** A prompt with a key badge (e.g. [W] Lean out). */
 function keyPrompt(g,key,t,col){g.font='800 15px system-ui';const L_=wrapPx(g,t,290);const w=Math.min(396,Math.max(...L_.map(l=>g.measureText(l).width))+100),h=Math.max(44,18+L_.length*20);rr(g,480-w/2,18,w,h,16);g.fillStyle='rgba(30,18,8,0.8)';g.fill();g.lineWidth=2;g.strokeStyle=col||'#f2c94c';g.stroke();rr(g,480-w/2+14,18+h/2-15,30,30,6);g.fillStyle='#fff8ec';g.fill();sans(g,key,480-w/2+29,18+h/2,16,'#3a2414','center',900);L_.forEach((l,i)=>sans(g,l,480-w/2+56,18+h/2-(L_.length-1)*10+i*20,15,col||'#fff1b0','left',800))}
 // Cecil's lines: bubble beside him, tail to his head
+/** Finds a spot for a speech bubble of size w × h near (tx, ty) that doesn't overlap the HUD's corners and panels. */
 function freeSpot(w,h,tx,ty){const bad=[[0,0,282,128],[0,420,282,120],[680,420,280,120],[268,10,424,96],[0,488,960,52]];if(S.ceR)bad.push([(S.ceR.x+S.ceR.w/2)*3-24,Math.max(150,S.ceR.y*3-24)-24,48,48]);if(S.boxR&&!S.hideBox)bad.push([S.boxR.x*3-10,S.boxR.y*3-10,S.boxR.w*3+20,S.boxR.h*3+20]);
  const hit=(x,y)=>x<12||y<12||x+w>948||y+h>484||bad.some(([bx,by,bw,bh])=>x<bx+bw&&x+w>bx&&y<by+bh&&y+h>by);const C_=[[tx-w-50,ty-h-40],[tx+50,ty-h-40],[tx-w-80,ty-h/2],[tx+80,ty-h/2],[tx-w/2,ty-h-60],[tx-w-40,ty+30],[tx+40,ty+30],[300,130],[640,130],[300,330],[620,330]];for(const [x,y] of C_)if(!hit(x,y))return[x,y];return[Math.max(12,Math.min(948-w,tx-w/2)),140]}
+/** Cecil's lines on a schedule [time, text]: each shows for 2 s in a bubble beside his head, with its voice clip. */
 function ceSay(g,t,sched){for(const [t0,txt_] of sched){E(t0,'vc',txt_);if(t>=t0&&t<t0+2.0&&S.ceR){g.font='15px '+RYE;const w=Math.ceil(g.measureText(txt_).width)+40,cx=S.ceR.x*3,cy=S.ceR.y*3+6;const [bx,by]=freeSpot(w,48,cx,cy);bubble(g,bx,by,w,48,cx,cy+10,[txt_],15)}}}
+/** One of Smitty's tries at the safe: the dial spins, he says the first line, the lock clunks, he says the second. */
 function smAttempt(g,t,t0,l1,l2){E(t0,'dialspin',1.0);E(t0+1.0,'vs',l1);E(t0+1.3,'locked');E(t0+1.85,'vs',l2);const show=(a,b,txt_)=>{if(t>=a&&t<b){g.font='15px '+RYE;const w=g.measureText(txt_).width+44,tx=S.smR?S.smR.x*3+S.smR.w*1.5:700,ty=S.smR?S.smR.y*3+8:150;const [x,y]=freeSpot(w,48,tx,ty);bubble(g,x,y,w,48,tx,ty,[txt_],15)}};show(t0+1.0,t0+1.8,l1);show(t0+1.85,t0+3.2,l2);if(t>=t0+1.3&&t<t0+1.7)outlined(g,'CLUNK',S.smR?S.smR.x*3+40:820,S.smR?S.smR.y*3+40:200,15,'#c9ced6')}
+/** Smitty's pose during a try: spinning the dial, then hands up, then back to normal. */
 function smPose(t,t0){return (t>=t0&&t<t0+1.0)?SMS.backDial:(t>=t0+1.0&&t<t0+1.8)?SMS.backUp:SMS.backDial}
+/** Cecil's idle sway (two slow wobbles). */
 const ceSway=t=>[Math.sin(t*2.3)*1.0,0.5+0.5*Math.sin(t*3.7)];
+/** Cecil's picture at time t (his taunting animation). */
 function ceImg(t){return ceTaunt(t)}
+/** Smitty says lines in a bubble for `dur` seconds from t0, with his voice clip. */
 function smSay(g,t,t0,dur,lines,ox,oy){E(t0,'vs',lines.join(' '));if(t>=t0&&t<t0+dur){g.font='15px '+RYE;const w=Math.max(...lines.map(l=>g.measureText(l).width))+44;const tx=S.smR?S.smR.x*3+S.smR.w*1.5:null,ty=S.smR?S.smR.y*3+8:null,bh=30+lines.length*20;let [x,y]=tx!=null?freeSpot(w,bh,tx,ty):[660,140];if(ox!=null){x=ox;y=oy}bubble(g,x,y,w,30+lines.length*20,tx,ty,lines,15)}}
 
 // ===== Cecil "the Crosshair" Sullivan: boss style (same shapes/colours as the other bosses), 2x detail =====
+/** Cecil's colours in the bosses' style (matching the campaign bosses). */
 const CEC2={hat:'#1a1a1a',hatL:'#2e2a2e',band:'#5e2a72',bandL:'#7e449a',skin:'#d89a6a',skinD:'#b87a52',skinS:'#c08458',hair:'#2a1c12',coat:'#5e2a72',coatD:'#3e1a4e',coatL:'#7e449a',shirt:'#2a1a2e',pants:'#2b2b30',boot:'#111',patch:'#141010',scar:'#d0302a',gun:'#5a5f66',gunL:'#9aa0a8',grip:'#7a4b22',buckle:'#e0b33a'};
+/** The base drawing options for Cecil in a pose, front or back. */
 function cecBase(pose,back){const o={hat:CEC2.hat,band:CEC2.band,shirt:CEC2.shirt,coat:CEC2.coat,pants:CEC2.pants,boots:CEC2.boot,brow:0,skin:back?CEC2.hair:CEC2.skin,gun:false};if(back){o.mask=null}return mkS(16,20,R=>ch(R,o,pose,2,2))}
 // front: f={sq:squint, gun:holding upright, lookL:eye toward his left}
+/** Cecil from the front (32 × 40): squinting, gun held upright, or eye turned to his left. */
 function cecFront(f){f=f||{};const c=document.createElement('canvas');c.width=32;c.height=40;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(cecBase(f.pose||'stand'),0,0,32,40);const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
  R(12,10,10,8,CEC2.skin);R(12,16,10,2,CEC2.skinS);R(21,10,1,8,CEC2.skinD);R(12,10,5,4,CEC2.patch);R(13,11,2,1,'#3a2a2a');R(10,8,2,2,CEC2.patch);R(17,9,5,1,CEC2.patch);R(22,10,1,2,CEC2.patch);
  if(f.sq){R(18,12,3,1,'#5a2a1a');R(18,13,3,1,CEC2.skinD)}else{R(18,12,2,2,'#f6f0e4');R(f.lookL?18:19,12,1,2,'#1a1a1a')}
@@ -343,6 +473,7 @@ function cecFront(f){f=f||{};const c=document.createElement('canvas');c.width=32
  R(14,17,6,1,'#7a4a30');for(let x=13;x<21;x+=2)R(x,18,1,1,'#a87a52');R(10,22,1,10,CEC2.coatL);R(21,22,1,10,CEC2.coatD);R(15,22,1,1,CEC2.buckle);R(15,25,1,1,CEC2.buckle);R(13,5,8,1,CEC2.bandL);
  if(f.gun){R(24,18,3,4,CEC2.skin);R(25,10,2,8,CEC2.gun);R(25,10,1,8,CEC2.gunL);R(24,21,2,4,CEC2.grip)}return c}
 // back: arm = 0..1 how high his gun hand is (swinging beside his head, on the right); walk: 0/1/2 legs; kick: one leg up; empty: no gun
+/** Cecil from behind: how high his gun hand is (arm 0–1, swinging beside his head), and walking frames. */
 function cecBack(o){o=o||{};const pose=o.walk===1?'walk1':o.walk===2?'walk2':'stand';const c=document.createElement('canvas');c.width=36;c.height=40;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(cecBase(pose,true),0,0,32,40);const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
  R(12,10,10,8,CEC2.hair);R(12,15,10,3,CEC2.skinD);R(13,10,8,1,'#3a2a1c');R(17,10,5,1,CEC2.patch);R(11,9,2,2,CEC2.patch);/* strap tied at the back */R(16,11,2,2,CEC2.patch);
  R(14,18,6,2,CEC2.shirt);R(15,20,1,8,CEC2.coatD);R(10,22,1,12,CEC2.coatL);R(21,22,1,12,CEC2.coatD);R(13,5,8,1,CEC2.bandL);
@@ -350,11 +481,15 @@ function cecBack(o){o=o||{};const pose=o.walk===1?'walk1':o.walk===2?'walk2':'st
  if(o.arm!=null){const a=o.arm,hx=24+Math.round(a*1),hy=Math.round(18-a*10);g.clearRect(22,20,4,10);R(21,20,3,9,CEC2.coatD);/* upper arm + forearm to the raised hand */for(let i=0;i<=8;i++){const k=i/8;R(Math.round(22+(hx-22)*k),Math.round(21+(hy+2-21)*k),3,2,CEC2.coat)}R(hx,hy,3,3,CEC2.skin);if(!o.empty){R(hx+1,hy-7,2,7,CEC2.gun);R(hx+1,hy-7,1,7,CEC2.gunL);R(hx,hy+2,2,3,CEC2.grip)}}
  else if(o.pump!=null){const p=o.pump;R(22,22+p*2,3,6,CEC2.coat);R(22,28+p*2,3,2,CEC2.hair);R(7,22-p*2,3,6,CEC2.coat);R(7,28-p*2,3,2,CEC2.hair)}
  return c}
+/** Cecil's ready-made pictures: taunting (4 arm heights), running, squinting... */
 const CECB={taunt:[0,0.33,0.66,1].map(a=>cecBack({arm:a})),run:[1,0,2,0].map((w,i)=>cecBack({walk:w,pump:i%2?0:(i===0?1:-1),empty:true})),kick:cecBack({kick:true,pump:1,empty:true}),squint:cecFront({sq:true,gun:true}),turn:cecFront({gun:true,lookL:true}),front:cecFront({gun:true})};
+/** Cecil's taunt at time t: his gun hand swinging up and down (picks one of the 4 arm heights). */
 function ceTaunt(t){const ph=(Math.sin(t*5)+1)/2;return CECB.taunt[Math.min(3,Math.floor(ph*4))]}
 
 // ===== Smitty W. Jensen: boss style, matching Cecil (16x20 shapes at 2x, 1-px details) =====
+/** Smitty's colours in the bosses' style, matching Cecil. */
 const SM2={skin:'#f0b090',skinD:'#d08a6a',skinL:'#fbd0b0',hair:'#ecebe4',hairD:'#bdb8ac',shirt:'#f2eee4',shirtD:'#cfc8b8',ap:'#3e804a',apD:'#2f6a3a',apL:'#8ac08a',pants:'#242226',shoe:'#141214',nose:'#d6604a',noseL:'#f09080',rim:'#6a6256',eye:'#3a8a8a',cheek:'#f09a80',brass:'#e0b33a'};
+/** Smitty in the bosses' style: front or back, arm pose, walking step, face (smile, talk, worried...). */
 function smBoss(o){o=o||{};const view=o.view||'front',arms=o.arms||'down',st=o.step||0,face=o.face||'n';const c=document.createElement('canvas');c.width=32;c.height=40;const g=c.getContext('2d');const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},B=(x,y,w,h,col)=>R(x*2,y*2,w*2,h*2,col);const Y=st?-1:0,bk=view==='back';
  // legs + shoes (stepping)
  const la=st>0?-1:0,lb=st<0?-1:0;B(5,17+la,2,2,SM2.pants);B(9,17+lb,2,2,SM2.pants);B(4,19+la,3,1,SM2.shoe);B(9,19+lb,3,1,SM2.shoe);R(8,38+la*2,6,1,'#3a3438');R(18,38+lb*2,6,1,'#3a3438');
@@ -381,32 +516,61 @@ function smBoss(o){o=o||{};const view=o.view||'front',arms=o.arms||'down',st=o.s
  // white curly moustache
  R(9,18,14,2,SM2.hair);R(8,19,2,2,SM2.hair);R(22,19,2,2,SM2.hair);R(7,20,2,1,SM2.hair);R(23,20,2,1,SM2.hair);for(let x=10;x<22;x+=2)R(x,18,1,1,SM2.hairD);
  if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile'||face==='wink')R(13,20,6,1,'#8a3a2a');else if(face==='worried'){R(15,20,2,1,'#8a3a2a');R(14,21,1,1,'#8a3a2a');R(17,21,1,1,'#8a3a2a')}return c}
+/** Smitty's ready-made pictures: front, smiling, talking, cheering, from behind at the safe, and so on. */
 const SMS={front:smBoss({}),smile:smBoss({face:'smile'}),talk:smBoss({face:'talk'}),cheer:smBoss({arms:'up',face:'smile'}),wave:smBoss({arms:'wave',face:'talk'}),
  backUp:smBoss({view:'back',arms:'up'}),backDial:smBoss({view:'back',arms:'dial'}),back:smBoss({view:'back'}),walk:[smBoss({step:1}),smBoss({}),smBoss({step:-1}),smBoss({})]};
 
 
 // ====================== the playable scene ======================
+/** Cecil's and Smitty's lines → their voice clip files (vc = Cecil, vs = Smitty). */
 const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4","It\u2019s open!": "vs18","Wait\u2026 that locks it.": "vs19", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1", "What\u2019s with these bullets? He survived?": "vh2", "Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.": "vs14", "But my only customers are outlaws and they don\u2019t like peaceful solutions.": "vs15", "I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.": "vh3", "They\u2019re all yours as long as you use them on the outlaws in this town.": "vs16", "I can\u2019t sell them anyway and they have been taking storage space.": "vs17", "Much obliged, old man.": "vh4", "It\u2019s time to hunt.": "vh5"};
+/** The scene's sounds: decoded sounds by name, and whether loading has started. */
 const GSND={buf:{},loading:false};
+/** Loads every sound and voice clip for the scene (from audio/gsi/), once. */
 function gsLoad(){if(GSND.loading)return;GSND.loading=true;const a=audio();if(!a)return;const names=['step','plant','crash','creak','dash','bump','tick','spotted','dart','turn','dialspin','dialshort','locked','snap','grab','ropen','load','rclose','safe','prompt','pop','dein','heart','deout','shot','miss','clatter','kick','hop','stool','next','tw','wind','sting','sting125','slam'].concat(Object.values(VIDX));
  for(const n of names)fetch('audio/gsi/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(d=>{GSND.buf[n]=d}).catch(()=>{})}
+/** Plays a loaded sound (gain = volume; voice = through the voice volume, cutting off the line before). */
 function gsPlay(n,gain,voice){const a=audio();if(!a||muted||!GSND.buf[n])return;try{const src=a.createBufferSource();src.buffer=GSND.buf[n];const gn=a.createGain();gn.gain.value=gain==null?1:gain;src.connect(gn);gn.connect(voice?BUS.voice:BUS.sfx);src.start()}catch(e){}}
+/** What each event-log cue plays: 'bang' (two layered gunshots), 'slam', 'step', voice lines ('vc' / 'vs'), and so on. */
 function gsCue(type,arg){if(!GS)return;if(type==='bang'){gsPlay('shot',1.9);gsPlay('shot',1.2);return}if(type==='sting125'){gsPlay('sting125',0.9);return}if(type==='slam'){gsPlay('slam',1.6);return}if(type==='vc'||type==='vs'||type==='vh'){const n=VIDX[arg];if(n)gsPlay(n,1,true);return}
  if(type==='dialspin'){gsPlay((arg||1)>=0.8?'dialspin':'dialshort',0.9);return}if(type==='clunk')type='locked';if(type==='step'){gsPlay('step',arg==null?0.7:arg);return}
  if(type==='dein'){gsPlay('dein');gsPlay('heart',0.9);return}gsPlay(type,1)}
+/**
+ * GS = the scene's state while it plays (null otherwise): st (the beat), t (seconds into it), clock (seconds since the
+ * start), lean (how far out you're leaning), h (the reaching hand), L / R (your two guns), holes (bullet holes),
+ * paused, sub (the beat's own sub-state: its phase ph and time), ptr (a finger is down, on touch), trail (started from
+ * the Campaign Trail map, so it rides straight on to stage 1).
+ */
 let GS=null;
+/** A fresh, empty six-shooter (you reload during the scene). */
 const GUN=()=>({mag:[],reloading:false,rt:0,jam:false,clearing:false});
+/** Starts the scene from the beginning: loads sounds, stops the music, and opens the street beat. */
 function startGsIntro(){gsLoad();try{musicStop(0.6)}catch(e){}GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
+/** Moves to the next beat. */
 function gsGo(st){GS.st=st;GS.t=0;GS.sub=null;GS.lastDrawT=null}
+/**
+ * Ends the scene: records it as played, and then either rides straight on to stage 1 (if started from the Campaign
+ * Trail: choose weapons, then the stage), opens Smitty's counter (toCounter), or returns to the menu.
+ */
 function gsFinish(toCounter){if(!GS)return;const fromTrail=!!GS.trail;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu';
  if(fromTrail){openLoadout(()=>startStage(0,true,true));return} // started from the Campaign Trail's shop: ride straight on to 1 · Main Street
  if(toCounter&&typeof openCounter==='function')openCounter({from:'gs'})}
+/** True while you're holding "lean out": the W key, or a finger down on touch. */
 function gsHold(){return !!(keys.KeyW||(GS&&GS.ptr))}
 // Smitty's tries at the safe, in turn (each one is what keeps Cecil's back to you)
+/** Smitty's tries at the safe, taken in turn: [what he says first, what he says when it fails]. Each try keeps Cecil watching him instead of you. */
 const SM_PAIRS=[['Got it!','\u2026 Oops. Let me try again.'],['There!','Hmm. Nope.'],['It\u2019s open!','Wait\u2026 that locks it.']];
+/** The next try's pair of lines. */
 function smPair(S_){return SM_PAIRS[(S_.smN||0)%SM_PAIRS.length]}
+/** CYC = how long one round of Cecil's taunting lasts (4.6 s); CL_LINES = his lines, in turn. */
 const CYC=4.6,CL_LINES=['Hurry up!','Open that safe or you\u2019ll get it!','There better be a lot inside!','Remember the code or you get another one!','FASTER!'];
 // ---- update ----
+/**
+ * Every frame of the scene: advances the clock and runs the current beat's rules. In the cover beats, holding lean-out
+ * moves you out (the meter fills); if you're out while Cecil turns round, you're spotted (the close-up, then Smitty
+ * distracts him and you try again). Beats move on when their goal is met (reached the next cover, got the ammo, shot
+ * Cecil...). Paused or in Settings: nothing moves.
+ */
 function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;S_.t+=dt;S_.clock+=dt;const hold=gsHold();
  const leanStep=()=>{S_.lean=cl(S_.lean+dt*(hold?0.5:-1.4),0,1)};
  if(S_.st==='street'){if(S_.t>=7)gsGo('door')}
@@ -442,23 +606,32 @@ function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;S_.t+=dt;S_.clo
  else if(S_.st==='gone'){if(S_.t>=10.5)gsGo('sale')}
  else if(S_.st==='sale'){if(!S_.sub)S_.sub={li:0,lt:0,T:0,pT:null};const sb=S_.sub,hold=sb.li<D8.length?s8Hold(sb.li):(sb.li-1===6?D8[7][0]-0.12:T8.end-0.05);sb.pT=sb.T;if(sb.T<hold)sb.T=Math.min(hold,sb.T+dt);if(sb.li<D8.length&&sb.T>=D8[sb.li][0])sb.lt+=dt}}
 // ---- input ----
+/** In the sale beat, a click/tap/Enter moves the conversation on to the next line (if it's waiting). */
 function gsAdvance(){const sb=GS&&GS.sub;if(!GS||GS.st!=='sale'||!sb||sb.lt<2)return false;gsCue('next');if(sb.li>=D8.length-1){gsFinish(true);return true}sb.li++;sb.lt=0;return true}
+/** Reloading in the barrel beat (after you've grabbed the ammo): both guns start loading. */
 function gsReload(){const sb=GS.sub;if(GS.st==='barrel'&&sb&&sb.ph==='reload'){GS.L.reloading=GS.R.reloading=true;GS.L.rt=GS.R.rt=0;sb.ph='reloading';sb.t=0;gsCue('ropen')}}
+/** Firing in the shot beat (aiming at Cecil in Dead-eye): uses a round, and a hit on Cecil moves the story on. */
 function gsFire(){const sb=GS.sub;if(GS.st!=='shot'||!sb||sb.ph!=='aim'||!GS.aim)return;const L_=GS.L,R_=GS.R;let gun=keys.KeyA&&L_.mag.length?L_:keys.KeyD&&R_.mag.length?R_:(L_.mag.length>=R_.mag.length?L_:R_);if(!gun.mag.length)return;gun.mag.pop();gsCue('shot');
  const left=L_.mag.length+R_.mag.length,last=left===0,A=GS.aim;let px=mx/3,py=my/3;if(last){px=A.gun.x;py=A.gun.y}
  const inR_=(r)=>px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h;
  if(last||inR_(A.body)||inR_(A.gunR)){sb.ph='hit';sb.t=0;GS.flash=0.12;gsCue('deout')}else{GS.holes.push({x:px,y:py,t:0});GS.missT=1.2;gsCue('miss')}}
 // the Campaign Trail's Dead-eye button ("Pop out in slow motion"), right side (left if lefty), clear of the gun HUDs. The only way out here, so you see the mechanic used
+/** The Dead-eye pop-out button's x: right side, or left for left-handed players. */
 function gsBtnX(){return SAVE.settings&&SAVE.settings.lefty?10:698}
+/** The Dead-eye button's rectangle (in the same spot as on the Campaign Trail). */
 function gsDeRects(){const x=gsBtnX();return{de:{x,y:342,w:252,h:64}}}
+/** Draws the Dead-eye pop-out button, pulsing to draw your eye. */
 function gsDeBtn(g,t){const R=gsDeRects(),k=0.5+0.5*Math.sin(t*6),d=R.de;
  g.save();g.shadowColor=`rgba(242,201,76,${0.6+0.4*k})`;g.shadowBlur=16+10*k;rr(g,d.x-3,d.y-3,d.w+6,d.h+6,20);g.lineWidth=4;g.strokeStyle=`rgba(242,201,76,${0.7+0.3*k})`;g.stroke();g.restore();
  rr(g,d.x,d.y,d.w,d.h,18);g.fillStyle='#9fd0e8';g.fill();g.lineWidth=3;g.strokeStyle='#24406e';g.stroke();
  g.beginPath();g.arc(d.x+28,d.y+d.h/2,11,0,7);g.strokeStyle='#24406e';g.lineWidth=2.5;g.stroke();g.beginPath();g.arc(d.x+28,d.y+d.h/2,3.5,0,7);g.fillStyle='#24406e';g.fill();
  txt(g,'Dead-eye',d.x+d.w/2+10,d.y+d.h/2-7,20,'#24406e');sans(g,'Pop out in slow motion',d.x+d.w/2+10,d.y+d.h/2+14,11,'#24406e','center',700);
  const ax=d.x+d.w/2,ay=d.y-10-Math.round(k*6);g.fillStyle='#f2c94c';g.beginPath();g.moveTo(ax,ay);g.lineTo(ax-11,ay-16);g.lineTo(ax+11,ay-16);g.closePath();g.fill();g.strokeStyle='#7a4b22';g.lineWidth=2;g.stroke()}
+/** True if the click/tap is on the Dead-eye button (with a little leeway). */
 function gsDeHit(){const R=gsDeRects();return[R.de].some(b=>mx>=b.x-6&&mx<=b.x+b.w+6&&my>=b.y-6&&my<=b.y+b.h+6)}
+/** True if the click is on the pause button. */
 function gsPauseClick(){const p=pausePos();return Math.hypot(mx-p.x,my-p.y)<26}
+// Hooks into the game while the scene is the screen ('gsintro'): its update, keys, clicks, right-clicks and finger tracking.
 PIPES.update.around('120_gunsmith_intro#1',12001,function(_u,rdt){if(MODE==='gsintro'){if(GS)gsUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)});
 PIPES.onKey.around('120_gunsmith_intro#2',12002,function(_k,code){if(MODE!=='gsintro'||!GS)return _k(code);if(SETT)return _k(code);
  if(code==='KeyP'||code==='Escape'){GS.paused=!GS.paused;SFX.click();return}if(code==='KeyM'){muted=!muted;return}if(GS.paused)return;
@@ -468,13 +641,22 @@ PIPES.onLeft.around('120_gunsmith_intro#3',12003,function(_l){if(MODE!=='gsintro
 PIPES.onRight.around('120_gunsmith_intro#4',12004,function(_r){if(MODE!=='gsintro'||!GS)return _r();if(!GS.paused&&!SETT){if(!gsAdvance())gsReload()}});
 addEventListener('pointerdown',e=>{if(GS&&MODE==='gsintro'&&TOUCH)GS.ptr=true});addEventListener('pointerup',()=>{if(GS)GS.ptr=false});addEventListener('pointercancel',()=>{if(GS)GS.ptr=false});
 // the skip row in Settings, only while the scene is playing
+// (Settings opened during the scene get a "Skip the Gunsmith scene" row.)
 PIPES.drawSettings.around('120_gunsmith_intro#5',12005,function(_d,g){_d(g);if(MODE!=='gsintro'||!GS||!SETT||SETT.page===2||SETT.page===3)return;const y=392;sans(g,'Gunsmith scene',516,y-8,15,'#4a2c14','left',800);sans(g,'Replay it any time in the Journal.',516,y+12,11,'#7a5a3a','left',700);button(g,716,y-20,104,38,'Skip it \u25b8',()=>{SETT=null;gsFinish()},{size:14,fill:'#e08a2b'})});
 // play it once, right after the opening, for new players (anyone with progress already counts as done)
 if(SAVE.gsDone==null&&((SAVE.high||[]).some(v=>v>0)||SAVE.won))SAVE.gsDone=true;
+// (Anyone who already has progress counts as having seen it.)
 PIPES.introEnd.after('120_gunsmith_intro#6',12006,function(){if(!SAVE.gsDone)startGsIntro()});
 // ---- drawing ----
+/** Sets the event clock for this frame (GSB.cur = now, GSB.prev = last frame's time in the same beat, or none on a beat's first frame). */
 function gsTiming(){GSB.prev=(GS.lastSt===GS.st&&GS.lastDrawT!=null&&GS.lastDrawT<=GS.t)?GS.lastDrawT:null;GSB.cur=GS.t;GSB.T=GS.clock;GSB.gauge=null}
+/** The same for events that repeat in a cycle (Cecil's taunts): c = time within the cycle. */
 function gsCycleTiming(c,prevC){GSB.prev=(prevC!=null&&prevC<=c)?prevC:-0.001;GSB.cur=c}
+/**
+ * Draws a frame of the scene: picks the current beat and draws it (the street, the shop from your cover with Cecil and
+ * Smitty, the reach for the ammo, the Dead-eye shot, the door slam, the sale), then the HUD, prompts, bubbles, the
+ * Dead-eye tint, and the pause overlay.
+ */
 function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTransform(K,0,0,K,0,0);g.textAlign='left';gsTiming();const st=S_.st;
  if(st==='street'){streetFrame(g,S_.t)}
  else if(st==='door'){const sb=S_.sub||{ph:'attempt',t:0},sp=sb.ph==='spotted';
@@ -527,10 +709,13 @@ function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTra
  if(S_.paused)drawGsPause(g);
  S_.lastDrawT=S_.t;S_.lastSt=st;g.restore()}
 // ===== beat 8 v7: the new sale script (approved Dec 25) =====
+/** The sale's conversation: SAY8_NEXT = the player asked to go on; SAY8_LI = the line it's on. */
 let SAY8_NEXT=false,SAY8_LI=0;
 // each line waits for input just before the next starts, but never while Smitty is in the air (his hop down at the start, his hop back onto the stool)
+/** Whether line i should wait for input now: just before the next line starts, but never while Smitty is mid-hop (he lands first). */
 function s8Hold(i){let h=i===6?T8.twirl-0.05:i+1<D8.length?D8[i+1][0]-0.12:T8.end-0.05;const tE=T8.walk2+SMLEN/SMV;if(h>T8.hop1&&h<T8.walk1)h=T8.walk1+0.02;if(h>tE-0.02&&h<tE+0.32)h=tE+0.32;return h}
 // ===== Beat 8 v7 art: the hero up close (pose v2, squint, twirl, revolvers held up) =====
+/** The hero's colours for the close-up shots (hat, poncho, blankets, bandoliers, brass...). */
 const HC8={hat:'#6e4420',hatD:'#4a2c14',hatL:'#8a5a2b',band:'#2a1a10',stud:'#c9a046',shade:'#140e0b',eye:'#f6f0e0',
  org:'#e8862a',orgD:'#b8641a',orgL:'#f2a44a',blu:'#2f5fa8',bluD:'#1f4078',bluL:'#4a7cc4',
  red:'#b8261e',redD:'#8a1a14',redL:'#d8442e',redDD:'#5e100c',yel:'#f2c94c',yelD:'#c9a02a',stitch:'#fff1b0',
@@ -538,13 +723,19 @@ const HC8={hat:'#6e4420',hatD:'#4a2c14',hatL:'#8a5a2b',band:'#2a1a10',stud:'#c9a
  shirt:'#2a3a34',shirtL:'#3a4c44',belt:'#4a2c14',beltL:'#6e4420',gold:'#c9a046',goldL:'#f2d27a',strap:'#5a3416',strapL:'#7a4a22',bul:'#e0b33a',bulL:'#f6dc8a',bulD:'#a87e20',
  gun:'#5a5f66',gunD:'#3a3f46',gunL:'#9aa0a8',gunLL:'#c4c9d0',bore:'#1c1616',grip:'#7a4b22',gripL:'#9a6a3a',gripD:'#5a3416',smoke:'#efe9de',smokeD:'#cfc7ba'};
 // a crisp polygon with a transform (scale k about the origin, then offset)
+/** The current transform for the close-up shapes: scale k, offset ox/oy, rotation r about (cx, cy). */
 let X8={k:1,ox:0,oy:0,r:0,cx:160,cy:120};
+/** A crisp polygon in the close-up, after the X8 transform. */
 function q8(pts,col){const c=Math.cos(X8.r||0),sn=Math.sin(X8.r||0),cx=X8.cx||0,cy=X8.cy||0;polyFill(pts.map(p=>{const x=p[0]-cx,y=p[1]-cy,rx=x*c-y*sn+cx,ry=x*sn+y*c+cy;return{x:X8.ox+rx*X8.k,y:X8.oy+ry*X8.k}}),col)}
+/** A crisp circle (as a many-sided polygon). */
 function c8(cx,cy,r,col,n){const P=[];n=n||Math.max(10,Math.round(r*4));for(let i=0;i<n;i++){const a=i/n*Math.PI*2;P.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r])}q8(P,col)}
+/** A crisp ellipse, optionally rotated. */
 function e8(cx,cy,rx,ry,col,rot){const P=[];const n=Math.max(12,Math.round((rx+ry)*2)),c=Math.cos(rot||0),s=Math.sin(rot||0);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=Math.cos(a)*rx,y=Math.sin(a)*ry;P.push([cx+x*c-y*s,cy+x*s+y*c])}q8(P,col)}
 // a thick segment (a band) from a to b, widths wa..wb
+/** A thick segment from a to b, width wa at a and wb at b (arms, straps). */
 function b8(a,b,wa,wb,col){const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d,ny=dx/d;q8([[a[0]+nx*wa/2,a[1]+ny*wa/2],[b[0]+nx*wb/2,b[1]+ny*wb/2],[b[0]-nx*wb/2,b[1]-ny*wb/2],[a[0]-nx*wa/2,a[1]-ny*wa/2]],col)}
 // a revolver seen from the side, barrel along +x; placed at (x,y), turned by a, scale s, f=-1 mirrors it
+/** A revolver from the side at (x, y), turned by a, scale s (f = -1 mirrors), with optional muzzle smoke. */
 function gunSide(x,y,a,s,f,smoke){const c=Math.cos(a),sn=Math.sin(a);f=f||1;const T=pts=>pts.map(([u,v])=>{u*=f;return[x+(u*c-v*sn)*s,y+(u*sn+v*c)*s]});const G=(pts,col)=>q8(T(pts),col);const H=HC8;
  G([[-15,3],[-6,3],[-3,15],[-6,19],[-13,19],[-17,13]],H.grip);G([[-13,5],[-9,5],[-8,15],[-11,17]],H.gripL);G([[-17,3],[-14,3],[-16,14],[-18,12]],H.gunD);
  G([[-8,-5],[5,-5],[5,5],[-8,5]],H.gunD);G([[-6,-6],[4,-6],[4,4],[-6,4]],H.gun);G([[-6,-6],[4,-6],[4,-5],[-6,-5]],H.gunL);G([[-6,-2.6],[4,-2.6],[4,-1.6],[-6,-1.6]],H.gunD);G([[-6,1],[4,1],[4,2],[-6,2]],H.gunD);
@@ -553,11 +744,13 @@ function gunSide(x,y,a,s,f,smoke){const c=Math.cos(a),sn=Math.sin(a);f=f||1;cons
  G([[-7,5],[1,5],[2,7],[0,11],[-5,11],[-8,8]],H.gunD);G([[-5,6],[0,6],[0,9],[-4,9]],H.gun);G([[-3,5],[-2,5],[-2,9],[-3,9]],H.gunD);
  return T([[29,-3]])[0]}
 // a gloved fist round a revolver grip (same frame as gunSide)
+/** A gloved fist round a revolver grip (thumbUp = thumb on the hammer). */
 function fistSide(x,y,a,s,f,thumbUp){const c=Math.cos(a),sn=Math.sin(a);f=f||1;const T=pts=>pts.map(([u,v])=>{u*=f;return[x+(u*c-v*sn)*s,y+(u*sn+v*c)*s]});const G=(pts,col)=>q8(T(pts),col);const H=HC8;
  G([[-16,5],[-5,4],[-2,9],[-3,16],[-7,19],[-14,19],[-18,12]],H.glove);G([[-16,5],[-5,4],[-5,5.5],[-16,6.5]],H.gloveL);
  for(const v of [10,13,16])G([[-17,v],[-3,v],[-3,v+0.8],[-17,v+0.8]],H.gloveD);G([[-6,6],[1,7],[1,9],[-6,9.5]],H.glove);G([[-6,6],[1,7],[1,7.6],[-6,6.8]],H.gloveL);
  if(thumbUp)G([[-14,-2],[-9,-3],[-7,1],[-13,2]],H.glove)}
 // the poncho thrown back by the wind: one big billow to the right and a smaller one left; w = the flutter phase
+/** The poncho billowing in the wind (amp = how much it flutters). */
 function poncho8(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
  // right: off the near shoulder, rising in an S to a curled tip top-right, the dark lining showing inside, rippled lower edge
  const top=[[184,80],[206,70],[226,64+w(0)],[246,52+w(0.5)],[268,34+w(1)],[290,20+w(1.5)],[306,14+w(1.9)],[318,18+w(2.2)]];
@@ -577,8 +770,10 @@ function poncho8(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
  q8([[78,88+w(0.9)],[60,86+w(1.4)],[64,106+w(1.1)],[66,126+w(0.7)],[78,118],[80,100]],H.redDD);
  q8(Lt.concat(Lt.slice().reverse().map(([x,y])=>[x+1,y+3])),H.redL);
  fringe8(Lo.slice(0,7),-1)}
+/** The poncho's fringe along an edge. */
 function fringe8(edge,side){for(let i=0;i+1<edge.length;i++){const [x0,y0]=edge[i],[x1,y1]=edge[i+1],n=Math.max(1,Math.round(Math.hypot(x1-x0,y1-y0)/3));for(let k=0;k<n;k++){const u=k/n,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u,l=3+((k+i)%3);q8([[x,y],[x+side*l,y+1],[x+side*l,y+2],[x,y+2]],k%2?HC8.redD:HC8.red)}}}
 // shoulders, jacket, shirt, crossed bandoliers and belt (body turned a little away: the far shoulder is the left one)
+/** The hero's shoulders, jacket, shirt, crossed bandoliers and belt. */
 function torso8(){const H=HC8;
  q8([[112,92],[136,82],[168,82],[204,94],[210,116],[202,182],[116,182],[106,116]],H.sl);
  q8([[204,94],[210,116],[202,182],[190,182],[196,116]],H.slD);q8([[112,92],[122,88],[112,120],[106,116]],H.slL);
@@ -588,6 +783,7 @@ function torso8(){const H=HC8;
  band([196,98],[126,176]);band([118,94],[190,174]);
  q8([[116,166],[202,166],[202,176],[116,176]],H.belt);q8([[116,166],[202,166],[202,167],[116,167]],H.beltL);q8([[136,164],[150,164],[150,178],[136,178]],H.gold);q8([[139,167],[147,167],[147,175],[139,175]],H.belt);q8([[136,164],[150,164],[150,165],[136,165]],H.goldL)}
 // head: the hat, the shadow under the brim with the eyes, the orange blanket over the face, the blue one at the neck. sq: 0 open .. 1 squint
+/** The hero's head: hat, the shadow under the brim with the eyes (sq = squint), the face blankets. tilt = head tilt. */
 function head8(sq,tilt){const H=HC8;
  q8([[130,70],[170,70],[176,80],[150,104],[126,80]],H.blu);q8([[130,70],[170,70],[170,72],[130,72]],H.bluL);q8([[160,70],[170,70],[176,80],[150,104],[156,84]],H.bluD);for(let k=0;k<3;k++)q8([[136+k*8,80+k*4],[142+k*8,80+k*4],[142+k*8,81+k*4],[136+k*8,81+k*4]],H.bluD);
  q8([[131,48],[169,48],[169,66],[150,76],[131,66]],H.org);for(let y=53;y<68;y+=4)q8([[131,y],[169,y],[169,y+1],[131,y+1]],H.orgD);q8([[162,48],[169,48],[169,66],[160,70]],H.orgD);q8([[131,48],[137,48],[137,66],[131,66]],H.orgL);
@@ -597,14 +793,17 @@ function head8(sq,tilt){const H=HC8;
  q8([[123,26],[177,26],[178,32],[122,32]],H.band);for(let k=0;k<6;k++)q8([[128+k*9,28],[130+k*9,28],[130+k*9,30],[128+k*9,30]],H.stud);
  q8([[80,38+tl],[110,31],[190,31],[220,35-tl],[212,41-tl],[150,43],[88,43+tl]],H.hat);q8([[88,42+tl],[150,42],[212,40-tl],[212,41-tl],[150,44],[88,44+tl]],H.hatD);q8([[84,37+tl],[110,31],[150,31],[150,32],[110,33],[86,38+tl]],H.hatL)}
 // smoke from a muzzle: puffs that rise and drift right; tt = time since the shot
+/** Muzzle smoke: puffs that rise and drift right (tt = time since the shot). */
 function smoke8(x,y,tt){for(let k=0;k<6;k++){const a=tt*1.4+k*0.45,rise=k*8+tt*6,r=2.5+k*0.9+Math.sin(a)*0.6;const sx=x+Math.sin(a*1.7+k)*3+k*2.2+tt*3,sy=y-rise;if(sy<-10)continue;c8(sx+1,sy+1,r,HC8.smokeD);c8(sx,sy,r,HC8.smoke)}}
 // the backdrop for the close shots: dusk sky, mesas, a hot glare behind his head; freeze adds speed lines and a warm tint
+/** The close-ups' backdrop: dusk sky, mesas, a hot glare behind the head; frz adds speed lines. */
 function bg8(t,frz){const R=mkR(L);for(let y=0;y<180;y++){const f=y/180;R(0,y,320,1,`rgb(${Math.round(252-28*f)},${Math.round(222-70*f)},${Math.round(130-80*f)})`)}
  for(let x=0;x<320;x+=2){const h=Math.round(26+10*Math.sin(x*0.03)+6*Math.sin(x*0.09));R(x,128-h,2,h,'#a8743a');R(x,128-h,2,2,'#c8924a')}
  R(0,128,320,52,'#d8a85a');for(let k=0;k<40;k++)R((k*61)%320,132+(k*23)%46,3,1,'#c8964a');
  for(let r=60;r>0;r-=6){X8={k:1,ox:0,oy:0};c8(150,40,r,`rgba(255,246,200,${0.05+0.02*(60-r)/6})`)}
  if(frz){for(let k=0;k<32;k++){const a=k/32*Math.PI*2+0.05;const x0=150+Math.cos(a)*90,y0=60+Math.sin(a)*90,x1=150+Math.cos(a)*330,y1=60+Math.sin(a)*330;X8={k:1,ox:0,oy:0};b8([x0,y0],[x1,y1],1,k%2?6:3,k%2?'rgba(255,240,200,0.55)':'rgba(255,214,140,0.45)')}}}
 // pose v2: raised gun beside the head (side profile), the other pointed down the camera and smoking, poncho flying behind
+/** The hero's pose: one gun raised beside the head, the other pointed at the camera and smoking, poncho flying. */
 function pose8(t,frz,smokeT){const H=HC8;X8={k:1,ox:0,oy:0};bg8(t,frz);const tt=frz?frz:t;X8={k:1.1,ox:-14,oy:-4,r:-0.06,cx:160,cy:130};
  poncho8(tt,frz?0:4.5);poncho8x(tt,frz?0:4.5);
  // far (raised) arm: upper arm out to the elbow, forearm up to the gun hand
@@ -628,7 +827,9 @@ function pose8(t,frz,smokeT){const H=HC8;X8={k:1,ox:0,oy:0};bg8(t,frz);const tt=
  guns8x();smoke8(241,74,smokeT!=null?smokeT:tt);smoke8(58,12,(smokeT!=null?smokeT:tt)+0.7)}
 
 // ===== spritework pass v2: texture, folds, rim light, detail =====
+/** Extra colours for the detailed art pass: rim light, jacket shades, brass. */
 const HCX={rim:'#ffb060',rimS:'#f29a4a',jackL:'#5a6e8a',jackD:'#222c3c',brass:'#e0b33a',brassD:'#9a7418',brassL:'#fff0a8',lead:'#8a8e96',grain:'#a6702e',stitch:'#f6dc8a',cloth:'#c8341e'};
+/** The detailed hat (tl = tilt). */
 function hat8x(tl){const H=HC8;tl=tl||0;
  // crown pinch and creases, band shine, brim curl and a lit top edge
  q8([[147,6],[153,6],[152,12],[148,12]],'#3a2410');q8([[141,10],[143,10],[145,20],[143,20]],'#5a3818');q8([[159,10],[157,10],[155,20],[157,20]],'#5a3818');
@@ -636,6 +837,7 @@ function hat8x(tl){const H=HC8;tl=tl||0;
  for(let x=124;x<178;x+=3)q8([[x,26],[x+1,26],[x+1,27],[x,27]],'#4a3020');
  q8([[80,38+tl],[84,35+tl],[92,36+tl],[86,40+tl]],H.hatL);q8([[212,37-tl],[220,33-tl],[222,35-tl],[214,40-tl]],'#9a6a38');
  q8([[96,33],[130,30],[130,31],[96,35]],'#b08048');q8([[90,43+tl],[150,44],[150,45],[90,45+tl]],'#2a1a0c')}
+/** The detailed face. */
 function face8x(sq){const H=HC8;
  // the orange blanket: woven rows, a crease, lit edge, shadow under the brim
  for(let y=50;y<68;y+=2)for(let x=131+((y/2)%2)*2;x<169;x+=4)q8([[x,y],[x+2,y],[x+2,y+1],[x,y+1]],'#d8782a');
@@ -644,10 +846,12 @@ function face8x(sq){const H=HC8;
  // blue bandana: knot at the side, folds
  q8([[168,72],[176,74],[180,82],[174,84],[170,78]],H.bluD);q8([[172,76],[178,80],[176,82],[172,80]],H.blu);
  for(const [a,b] of [[[134,74],[150,92]],[[146,74],[152,88]],[[160,74],[154,90]]])b8(a,b,1,1,H.bluL)}
+/** The detailed eyes under the brim (sq = squint). */
 function eyes8x(sq){const H=HC8,ey=45,o=1-sq;
  // cold glints; the squint gets a lower lid and a furrow
  for(const [ex,f] of [[137,1],[156,-1]]){if(o>0.15){q8([[ex,ey-1.4*o],[ex+7,ey-1.4*o],[ex+7,ey+1.4*o],[ex,ey+1.4*o]],'#dff0ff');q8([[ex+(f>0?5:1),ey-1*o],[ex+(f>0?7:3),ey-1*o],[ex+(f>0?7:3),ey+0.6*o],[ex+(f>0?5:1),ey+0.6*o]],'#ffffff')}
   else{if(f>0)q8([[ex,ey-1.6],[ex+7,ey+1.4],[ex+1,ey+1.4]],'#e8f4ff');else q8([[ex+7,ey-1.6],[ex,ey+1.4],[ex+6,ey+1.4]],'#e8f4ff')}}}
+/** The detailed torso with folds and rim light. */
 function torso8x(){const H=HC8;
  // jacket: lit collar edges, creases, buttons; rim light down the right side
  q8([[136,82],[140,82],[129,106],[126,106]],HCX.jackL);q8([[158,84],[162,84],[168,108],[165,108]],HCX.jackL);
@@ -659,11 +863,13 @@ function torso8x(){const H=HC8;
  // belt: stitching, holster loops, buckle shine
  for(let x=118;x<200;x+=4)q8([[x,168],[x+2,168],[x+2,169],[x,169]],'#8a5a2b');q8([[122,165],[127,165],[127,178],[122,178]],'#3a200c');q8([[184,165],[189,165],[189,178],[184,178]],'#3a200c');
  q8([[137,165],[140,165],[140,168],[137,168]],'#fff0a8')}
+/** A detailed bandolier strap from a to b with brass cartridges. */
 function band8x(a,b){// better cartridges: brass case, dark rim, lead tip, a stitched strap
  const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,nx=-uy,ny=ux;
  for(let s=4;s<d-2;s+=3){const cx=a[0]+ux*s,cy=a[1]+uy*s;b8([cx+nx*3.5,cy+ny*3.5],[cx+nx*4.4,cy+ny*4.4],1,1,'#7a4a22')}
  for(let s=6;s<d-4;s+=4){const cx=a[0]+ux*s,cy=a[1]+uy*s,P=(o,w)=>[[cx-nx*o-ux*w,cy-ny*o-uy*w],[cx-nx*(o-1.6)-ux*w,cy-ny*(o-1.6)-uy*w],[cx-nx*(o-1.6)+ux*w,cy-ny*(o-1.6)+uy*w],[cx-nx*o+ux*w,cy-ny*o+uy*w]];
   q8(P(5.2,1.2),HCX.lead);q8(P(4.2,1.1),HCX.brassL);q8(P(2.6,1.1),HCX.brass);q8(P(0.6,1.2),HCX.brassD)}}
+/** The detailed poncho. */
 function poncho8x(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
  // the blanket's woven border: a yellow stripe and a dark stripe running inside the outer edge, and lit fold ridges
  const edge=[[312,30+w(2.1)],[304,46+w(1.8)],[310,64+w(1.5)],[300,80+w(1.2)],[306,98+w(0.9)],[292,112+w(0.6)],[296,130+w(0.3)],[280,142],[282,160],[262,170],[252,182]];
@@ -674,6 +880,7 @@ function poncho8x(t,amp){const w=k=>Math.sin(t*5.2+k)*amp,H=HC8;
  // left flap border
  const Lo=[[34,70+w(2)],[30,86+w(1.7)],[40,102+w(1.3)],[36,120+w(0.9)],[48,138+w(0.5)],[50,158],[66,174]];
  for(let i=0;i+1<Lo.length;i++){const [x0,y0]=Lo[i],[x1,y1]=Lo[i+1];b8([x0+6,y0],[x1+6,y1],2,2,HC8.yelD)}}
+/** The detailed revolvers. */
 function guns8x(){const H=HC8;
  // pointed revolver: cylinder rim light, flute shadows, barrel ring; the raised one gets grip checkering
  for(let k=0;k<6;k++){const a=k/6*Math.PI*2+0.3+Math.PI/6;b8([244+Math.cos(a)*6,97+Math.sin(a)*6],[244+Math.cos(a)*12,97+Math.sin(a)*12],1,1,'#4a4f56')}
@@ -682,6 +889,7 @@ function guns8x(){const H=HC8;
  for(let y=0;y<4;y++)for(let x=0;x<2;x++)q8([[60+x*3+y%2,92+y*3],[61+x*3+y%2,92+y*3],[61+x*3+y%2,93+y*3],[60+x*3+y%2,93+y*3]],'#5a3416')}
 
 // the squint close-up, drawn at full pixel detail (not scaled up)
+/** The squint close-up at full pixel detail (sq = how squinted). */
 function squint8v2(t,sq){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};bg8(t,0);const H=HC8,w=k=>Math.sin(t*5.2+k)*1.5;
  // poncho on the shoulders with its yellow V border, the jacket collar between
  q8([[0,150+w(0)],[60,138],[120,132],[200,132],[262,138],[320,148+w(1)],[320,180],[0,180]],H.red);q8([[0,150+w(0)],[60,138],[120,132],[120,134],[60,141],[0,153+w(0)]],H.redL);
@@ -715,9 +923,11 @@ function squint8v2(t,sq){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};bg8(t,0);const H=HC8,w
 
 // ===== Beat 8 v7: the new sale script =====
 // the squint close-up
+/** The squint close-up, scaled up from the pose drawing. */
 function squint8(t,sq){X8={k:1,ox:0,oy:0};bg8(t,0);X8={k:2.5,ox:160-150*2.5,oy:96-58*2.5,r:0,cx:0,cy:0};poncho8(t,1.5);torso8();
  q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],HC8.red);torso8x();head8(sq,2);face8x();eyes8x(sq);hat8x(2)}
 // the twirl: arms down, a revolver spinning on each trigger finger
+/** The twirl: arms down, a revolver spinning on each trigger finger (a0 = spin angle). */
 function twirl8(t,a0){X8={k:1,ox:0,oy:0};bg8(t,0);X8={k:0.96,ox:6,oy:8,r:0,cx:0,cy:0};const H=HC8;poncho8(t,3);poncho8x(t,3);
  b8([114,98],[92,128],15,13,H.slD);b8([92,128],[84,140],13,12,H.sl);b8([202,98],[224,128],15,13,H.slD);b8([224,128],[234,140],13,12,H.sl);
  torso8();torso8x();band8x([196,98],[126,176]);band8x([118,94],[190,174]);q8([[118,76],[136,70],[166,72],[188,80],[200,94],[190,90],[166,80],[136,78],[120,84]],H.red);head8(0.4,2);face8x();eyes8x(0.4);hat8x(2);
@@ -725,25 +935,34 @@ function twirl8(t,a0){X8={k:1,ox:0,oy:0};bg8(t,0);X8={k:0.96,ox:6,oy:8,r:0,cx:0,
   for(let k=0;k<3;k++){const aa=a-f*(k+1)*0.35;X8.k=0.96;const R=34;const P=[];for(let i=0;i<6;i++){const u=aa-f*i*0.06;P.push([hx+Math.cos(u)*R,hy+Math.sin(u)*R])}for(let i=0;i+1<P.length;i++)b8(P[i],P[i+1],2,2,`rgba(255,248,230,${0.35-k*0.1})`)}
   gunSide(hx-(px*c-py*sn)*s,hy-(px*sn+py*c)*s,a,s,f);c8(hx,hy,6,H.glove);q8([[hx-6,hy-2],[hx+6,hy-2],[hx+6,hy-1],[hx-6,hy-1]],H.gloveL)}}
 // first person: both revolvers held up to show them (k: 0 down .. 1 up)
+/** First person: both your revolvers held up to show them (k: 0 lowered … 1 raised). */
 function fpGuns8(k,t){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};const H=HC8,bob=Math.sin(t*2.2)*1.2;
  for(const [x,f] of [[62,1],[258,-1]]){const y=Math.round(214-k*104+bob);const a=f>0?-Math.PI/2-0.16:Math.PI/2+0.16;
   b8([x+f*22,y+36],[x+f*44,y+110],18,26,H.sl);b8([x+f*18,y+36],[x+f*38,y+110],4,6,H.slL);q8([[x+f*20-12,y+30],[x+f*20+12,y+30],[x+f*20+14,y+40],[x+f*20-14,y+40]],H.slD);
   gunSide(x,y,a,2.3,f);fistSide(x,y,a,2.3,f,false)}}
 // where Smitty walks: stool behind the counter -> round the counter end -> beside the display
+/** Smitty's walking path in the sale (stool → round the counter end → beside the display), and his walking speed (feet a second). */
 const SMP=[[2.4,20.8],[-2.4,20.9],[-8.2,18.6]],SMV=2.4;
+/** Where Smitty is after walking d feet along his path (back = the return walk). */
 function smPath(d,back){const P=back?SMP.slice().reverse():SMP;let left=d;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],L2=Math.hypot(b[0]-a[0],b[1]-a[1]);if(left<=L2){const u=left/L2;return{x:a[0]+(b[0]-a[0])*u,z:a[1]+(b[1]-a[1])*u,done:false}}left-=L2}const e=P[P.length-1];return{x:e[0],z:e[1],done:true}}
+/** The path's total length. */
 const SMLEN=(()=>{let l=0;for(let i=0;i+1<SMP.length;i++)l+=Math.hypot(SMP[i+1][0]-SMP[i][0],SMP[i+1][1]-SMP[i][1]);return l})();
+/** The sale's script: [start time, who speaks ('Y' = you, 'S' = Smitty), the line]. */
 const D8=[[0.4,'Y','What\u2019s with these bullets? He survived?'],[3.7,'S','Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.'],
  [8.9,'S','But my only customers are outlaws and they don\u2019t like peaceful solutions.'],[13.6,'Y','I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.'],
  [19.2,'S','They\u2019re all yours as long as you use them on the outlaws in this town.'],[24.3,'S','I can\u2019t sell them anyway and they have been taking storage space.'],
  [28.6,'Y','Much obliged, old man.'],[34.2,'Y','It\u2019s time to hunt.']];
+/** The sale's timeline: when each part starts (walks, hops, camera pan, raising the guns, the squint, the twirl...). */
 const T8={walk1:0.6,hop1:0.25,pan0:2.0,pan1:4.6,raise:13.5,lower:19.0,walk2:19.2,squint:28.55,twirl:30.9,pose:32.4,freeze:34.0,end:37.4};
+/** The camera angle that looks at (x, z). */
 function camAim(x,z){return Math.atan2(x-CAM.x,z-CAM.z)}
+/** Draws the sale's current line in a bubble (yours at the bottom, Smitty's beside him), with the continue arrow when it waits. */
 function say8(g,t,cur,face,at){const me=cur[1]==='Y';g.font='15px '+RYE;const L_=wrapPx(g,cur[2],me?560:380),w=Math.min(620,Math.max(...L_.map(l=>g.measureText(l).width))+76),h=34+L_.length*20;
  let bx,by,tx,ty;if(me&&at){bx=at[0];by=at[1];tx=at[2];ty=at[3]}else if(me){if(face){bx=Math.max(18,Math.min(942-w,face[0]-w/2));by=face[2]?face[1]+40:Math.max(14,face[1]-h-70);tx=face[0];ty=face[1]}else{bx=480-w/2;by=330;tx=480;ty=560}}
  else{const R=S.smR;tx=R?R.x*3+R.w*1.5:480;ty=R?R.y*3+30:200;bx=Math.max(18,Math.min(896-w,tx-w*0.25));by=Math.max(14,Math.min(300,ty-h-70))}
  bubble(g,bx,by,w,h,tx,ty,L_,15,!!SAY8_NEXT)}
 
+/** Draws the sale: Smitty walks round the counter, the camera pans, the hero close-ups (squint, twirl), and the conversation. */
 function gsSale7(g,t,nextOk){const cap=()=>{};
 GSB.glow=null;CAM.roll=0;
  let cur=null;for(let i=0;i<D8.length;i++){E(D8[i][0],D8[i][1]==='Y'?'vh':'vs',D8[i][2])}E(D8[1][0]+1.2,'sting125');if(SAY8_LI>=0&&SAY8_LI<D8.length&&t>=D8[SAY8_LI][0])cur=D8[SAY8_LI];
@@ -776,11 +995,17 @@ GSB.glow=null;CAM.roll=0;
   cap(g,'8 · The sale',frz?'Freeze frame, Sting A. Then it cuts to Smitty’s counter.':'…snaps into the pose; the poncho flies.')}}
 
 // the spotted close-up (Cecil's squint), then Smitty's save: shared by the door, the cover beats and the reach
+/** Being spotted: Cecil's eye close-up, then Smitty's save (shared by the door, the cover beats and the barrel). */
 function gsSpotCloseUp(g,S_,t){closeUp(t-0.6);up(g);GSB.prev=S_.lastSpT!=null&&S_.lastSpT<=t?S_.lastSpT:null;GSB.cur=t;E(1.3,'vs','WAIT! I remember now\u2026');E(1.42,'dart');if(t>1.3)bubble(g,640,380,300,60,null,null,['WAIT!','I remember now\u2026'],16);S_.lastSpT=t}
+/** The quick zoom onto Cecil's face just before the close-up. */
 function gsSpotZoom(t){if(t>=0.3&&t<0.6&&S.ceR){const z=1+((t-0.3)/0.3)*5,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.25;const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,fx-160/z,fy-90/z,320/z,180/z,0,0,320,180)}}
+/** Cecil's picture while turning to look (squinting when he spots you or looks round), otherwise his taunt. */
 function gsCecilLook(ph,t){return (ph==='spotted'&&t>0.3)||(ph==='look'&&t>0.2&&t<1.0)?CECB.squint:CECB.turn}
+/** Draws Smitty's try at the safe during the attempt phase. */
 function gsSmAttempt(g,S_,ph,t){const at=ph==='attempt'?t:99;GSB.prev=S_.lastAt!=null&&S_.lastAt<=at?S_.lastAt:null;GSB.cur=at;const P=smPair(S_);smAttempt(g,at,0,P[0],P[1]);S_.lastAt=at}
+/** Moves the soft highlight onto the ammo barrel (k true) or elsewhere. */
 function SB_glow(k){GSB.glow=k?[BX,BZ,3]:[-2.6,11,3.2]}
+/** The Dead-eye shot beat: popping out in slow motion, aiming at Cecil, the ring, the shot. */
 function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;const open=ph!=='open'||t>1.0,hit=ph==='hit';
  const cimg=hit?cecBack({arm:0,empty:true}):(open?CECB.taunt[3]:ceTaunt(S_.clock));
  S={cecil:{x:2.6,z:21.2,img:cimg},smitty:{x:3.6,z:22.6,img:open?SMS.cheer:SMS.backDial},door:0,safeOpen:open,hideBox:true};
@@ -800,15 +1025,19 @@ function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;cons
   if(total<=1&&S_.aim){const gx=S_.aim.gun.x*3,gy=S_.aim.gun.y*3,p=1+Math.sin(S_.clock*8)*0.15;g.strokeStyle='#ff4a3a';g.lineWidth=3;g.beginPath();g.arc(gx,gy,20*p,0,7);g.stroke();g.beginPath();g.moveTo(gx-30,gy);g.lineTo(gx-12,gy);g.moveTo(gx+12,gy);g.lineTo(gx+30,gy);g.moveTo(gx,gy-30);g.lineTo(gx,gy-12);g.moveTo(gx,gy+12);g.lineTo(gx,gy+30);g.stroke()}}
  if(hit){if(t<0.1){g.fillStyle='rgba(255,241,176,0.55)';g.fillRect(0,0,960,540)}smSay(g,t,0.8,1.4,['Whoa!'])}
  S_.lastShT=t;S_.lastShPh=ph}
+/** The scene's pause menu (Resume, Settings, Skip the scene...). */
 function drawGsPause(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);rr(g,322,28,316,486,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Paused',480,70,34,'#4a2c14');
  const it=[['Resume','#f2c94c',null,()=>{GS.paused=false}],['Skip the Gunsmith scene','#e08a2b','Replay it any time in the Journal',()=>gsFinish()]];if(typeof FSOK!=='undefined'&&FSOK)it.push([fsLabel(),null,null,fsToggle]);it.push(['Controls','#ffe9c2',null,()=>openControls('pause')],['Settings',null,null,()=>openSettings()],[muted?'Sound: Off':'Sound: On',null,null,()=>{muted=!muted}],['Quit to main menu',null,null,()=>{GS=null;MODE='menu'}]);
  let y=104;for(const [l,f,sub,cb] of it){const h=sub?54:40;button(g,360,y,240,h,l,cb,{size:16,fill:f||'#fff8ec',sub});y+=h+10}}
+// The 'gsintro' screen draws the scene.
 SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
 // no music during the scene for now (its own track comes later)
 PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gsintro')return null;return _t()});
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
+/** Shares the scene's pictures and entry points with the rest of the game (see the note at the top). */
 GS_CAST={street:()=>STREET,startTrail:()=>{startGsIntro();if(GS)GS.trail=true},wall:()=>BACK,smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 // the crosshair only shows while you aim in Dead-eye
+// (Hides the crosshair the rest of the time; the scene is driven by holding W and the prompts.)
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish});
 
