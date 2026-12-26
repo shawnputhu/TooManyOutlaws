@@ -93,5 +93,7 @@ frames drawn in real time made runs differ. Tests step and draw the game themsel
 Every variable, method, object and structure gets a comment saying what it's for and what it's trying to do, in
 plain language. Anything done for a non-obvious reason (a workaround, a timing trick, a performance choice) says why
 in simple terms. Keep the JSDoc `@param` / `@returns` / `@type` notes: editors read the types from them.
-Done so far: `engine/` and `shooter/` (phase 1). Next: `src/game/` (phase 2), then `src/legacy/` (phase 3).
+Done so far: `engine/` and `shooter/` (phase 1), `src/game/` and `game/` (phase 2). Next: `src/legacy/` (phase 3).
+The three big scene files (`110`, `120`, `150`) have a comment above every function, constant and section, with the
+dense lines themselves left as they were; the rest are laid out readably with comments throughout.
 Comment-only passes are checked with an AST comparison (the program must be unchanged; only comments and layout differ).
