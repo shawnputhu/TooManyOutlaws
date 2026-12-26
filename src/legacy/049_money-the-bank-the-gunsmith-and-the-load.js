@@ -1,11 +1,14 @@
 /* ---------- money: the bank, the Gunsmith and the loadout screen ---------- */
+/** THE BANK — money you keep between stages, spent at the Gunsmith. bank() = how much you have; bankAdd adds (or takes, if negative) and saves. */
 function bank(){return Math.max(0,Math.round(SAVE.bank||0))}
 function bankAdd(n){n=Math.round(n||0);if(!n)return;SAVE.bank=bank()+n;persist()}
+/** The bank pill: a coin, "Bank" and your money. */
 function drawBank(g,x,y,w){w=w||186;rr(g,x,y,w,40,20);g.fillStyle='rgba(255,248,236,0.95)';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
  g.beginPath();g.arc(x+22,y+20,12,0,7);g.fillStyle='#f2c94c';g.fill();g.lineWidth=2;g.strokeStyle='#b5871f';g.stroke();sans(g,'$',x+22,y+21,14,'#7a4b22','center',900);
  sans(g,'Bank',x+42,y+13,11,'#7a5a3a','left',800);txt(g,money(bank()),x+42,y+29,17,'#4a2c14','left')}
 // stage cleared: the stage's earnings go into the bank (scored daily runs too; practice runs don't)
 PIPES.completeStage.around('049_money-the-bank-the-gunsmith-and-the-load#40',4940,function(_cs){_cs.apply(this,arguments);const r=RESULT;if(!r||r.banked||G&&G.range)return;let n=r.total||0;if(r.daily)n=r.daily.practice?0:(r.daily.final||n);r.banked=n;bankAdd(n)});
+// Stage lost: you keep a share of what you'd earned (a tunable %; not in practice Dailies).
 PIPES.failStage.around('049_money-the-bank-the-gunsmith-and-the-load#41',4941,function(_fs,reason){const was=MODE;_fs(reason);if(was==='play'&&MODE==='fail'&&FAIL&&G&&!G.range){const keep=Math.round(Math.max(0,G.score)*tune('bankKeep')/100);if(keep&&!(G.daily&&FAIL.daily&&FAIL.daily.practice)){FAIL.kept=keep;bankAdd(keep)}}});
 // the difficulty and bank badges sit in their own row along the top of the card, inside it (Dec 15)
 PIPES.drawResult.around('049_money-the-bank-the-gunsmith-and-the-load#42',4942,function(_dr,g){_dr(g);const r=RESULT;if(!r||r._top==null)return;const y=r._top+10;
@@ -15,11 +18,15 @@ PIPES.drawResult.around('049_money-the-bank-the-gunsmith-and-the-load#42',4942,f
 
 /* ---- the Gunsmith ---- */
 let GS=null;
+/** GS = the Gunsmith screen while open. openGunsmith opens it; gunsmithSub = the line under its button ("2 of 3 weapons owned"). */
 function openGunsmith(){SFX.click();GS={t:0,msg:null,from:MODE};MODE='gunsmith'}
 function gunsmithSub(){const n=WLONG.filter(k=>SAVE.weapons&&SAVE.weapons[k]).length;return n?`${n} of ${WLONG.length} weapons owned`:`Weapons from ${money(tune('wPrice'))}`}
+/** A weapon's picture for the shop and loadout (long guns from WART; revolverIcon draws the six-shooter). */
 function wIcon(g,k,cx,cy,S){g.save();g.translate(cx,cy);g.imageSmoothingEnabled=false;try{if(k==='shotgun')WART.wpShotgun(g,S,{ph:'idle',f:0});else if(k==='rifle')WART.wpRifle(g,S*0.85,{ph:'idle',f:0});else if(k==='bow'){g.rotate(-0.3);WART.wpBow(g,S*0.7,{ph:'idle',f:0})}else if(k==='six'){for(const[dx,fl]of[[-34,1],[34,-1]]){g.save();g.translate(dx,0);g.scale(fl,1);revolverIcon(g,S*0.9);g.restore()}}else{g.globalAlpha=0.35;txt(g,'?',0,8,40,'#4a2c14')}}catch(e){}g.restore()}
 function revolverIcon(g,S){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x*S,y*S,w*S,h*S)};P(-8,-2,12,2,'#5a5f66');P(-8,-2,12,1,'#8a9098');P(2,-3,5,5,'#6b727c');P(3,-2,3,3,'#3a3f46');P(5,0,3,6,'#6e4420');P(5,0,1,6,'#8a5a2b');P(3,2,2,2,'#2b1d14')}
+/** Each weapon's three facts shown in the shop: damage, ammo, reload. */
 const WSTATS={six:['Damage 1 per bullet (2 with both)','6 + 6 shots','Reload one bullet at a time'],shotgun:['Damage 2 to every outlaw in the circle','2 shells','Shells come back one at a time'],rifle:['Damage 3','5 rounds, bolt after each shot','Rounds go in one by one'],bow:['Damage ×1, ×2 or ×3 by draw','Arrows from your bank','Nocks the next arrow by itself']};
+/** The Gunsmith's shop: the plank wall, rack and counter, and a card for each weapon (six-shooters, shotgun, rifle, bow, daggers, Gatling) with its facts and a Buy button (every weapon costs the same tunable price). */
 function drawGunsmith(g){GS.t+=1/60;// shop interior: plank wall, rack, counter
  g.fillStyle='#4a2e1c';g.fillRect(0,0,W,H);for(let x=0;x<W;x+=48){g.fillStyle=(x/48)%2?'#53331f':'#4a2e1c';g.fillRect(x,0,48,360)}g.fillStyle='#2b1d14';for(let x=0;x<W;x+=48)g.fillRect(x,0,2,360);
  g.fillStyle='#6e4420';g.fillRect(0,120,W,10);g.fillRect(0,250,W,10);g.fillStyle='#8a5a2b';g.fillRect(0,352,W,188);g.fillStyle='#6e4420';g.fillRect(0,352,W,10);
@@ -39,7 +46,9 @@ let yy=y+144;for(const s of WSTATS[k]){for(const ln of wrapLines(s,19)){sans(g,l
 
 /* ---- loadout: pick up to 2 weapons before a stage ---- */
 let LO=null;
+/** LO = the loadout screen while open. openLoadout lets you pick your two weapons before a stage (skipped if long guns are locked or you own none); cb runs after. */
 function openLoadout(cb){if(!wUnlocked()){cb();return}const owned=['six',...WLONG.filter(wOwned)];if(owned.length<2){cb();return}LO={cb,pick:wLoadout().slice(),from:MODE==='play'&&G&&G.range?'range':null};MODE='loadout';SFX.click()}
+/** Draws the loadout screen: each owned weapon as a card to pick (two at most), and Go. */
 function drawLoadout(g){g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1c';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,2);
  outlined(g,'Choose your weapons',480,50,36,'#f6e7c8');sans(g,'Pick up to 2. The first one is in your hands when the stage starts.',480,84,14,'#f2c94c','center',700);drawBank(g,W-206,14,192);
  const list=['six',...WLONG],cw=list.length>4?146:196,gap=list.length>4?8:12,x0=480-(list.length*cw+(list.length-1)*gap)/2;
@@ -53,10 +62,12 @@ function drawLoadout(g){g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#
  button(g,170,440,200,52,'Back',()=>{MODE=LO&&LO.from==='range'&&G&&G.range?'play':LO&&LO.from==='title'&&G?'title':'menu';LO=null},{size:18});button(g,380,440,200,52,'Gunsmith',openGunsmith,{size:18,fill:'#c9a46a'});
  button(g,590,440,200,52,'Ride!',()=>{SAVE.loadout=LO.pick.slice();persist();const cb=LO.cb;LO=null;cb()},{size:20,fill:'#f2c94c',sub:LO.pick.map(k=>WDEF[k].short).join(' + ')})}
 
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{openGunsmith,openLoadout,bank,bankAdd,completeStage,failStage,drawGunsmith,drawLoadout});
 
 /* ---- weapon controls: shown once weapons are unlocked and you own at least one ---- */
 function wControlsOn(){return wUnlocked()&&(DBG.unlocked||Object.values(SAVE.weapons||{}).some(Boolean))}
+/** The long-gun controls lists, for keyboard + mouse and for touch, shown on the menu and in the pause menu. */
 const WCTRL_PC=[['Click','Shotgun / rifle: fire (no A or D needed)'],['Hold click, let go','Bow: draw, then fire. ×2 freezes, ×3 pierces'],['Right-click or R','Reload the shotgun or rifle'],['Swap button · Q · wheel','Swap between your two weapons'],['S then W','Bow: draw in cover, pop out still holding, let go to fire']];
 const WCTRL_MB=[['Tap','Shotgun / rifle: fire'],['Press, then lift','Bow: draw, then fire'],['Reload corner','Reload the shotgun or rifle'],['Swap button','Tap to swap weapons']];
 // home screen: a weapons strip under the controls card

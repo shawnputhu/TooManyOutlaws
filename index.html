@@ -5682,9 +5682,11 @@ function drawDaily(g){DAILYV.t+=1/60;const d=DAILYV.d,run=dailyRun(d.key),st=dai
 function dailyMenuSub(){const r=dailyRun(),st=dailyStreak();return r?`Today ${money(r.score)}${st?' · '+st+'-day streak':''}`:(st?`New! · ${st}-day streak`:'New challenge today!')}
 
 /* ---------- dead-eye helpers ---------- */
+/** The most dead-eye charges you can hold. RUN.deadeye stores charges as one number: 2.5 = two full charges and one half full. */
 const DE_MAX=9;
 // count = charges left (a part-used one counts), fr = how full the charge in use is
 function deVals(de){if(de<0.02)return[0,0];const n=Math.ceil(de-0.02),f=de-Math.floor(de);return[n,f<0.02||f>0.98?1:f]}
+/** Rounds the dead-eye number when it's within a hair of a whole charge, so tiny leftovers don't show as an almost-empty charge. */
 function deSnap(){const d=RUN.deadeye,f=d-Math.floor(d);if(f<0.02)RUN.deadeye=Math.floor(d);else if(f>0.98)RUN.deadeye=Math.ceil(d)}
 /* ---------- debug tuning sliders ---------- */
 // each row: key, label, min, max, step, default, base (shows seconds when set), unit
@@ -6180,36 +6182,67 @@ const FROWS=[
  ['rfNoLimit','Rifle: no time limit on the scope (sway stays steady)','Rifle',[]],
  ['rfLine','Rifle: line \'em up (collateral bonus)','Rifle',[['rfLineB','Bonus per extra outlaw',0,1000,50,250,'']]],
  ['sgSpread','Shotgun: 9 pellet lines and puffs','Shotgun',[]]];
-const FDEF={on:{},v:{}};FROWS.forEach(r=>{FDEF.on[r[0]]=true;r[3].forEach(p=>FDEF.v[p[0]]=p[5])});FDEF.on.rfNoLimit=false;FDEF.on.active=false;/* active reload: off by default (Dec 25); the tuner box turns it on */
+/** FDEF = the built-in settings: every effect on, each slider at its default (from FROWS)... */
+const FDEF={on:{},v:{}};
+FROWS.forEach(r=>{FDEF.on[r[0]]=true;r[3].forEach(p=>FDEF.v[p[0]]=p[5])});
+// ...except these two, which start off.
+FDEF.on.rfNoLimit=false;
+FDEF.on.active=false;/* active reload: off by default (Dec 25); the tuner box turns it on */
 let FEEL=JSON.parse(JSON.stringify(FDEF));
-let FUDEF=JSON.parse(JSON.stringify(FDEF));try{const t=JSON.parse(localStorage.getItem('tmo_fdef')||'null');if(t){Object.assign(FUDEF.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FUDEF.v[k]=t.v[k]}}catch(e){}
+/** FEEL = the settings in use; FUDEF = your saved defaults (the reset point); both are loaded from this device. */
+let FUDEF=JSON.parse(JSON.stringify(FDEF));
+try{const t=JSON.parse(localStorage.getItem('tmo_fdef')||'null');if(t){Object.assign(FUDEF.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FUDEF.v[k]=t.v[k]}}catch(e){}
+/** Saves the current settings as your defaults; fOffOn / fOffV: is this switch / slider different from your defaults (highlighted)? */
 function feelSaveDefaults(){FUDEF=JSON.parse(JSON.stringify(FEEL));try{localStorage.setItem('tmo_fdef',JSON.stringify(FUDEF))}catch(e){}}
-function fOffOn(k){return FEEL.on[k]!==FUDEF.on[k]}function fOffV(k){return Math.abs(FEEL.v[k]-FUDEF.v[k])>1e-6}
+function fOffOn(k){return FEEL.on[k]!==FUDEF.on[k]}
+function fOffV(k){return Math.abs(FEEL.v[k]-FUDEF.v[k])>1e-6}
 try{const t=JSON.parse(localStorage.getItem('tmo_feel')||'null');if(t){Object.assign(FEEL.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FEEL.v[k]=t.v[k]}}catch(e){}
+/** Saves the current settings. */
 function feelSave(){try{localStorage.setItem('tmo_feel',JSON.stringify(FEEL))}catch(e){}}
+/** Reads a switch / slider: your settings while debug is unlocked, otherwise always the built-in ones (players never get tuned values). */
 function fOn(k){return DBG.unlocked?!!FEEL.on[k]:FDEF.on[k]}
 function fV(k){return DBG.unlocked?FEEL.v[k]:FDEF.v[k]}
+/** Is any game-feel setting changed from the built-in ones? */
 function feeled(){return DBG.unlocked&&(Object.keys(FDEF.on).some(k=>FEEL.on[k]!==FDEF.on[k])||Object.keys(FDEF.v).some(k=>Math.abs(FEEL.v[k]-FDEF.v[k])>1e-6))}
 
 // ---- runtime state ----
+/**
+ * FX = the effects' running state: stop = hit-stop time left, slowT = slow motion, rec / recX = crosshair recoil,
+ * marks = hit markers, holes = bullet holes on wood, parts = flying bits (splinters, glass, dust, casings),
+ * buf = a shot saved while you were still popping out, scoreShown = the score as it counts up on screen,
+ * heart / cylPop = HUD pulses, dip = the duck camera dip, duckAt = when you last ducked, glow = the danger glow,
+ * ar = perfect / fumbled active reloads, hsCount = how many hit-stops.
+ */
 const FX={stop:0,slowT:0,rec:0,recX:0,marks:[],holes:[],parts:[],buf:null,scoreShown:0,heart:0,cylPop:{L:0,R:0},dip:0,lastCT:0,duckAt:-9,tickT:0,glow:0,ar:{perfect:0,fumble:0},hsCount:0};
+/** ST = numbers for the stats overlay: frame, update and draw times, damage dealt, recent hits. now_ = the time in milliseconds. */
 const ST={fr:[],upd:[],ren:[],dmgOut:0,hitsLog:[],lastFrame:performance.now()};
 const now_=()=>performance.now();
+/** Buzzes the phone for ms milliseconds (touch only, when switched on). */
 function vib(ms){if(TOUCH&&fOn('vibe')&&ms>0&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}}
+/** Hit-stop: the game almost freezes for ms milliseconds on a hit — a tiny pause that makes hits feel solid. */
 function hitStop(ms){if(!fOn('hitstop')||ms<=0)return;FX.stop=Math.max(FX.stop,ms/1000);FX.hsCount++}
+/** Shakes the screen by at least px pixels. */
 function shakeBy(px){if(!fOn('shake')||!G)return;G.shake=Math.max(G.shake||0,px)}
+/** Adds a hit marker (the little X) at (x, y). */
 function mark(x,y,big){if(fOn('marker'))FX.marks.push({x,y,t:0,big})}
+/** Throws n flying bits of a kind (splinters, glass, dust...) from (x, y), upward and outward. */
 function parts(x,y,kind,n){for(let i=0;i<n;i++){const a=rand(-Math.PI,0),sp=rand(80,260);FX.parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0,life:rand(0.3,0.6),kind,r:rand(0,6),vr:rand(-18,18)})}}
 
 // ---- sound pitch variety: every synth sound is nudged a little ----
+// Replaces tone and noise with versions that shift the pitch slightly at random each time, so repeated sounds don't sound robotic.
 {const _tone=tone,_noise=noise;
  tone=function(freq,dur,type,vol,to){if(fOn('sndvar')&&MODE==='play'){const v=fV('pitchVar')/100,k=1+rand(-v,v);freq*=k;if(to)to*=k}return _tone(freq,dur,type,vol,to)};
  noise=function(dur,freq,vol){if(fOn('sndvar')&&MODE==='play'){const v=fV('pitchVar')/100;freq*=1+rand(-v,v)}return _noise(dur,freq,vol)}}
 
 // ---- what counts as the surface behind a miss ----
+/** What a missed shot hit: metal (the chase), glass (a window), dust (the ground), or wood (a building). */
 function surfaceAt(x,y){if(G.chase)return'metal';const w=(G.spawns||[]).find(sp=>(sp.kind==='window')&&sp.rect&&inR(x,y,sp.rect));if(w)return'glass';if(y>392)return'dust';const b=G.st?(G.st.bld||G.st.buildings||[]):[];if(b.some&&b.some(q=>q&&q.x!=null&&x>=q.x&&x<=q.x+(q.w||0)&&y>=(q.y||0)))return'wood';return y>300?'wood':null}
 
 // ---- shooting ----
+/**
+ * Firing with game feel: a shot pressed while still popping out is saved and fired the moment you can ("buffer");
+ * then recoil, shake, a buzz, a spent round flying from the cylinder, and a marker on a hit or the right bits on a miss.
+ */
 PIPES.fireGuns.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,function(_fire,guns){
  if(!G.chase&&!canShoot()&&fOn('buffer')&&G.coverTarget<0.5){FX.buf={guns,x:mx,y:my,t:now_()};return} // still popping out: fire the moment we can
  const s0=G.shots,h0=G.hits;const before=guns.map(q=>q.mag.length);_fire(guns);const n=G.shots-s0;if(n<=0)return;
@@ -6218,9 +6251,11 @@ PIPES.fireGuns.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,func
  guns.forEach((q,i)=>{if(before[i]>q.mag.length){const side=q===G.L?'L':'R';const c=cylPos(side);FX.parts.push({x:c.x,y:c.y,vx:(side==='L'?-1:1)*rand(60,140),vy:-rand(160,260),t:0,life:0.7,kind:'round',r:0,vr:rand(10,20)});if(fOn('ammoCue')&&q.mag.length===0)tone(80,0.16,'sine',0.3,50)}});
  if(G.hits>h0){mark(mx,my,false);vib(fV('vibHit'))}
  else if(fOn('miss')){const s=surfaceAt(mx,my);if(s==='wood'){parts(mx,my,'wood',6);FX.holes.push({x:mx,y:my,t:0})}else if(s==='glass')parts(mx,my,'glass',7);else if(s==='dust')parts(mx,my,'dust',5);else if(s==='metal')parts(mx,my,'spark',5);if(FX.holes.length>40)FX.holes.shift()}});
+/** Where each gun's cylinder is on screen (for casings and pops; moves with the touch layout and left-handed mode). */
 function cylPos(side){const lefty=!!(SAVE.settings&&SAVE.settings.lefty);if(TOUCH&&!isPortrait()){const px=lefty?10:698;return{x:px+(side==='L'?44:208),y:482}}return{x:side==='L'?58:902,y:482}}
 
 // ---- hits and knock-outs ----
+// Hits and knock-outs: record damage for the stats, flash the outlaw white, hit-stop, shake and a marker (bigger on a knock-out). Bosses the same.
 PIPES.damageEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#2',4102,function(_dmg,e,dmg,x,y){const hp0=e.hp;_dmg(e,dmg,x,y);if(e.hp<hp0){ST.dmgOut+=hp0-Math.max(0,e.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,e.hp)});if(fOn('flash'))e.flashT=fV('flashMs')/1000;if(e.hp>0)hitStop(fV('hsHit'))}});
 PIPES.killEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#3',4103,function(_kill,e){_kill(e);hitStop(fV('hsKO'));shakeBy(fV('shKO'));mark(mx,my,true);
  if(fOn('koDing')){const m=typeof cm==='function'?cm():1;tone(880*Math.pow(1.12,Math.min(12,(G.combo||0))),0.09,'triangle',0.12*fV('dingVol')*2);if(m>1)tone(1320*Math.pow(1.12,Math.min(12,G.combo||0)),0.07,'sine',0.06*fV('dingVol')*2)}
@@ -6228,19 +6263,29 @@ PIPES.killEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#3',4103,fun
 if(typeof bossDamage==='function'){const _bd=bossDamage;bossDamage=function(b,dmg,x,y){const hp0=b.hp;const r=_bd(b,dmg,x,y);if(b.hp<hp0){ST.dmgOut+=hp0-Math.max(0,b.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,b.hp)});hitStop(b.hp<=0?fV('hsKO')*2:fV('hsHit'));mark(x,y,b.hp<=0);if(b.hp<=0)shakeBy(fV('shKO')*2)}return r}}
 
 // ---- generous hit areas ----
+// Generous hit areas: while a shot is checked, outlaws' hit boxes grow by a few pixels (more on touch, where fingers are less precise).
 hitAt=function(x,y,dmg,both){HITPAD=fOn('pad')?(TOUCH?fV('padTouch'):fV('padPC')):0;try{return hitAt0(x,y,dmg,both)}finally{HITPAD=0}};
 
 // ---- late-duck grace ----
+// Late-duck grace: if you ducked a split second before a shot lands, it counts as a miss — so ducking just in time feels fair.
 PIPES.playerExposed.around('041_game-feel-juice-stats-overlay-and-test-l#4',4104,function(_pe){if(!G.chase&&fOn('grace')&&G.coverTarget>0.5&&(now_()-FX.duckAt)<fV('graceMs')+16)return false;return _pe()});
+// A bullet pinging off your cover gets a whistle.
 PIPES.ricochet.around('041_game-feel-juice-stats-overlay-and-test-l#5',4105,function(_ric){_ric();if(fOn('duckFx')&&!G.chase&&G.coverT>0.5){const f0=rand(2200,3000);tone(f0,0.18,'sine',0.05,f0*0.35)}});
 
 // ---- reloads: casings, active reload, cylinder pop ----
+/** Seconds to load one bullet: 1.6 s for six, doubled by the Rusty twist, faster with tuning and each clock power-up. */
 function rPer(){return(1.6/6*(typeof dmod==='function'&&dmod('rusty')?2:1))/Math.max(0.05,tune('reload'))/(1+((G&&G.clocks)||0)*tune('clockR')/100)}
+/**
+ * Active reload (off by default): pressing reload again while the gold zone of the bar is passing loads the rest
+ * at once ("Perfect!"); missing it costs time ("Fumble"). One try per reload.
+ */
 function arCheck(q){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)return false;q.arTried=true;const per=rPer(),p=(q.mag.length+Math.max(0,q.rt)/per)/6,a=fV('arPos'),b=a+fV('arSize');
  if(p>=a&&p<=b){while(q.mag.length<6)q.mag.push('silver');q.reloading=false;q.rt=0;rDone();FX.ar.perfect++;stat&&stat('arPerfect');const c=cylPos(q===G.L?'L':'R');pop('Perfect!',c.x,c.y-70,'#f2c94c',20);tone(1500,0.08,'triangle',0.12);tone(2000,0.1,'triangle',0.1);FX.cylPop[q===G.L?'L':'R']=1}
  else{q.rt-=fV('arFumble');FX.ar.fumble++;const c=cylPos(q===G.L?'L':'R');pop('Fumble',c.x,c.y-70,'#d6332a',18);noise(0.1,500,0.18)}return true}
+/** A new reload gets a fresh active-reload try. spill: empty casings drop out of the cylinder. */
 function arStart(q){q.arTried=false}
 function spill(q){if(!fOn('casings'))return;const n=Math.min(fV('casN'),6-q.mag.length);const c=cylPos(q===G.L?'L':'R');for(let i=0;i<n;i++)FX.parts.push({x:c.x+rand(-8,8),y:c.y-10,vx:rand(-70,70),vy:-rand(60,180),t:-i*0.03,life:0.9,kind:'casing',r:rand(0,6),vr:rand(-16,16)});if(n>0)setTimeout(()=>{for(let i=0;i<Math.min(3,n);i++)setTimeout(()=>tone(3200+rand(0,600),0.03,'triangle',0.05),i*70)},120)}
+// Reload hooks: try an active reload if already reloading, spill casings when one starts, and pop the cylinder as each bullet goes in.
 PIPES.startReload.around('041_game-feel-juice-stats-overlay-and-test-l#6',4106,function(_sr,guns){let tried=false;for(const q of guns)if(q.reloading)tried=arCheck(q)||tried;const was=guns.map(q=>q.reloading);_sr(guns);guns.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})});
 PIPES.reloadBoth.around('041_game-feel-juice-stats-overlay-and-test-l#7',4107,function(_rb){const gs=[G.L,G.R];for(const q of gs)if(q.reloading)arCheck(q);const was=gs.map(q=>q.reloading);_rb();gs.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})});
 PIPES.rIns.around('041_game-feel-juice-stats-overlay-and-test-l#8',4108,function(_ri){_ri();if(G){for(const s of['L','R']){const q=s==='L'?G.L:G.R;if(q&&q.reloading)FX.cylPop[s]=Math.max(FX.cylPop[s],0.6)}}});
@@ -6272,17 +6317,23 @@ PIPES.update.around('041_game-feel-juice-stats-overlay-and-test-l#9',4109,functi
  if(G&&G.enemies)for(const e of G.enemies)if(e.flashT>0)e.flashT-=d;
  if(G){const tgt=Math.max(0,G.score);if(!fOn('numJuice'))FX.scoreShown=tgt;else FX.scoreShown+=(tgt-FX.scoreShown)*Math.min(1,d*fV('scoreRate'));if(Math.abs(tgt-FX.scoreShown)<1)FX.scoreShown=tgt}
  ST.upd.push(now_()-t0);if(ST.upd.length>90)ST.upd.shift()});
+// Getting hurt shakes the screen and pulses the heart.
 PIPES.hurt.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,function(_hurt,n,src){const hp0=G&&G.hp;_hurt(n,src);if(G&&G.hp<hp0){G.shake=fOn('hurtFx')?fV('hurtPx'):0;if(fOn('numJuice'))FX.heart=1;vib(60)}});
+// A new stage clears all effects.
 PIPES.startStage.around('041_game-feel-juice-stats-overlay-and-test-l#10',4110,function(_ss,...a){FX.holes=[];FX.parts=[];FX.marks=[];FX.buf=null;FX.stop=0;FX.slowT=0;FX.ar={perfect:0,fumble:0};ST.dmgOut=0;ST.hitsLog=[];const r=_ss.apply(this,a);if(G)FX.scoreShown=Math.max(0,G.score||0);
  if(fOn('preload')&&G&&typeof MUSIC_BOSS!=='undefined'){try{const n=MUSIC_BOSS[G.i];const a2=new Audio();a2.preload='auto';a2.src=(typeof musicSrc==='function'?musicSrc(n):'audio/'+n+'.mp3')}catch(e){}}return r});
 
 // ---- drawing ----
 PIPES.drawEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#11',4111,function(_de,g,e){_de(g,e);if(e.flashT>0&&g.filter!==undefined){g.save();g.globalAlpha=Math.min(1,e.flashT/0.03)*0.85;g.filter='brightness(0) invert(1)';_de(g,e);g.restore()}});
+// HUD pulses: the heart shakes when hurt, a cylinder grows a little as a bullet goes in.
 PIPES.heartPath.around('041_game-feel-juice-stats-overlay-and-test-l#12',4112,function(_hp,g,cx,cy,s){if(FX.heart>0&&cx===42&&cy===40&&MODE==='play'){const k=FX.heart;cx+=Math.sin(k*40)*4*k;cy+=Math.cos(k*33)*2*k;s*=1+k*0.25}return _hp(g,cx,cy,s)});
 PIPES.drawCyl.around('041_game-feel-juice-stats-overlay-and-test-l#13',4113,function(_cyl,g,cx,cy,gun,key,held,side){const s=gun===G.L?'L':'R',p=fOn('numJuice')?FX.cylPop[s]:0;if(p>0){g.save();g.translate(cx,cy);g.scale(1+p*0.12,1+p*0.12);g.translate(-cx,-cy)}_cyl(g,cx,cy,gun,key,held,side);if(p>0)g.restore();arDraw(g,gun,side<0?100:714,486,146)});
+/** Draws the active reload's gold zone on a reload bar. */
 function arDraw(g,q,bx,by,bw){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)return;const a=fV('arPos'),b=a+fV('arSize');g.save();g.fillStyle='rgba(63,122,58,0.75)';rr(g,bx+bw*a,by-3,bw*(b-a),20,5);g.fill();g.restore()}
+// The combo badge wobbles, and the score counts up instead of jumping.
 PIPES.drawComboBadge.around('041_game-feel-juice-stats-overlay-and-test-l#14',4114,function(_cb,g,cx,cy){if(fOn('numJuice')&&G&&(G.combo||0)>0){const m=cm();g.save();g.translate(cx,cy);g.rotate(Math.sin(now_()/1000*(6+m*2))*0.025*m);g.translate(-cx,-cy);_cb(g,cx,cy);g.restore()}else _cb(g,cx,cy)});
 PIPES.drawHUD.around('041_game-feel-juice-stats-overlay-and-test-l#15',4115,function(_hud,g){const real=G.score;if(fOn('numJuice'))G.score=Math.round(FX.scoreShown);try{_hud(g)}finally{G.score=real}});
+// After the world is drawn: the duck dip, bullet holes, flying bits, hit markers, the red danger glow at the edges, and the Lab overlays.
 PIPES.renderPlay.around('041_game-feel-juice-stats-overlay-and-test-l#2',4102,function(_rp,g){const dip=fOn('duckFx')?Math.sin(FX.dip*Math.PI)*fV('dipPx'):0;if(dip){g.save();g.translate(0,dip)}
  _rp(g);if(dip)g.restore();if(!G||G.range)return;
  // holes and particles over the world
@@ -6412,7 +6463,14 @@ if(window.__TESTMODE){Object.defineProperty(window.__DGX,'PAUSED',{get:()=>PAUSE
 PIPES.drawTuning.around('044_game-feel-page-debug-menu-and-pause#23',4423,function(_dt,g){_dt(g);drawToastT(g)});
 
 /* ---------- knock-out animations (ported from the Review Hub: Dec 5 parts, Dec 8 poses + deaths, Dec 9 fixes) ---------- */
+/**
+ * DEATHS8 — the 15 knock-out animations for outlaws on the ground (5 kinds × 3 versions A, B, C):
+ * blown back, spin, hands up, crumple, gun flying. Wrapped in one function that runs once so its many helpers stay
+ * private; only the parts listed at the bottom are handed out.
+ * Each animation is a function (g, t, tier, x, footY, scale) that draws the outlaw at time t seconds into his fall.
+ */
 const DEATHS8=(()=>{
+/** Cut-out body parts for each outlaw colour (with eyes closed, with and without hat), made once and kept in DSPR. */
 const DSPR={};
 function dParts(t){if(DSPR[t])return DSPR[t];const T=TIERS[t],D=Object.assign({},T,{closed:true}),N=Object.assign({},D,{hat:null,cap:false,hairTop:T.hair||'#4a2c14'});
  const mk=(o,p)=>mkS(12,18,R=>ch(R,o,p,0,0));const full=mk(D,'stand'),bare=mk(N,'stand');
@@ -6420,11 +6478,17 @@ function dParts(t){if(DSPR[t])return DSPR[t];const T=TIERS[t],D=Object.assign({}
  const hat=document.createElement('canvas');hat.width=12;hat.height=18;{const a=full.getContext('2d').getImageData(0,0,12,18),b=bare.getContext('2d').getImageData(0,0,12,18),o=hat.getContext('2d').createImageData(12,18);for(let i=0;i<a.data.length;i+=4){const same=a.data[i]===b.data[i]&&a.data[i+1]===b.data[i+1]&&a.data[i+2]===b.data[i+2]&&a.data[i+3]===b.data[i+3];if(!same&&a.data[i+3]>0){o.data[i]=a.data[i];o.data[i+1]=a.data[i+1];o.data[i+2]=a.data[i+2];o.data[i+3]=a.data[i+3]}}hat.getContext('2d').putImageData(o,0,0)}
  // eyes close as soon as he is hit
  return DSPR[t]={aim:SP.enemy[t].aim,stand:full,up:mk(D,'hands'),body:bare,hat,upBody:mk(N,'hands')}}
+/** Drawing helpers: a sprite turned around a pivot, the dropped gun, a dust cloud, and the white hit flash. */
 function dSpr(g,img,x,fy,S,rot,sx,alpha,pivotY){g.save();g.globalAlpha=alpha==null?1:alpha;const py=pivotY==null?fy:pivotY;g.translate(x,py);g.rotate(rot||0);g.scale(sx||1,1);g.imageSmoothingEnabled=false;g.drawImage(img,-6*S,fy-py-18*S,12*S,18*S);g.restore()}
 function dGun(g,x,y,rot,S){g.save();g.translate(x,y);g.rotate(rot);g.fillStyle='#9aa2aa';g.fillRect(-3*S,-S,6*S,1.6*S);g.fillStyle='#6e4420';g.fillRect(-3*S,0,1.6*S,2.4*S);g.restore()}
 function dDust(g,x,y,f){if(f<=0||f>=1)return;g.fillStyle=`rgba(220,190,140,${0.7*(1-f)})`;for(let k=0;k<5;k++){g.beginPath();g.arc(x+(k-2)*18*(0.6+f),y-6-f*14,10+f*14,0,7);g.fill()}}
 function dHit(g,x,y,f){if(f<0||f>0.12)return;g.fillStyle='#fff8ec';g.beginPath();g.arc(x,y,16*(1-f*6),0,7);g.fill()}
+/**
+ * Easing curves (they make movement start and stop smoothly instead of at constant speed): SS = "smootherstep"
+ * (slow, fast, slow), E = move from a to b along it, easeOut = fast then slowing, easeIn = slow then speeding up.
+ */
 const SS=f=>{f=Math.max(0,Math.min(1,f));return f*f*f*(f*(f*6-15)+10)},E=(a,b,f)=>a+(b-a)*SS(f),easeOut=f=>1-Math.pow(1-Math.max(0,Math.min(1,f)),2),easeIn=f=>Math.pow(Math.max(0,Math.min(1,f)),2);
+/** Draws one of the new in-between poses (hit in the gut, hands going up...) for an outlaw's outfit o. */
 function poseDraw(R,o,pose){const P=(x,y,w,h,c)=>{if(c)R(x,y,w,h,c)},sk='#e8b48a',dk='#2b1d14',hair=o.hair||'#4a2c14',hat=o.hat,band=o.band;
  const head=(dy,face,eyes)=>{P(3,3+dy,6,3,face==='back'?hair:sk);if(face==='front'){P(3,5+dy,6,1,o.mask);P(4,6+dy,4,1,o.mask);if(eyes==='closed'){P(3,4+dy,2,1,'#5a3a2a');P(7,4+dy,2,1,'#5a3a2a')}else{P(4,4+dy,1,1,dk);P(7,4+dy,1,1,dk)}}
   if(face==='side'){P(3,3+dy,2,3,hair);P(9,4+dy,1,1,sk);P(7,4+dy,2,1,'#5a3a2a');P(5,5+dy,4,1,o.mask)}
@@ -6443,13 +6507,16 @@ function poseDraw(R,o,pose){const P=(x,y,w,h,c)=>{if(c)R(x,y,w,h,c)},sk='#e8b48a
   legs(0);P(3,6,6,5,o.vest);P(4,6,4,5,o.shirt);P(3,11,6,1,dk);P(2,6,1,4,o.shirt);P(9,6,1,4,o.shirt);P(2,10,1,1,sk);P(9,10,1,1,sk);head(0,'back')}
  else if(pose==='upK'){ // hands up, on his knees
   P(2,15,8,2,o.pants);P(1,16,2,2,o.boots);P(9,16,2,2,o.boots);P(3,9,6,5,o.shirt);P(3,9,1,5,o.vest);P(8,9,1,5,o.vest);P(3,14,6,1,dk);P(2,5,1,4,o.shirt);P(9,5,1,4,o.shirt);P(2,4,1,1,sk);P(9,4,1,1,sk);head(3,'front','closed')}}
+/** Pose sprites made once and kept: pose(colour, pose name), and his hat on its own (pHat) for when it flies off. */
 const PSPR={};
 function pose(t,p){const k=t+p;return PSPR[k]||(PSPR[k]=mkS(12,18,R=>poseDraw(R,TIERS[t],p)))}
 function pHat(t){const k=t+'hat';return PSPR[k]||(PSPR[k]=mkS(12,4,R=>{const o=TIERS[t];R(4,0,4,2,o.hat);R(4,1,4,1,o.band);R(2,2,8,1,o.hat)}))}
+/** More helpers: smooth in-between (lerp8), drawing a sprite scaled and turned, his shadow, and the gun falling and bouncing. */
 const lerp8=(a,b,f)=>a+(b-a)*SS(f);
 function pDraw(g,img,x,fy,S,rot,sx,sy,pivot){g.save();g.translate(x,pivot==null?fy:pivot);g.rotate(rot||0);g.scale(sx||1,sy||1);g.imageSmoothingEnabled=false;g.drawImage(img,-6*S,fy-(pivot==null?fy:pivot)-18*S,12*S,18*S);g.restore()}
 function shadow(g,x,y,w){g.fillStyle='rgba(60,40,20,0.25)';g.beginPath();g.ellipse(x,y,w,w*0.18,0,0,7);g.fill()}
 function gunFall(g,x0,y0,vx,t,ground,S){const g9=900,tl=Math.sqrt(2*Math.max(1,ground-y0)/g9);let x,y,a;if(t<tl){x=x0+vx*t;y=y0+0.5*g9*t*t;a=t*14}else{const tb=t-tl,al=tl*14,flat=Math.round(al/Math.PI)*Math.PI;const bounce=tb<0.22?Math.sin(tb/0.22*Math.PI)*12:0;x=x0+vx*tl+vx*0.35*(1-Math.exp(-tb*7));y=ground-bounce;a=al+(flat-al)*SS(tb/0.3)}dGun(g,x,y,a,S)}
+/** D8 — the animations themselves, by name (blowA, blowB... gunC). Each starts with half a second of him aiming before the hit lands. */
 const D8={
  // 1 · blown back: hands on the stomach, shrinks as he flies away from you
  blowA:(g,t,T,x,fy,S)=>{const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,SP.enemy[T].aim,x,fy,S);return}const f=Math.min(1,a/0.55),sc=lerp8(1,0.58,f),yy=fy-lerp8(0,26,f)-Math.sin(f*Math.PI)*34;shadow(g,x,fy-lerp8(0,26,f),40*sc);
@@ -6474,6 +6541,7 @@ const D8={
  gunA:(g,t,T,x,fy,S)=>{const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,SP.enemy[T].aim,x,fy,S);return}shadow(g,x-lerp8(0,30,a/0.5),fy,40);gunFall(g,x+30,fy-110,120,Math.max(0,a),fy-6,S);pDraw(g,pose(T,'shoulder'),x-lerp8(0,30,a/0.5),fy,S,a>0.5?-lerp8(0,Math.PI/2,(a-0.5)/0.4):-0.08*SS(a/0.5));if(a>0.9)dDust(g,x-80,fy,(a-0.9)/0.6)},
  gunB:(g,t,T,x,fy,S)=>{const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,SP.enemy[T].aim,x,fy,S);return}shadow(g,x,fy,40);gunFall(g,x-20,fy-90,-160,Math.max(0,a),fy-6,S);const fr=a<0.25?'shoulder':a<0.45?'side':'back';pDraw(g,pose(T,fr),x,fy,S,a>0.55?lerp8(0,Math.PI/2,(a-0.55)/0.4):0);if(a>0.95)dDust(g,x+60,fy,(a-0.95)/0.6)},
  gunC:(g,t,T,x,fy,S)=>{const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,SP.enemy[T].aim,x,fy,S);return}shadow(g,x,fy,40);gunFall(g,x-36,fy-80,-200,Math.max(0,a),fy-6,S);gunFall(g,x+36,fy-80,200,Math.max(0,a),fy-6,S);if(a<0.5)pDraw(g,pose(T,'gut'),x,fy,S);else if(a<0.9)pDraw(g,pose(T,'gutK'),x,fy,S);else pDraw(g,pose(T,'gutK'),x,fy,S,lerp8(0,Math.PI/2,(a-0.9)/0.4));if(a>1.25)dDust(g,x+40,fy,(a-1.25)/0.6)}};
+/** Builders shared by the spin and hands-up versions (how many turns, how he ends). */
 function spinGen(g,t,T,x,fy,S,turns,end){const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,SP.enemy[T].aim,x,fy,S);return}shadow(g,x,fy,40);
  const dur=0.45+turns*0.35,ph=lerp8(0,turns*4,Math.min(1,a/dur));const k=Math.floor(ph+0.5)%4;const fr=['shoulder','side','back','side'][k],flip=k===3?-1:1;
  if(a<dur){pDraw(g,pose(T,fr),x,fy,S,0,flip);return}
@@ -6484,12 +6552,15 @@ function upGen(g,t,T,x,fy,S,v){const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,SP
  const wob=Math.sin(a*12)*0.07*Math.max(0,1-a/0.9);const knee=v===2?0.55:0.75;
  if(a<knee)pDraw(g,P.up,x,fy,S,wob);else if(a<knee+0.3)pDraw(g,pose(T,'upK'),x,fy,S,wob*0.5);else{const fall=lerp8(0,Math.PI/2,(a-knee-0.3)/0.4);pDraw(g,pose(T,'upK'),x,fy,S,fall);if(v===1){const h=Math.max(0,a-knee-0.6);if(h>0){g.save();g.imageSmoothingEnabled=false;g.translate(x+40+h*120,fy-8-Math.sin(Math.min(1,h*2)*Math.PI)*20);g.rotate(h*10*(h<0.8?1:0));g.drawImage(pHat(T),-6*S,-2*S,12*S,4*S);g.restore()}}}
  if(a>knee+0.7)dDust(g,x+40,fy,(a-knee-0.7)/0.6)}
+/** POSE2 — the newer, more detailed poses: gut hit (and kneeling, mid-fall), hands up (and kneeling, lying). */
 const POSE2={
  gutM:(P,o,head,sk,dk)=>{P(3,13,2,3,o.pants);P(7,13,2,3,o.pants);P(2,16,3,2,o.boots);P(7,16,3,2,o.boots);P(3,8,6,4,o.shirt);P(3,8,1,4,o.vest);P(8,8,1,4,o.vest);P(3,12,6,1,dk);P(2,8,1,2,o.shirt);P(9,8,1,2,o.shirt);P(3,10,2,1,o.shirt);P(7,10,2,1,o.shirt);P(5,10,2,2,sk);head(2)},
  upM:(P,o,head,sk,dk)=>{P(3,13,2,3,o.pants);P(7,13,2,3,o.pants);P(2,16,3,2,o.boots);P(7,16,3,2,o.boots);P(3,7,6,5,o.shirt);P(3,7,1,5,o.vest);P(8,7,1,5,o.vest);P(3,12,6,1,dk);P(2,3,1,4,o.shirt);P(9,3,1,4,o.shirt);P(2,2,1,1,sk);P(9,2,1,1,sk);head(1)},
  upL:(P,o,head,sk,dk)=>{P(3,12,2,4,o.pants);P(7,12,2,4,o.pants);P(3,16,3,2,o.boots);P(7,16,3,2,o.boots);P(3,6,6,5,o.shirt);P(3,6,1,5,o.vest);P(8,6,1,5,o.vest);P(3,11,6,1,dk);P(2,2,1,4,o.shirt);P(9,2,1,4,o.shirt);P(2,1,1,1,sk);P(9,1,1,1,sk);head(0)}};
+/** How far down the eyes sit in each pose; EYESTYLE = which way closed eyes are drawn. */
 const EYEDY={gut:1,gutK:4,gutM:2,shoulder:0,upK:3,upM:1,upL:0};
 let EYESTYLE=0;
+/** Paints closed eyes on a pose sprite. pose2 makes (once) and returns a POSE2 sprite for a colour, pose and eye style. */
 function eyePaint(R,dy,style){const sk='#e8b48a',y=4+dy;R(3,y,2,1,sk);R(7,y,2,1,sk);
  if(style===0){R(3,y,2,1,'#5a3a2a');R(7,y,2,1,'#5a3a2a')}
  else if(style===1){R(3,y,2,1,'#1a100a');R(7,y,2,1,'#1a100a')} // A: dark lash line, same black as the open eyes
@@ -6499,10 +6570,12 @@ const PSPR2={};
 function pose2(t,p,style){style=style==null?EYESTYLE:style;const k=t+p+style;if(PSPR2[k])return PSPR2[k];
  const o=TIERS[t];const img=mkS(12,18,R=>{if(POSE2[p]){const P=(x,y,w,h,c)=>{if(c)R(x,y,w,h,c)},sk='#e8b48a',dk='#2b1d14';const head=dy=>{P(3,3+dy,6,3,sk);P(3,5+dy,6,1,o.mask);P(4,6+dy,4,1,o.mask);P(3,4+dy,2,1,'#5a3a2a');P(7,4+dy,2,1,'#5a3a2a');P(4,0+dy,4,2,o.hat);P(4,1+dy,4,1,o.band);P(2,2+dy,8,1,o.hat)};POSE2[p](P,o,head,sk,dk)}else poseDraw(R,o,p);
   if(EYEDY[p]!=null&&style)eyePaint(R,EYEDY[p],style)});return PSPR2[k]=img}
+/** Lying down: which frame (kneel, mid, flat) at fraction k of the fall, nudged so he lies on the ground; LIEDUR = how long the fall-over takes. */
 const LIEOFF={gutK:0,gutM:2,gut:3,upK:0,upM:2,upL:3};
 function lieDraw(g,T,x,fy,S,rot,k,kind){const seq=kind==='up'?['upK','upM','upL']:['gutK','gutM','gut'];const fr=seq[k<0.34?0:k<0.67?1:2],d=LIEOFF[fr]*S;
  pDraw(g,pose2(T,fr),x-d*Math.sin(rot),fy+d*Math.cos(rot),S,rot)}
 const LIEDUR=0.36;
+// The later (revised) versions of some animations, replacing the first ones.
 Object.assign(D8,{
  blowC:(g,t,T,x,fy,S)=>{const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,SP.enemy[T].aim,x,fy,S);return}const st=Math.min(1,a/0.7),sc=lerp8(1,0.78,st),yy=fy-lerp8(0,12,st)-Math.abs(Math.sin(st*Math.PI*2))*6;shadow(g,x,fy-lerp8(0,12,st),40*sc);
   if(a<0.7)pDraw(g,pose2(T,'gut'),x,yy,S*sc,-0.1);else{const k=a-0.7;if(k<0.7)pDraw(g,pose2(T,'gutK'),x,yy,S*sc,-lerp8(0,Math.PI/2,(k-0.3)/0.4));else lieDraw(g,T,x,yy,S*sc,-Math.PI/2,(k-0.7)/LIEDUR,'gut');if(k>0.7)dDust(g,x-30,yy,(k-0.7)/0.6)}},
@@ -6523,8 +6596,10 @@ function upGen2(g,t,T,x,fy,S,v){const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,S
  if(a<knee)pDraw(g,P.up,x,fy,S,wob);else if(a<knee+0.3)pDraw(g,pose2(T,'upK'),x,fy,S,wob*0.5);else if(a<down)pDraw(g,pose2(T,'upK'),x,fy,S,lerp8(0,Math.PI/2,(a-knee-0.3)/0.4));else lieDraw(g,T,x,fy,S,Math.PI/2,(a-down)/LIEDUR,'up');
  if(v===1&&a>knee+0.3){const h=Math.max(0,a-knee-0.6);if(h>0){g.save();g.imageSmoothingEnabled=false;g.translate(x+40+h*120,fy-8-Math.sin(Math.min(1,h*2)*Math.PI)*20);g.rotate(h*10*(h<0.8?1:0));g.drawImage(pHat(T),-6*S,-2*S,12*S,4*S);g.restore()}}
  if(a>knee+0.7)dDust(g,x+40,fy,(a-knee-0.7)/0.6)}
+/** Which animations blow him backward (need room behind) and which keep him in place. */
 const rpick=a=>a[Math.floor(Math.random()*a.length)];
 const BLOWKEYS=['blowA','blowB','blowC'],STILLKEYS=['crA','crB','crC','upA','upB','upC','gunA','gunB','gunC','spinA','spinB','spinC'];
+// Final fixes: eye style 4, versions of the poses without the hat (when it was shot off), a revised blowB, lying and hands-up.
 EYESTYLE=4;
 {const _ep=eyePaint;eyePaint=function(R,dy,style){if(style===4){const y=4+dy;R(3,y,2,1,'#e8b48a');R(7,y,2,1,'#e8b48a');R(3,y,2,1,'#c98a5a');R(7,y,2,1,'#c98a5a')}else _ep(R,dy,style)}}
 {const _p2=pose2;pose2=function(t,p,style){if(!p.endsWith('!'))return _p2(t,p,style);const base=p.slice(0,-1);style=style==null?EYESTYLE:style;const k=t+p+style;if(PSPR2[k])return PSPR2[k];
@@ -6540,6 +6615,11 @@ upGen2=function(g,t,T,x,fy,S,v){const a=t-0.5;if(a<0){shadow(g,x,fy,40);dSpr(g,S
  if(a<knee)pDraw(g,P.up,x,fy,S,wob);else if(a<knee+0.3)pDraw(g,pose2(T,'upK'),x,fy,S,wob*0.5);else if(a<down)pDraw(g,pose2(T,hk('upK')),x,fy,S,lerp8(0,Math.PI/2,(a-knee-0.3)/0.4));else lieDraw(g,T,x,fy,S,Math.PI/2,(a-down)/LIEDUR,'up',hatGone);
  if(hatGone){const h=a-knee-0.6;g.save();g.imageSmoothingEnabled=false;g.translate(x+40+Math.min(h,0.8)*120,Math.min(fy-6,fy-8-Math.sin(Math.min(1,h*2)*Math.PI)*20+(h>0.5?(h-0.5)*40:0)));g.rotate(h<0.8?h*10:8);g.drawImage(pHat(T),-6*S,-2*S,12*S,4*S);g.restore()}
  if(a>knee+0.7)dDust(g,x+40,fy,(a-knee-0.7)/0.6)};
+/**
+ * SHADOWS THAT FOLLOW THE BODY, in simple terms: each animation is first drawn onto a scrap canvas that nobody sees,
+ * only to record where the body and its shadow end up (SHCAP collects them). Then the shadow is drawn once, stretched
+ * to match how far he's leaning, and the animation is drawn for real with its own simple shadow switched off.
+ */
 const SHCAP={on:false,off:false,body:null,ground:null},SCRAP=document.createElement('canvas').getContext('2d');
 {const _pD=pDraw,_dS=dSpr,_sh=shadow;
  pDraw=function(g,img,x,fy,S,rot,sx,sy,pivot){if(SHCAP.on){if(!SHCAP.body&&img&&img.width===12&&img.height===18)SHCAP.body={x,py:pivot==null?fy:pivot,fy,S,rot:rot||0,sy:sy||1}}
@@ -6547,21 +6627,27 @@ const SHCAP={on:false,off:false,body:null,ground:null},SCRAP=document.createElem
   if(img&&img.width===12&&img.height===18&&rot){const lift=4*S*Math.abs(Math.sin(rot))*(sx||1);return _pD.call(this,g,img,x,fy-lift,S,rot,sx,sy,pivot==null?null:pivot-lift)}return _pD.apply(this,arguments)};
  dSpr=function(g,img,x,fy,S,rot,sx,alpha,pivotY){if(SHCAP.on){if(!SHCAP.body&&img&&img.height===img.width*1.5)SHCAP.body={x,py:pivotY==null?fy:pivotY,fy,S,rot:rot||0,sy:1}}return _dS.apply(this,arguments)};
  shadow=function(g,x,y,w){if(SHCAP.on){if(!SHCAP.ground)SHCAP.ground={x,y,w};return}if(SHCAP.off)return;_sh(g,x,y,w)}}
+/** Draws an animation with that matched shadow. */
 function withShadow(g,draw){SHCAP.on=true;SHCAP.body=null;SHCAP.ground=null;SCRAP.save();draw(SCRAP);SCRAP.restore();SHCAP.on=false;const b=SHCAP.body,gr=SHCAP.ground;
  if(b&&gr){const cyL=(b.fy-b.py)-9*b.S*b.sy,c=Math.cos(b.rot),s=Math.sin(b.rot),cx=b.x-cyL*s,lean=Math.abs(s);const w=gr.w*(1-lean)+9*b.S*b.sy*1.05*lean;
   g.fillStyle='rgba(60,40,20,0.25)';g.beginPath();g.ellipse(cx,gr.y,Math.max(8,w),Math.max(4,gr.w*0.18*(1-lean*0.3)),0,0,7);g.fill()}
  SHCAP.off=!!(b&&gr);draw(g);SHCAP.off=false}
 // where each animation ends up (hub units, S=6): body centre x, ground y offset, lying or not
 const END={};const KEYS=['blowA','blowB','blowC','spinA','spinB','spinC','upA','upB','upC','crA','crB','crC','gunA','gunB','gunC'];
+/** Measures where an animation ends (body centre, ground height, lying or not) by drawing its last frame in secret; ends() does all 15 once. */
 function measure(k){const c=document.createElement('canvas').getContext('2d');SHCAP.on=true;SHCAP.body=null;SHCAP.ground=null;try{D8[k](c,3.2,'green',0,0,6)}catch(e){}SHCAP.on=false;const b=SHCAP.body,gr=SHCAP.ground;if(!b||!gr)return{cx:0,gy:0,lying:false};
  const cyL=(b.fy-b.py)-9*b.S*b.sy,s=Math.sin(b.rot);return{cx:b.x-cyL*s,gy:gr.y,lying:Math.abs(s)>0.7}}
 function ends(){if(!END.done){KEYS.forEach(k=>END[k]=measure(k));END.done=true}return END}
+// For an outlaw whose hat was shot off: use the hatless poses.
 let HATLESS=false;{const _p3=pose2;pose2=function(t,p,st){if(HATLESS&&!p.endsWith('!')&&EYEDY[p]!=null)p=p+'!';return _p3(t,p,st)}}
+// The parts other files may use.
 return{setHatless(v){HATLESS=!!v},D8,withShadow,KEYS,ends,pose2,STILL:['crA','crB','crC','upA','upB','upC','gunA','gunB','gunC','spinA','spinB','spinC'],BLOW:['blowA','blowB','blowC']}})();
 
 /* ---------- game glue: which outlaws use them, the checks, speeds ---------- */
 const DKIND={blow:'Blown back',spin:'Spin',up:'Hands up',cr:'Crumple',gun:'Gun flying'};
+/** The last knock-out animation used (so the next outlaw gets a different one). */
 const DLAST={k:null};
+/** An animation's speed: the overall knock-out speed × that kind's speed (both tunable). */
 function dSpeed(k){const kind=k.replace(/[ABC]$/,'');return tune('dthAll')*tune('dth_'+kind)}
 // is anything in this box (world coords)?
 function dBlocked(e,x0,x1,yc,hy){if(x0<20||x1>W-20)return'edge';if(yc+hy>420&&(x0<270||x1>690))return'hud';
@@ -6569,12 +6655,20 @@ function dBlocked(e,x0,x1,yc,hy){if(x0<20||x1>W-20)return'edge';if(yc+hy>420&&(x
  for(const c of G.civs||[]){if(c.footY>yc-hy&&c.footY<yc+hy+6*c.s&&c.x+6*c.s>x0&&c.x-6*c.s<x1)return'townsfolk'}
  if(G.tk&&G.tk.footY>yc-hy&&G.tk.footY<yc+hy&&G.tk.x>x0&&G.tk.x<x1)return'inspector';
  for(const p of G.props||[]){const r=propRect(p);if(r.x<x1&&r.x+r.w>x0&&r.y+r.h>yc-hy&&r.y+r.h<yc+hy+30)return'prop'}return null}
+/** Does animation k fit for this outlaw (flipped or not)? Checks where his body will end up against dBlocked. */
 function dFits(e,k,flip){const E=DEATHS8.ends()[k],sc=e.s/6,f=flip?-1:1;const cx=e.x+E.cx*sc*f,half=(E.lying?58:22)*sc,yc=e.footY+E.gy*sc;return!dBlocked(e,cx-half,cx+half,yc,10*sc)}
+/**
+ * Picks a knock-out that fits: blown-back ones only for outlaws on the ground, not the same as last time, and
+ * (often) one that suits the weapon — the shotgun blows him back, the rifle spins him.
+ * (The `&&false` in the first check switches that check off: every kind is always allowed.)
+ */
 function dChoose(e){const pool=[];const blowOK=e.sp&&e.sp.kind==='ground';for(const k of DEATHS8.KEYS){if(!tune('dthUse_'+k.replace(/[ABC]$/,''))&&false)continue;if(DEATHS8.BLOW.includes(k)&&!blowOK)continue;for(const flip of[false,true])if(dFits(e,k,flip))pool.push([k,flip])}
  let opts=pool.filter(([k])=>k!==DLAST.k);
  // knock-out matches the weapon: shotgun blows him back, rifle spins him
  if(typeof LASTW!=='undefined'&&typeof fOn==='function'&&fOn('wKO')&&Math.random()<fV('wKOp')){const pre=LASTW==='shotgun'?'blow':LASTW==='rifle'?'spin':null;if(pre){const m=opts.filter(([k])=>k.startsWith(pre));if(m.length)opts=m}}if(!opts.length)opts=pool;if(!opts.length)return null;const[k,flip]=opts[Math.floor(Math.random()*opts.length)];DLAST.k=k;return{k,flip}}
+/** Which outlaws use these animations: on the ground or in a door, in a normal stage (not the range, the chase, inside the train, or clipped in a window). */
 function d8Ok(e){return !G.range&&!G.chase&&!e.jumper&&e.sp&&!e.sp.dyn&&!e.clip&&(e.sp.kind==='ground'||e.sp.kind==='door')&&G.st&&G.st.type!=='interior'}
+// When an outlaw is knocked out: choose his animation (outlaws in doors only crumple), and free his spot if he was on the ground.
 PIPES.killEnemy.around('046_game-glue-which-outlaws-use-them-the-che#24',4624,function(_k,e){_k(e);if(e.state!=='dying'||!d8Ok(e))return;let c=null;
  if(e.sp.kind==='door'){c={k:Math.random()<0.5?'crA':'crC',flip:Math.random()<0.5,kneelOnly:true}}else c=dChoose(e);
  if(!c){c={k:Math.random()<0.5?'crA':'crC',flip:false,kneelOnly:true}}
@@ -6583,17 +6677,27 @@ PIPES.killEnemy.around('046_game-glue-which-outlaws-use-them-the-che#24',4624,fu
 PIPES.drawEnemy.around('046_game-glue-which-outlaws-use-them-the-che#26',4626,function(_d,g,e){if(!(e.state==='dying'&&e.d8))return _d(g,e);const life=e.d8end+(e.d8kneel?0:tune('dthLie'));const fade=e.d8t>life?Math.max(0,1-(e.d8t-life)/0.45):1;const t=Math.min(e.d8t,e.d8end);
  g.save();g.globalAlpha=fade;if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}g.translate(e.x,e.footY);const sc=e.s/6;g.scale(sc*(e.d8flip?-1:1),sc);g.imageSmoothingEnabled=false;
  DEATHS8.setHatless(!!(e.hatGone||e.d8hatless));try{DEATHS8.withShadow(g,gg=>DEATHS8.D8[e.d8](gg,t,e.tier,0,0,6))}catch(err){}DEATHS8.setHatless(false);g.restore()});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{DEATHS8,dChoose,dFits,d8Ok});
 
 /* ---------- weapons: art + first-person animations ported from the Review Hub (approved Dec 8/9) ---------- */
+/**
+ * WART — the long guns' art and first-person animations (the gun in your hands at the bottom of the screen):
+ * shotgun, rifle and bow, their reload animations, and their sounds. Wrapped in one function that runs once so its
+ * helpers stay private; the parts handed out are listed at the bottom.
+ */
 const WART=(()=>{
+/** Easing curves (smooth starts and stops) and a pixel-block drawing helper pxP(g, x, y, scale). */
 const easeOut=f=>1-Math.pow(1-Math.max(0,Math.min(1,f)),3),easeIn=f=>Math.pow(Math.max(0,Math.min(1,f)),3),SS=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};const a2t=()=>{},A2S='sans-serif';
 function pxP(g,x,y,S){return(a,b,c,w=1,h=1)=>{if(!c)return;g.fillStyle=c;g.fillRect(x+a*S,y+b*S,w*S,h*S)}}
+/** The first-person view's size in pixels (drawn small, then scaled up). */
 const FPW=120,FPH=68;
 function fpK(t,keys){ // smooth keyframes: [[time,value],...]
  if(t<=keys[0][0])return keys[0][1];for(let i=1;i<keys.length;i++){const[a,va]=keys[i-1],[b,vb]=keys[i];if(t<=b){const f=(t-a)/(b-a),e=f*f*(3-2*f);return va+(vb-va)*e}}return keys[keys.length-1][1]}
+/** Draws a straight pixel line (one pixel at a time, so it stays crisp pixel art). fpSpr makes a small sprite. */
 function fpLine(g,x0,y0,x1,y1,c){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;g.fillStyle=c;for(let n=0;n<400;n++){g.fillRect(x0,y0,1,1);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
 function fpSpr(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw((x,y,ww,hh,col)=>{g.fillStyle=col;g.fillRect(x,y,ww,hh)});return c}
+/** The first-person sprites (hands, shotgun, rifle, bow, shells, arrow...), made once and kept in FPS. */
 const FPS={};
 function fpSprites(){if(FPS.ok)return FPS;
  FPS.hand=fpSpr(14,12,R=>{R(0,4,10,8,'#6e4420');R(1,5,8,6,'#7a4b22');R(8,1,6,8,'#e8b48a');R(8,0,5,2,'#e8b48a');R(13,2,1,5,'#c98a5a');R(9,8,4,1,'#c98a5a')}); // sleeve + hand
@@ -6612,6 +6716,7 @@ function fpBow(g,x,y,rot,pull,col){ // pixel bow: limbs bent by "pull", string d
  g.save();g.translate(Math.round(x),Math.round(y));g.rotate(rot);const H=34;
  for(let yy=-H;yy<=H;yy++){const b=Math.round((7+pull*3)*(1-Math.pow(yy/H,2)));g.fillStyle=Math.abs(yy)<5?'#5a3418':(yy%5===0?'#6e4420':'#8a5a2b');g.fillRect(-b,yy,2,1)}
  const nx=Math.round(pull*18);fpLine(g,0,-H,nx,0,'#f6efe0');fpLine(g,0,H,nx,0,'#f6efe0');g.restore();return nx}
+/** Draws a sprite turned by angle a around a point (ox, oy), optionally mirrored. */
 function rot(g,img,x,y,a,ox,oy,flip){g.save();g.translate(Math.round(x),Math.round(y));g.rotate(a);if(flip)g.scale(-1,1);g.drawImage(img,-ox,-oy);g.restore()}
 function fpShotF2(g,t){const S=fpSprites();t%=2.6; // flick open, THEN the shells pop out, left hand puts two shells into the barrel holes, snap shut fast
  const gx=fpK(t,[[0,150],[0.2,158],[0.4,142],[1.75,142],[1.9,150]]),gy=fpK(t,[[0,96],[0.15,82],[0.35,100],[1.75,100],[1.85,90],[1.95,96]]),ga=fpK(t,[[0,0.42],[0.15,0.9],[0.35,0.18],[1.75,0.18],[1.85,0.7],[1.95,0.42]]),open=fpK(t,[[0.2,0],[0.34,0.62],[1.72,0.62],[1.8,0]]);
@@ -6626,12 +6731,15 @@ function fpShotF2(g,t){const S=fpSprites();t%=2.6; // flick open, THEN the shell
  if(eject!=null){for(const k of[0,1]){const f=eject;const x=brx+f*50+k*8,y=bry-4-Math.sin(f*Math.PI)*46+f*f*30;g.save();g.translate(Math.round(x),Math.round(y));g.rotate(f*9+k);g.scale(1+f*0.8,1+f*0.8);g.drawImage(S.shell,-4,-2);g.restore()}}
  if(t>0.8&&t<1.5){const into=t>1.35?Math.min(1,(t-1.35)/0.15):0;for(let k=0;k<2;k++){g.save();g.translate(Math.round(lx+4-into*4),Math.round(ly-4+k*3-into*2));g.rotate(ga-0.5);g.globalAlpha=1-into*0.9;g.drawImage(S.shell,-4,-2);g.restore()}}
  rot(g,S.hand,lx,ly,ga-0.2,7,6);rot(g,S.fist,gx+18*Math.cos(ga)-8*Math.sin(ga),gy+18*Math.sin(ga)+8*Math.cos(ga),ga,6,5,true)}
+/** Small rifle parts: a cartridge and the loading-gate cover. */
 const SLIM=fpSpr(7,2,R=>{R(0,0,5,2,'#d8b040');R(0,0,5,1,'#f2d070');R(5,0,2,2,'#8a9098')});
 const RCOVER=fpSpr(11,3,R=>{R(0,0,11,3,'#7a7f86');R(0,0,11,1,'#a8aeb6');R(0,2,11,1,'#5a5f66')});
 function rifleBody(g,S,back,bolt){g.drawImage(S.rfl,-96,-6);g.fillStyle='#14100c';g.fillRect(-40,-3,10,3); // the loading hole
  g.drawImage(RCOVER,-41+back*10,-4); // cover slides with the bolt: closed when the bolt is forward
  const kx=-30+back*10;g.save();g.translate(kx,-2);g.rotate(bolt*1.4);g.drawImage(S.knob,-2,-6);g.restore()}
+/** A cartridge going into the loading hole (clipped so it disappears inside the gun). */
 function roundIn(g,x,y){g.save();g.beginPath();g.rect(-60,-40,40,37);g.rect(-40,-3,10,3);g.clip();g.save();g.translate(x,y);g.rotate(1.25);g.drawImage(SLIM,-3,-1);g.restore();g.restore()}
+/** Rifle animations: firing (work the lever) and the full reload, one round at a time. */
 function fpRifleD3(g,t){const S=fpSprites();t%=1.6;const gx=170,gy=100;
  const ga=fpK(t,[[0,0.32],[0.2,0.28],[1.2,0.28],[1.5,0.32]]),bolt=fpK(t,[[0.25,0],[0.4,1],[1.05,1],[1.2,0]]),back=fpK(t,[[0.4,0],[0.65,1],[0.85,1],[1.05,0]]),casing=t>0.6&&t<1.3?(t-0.6)/0.7:null,hand=[fpK(t,[[0,164],[0.25,142],[1.2,148],[1.4,164]]),fpK(t,[[0,104],[0.25,88],[1.2,88],[1.4,104]])];
  g.save();g.translate(gx,gy);g.rotate(ga);rifleBody(g,S,back,bolt);g.restore();
@@ -6645,6 +6753,7 @@ function fpRifleF3(g,t){const S=fpSprites();t%=3.4;const gx=170,gy=100;
  let hx,hy;if(cyc!=null&&n<5){const f=cyc,down=SS(Math.min(1,f*1.5));const rx=-35+(1-down)*8,ry=-12+down*11;roundIn(g,rx,ry);hx=rx+3;hy=ry-6}else{hx=back>0.5?-24:2;hy=back>0.5?-10:4}
  g.save();g.translate(hx,hy);g.rotate(-0.6);g.drawImage(S.fist,-6,-5);g.restore();g.restore();
  rot(g,S.hand,gx-62*Math.cos(ga),gy-62*Math.sin(ga)+6,ga-0.1,7,6)}
+/** The bow's reload: draw an arrow from the quiver and nock it. */
 function fpBowE3(g,t){const S=fpSprites();t%=2.8;
  const pull=fpK(t,[[1.15,0],[1.75,1],[2.1,1],[2.13,0]]);
  const br=fpK(t,[[0,-0.5],[1.15,-0.5],[1.6,0],[2.25,0],[2.65,-0.5]]); // canted while nocking, level while drawing and firing, tips back after
@@ -6655,6 +6764,7 @@ function fpBowE3(g,t){const S=fpSprites();t%=2.8;
  else if(t>=1.0&&t<2.12){g.save();g.translate(Math.round(nwx),Math.round(nwy));g.rotate(br);g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()}
  if(t>=2.12&&t<2.5){const f=(t-2.12)/0.38;g.save();g.translate(Math.round(nwx-f*260*Math.cos(br)),Math.round(nwy-f*260*Math.sin(br)));g.rotate(br);g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()} // flies the same way it was pointing: level
  rot(g,S.fist,bx-2,by+4,br+1.57,6,5);const hx=t<1.15?fx:t<2.12?nwx+4:fpK(t,[[2.12,nwx+4],[2.5,nwx+14]]),hy=t<1.15?fy:t<2.12?nwy:fpK(t,[[2.12,nwy],[2.5,nwy+6]]);rot(g,S.hand,hx,hy,-0.2,4,6)}
+/** The guns as drawn on the HUD side panel, following their state (st.ph = phase: open, eject, load, close / draw, hold...; st.f = how far through it). */
 function wpShotgun(g,S,st){const P=pxP(g,0,0,S),ph=st.ph,f=st.f;const open=ph==='open'?easeOut(f):ph==='eject'||ph==='load'?1:ph==='close'?1-easeIn(f):0;
  P(-14,0,'#6e4420',10,3);P(-15,1,'#5a3418',2,3);P(-4,-1,'#7a7f86',6,4);P(-2,3,'#2b1d14',1,2); // stock, receiver, trigger
  g.save();g.translate(2*S,0);g.rotate(open*0.5);const Q=pxP(g,0,0,S);Q(0,-1,'#4a4f56',18,1.4);Q(0,0.6,'#3a3f46',18,1.4);Q(2,1.6,'#8a5a2b',9,1.4);Q(17,-1.4,'#9aa2aa',1,1); // barrels, fore-end, bead
@@ -6677,6 +6787,7 @@ function wpBow(g,S,st){const ph=st.ph,f=st.f;const draw=ph==='draw'?easeOut(f):p
  if(ph!=='release'){g.fillStyle='#8a5a2b';g.fillRect(-12*S+nx,-0.3*S,12*S+(-nx>0?0:0)+nx*0,0.6*S);g.fillRect(-12*S+nx,-0.3*S,Math.max(4*S,12*S),0.6*S);g.fillStyle='#9aa2aa';g.beginPath();g.moveTo(-13.5*S+nx,0);g.lineTo(-11.5*S+nx,-1*S);g.lineTo(-11.5*S+nx,1*S);g.fill();g.fillStyle='#c0392b';g.fillRect(-1*S+nx,-1*S,1.4*S,2*S)}
  if(ph==='release'){const t=f;g.fillStyle='#8a5a2b';g.fillRect(-12*S-t*40*S,-0.3*S,8*S*(1-t),0.6*S)}
  if(draw>=1&&ph==='hold'){g.fillStyle='rgba(242,201,76,0.35)';g.beginPath();g.arc(-12*S,0,3*S,0,7);g.fill()}g.restore()}
+/** Runs f after ms milliseconds. WSND = each long gun's sound sets (three choices each, picked by a tuning setting): fire, reload steps, empty click. */
 const at=(ms,f)=>setTimeout(f,ms);
 const WSND={
  shotgun:[{name:'A · Big boom',fire:()=>{audio();noise(0.4,600,0.55);tone(70,0.3,'sine',0.45,30)},reload:()=>{tone(700,0.04,'square',0.12);at(250,()=>{tone(2400,0.03,'triangle',0.1);at(60,()=>tone(2600,0.03,'triangle',0.1))});at(650,()=>noise(0.06,1400,0.2));at(950,()=>noise(0.06,1400,0.2));at(1250,()=>{tone(260,0.06,'square',0.2);noise(0.05,900,0.2)})}},
@@ -6699,27 +6810,37 @@ function bowFP(g,t,pullO,brO){const S=fpSprites();
  else if(t>=1.0&&t<2.12){g.save();g.translate(Math.round(nwx),Math.round(nwy));g.rotate(br);g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()}
  if(t>=2.12&&t<2.5){const f=(t-2.12)/0.38;g.save();g.translate(Math.round(nwx-f*260),Math.round(nwy));g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()}
  rot(g,S.fist,bx-2,by+4,br+1.57,6,5);const hx=t<1.15?fx:t<2.12?nwx+4:fpK(t,[[2.12,nwx+4],[2.5,nwx+14]]),hy=t<1.15?fy:t<2.12?nwy:fpK(t,[[2.12,nwy],[2.5,nwy+6]]);rot(g,S.hand,hx,hy,-0.2,4,6)}
+// The parts other files may use.
 return{FPW,FPH,fpShotF2,fpRifleD3,fpRifleF3,bowFP,wpShotgun,wpRifle,wpBow,WSND,fpSprites}})();
 
 /* ---------- weapon system: carry two weapons into a stage (six-shooters count as one) ---------- */
 const WDEF=WEAPON_DEFS; // names and numbers: shooter/data/weapons.js
+/** The long guns (shotgun, rifle, bow). */
 const WLONG=LONG_GUNS;
+/** Long guns unlock after the game is won. wOwned: do you own weapon k (six-shooters always). */
 function wUnlocked(){return !!(SAVE.won||DBG.unlocked)}
 function wOwned(k){return k==='six'||DBG.unlocked||!!(SAVE.weapons&&SAVE.weapons[k])}
+/** The two weapons to take into a stage: your loadout, keeping only weapons you own (six-shooters if locked). */
 function wLoadout(){if(!wUnlocked())return['six'];const l=(SAVE.loadout||['six']).filter(wOwned);return l.length?l.slice(0,2):['six']}
+/** The weapon in your hands now; wLong: is it a long gun. */
 function curW(){return G&&G.W?G.W.slots[G.W.cur]:'six'}
 function wLong(){return G&&G.W&&curW()!=='six'}
+/** Reload speed multiplier: tuning, halved by the Rusty twist, faster with each clock power-up. */
 function rMul(){return Math.max(0.05,tune('reload'))/(dmod('rusty')?2:1)*(1+((G&&G.clocks)||0)*tune('wStack')/100)}
+/** Plays a long gun's sound (what = fire, reload...), from its chosen sound set. */
 function wSnd(k,what){try{const set=Math.round(tune(k==='shotgun'?'sgSnd':k==='rifle'?'rfSnd':'bwSnd'))-1;const s=WART.WSND[k][Math.max(0,Math.min(2,set))];audio();s[what]()}catch(e){}}
+/** A new weapon state for a stage: the two slots, which is in hand, swap timer, kick, flash, and each gun's own state (shotgun shells, rifle rounds, bow draw). */
 function makeW(slots){return{slots:slots.slice(0,2),cur:0,swap:0,kick:0,flash:0,
  sg:{shells:2,rel:false,p:0,cd:0},rf:{n:5,bolt:0,rel:false,p:0,need:0},bw:{st:'ready',t:0,charge:0,lvl:1,pop:0,full:0,loose:0}}}
 // stage start: who carries what
 PIPES.startStage.around('048_weapon-system-carry-two-weapons-into-a-s#27',4827,function(_ss,...a){const r=_ss.apply(this,a);if(G&&!G.range)G.W=makeW(wLoadout());return r});
+// The Daily picks its own weapons (the same for everyone that day, from the date's seeded numbers).
 PIPES.startDaily.around('048_weapon-system-carry-two-weapons-into-a-s#28',4828,function(_sd){_sd();if(G&&!G.range&&G.daily){const d=dailyFor(dayKey());G.W=makeW(d.weapons||['six'])}});
 // daily: a fixed set of 1 or 2 weapons for everyone that day (you don't need to own them)
 PIPES.dailyFor.around('048_weapon-system-carry-two-weapons-into-a-s#29',4829,function(_df,key){const d=_df(key);if(d.mode!=='stage'){d.weapons=['six'];return d}const r=seeded(hashStr('tmo-w-'+key));
  const sets=[['six','shotgun'],['six','rifle'],['six','bow'],['shotgun','rifle'],['rifle','bow'],['shotgun','bow'],['shotgun'],['rifle'],['bow'],['six'],['six','gatling'],['six','daggers'],['gatling','daggers'],['rifle','daggers'],['shotgun','gatling']];d.weapons=wUnlocked()?sets[Math.floor(r()*sets.length)]:['six'];return d});
 
+/** Switches to the other weapon (or slot i): a short swap delay with a click; a drawn bow is let down. wReady: is the swap finished. */
 function wSwitch(i){const W=G&&G.W;if(!W||W.slots.length<2)return;i=i==null?1-W.cur:i;if(i===W.cur||!W.slots[i])return;if(W.bw.st==='draw')W.bw.st='ready';W.cur=i;W.swap=tune('wSwap');tone(500,0.04,'square',0.08);setTimeout(()=>tone(900,0.04,'square',0.08),90);hint(WDEF[curW()].short+' ready')}
 function wReady(){return G.W.swap<=0}
 
@@ -6727,9 +6848,11 @@ function wReady(){return G.W.swap<=0}
 function wShotFx__core(hit,kick,shake){const W=G.W;W.kick=kick;W.flash=0.08;G.shots++;G.fx.push({k:'puff',x:mx,y:my,t:0});G.tracers.push({x:760,t:0,tx:mx,ty:my,gold:false});
  if(typeof fOn==='function'){if(fOn('recoil')){FX.rec=Math.min(40,FX.rec+fV('recPx')*kick);FX.recX+=rand(-3,3)}shakeBy(fV('shShot')*shake);vib(fV('vibShot'))}
  G.cbk=false;if(hit){G.hits++;if(!G.cbk)comboHit();if(typeof mark==='function')mark(mx,my,false);vib&&vib(fV('vibHit'))}else{comboBreak();if(dmod('tick')){G.time=Math.max(0,G.time-1);pop('-1s',mx,my-30,'#d6332a',18)}if(typeof surfaceAt==='function'&&fOn('miss')){const s=surfaceAt(mx,my);if(s==='wood'){parts(mx,my,'wood',6);FX.holes.push({x:mx,y:my,t:0})}else if(s)parts(mx,my,s==='metal'?'spark':s,5)}}}
+/** Fires the weapon in hand (through the shared weapon classes); a shot pressed while popping out is saved and fired as soon as you can. */
 function wFire__core(){const W=G.W,k=curW();{const wp=WEAPONS.find(k);if(wp&&wp.drawsInCover){wp.fire(SHOOTER_CTX,W[wp.stateKey],W);return}}if(!canShoot()){if(typeof FX!=='undefined'&&fOn('buffer')&&G.coverTarget<0.5){FX.wbuf=performance.now()}else hint('Press W to pop out of cover and shoot');return}if(!wReady())return;
  {const wp=WEAPONS.get(k);wp.fire(SHOOTER_CTX,W[wp.stateKey],W)}
 }
+/** Is any point of box r within radius R of (x, y)? Returns the nearest point (where the pellet lands) or null. */
 function sgIn(r,x,y,R){const cx=clamp(x,r.x,r.x+r.w),cy=clamp(y,r.y,r.y+r.h);return Math.hypot(cx-x,cy-y)<=R?{x:cx,y:cy}:null}
 // shooting range: the spread hits every bottle, can and hand inside the circle (one hit each)
 function sgRange(x,y,R,dmg){const Rg=G.range;if(!Rg||Rg.over||Rg.chico)return hitAt(x,y,dmg,false)?1:0;const T=[];const ctr=r=>[r.x+r.w/2,r.y+r.h/2];
@@ -6738,6 +6861,10 @@ function sgRange(x,y,R,dmg){const Rg=G.range;if(!Rg||Rg.over||Rg.chico)return hi
  for(const h of Rg.hands)if(h.up>0.35&&sgIn(handRect(h),x,y,R))T.push(ctr(handRect(h)));
  for(let i=0;i<RSLOTS.length;i++)if(Rg.bottles[i]&&sgIn({x:RSLOTS[i]-13,y:RFT-58,w:26,h:58},x,y,R))T.push([RSLOTS[i],RFT-29]);
  if(!T.length)return rangeHit(x,y,dmg,false)?1:0;let n=0;for(const[tx,ty]of T)if(rangeHit(tx,ty,dmg,false))n++;return n}
+/**
+ * The shotgun's spread: one blast of radius R. The outlaw under the crosshair is hit normally; every other outlaw
+ * the blast touches takes damage too, and their hats fly off. A boss gets a second chance from points around the centre.
+ */
 function sgHit(x,y){LASTW='shotgun';const R=tune('sgR'),dmg=tune('sgDmg');if(G.range){const n=sgRange(x,y,R,dmg);if(n&&fOn('wStop'))hitStop(fV('hsShot'));return n}const hurtH=G.civs.filter(c=>c.state==='held'&&sgIn(c.cow?{x:c.x-8*c.s,y:c.footY-10*c.s,w:16*c.s,h:10*c.s}:{x:c.x-5*c.s,y:c.footY-18*c.s,w:10*c.s,h:18*c.s},x,y,R));hurtH.forEach(hostageHit);
  const before=new Map();for(const e of G.enemies)before.set(e,e.hp);let n=hitAt(x,y,dmg,false)?1:0;
  for(const e of G.enemies.slice()){if(!hittable(e)||before.get(e)!==e.hp)continue;const r=enemyRect(e),cx=clamp(x,r.x,r.x+r.w),cy=clamp(y,r.y,r.y+r.h);if(Math.hypot(cx-x,cy-y)<=R){damageEnemy(e,dmg,cx,cy);n++}}
@@ -6745,24 +6872,34 @@ function sgHit(x,y){LASTW='shotgun';const R=tune('sgR'),dmg=tune('sgDmg');if(G.r
 
  if(n&&fOn('wStop'))hitStop(fV('hsShot'));
  if(G.boss&&G.phase==='boss'&&n===0){for(const[ax,ay]of[[R*0.6,0],[-R*0.6,0],[0,R*0.6],[0,-R*0.6]])if(G.boss.hit(x+ax,y+ay,Math.max(1,dmg-1),false)){n++;break}}return n}
+/** How long the bow takes to draw fully (faster with tuning and clocks). */
 function bowFull(){return 1.6/(tune('bwDraw')*(1+((G&&G.clocks)||0)*tune('bwStack')/100))}
+/** Starts drawing the bow (only when ready). */
 function bowStart__core(){const b=G.W.bw;if(b.st!=='ready'||!wReady())return;b.held=false;b.st='draw';b.charge=0;b.lvl=1;tone(70,0.5,'sawtooth',0.04,120)}
+/**
+ * Lets the arrow go: out of cover only (in cover the string is let down). The draw sets the power: past the first
+ * line ×2, fully drawn ×3 — a ×3 arrow pierces through every outlaw in a line and stuns them.
+ */
 function bowLoose__core(){const b=G.W.bw;if(b.st!=='draw')return;if(!canShoot()){b.held=false;b.st='ready';b.charge=0;b.lvl=1;b.pop=0;b.full=0;tone(180,0.12,'triangle',0.05,90);hint(TOUCH?'String let down. Keep holding and pop out to fire':'String let down. Keep holding, pop out (W), then let go to fire');return}b.held=false;const mult=b.charge>=1?3:b.charge>=1/3?2:1;
  // fix A: the first line is where ×2 starts; anything below it is a normal ×1 shot
  wSnd('bow','fire');LASTW='bow';let hit;if(mult===3){const hl=pierceAt(mx,my,tune('bwDmg')*mult);hit=hl.n>0;stunAll(hl.list,tune('bwStun3'));if(hl.list.length>1)pop(hl.list.length+' pierced!',mx,my-60,'#f2c94c',18);if(hit&&fOn('wStop'))hitStop(fV('hsBow'))}else{const b4=snapHP();hit=hitAt(mx,my,tune('bwDmg')*mult,false);if(mult===2)stunAll(changed(b4),tune('bwStun2'))}arrowFly(mx,my,hit);if(hit&&mult>1)pop('×'+mult,mx,my-40,mult===3?'#f2c94c':'#e8862a',22);wShotFx(hit,1,1);b.st='loose';b.loose=0;b.charge=0}
+/** Reloads the weapon in hand (through the shared weapon classes). */
 function wReload__core(){const W=G.W,k=curW();if(!W||!wReady())return;
  {const wp=WEAPONS.get(k);wp.reload(SHOOTER_CTX,W[wp.stateKey],W)}}
 // rifle full-reload clip of time: open the bolt, one round at a time, close it
 function rfRelLen(m){return RifleWeapon.reloadLength(m)}
+/** Maps the time into a rifle reload to the animation's time, skipping the round-loading steps for rounds already in it (m = rounds missing). */
 function rfRelT(tau,m){if(tau<0.8)return tau;if(tau<0.8+0.38*m)return 0.8+0.38*(5-m)+(tau-0.8);return 2.7+(tau-0.8-0.38*m)}
 
 // which weapon landed the last hit (knock-outs can match it)
 let LASTW='six';
+/** Snapshot of every outlaw's health, and which ones changed since (used to see who a shot hit). */
 function snapHP(){const m=new Map();for(const e of G.enemies)m.set(e,e.hp);return m}
 function changed(m){return G.enemies.filter(e=>m.has(e)&&m.get(e)!==e.hp)}
 // every outlaw under the crosshair, front to back (rifle, ×3 bow)
 function pierceAt(x,y,dmg){const b4=snapHP();let n=hitAt(x,y,dmg,false)?1:0;HITPAD=fOn('pad')?(TOUCH?fV('padTouch'):fV('padPC')):0;
  for(const e of G.enemies.slice()){if(!hittable(e)||b4.get(e)!==e.hp)continue;if(inR(x,y,enemyRect(e))){damageEnemy(e,dmg,x,y);n++}}HITPAD=0;return{n,list:changed(b4)}}
+/** Stuns every outlaw in the list for secs seconds (greyed out). */
 function stunAll(list,secs){for(const e of list)if(e.hp>0&&!e.dead&&e.state!=='dying'){e.stun=Math.max(e.stun||0,secs);e.stunGrey=true}}
 // the shotgun blows hats off: big hats fly, plain hats fly and he's bareheaded from then on
 function hatOff(e){if(e.hatGone)return;e.hatGone=true;const top=eTop(e),s=e.s,T=TIERS[e.tier];if(e.hatOn){e.hatOn=false;G.fx.push({k:'hat',x:e.x,y:top-1.5*s,s,vx:rand(-160,160),vy:-380,col:T.hat,band:T.band,t:0})}else{e.tall=true;FX.parts.push({x:e.x,y:top+1*s,vx:rand(-160,160),vy:-rand(300,420),t:0,life:1.1,kind:'hatR',r:0,vr:rand(-14,14),s,col:T.hat,band:T.band})}}
@@ -6791,8 +6928,10 @@ PIPES.update.after('048_weapon-system-carry-two-weapons-into-a-s#30',4830,functi
 /* ---- input ---- */
 // one swap button beside the ammo pill, labelled with the weapon you'd switch to (same spot on phone and laptop)
 const SWAPR={x:568,y:454,w:124,h:36};
+/** The swap button's box and whether (x, y) is on it. */
 function slotRects(){const W=G&&G.W;if(!W||W.slots.length<2)return[];const i=(W.cur+1)%W.slots.length;return[{i,k:W.slots[i],...SWAPR}]}
 function slotHit(x,y){return slotRects().find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)}
+// Input: click the swap button, release to loose an arrow, right-click to reload, Q / 1 / 2 / the mouse wheel to switch.
 PIPES.onLeft.around('048_weapon-system-carry-two-weapons-into-a-s#31',4831,function(_ol){if(MODE==='play'&&G&&G.W&&!PAUSED&&G.phase!=='done'){const s=slotHit(mx,my);if(s){wSwitch(s.i);return}
   const pauseHit=Math.hypot(mx-pausePos().x,my-pausePos().y)<24;if(wLong()&&!pauseHit&&!(typeof inLab==='function'&&inLab(mx,my))&&!(DBG.from&&inDebugBack(mx,my))){if(G.range&&rangeClick(mx,my))return;wFire();return}}return _ol()});
 addEventListener('mouseup',e=>{if(e.button===0&&MODE==='play'&&G&&G.W&&curW()==='bow')bowLoose()});
@@ -6804,6 +6943,7 @@ cv.addEventListener('wheel',e=>{if(MODE==='play'&&G&&G.W&&!PAUSED&&G.W.slots.len
 const WT={down:false};
 // the finger that draws the bow is tracked on its own, so a second finger can tap Pop out (or any button) without letting the string go (Dec 18)
 function wtOnBtn(x,y){try{return touchBtns().some(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h)}catch(e){return false}}
+// Touch input for long guns: track one finger (not on a button) for drawing the bow and aiming; the swap button is a touch button.
 cv.addEventListener('touchstart',e=>{for(const t of e.changedTouches){const[x,y]=tPos(t);if(wtOnBtn(x,y))continue;if(WT.id==null){WT.id=t.identifier;WT.down=true;WT.x=x;WT.y=y}}},{passive:false});
 cv.addEventListener('touchmove',e=>{if(G&&G.W&&curW()==='bow'&&G.W.bw.st==='draw'){const[x,y]=tPos(e.changedTouches[0]);mx=x;my=y}},{passive:false});
 addEventListener('touchend',e=>{let mine=false;for(const t of e.changedTouches)if(t.identifier===WT.id)mine=true;if(!mine&&(WT.id!=null||(e.touches&&e.touches.length)))return;WT.down=false;WT.id=null;
@@ -6814,15 +6954,22 @@ PIPES.touchBtns.around('048_weapon-system-carry-two-weapons-into-a-s#36',4836,fu
 PIPES.touchBtn.around('048_weapon-system-carry-two-weapons-into-a-s#37',4837,function(_tn,id,ident){if(id&&id.startsWith('slot')){wSwitch(+id.slice(4));return}return _tn(id,ident)});
 
 /* ---- drawing ---- */
-const FPC=document.createElement('canvas');FPC.width=200;FPC.height=132;const FPG=FPC.getContext('2d');
+/** A small canvas (200 × 132) that the first-person gun is drawn on, then scaled up onto the screen. */
+const FPC=document.createElement('canvas');
+FPC.width=200;
+FPC.height=132;
+const FPG=FPC.getContext('2d');
+/** Draws the first-person long gun at the bottom of the screen (kicking when fired, lowered while swapping). */
 function fpView__core(g){const W=G.W,k=curW();if(k==='six')return;const S=WART;FPG.clearRect(0,0,200,132);if(typeof ARMREC!=='undefined')ARMREC.length=0;FPG.imageSmoothingEnabled=false;FPG.save();
  const kick=W.kick,sw=W.swap>0?Math.sin(Math.min(1,W.swap/tune('wSwap'))*Math.PI)*40:0,cv=fOn('coverView')?SS01(G.coverT||0):0,duck=(G.coverT||0)*12*(1-cv),t=performance.now()/1000,sa=fOn('sway')?fV('swayPx'):0;FPG.translate(-40+kick*4+Math.sin(t*1.3)*sa,-30-kick*3+sw+duck+Math.cos(t*0.9)*sa*0.7);
  if(k==='shotgun'){const s=W.sg;FPG.translate(0,0);if(kick>0){FPG.translate(150,96);FPG.rotate(-kick*0.12);FPG.translate(-150,-96)}S.fpShotF2(FPG,s.rel?0.15+s.p*1.8:0);}
  else if(k==='rifle'){const r=W.rf;if(kick>0){FPG.translate(170,100);FPG.rotate(-kick*0.08);FPG.translate(-170,-100)}if(r.rel)S.fpRifleF3(FPG,rfRelT(r.p*rfRelLen(r.need),r.need));else S.fpRifleD3(FPG,r.bolt>0?(1-r.bolt)*1.5:0);}
  else if(k==='bow'){const b=W.bw,br=bowAim(b);if(b.st==='nock')S.bowFP(FPG,b.t*1.15,null,br);else if(b.st==='ready')S.bowFP(FPG,1.15,0,br);else if(b.st==='draw')S.bowFP(FPG,1.4,b.charge,br);else S.bowFP(FPG,2.12+b.loose/0.4*0.53,null,br)}
 if(typeof fpArms==='function')fpArms(FPG);FPG.restore();const cv2=fOn('coverView')?SS01(G.coverT||0):0,sc=3+(fV('cvScale')-3)*cv2,ax0=600-22*3,ay0=336-16*3,ax=ax0+(480-118*sc-ax0)*cv2,ay=ay0+(330-62*sc-ay0)*cv2;g.save();g.imageSmoothingEnabled=false;if(cv2>0.05){g.fillStyle=`rgba(20,12,6,${0.25*cv2})`;g.fillRect(0,0,W,H)}const low=fOn('cvLow')&&(k==='shotgun'||k==='rifle')?cv2:0,sc2=sc*(1+low*(fV('cvLongK')-1)),px=ax+low*fV('cvLowX')+0.62*200*sc,py=ay+low*fV('cvLowY')+0.62*132*sc;g.drawImage(FPC,px-0.62*200*sc2,py-0.62*132*sc2,200*sc2,132*sc2);g.restore()}
+/** A smooth in-between curve (smoothstep), and the bow's three charge colours (×1 red, ×2 orange, ×3 gold). */
 const SS01=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 const WCOL=['#d6332a','#e8862a','#f2c94c'];
+/** The long gun's HUD: the gun, its ammo (shells, rounds) or bow charge, and a reload bar. Returns false for six-shooters (they use the normal HUD). */
 function wHUD__core(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();fpView(g);
  // ammo pill, bottom middle
  const px=400,py=440,pw=160,ph=52,wp=WEAPONS.get(k);if(k!=='gatling'){rr(g,px,py,pw,ph,26);g.fillStyle=wp.pill.fill;g.fill();g.lineWidth=3;g.strokeStyle=wp.pill.stroke;g.stroke();
@@ -6830,12 +6977,14 @@ function wHUD__core(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();f
  // touch: the reload corner is a tap zone over the weapon
  if(TOUCH&&!isPortrait()){const L=!!(SAVE.settings&&SAVE.settings.lefty),RX=L?10:698;if(k!=='bow'&&k!=='gatling'){rr(g,RX+60,482,132,40,20);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,k==='daggers'?'Retract':'Reload',RX+126,502,17,'#4a2c14')}}
  return true}
+/** The RELOADING bar, and the swap button (labelled with the weapon you'd switch to). */
 function relBar(g,p){const x=410,y=426,w=140;rr(g,x,y,w,10,5);g.fillStyle='rgba(20,10,4,0.6)';g.fill();g.fillStyle='#f2c94c';g.fillRect(x+2,y+2,(w-4)*Math.min(1,p),6);sans(g,'RELOADING',480,y-10,12,'#fff8ec','center',800)}
 function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fillStyle='rgba(255,248,236,0.9)';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
  // two little arrows = swap
  const ax=s.x+18,ay=s.y+s.h/2;g.strokeStyle='#7a4b22';g.lineWidth=2.5;g.lineCap='round';g.beginPath();g.moveTo(ax-8,ay-4);g.lineTo(ax+8,ay-4);g.lineTo(ax+4,ay-8);g.moveTo(ax+8,ay+4);g.lineTo(ax-8,ay+4);g.lineTo(ax-4,ay+8);g.stroke();
  const lab=WDEF[s.k].short,tx=s.x+32+(s.w-38)/2;let fs=14;g.font='800 '+fs+'px system-ui,-apple-system,Segoe UI,sans-serif';while(fs>10&&g.measureText(lab).width>s.w-40){fs--;g.font='800 '+fs+'px system-ui,-apple-system,Segoe UI,sans-serif'}sans(g,lab,tx,s.y+s.h/2-(TOUCH?0:5),fs,'#4a2c14','center',800);if(!TOUCH)sans(g,'Q / wheel',tx,s.y+s.h/2+10,9,'#8a6a4a','center',700)}
 }
+// Draw the swap button on the HUD.
 PIPES.drawHUD.around('048_weapon-system-carry-two-weapons-into-a-s#38',4838,function(_h,g){_h(g);if(G&&G.W)drawSlots(g)});
 // the crosshair changes with the weapon
 PIPES.drawCrosshair.around('048_weapon-system-carry-two-weapons-into-a-s#39',4839,function(_c,g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow'&&!(curW()==='gatling'&&G.W.gt.held))return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
@@ -6849,16 +6998,20 @@ if(typeof drawLab==='function'){const _dl=drawLab;drawLab=function(g){_dl(g);if(
  const opts=['six','shotgun','rifle','bow','gatling','daggers'];opts.forEach((k,i)=>{const bx=x+8+i*30.5,by=y+24,on=G.W&&G.W.slots.includes(k);rr(g,bx,by,28,30,8);g.fillStyle=on?'#9fd0e8':'rgba(255,248,236,0.92)';g.fill();sans(g,WDEF[k].short.slice(0,3),bx+14,by+15,9,'#1f2a36','center',800);
   LAB.btns.push({x:bx,y:by,w:28,h:30,cb:()=>{const W=G.W||makeW(['six']);let s=W.slots.slice();if(s.includes(k)){if(s.length>1)s=s.filter(q=>q!==k)}else{s.push(k);if(s.length>2)s.shift()}G.W=makeW(s)}})})}}
 
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,fireTouch,killEnemy,startStage,startDaily,dailyFor,WART,makeW,wFire,wReload,wSwitch,bowStart,bowLoose,curW,wHUD,sgHit,WDEF,sgRange});
 
 /* ---------- money: the bank, the Gunsmith and the loadout screen ---------- */
+/** THE BANK — money you keep between stages, spent at the Gunsmith. bank() = how much you have; bankAdd adds (or takes, if negative) and saves. */
 function bank(){return Math.max(0,Math.round(SAVE.bank||0))}
 function bankAdd(n){n=Math.round(n||0);if(!n)return;SAVE.bank=bank()+n;persist()}
+/** The bank pill: a coin, "Bank" and your money. */
 function drawBank(g,x,y,w){w=w||186;rr(g,x,y,w,40,20);g.fillStyle='rgba(255,248,236,0.95)';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
  g.beginPath();g.arc(x+22,y+20,12,0,7);g.fillStyle='#f2c94c';g.fill();g.lineWidth=2;g.strokeStyle='#b5871f';g.stroke();sans(g,'$',x+22,y+21,14,'#7a4b22','center',900);
  sans(g,'Bank',x+42,y+13,11,'#7a5a3a','left',800);txt(g,money(bank()),x+42,y+29,17,'#4a2c14','left')}
 // stage cleared: the stage's earnings go into the bank (scored daily runs too; practice runs don't)
 PIPES.completeStage.around('049_money-the-bank-the-gunsmith-and-the-load#40',4940,function(_cs){_cs.apply(this,arguments);const r=RESULT;if(!r||r.banked||G&&G.range)return;let n=r.total||0;if(r.daily)n=r.daily.practice?0:(r.daily.final||n);r.banked=n;bankAdd(n)});
+// Stage lost: you keep a share of what you'd earned (a tunable %; not in practice Dailies).
 PIPES.failStage.around('049_money-the-bank-the-gunsmith-and-the-load#41',4941,function(_fs,reason){const was=MODE;_fs(reason);if(was==='play'&&MODE==='fail'&&FAIL&&G&&!G.range){const keep=Math.round(Math.max(0,G.score)*tune('bankKeep')/100);if(keep&&!(G.daily&&FAIL.daily&&FAIL.daily.practice)){FAIL.kept=keep;bankAdd(keep)}}});
 // the difficulty and bank badges sit in their own row along the top of the card, inside it (Dec 15)
 PIPES.drawResult.around('049_money-the-bank-the-gunsmith-and-the-load#42',4942,function(_dr,g){_dr(g);const r=RESULT;if(!r||r._top==null)return;const y=r._top+10;
@@ -6868,11 +7021,15 @@ PIPES.drawResult.around('049_money-the-bank-the-gunsmith-and-the-load#42',4942,f
 
 /* ---- the Gunsmith ---- */
 let GS=null;
+/** GS = the Gunsmith screen while open. openGunsmith opens it; gunsmithSub = the line under its button ("2 of 3 weapons owned"). */
 function openGunsmith(){SFX.click();GS={t:0,msg:null,from:MODE};MODE='gunsmith'}
 function gunsmithSub(){const n=WLONG.filter(k=>SAVE.weapons&&SAVE.weapons[k]).length;return n?`${n} of ${WLONG.length} weapons owned`:`Weapons from ${money(tune('wPrice'))}`}
+/** A weapon's picture for the shop and loadout (long guns from WART; revolverIcon draws the six-shooter). */
 function wIcon(g,k,cx,cy,S){g.save();g.translate(cx,cy);g.imageSmoothingEnabled=false;try{if(k==='shotgun')WART.wpShotgun(g,S,{ph:'idle',f:0});else if(k==='rifle')WART.wpRifle(g,S*0.85,{ph:'idle',f:0});else if(k==='bow'){g.rotate(-0.3);WART.wpBow(g,S*0.7,{ph:'idle',f:0})}else if(k==='six'){for(const[dx,fl]of[[-34,1],[34,-1]]){g.save();g.translate(dx,0);g.scale(fl,1);revolverIcon(g,S*0.9);g.restore()}}else{g.globalAlpha=0.35;txt(g,'?',0,8,40,'#4a2c14')}}catch(e){}g.restore()}
 function revolverIcon(g,S){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x*S,y*S,w*S,h*S)};P(-8,-2,12,2,'#5a5f66');P(-8,-2,12,1,'#8a9098');P(2,-3,5,5,'#6b727c');P(3,-2,3,3,'#3a3f46');P(5,0,3,6,'#6e4420');P(5,0,1,6,'#8a5a2b');P(3,2,2,2,'#2b1d14')}
+/** Each weapon's three facts shown in the shop: damage, ammo, reload. */
 const WSTATS={six:['Damage 1 per bullet (2 with both)','6 + 6 shots','Reload one bullet at a time'],shotgun:['Damage 2 to every outlaw in the circle','2 shells','Shells come back one at a time'],rifle:['Damage 3','5 rounds, bolt after each shot','Rounds go in one by one'],bow:['Damage ×1, ×2 or ×3 by draw','Arrows from your bank','Nocks the next arrow by itself']};
+/** The Gunsmith's shop: the plank wall, rack and counter, and a card for each weapon (six-shooters, shotgun, rifle, bow, daggers, Gatling) with its facts and a Buy button (every weapon costs the same tunable price). */
 function drawGunsmith(g){GS.t+=1/60;// shop interior: plank wall, rack, counter
  g.fillStyle='#4a2e1c';g.fillRect(0,0,W,H);for(let x=0;x<W;x+=48){g.fillStyle=(x/48)%2?'#53331f':'#4a2e1c';g.fillRect(x,0,48,360)}g.fillStyle='#2b1d14';for(let x=0;x<W;x+=48)g.fillRect(x,0,2,360);
  g.fillStyle='#6e4420';g.fillRect(0,120,W,10);g.fillRect(0,250,W,10);g.fillStyle='#8a5a2b';g.fillRect(0,352,W,188);g.fillStyle='#6e4420';g.fillRect(0,352,W,10);
@@ -6892,7 +7049,9 @@ let yy=y+144;for(const s of WSTATS[k]){for(const ln of wrapLines(s,19)){sans(g,l
 
 /* ---- loadout: pick up to 2 weapons before a stage ---- */
 let LO=null;
+/** LO = the loadout screen while open. openLoadout lets you pick your two weapons before a stage (skipped if long guns are locked or you own none); cb runs after. */
 function openLoadout(cb){if(!wUnlocked()){cb();return}const owned=['six',...WLONG.filter(wOwned)];if(owned.length<2){cb();return}LO={cb,pick:wLoadout().slice(),from:MODE==='play'&&G&&G.range?'range':null};MODE='loadout';SFX.click()}
+/** Draws the loadout screen: each owned weapon as a card to pick (two at most), and Go. */
 function drawLoadout(g){g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1c';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,2);
  outlined(g,'Choose your weapons',480,50,36,'#f6e7c8');sans(g,'Pick up to 2. The first one is in your hands when the stage starts.',480,84,14,'#f2c94c','center',700);drawBank(g,W-206,14,192);
  const list=['six',...WLONG],cw=list.length>4?146:196,gap=list.length>4?8:12,x0=480-(list.length*cw+(list.length-1)*gap)/2;
@@ -6906,10 +7065,12 @@ function drawLoadout(g){g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#
  button(g,170,440,200,52,'Back',()=>{MODE=LO&&LO.from==='range'&&G&&G.range?'play':LO&&LO.from==='title'&&G?'title':'menu';LO=null},{size:18});button(g,380,440,200,52,'Gunsmith',openGunsmith,{size:18,fill:'#c9a46a'});
  button(g,590,440,200,52,'Ride!',()=>{SAVE.loadout=LO.pick.slice();persist();const cb=LO.cb;LO=null;cb()},{size:20,fill:'#f2c94c',sub:LO.pick.map(k=>WDEF[k].short).join(' + ')})}
 
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{openGunsmith,openLoadout,bank,bankAdd,completeStage,failStage,drawGunsmith,drawLoadout});
 
 /* ---- weapon controls: shown once weapons are unlocked and you own at least one ---- */
 function wControlsOn(){return wUnlocked()&&(DBG.unlocked||Object.values(SAVE.weapons||{}).some(Boolean))}
+/** The long-gun controls lists, for keyboard + mouse and for touch, shown on the menu and in the pause menu. */
 const WCTRL_PC=[['Click','Shotgun / rifle: fire (no A or D needed)'],['Hold click, let go','Bow: draw, then fire. ×2 freezes, ×3 pierces'],['Right-click or R','Reload the shotgun or rifle'],['Swap button · Q · wheel','Swap between your two weapons'],['S then W','Bow: draw in cover, pop out still holding, let go to fire']];
 const WCTRL_MB=[['Tap','Shotgun / rifle: fire'],['Press, then lift','Bow: draw, then fire'],['Reload corner','Reload the shotgun or rifle'],['Swap button','Tap to swap weapons']];
 // home screen: a weapons strip under the controls card
@@ -6922,6 +7083,7 @@ PIPES.drawPauseMenu.around('049_money-the-bank-the-gunsmith-and-the-load#44',494
  _pm(g);if(PAUSEVIEW==='main'&&wControlsOn()&&MODE==='play')button(g,380,490,200,40,'Weapon controls',()=>{PAUSEVIEW='wctrl'},{size:15,fill:'#c9a46a'})});
 
 /* ---------- difficulty: Casual Pilgrim (default) or Expert Gunslinger, chosen on the Campaign Trail map ---------- */
+/** The two difficulties' names (codes: gs = Expert Gunslinger, ca = Casual Pilgrim). isCasual: is Casual on. */
 const DIFF={gs:{name:'Expert Gunslinger',short:'Gunslinger'},ca:{name:'Casual Pilgrim',short:'Pilgrim'}};
 function isCasual(){return curMode()==='ca'}
 // Casual: longer aim rings
@@ -6932,16 +7094,19 @@ PIPES.failStage.around('050_difficulty-casual-pilgrim-default-or-exp#46',5046,fu
 PIPES.completeStage.around('050_difficulty-casual-pilgrim-default-or-exp#47',5047,function(_cs){const casual=isCasual(),b0=bank();_cs.apply(this,arguments);if(casual&&RESULT&&RESULT.banked){const pay=Math.round(RESULT.banked*tune('caPay')/100);SAVE.bank=b0+pay;RESULT.banked=pay;RESULT.casual=true;persist()}});
 // map: mode switch with a ? that explains the difference
 let DHELP=false;
+/** The difficulty switch on the trail map (Pilgrim / Gunslinger, with a ? for help). DHELP = the help panel is open. */
 function drawDiffSwitch(g){const x=360,y=472;rr(g,x,y,372,52,26);g.fillStyle='rgba(255,248,236,0.94)';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();
  [['ca',x+6],['gs',x+178]].forEach(([m,bx])=>{const on=(SAVE.mode==='gs'?'gs':'ca')===m;rr(g,bx,y+6,164,40,20);g.fillStyle=on?(m==='gs'?'#9a1f18':'#3f7a3a'):'#efdcb8';g.fill();txt(g,DIFF[m].name,bx+82,y+26,15,on?'#fff8ec':'#5a3a1c');
   BTNS.push({x:bx,y:y+6,w:164,h:40,cb:()=>{SAVE.mode=m;persist();SFX.click()}})});
  const qx=x+372+24,qy=y+26;g.beginPath();g.arc(qx,qy,20,0,7);g.fillStyle=DHELP?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();txt(g,'?',qx,qy+1,24,'#5a3518');BTNS.push({x:qx-22,y:qy-22,w:44,h:44,cb:()=>{DHELP=!DHELP;SFX.click()}})}
+/** The help panel comparing the two difficulties (tap anywhere to close). */
 function drawDiffHelp(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{DHELP=false},quiet:true});g.fillStyle='rgba(20,10,4,0.6)';g.fillRect(0,0,W,H);rr(g,130,60,700,420,20);g.fillStyle='#f6e7c8';g.fill();g.lineWidth=4;g.strokeStyle='#5a3518';g.stroke();
  txt(g,'Choose how you ride',480,100,30,'#3a2414');
  const col=(x,m,c,lines)=>{rr(g,x,128,320,292,16);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle=c;g.stroke();txt(g,DIFF[m].name,x+160,156,21,c);let yy=188;for(const l of lines){for(const ln of wrapLines(l,40)){sans(g,ln,x+18,yy,13,'#4a2c14','left',600);yy+=18}yy+=8}};
  col(490,'gs','#9a1f18',['The full challenge: normal aim rings.','Lose and you start the stage over.','Stage bests, the best full run and the ending only count here.','Full bounty goes to your bank.','Six-shooters reload only by holding A or D and right-clicking. R won\'t reload them (it still reloads the shotgun and rifle).']);
  col(150,'ca','#3f7a3a',['A gentler ride: outlaws take '+Math.round((tune('caRing')-1)*100)+'% longer to aim.','The timer stays the same.','Lose to the boss and you retry just the boss. Lose before that and you retry the stage.','You keep '+tune('caPay')+'% of the bounty. No stage bests or best run.','R reloads both six-shooters at once. A or D + right-click works too.']);
  button(g,405,430,150,40,'Got it',()=>{DHELP=false},{size:17,fill:'#f2c94c'})}
+// Show the switch on the trail map (when no stage pop-up is open).
 PIPES.drawTrail.around('050_difficulty-casual-pilgrim-default-or-exp#48',5048,function(_dt,g){_dt(g);if(TRAIL&&TRAIL.pop==null){drawDiffSwitch(g);if(DHELP)drawDiffHelp(g)}});
 // the stage pop-up says which mode you'll ride in
 PIPES.drawTrailPop.around('050_difficulty-casual-pilgrim-default-or-exp#49',5049,function(_dp,g,k){_dp(g,k);if(k<SAVE.unlocked){const m=SAVE.mode==='gs'?'gs':'ca';rr(g,166,40,150,26,13);g.fillStyle=m==='gs'?'#9a1f18':'#3f7a3a';g.fill();sans(g,DIFF[m].name,241,53,11,'#fff8ec','center',800)}});
@@ -6950,17 +7115,21 @@ PIPES.startRange.around('050_difficulty-casual-pilgrim-default-or-exp#50',5050,f
 // results show the mode
 // (the Casual Pilgrim badge is drawn with the bank badge, inside the results card: see 22_shop.js)
 if(window.__TESTMODE){Object.assign(window.__DGX,{isCasual,startRange,drawDiffHelp});Object.defineProperty(window.__DGX,'DHELP',{set:v=>{DHELP=v}})}
+// The swap button at the range too.
 PIPES.drawRangeHUD.around('050_difficulty-casual-pilgrim-default-or-exp#51',5051,function(_rh,g){_rh(g);if(G&&G.W)drawSlots(g)});
 
 // R key: always reloads the shotgun / rifle. Six-shooters: Casual Pilgrim (and the range) yes, Expert Gunslinger no — A/D + right-click only
 PIPES.onKey.around('050_difficulty-casual-pilgrim-default-or-exp#52',5052,function(_ok,code){if(code==='KeyR'&&MODE==='play'&&G&&!PAUSED&&G.phase!=='done'&&!G.chase){if(G.W&&wLong()){wReload();return}
   if(curMode()==='gs'&&!G.range){hint('Expert Gunslinger: hold A or D and right-click to reload. R won\'t reload six-shooters.');return}reloadBoth();return}return _ok(code)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{onKey});
 // shooting range: a Weapons button under Lessons / Exit lets you change your weapon pair
 function rangeWOk(){return G&&G.range&&!G.daily&&!G.range.chico&&wUnlocked()&&WLONG.filter(wOwned).length>0}
+/** Can you switch weapons at the range (practice only)? The range's Weapons button and its click follow. */
 function rangeWOn(){return rangeWOk()&&G.range.mode==='practice'&&!G.range.over}
 PIPES.drawRangeHUD.around('050_difficulty-casual-pilgrim-default-or-exp#53',5053,function(_rh,g){_rh(g);if(rangeWOk()&&!G.range.over){const on=rangeWOn(),x=RBTN.wpn,y=RBTN.y,hov=on&&!TOUCH&&mx>=x&&mx<=x+RBTN.w&&my>=y&&my<=y+RBTN.h;g.save();if(!on)g.globalAlpha=0.45;rr(g,x,y,RBTN.w,RBTN.h,16);g.fillStyle=hov?'#f2c94c':on?'#fff8ec':'#d8ccb4';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Weapons',x+RBTN.w/2,y+RBTN.h/2,15,'#4a2c14');g.restore()}});
 PIPES.rangeClick.around('050_difficulty-casual-pilgrim-default-or-exp#54',5054,function(_rc,x,y){if(rangeWOk()&&!G.range.over&&!rangeWOn()&&x>=RBTN.wpn&&x<=RBTN.wpn+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){hint('Weapons can only be changed in practice');return true}if(rangeWOn()&&x>=RBTN.wpn&&x<=RBTN.wpn+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){SFX.click();openLoadout(startRange);return true}return _rc(x,y)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{rangeClick});
 
 /* ---------- more animation: flinch, window knock-outs, arrows, pinned hats ---------- */
@@ -6976,6 +7145,7 @@ PIPES.drawEnemy.around('051_more-animation-flinch-window-knock-outs#59',5159,fun
  if(e.state==='dying'&&e.winKO){drawWinKO(g,e);return}
  if(e.flinch>0&&e.state!=='dying'){const k=e.flinch/(e.flinch0||0.2),a=Math.sin((1-k)*Math.PI)*fV('flAng')*e.flDir;g.save();g.translate(e.x,e.footY);g.rotate(a);g.translate(-e.x,-e.footY-Math.sin((1-k)*Math.PI)*e.s*1.2);_d(g,e);g.restore();return}
  return _d(g,e)});
+/** An outlaw knocked out in a window, one of two ways: he jerks back then folds forward over the sill, or he falls backward into the dark room; then he fades. */
 function drawWinKO__core(g,e){const t=e.winT,s=e.s,c=e.clip,spr=(e.tall?SP.enemyNH:SP.enemy)[e.tier].stand,top=e.winTop,sill=c.y+c.h,fade=t>1.1?Math.max(0,1-(t-1.1)/0.35):1;g.save();g.globalAlpha=fade;
  if(e.winKO==='slump'){// jerks back, then folds forward over the sill, head and arms hanging over the edge
   g.beginPath();g.rect(c.x-4*s,c.y,c.w+8*s,c.h+5*s);g.clip();const f=SS01((t-0.3)/0.45),jerk=t<0.3?Math.sin(t/0.3*Math.PI)*2*s:0,ang=f*0.5*(e.x<480?1:-1);
@@ -6985,6 +7155,7 @@ function drawWinKO__core(g,e){const t=e.winT,s=e.s,c=e.clip,spr=(e.tall?SP.enemy
  g.restore()}
 // arrows in flight and stuck, and hats pinned to the wall
 PIPES.update.after('051_more-animation-flinch-window-knock-outs#60',5160,function(rdt){const d=Math.min(0.05,rdt);for(const a of ARROWS)a.t+=d;for(let i=ARROWS.length-1;i>=0;i--){const a=ARROWS[i];if(a.t>0.12+(a.far?a.far.T:0)+a.stick)ARROWS.splice(i,1)}if(MODE!=='play'&&ARROWS.length)ARROWS.length=0});
+// Draw the arrows: flying in, then stuck where they hit for a while.
 PIPES.renderPlay.around('051_more-animation-flinch-window-knock-outs#4',5101,function(_rp,g){_rp(g);if(!G)return;for(const a of ARROWS){const fly=Math.min(1,a.t/0.12);g.save();
  if(a.pin){const fade=Math.min(1,(0.12+a.stick-a.t)/0.5),s=a.s;g.globalAlpha=fade;g.translate(a.x,a.y);g.fillStyle=a.col;g.fillRect(-4*s,0,8*s,1*s);g.fillRect(-2*s,-2*s,4*s,2*s);g.fillStyle=a.band;g.fillRect(-2*s,-0.6*s,4*s,0.6*s);g.fillStyle='#8a5a2b';g.fillRect(-1*s,-1.4*s,6*s,0.5*s);g.fillStyle='#c0392b';g.fillRect(4*s,-1.8*s,1.6*s,1.3*s);g.restore();continue}
  if(a.far&&a.t>0.12){const F=a.far,u=Math.min(1,(a.t-0.12)/F.T),px=lerp(a.x,F.lx,u),py=lerp(a.y,F.ly,u)-F.arc*Math.sin(u*Math.PI),sc=lerp(0.62,0.42,u),
@@ -6996,16 +7167,25 @@ PIPES.renderPlay.around('051_more-animation-flinch-window-knock-outs#4',5101,fun
   g.restore();continue}
  const x=a.x0+(a.x-a.x0)*fly,y=a.y0+(a.y-a.y0)*fly,ang=Math.atan2(a.y-a.y0,a.x-a.x0);if(fly>=1&&a.hit){g.restore();continue}const fade=fly<1?1:Math.min(1,(0.12+a.stick-a.t)/0.5);g.globalAlpha=fade;g.translate(x,y);g.rotate(ang);const L=fly<1?34:22;
  g.fillStyle='#8a5a2b';g.fillRect(-L,-1.5,L,3);g.fillStyle='#c0392b';g.fillRect(-L,-4,7,3);g.fillRect(-L,1,7,3);if(fly<1){g.fillStyle='#9aa2aa';g.fillRect(0,-2.5,6,5)}g.restore()}});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{ARROWS:()=>ARROWS,damageEnemy,killEnemy,update,startStage});
 
 // came to the debug menu from a level? a button takes you straight back to it, paused where you left off
 PIPES.drawDebug.around('051_more-animation-flinch-window-knock-outs#61',5161,function(_dd,g){_dd(g);if(DBG.level&&G&&G.phase!=='done'){button(g,14,14,220,44,'◀ Back to the level',()=>{DBG.level=false;MODE='play';PAUSED=true;PAUSEVIEW='main'},{size:15,fill:'#f2c94c',sub:STAGES[G.i]?STAGES[G.i].name:''})}});
+// Starting a stage clears the debug "Back to the level" button.
 PIPES.startStage.around('051_more-animation-flinch-window-knock-outs#62',5162,function(_ss,...a){DBG.level=false;return _ss.apply(this,a)});
 
 /* ---------- six-shooter reload (approved Dec 9: option L): load down the sights, turn to the side, two quick spins on the trigger, turn back ---------- */
+/**
+ * SIXFP — the six-shooters' reload animation in your hands: each gun opens, bullets go in one by one, it turns to the
+ * side, spins twice on the trigger finger, and turns back. Wrapped in one function that runs once (helpers stay
+ * private); it hands out tick, draw and VS.
+ */
 const SIXFP=(()=>{const SS=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};const fpSprites=WART.fpSprites;
+/** A bullet; pixDisk = a filled pixel circle. */
 function sixRound(g,x,y,a){g.save();g.translate(x,y);g.rotate(a||0);g.fillStyle='#d8b040';g.fillRect(-2,-1,3,2);g.fillStyle='#9a7a3a';g.fillRect(1,-1,1,2);g.restore()}
 function pixDisk(g,cx,cy,r,c){g.fillStyle=c;for(let y=-r;y<=r;y++){const w=Math.sqrt(Math.max(0,r*r-(y+0.5)*(y+0.5)));g.fillRect(cx-w,cy+y,w*2,1)}}
+/** The revolver seen from the side (cylinder swung open or not, bullets in it, spinning). */
 function revSide(g,open,mag,spin){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
  P(-2,0,4,7,'#6e4420');P(-2,0,1,7,'#8a5a2b');P(-3,-3,10,4,'#5a5f66');P(-3,-3,10,1,'#8a9098');P(7,-3,13,2,'#4a4f56');P(7,-3,13,1,'#6e737a');P(19,-4,1,1,'#c9ced4');P(-4,-4,2,2,'#2b1d14');
  P(1,1,3,1,'#2b1d14');P(1,2,1,2,'#2b1d14');P(3,2,1,1,'#2b1d14'); // trigger guard + trigger (the pivot)
@@ -7013,6 +7193,7 @@ function revSide(g,open,mag,spin){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect
  if(open>0){const ox=4-open*2,oy=-5-open*4.5;P(ox-0.5,oy,1,-3-oy,'#5a5f66');pixDisk(g,ox,oy,4.6,'#4a4f56');pixDisk(g,ox,oy,4,'#7a818a');
   for(let k=0;k<6;k++){const a=-Math.PI/2+(k+(spin||0))*Math.PI/3,x=ox+Math.cos(a)*2.5,y=oy+Math.sin(a)*2.5;pixDisk(g,x,y,1.15,k<mag?'#d8b040':'#14100c');if(k<mag)P(x-0.4,y-0.6,0.8,0.6,'#f2d070')}
   pixDisk(g,ox,oy,0.7,'#3a3f46')}}
+/** The pivot point the cylinder swings out on. revRear draws the revolver from behind (cylinder face with its six chambers). */
 const PIV={x:2.5,y:2};
 function revRear(g,open,mag,spin,inward){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
  P(-2,1,5,8,'#6e4420');P(-2,1,1,8,'#8a5a2b');P(-3,-5,7,6,'#5a5f66');P(-3,-5,7,1,'#8a9098');P(-1,-7,3,2,'#4a4f56');P(-1,-7,1,1,'#2b1d14');P(1,-7,1,1,'#2b1d14');P(0,-8,1,1,'#c9ced4');P(0,-6,1,2,'#2b1d14');
@@ -7021,11 +7202,15 @@ function revRear(g,open,mag,spin,inward){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.f
   for(let k=0;k<6;k++){const a=-Math.PI/2+(k+(spin||0))*Math.PI/3,x=ox+Math.cos(a)*2.7,y=oy+Math.sin(a)*2.7;pixDisk(g,x,y,1.25,k<mag?'#d8b040':'#14100c');if(k<mag)P(x-0.4,y-0.6,0.8,0.6,'#f2d070')}pixDisk(g,ox,oy,0.8,'#3a3f46')}}
 // per-gun look: how open the cylinder is, and where it is in the after-reload turn and twirl
 const VS={L:{open:0,post:-1,was:false},R:{open:0,post:-1,was:false}};
+/** Timing of the after-reload flourish: turn to the side (0.2 s), twirl (0.62 s), turn back; POSTL = all of it. per() = seconds per bullet. */
 const TURN=0.2,TWIRL=0.62,POSTL=TURN*2+TWIRL;
 function per(){return typeof rPer==='function'?rPer():1.6/6}
+/** Each frame: opens a gun's cylinder while it reloads, and starts the turn-and-twirl when it finishes. */
 function tick(dt){if(!G||!G.L)return;for(const k of['L','R']){const q=k==='L'?G.L:G.R,v=VS[k],rel=q.reloading&&!q.clearing;
  if(rel){v.open=Math.min(1,v.open+dt/Math.min(0.18,per()*0.6));v.post=-1}else{if(v.was&&q.mag.length>=6&&fOn('sixTwirl'))v.post=0;v.open=0;if(v.post>=0){v.post+=dt*fV('sixTwSpd');if(v.post>POSTL)v.post=-1}}v.was=rel}}
+/** Is any of it showing now? */
 function active(){return G&&G.L&&(VS.L.was||VS.R.was||VS.L.post>=0||VS.R.post>=0)}
+/** Draws one gun (side -1 = left, 1 = right) at its current point in the animation. */
 function gun(g,side,q,v){const S=fpSprites();const rel=q.reloading&&!q.clearing,mag=q.mag.length,f=rel?Math.min(1,Math.max(0,q.rt)/per()):0,open=rel?v.open:0;
  if(!rel&&v.post<0)return;// only the gun that's reloading (or finishing its twirl) comes up
  const x=side<0?52:108,y=58,dy=(rel&&mag<6&&v.open>=1)?Math.sin(f*Math.PI)*12:0,p=v.post;
@@ -7035,19 +7220,25 @@ function gun(g,side,q,v){const S=fpSprites();const rel=q.reloading&&!q.clearing,
  if(turn>0){g.save();g.rotate(tiltS*turn+tiltR*(1-turn));g.scale(Math.max(0.02,Math.sin(turn*Math.PI/2)),1);g.rotate(spin);g.translate(-PIV.x,-PIV.y);revSide(g,0,6,0);g.restore()}
  g.drawImage(typeof gloveSpr==='function'?gloveSpr().fist:S.fist,-6,0);g.restore();
  if(rel&&v.open>0&&v.open<1){for(let k=0;k<6;k++){g.fillStyle='#c9a046';g.fillRect(x+(side<0?-26:22)+k%3*3,y-6+v.open*34+(k>2?4:0),3,2)}}}
+/** A small canvas (160 × 120) the two guns are drawn on, then scaled up onto the screen; draw does that each frame (when switched on). */
 const B=document.createElement('canvas');B.width=160;B.height=120;const BG=B.getContext('2d');
 function draw(g){if(!active()||!fOn('sixReload'))return;BG.clearRect(0,0,160,120);BG.imageSmoothingEnabled=false;gun(BG,-1,G.L,VS.L);gun(BG,1,G.R,VS.R);
  // low in the middle while you're out; up at eye level in the middle when you're in cover
  const cv=fOn('coverView')?SS(G.coverT||0):0,sc=3+(fV('cvScale')+0.6-3)*cv,cx=480,cy=380+(300-380)*cv;g.save();g.imageSmoothingEnabled=false;g.drawImage(B,cx-80*sc,cy-52*sc,160*sc,120*sc);g.restore()}
+// The parts other code may use.
 return{tick,draw,VS}})();
+// Run the animation each frame and draw it under the HUD (not while a long gun is in hand); in the range too.
 PIPES.update.after('052_six-shooter-reload-approved-dec-9-option#63',5263,function(rdt){if(MODE==='play'&&G)SIXFP.tick(Math.min(0.05,rdt))});
 PIPES.drawHUD.around('052_six-shooter-reload-approved-dec-9-option#64',5264,function(_h,g){if(G&&!(G.W&&curW()!=='six'))SIXFP.draw(g);_h(g)});
 PIPES.drawRangeHUD.around('052_six-shooter-reload-approved-dec-9-option#65',5265,function(_rh,g){if(G&&!(G.W&&curW()!=='six'))SIXFP.draw(g);_rh(g)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{SIXFP,reloadBoth,startReload,update});
 
 /* ---------- arms (approved Dec 10: option B, recoloured): dark muted blue duster sleeves, dark grey/black gloves, running off the bottom of the screen ---------- */
 const ARMC={cuff:'#232c38',cuffHi:'#303c4c',sl:'#36455a',slHi:'#4a5c74',slLo:'#283444',fold:'#2f3d50',btn:'#9a8456'};
+/** Recolouring map: each skin colour in the hand sprites becomes a glove colour (and brown cuffs become the sleeve colours). */
 const GLOVE={'#e8b48a':'#34363c','#f2c8a0':'#4a4d55','#c98a5a':'#1e1f23','#6e4420':ARMC.cuff,'#7a4b22':ARMC.cuffHi};
+/** The gloved hand sprites, made once by recolouring the bare-hand ones pixel by pixel. */
 let GLOVES=null;
 function gloveSpr(){if(GLOVES)return GLOVES;const S=WART.fpSprites(),rc=src=>{const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const g=c.getContext('2d');g.drawImage(src,0,0);const d=g.getImageData(0,0,c.width,c.height),p=d.data;
   const map=Object.entries(GLOVE).map(([a,b])=>[parseInt(a.slice(1),16),parseInt(b.slice(1),16)]);for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;const v=(p[i]<<16)|(p[i+1]<<8)|p[i+2];const m=map.find(q=>q[0]===v);if(m){p[i]=m[1]>>16;p[i+1]=(m[1]>>8)&255;p[i+2]=m[1]&255}}g.putImageData(d,0,0);return c};
@@ -7059,6 +7250,11 @@ function sixArm(g){gloveSpr();const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y
  band(12,48,-4,-18,10,14,(x,y,w)=>{P(x,y,w,1,ARMC.sl);P(x,y,2,1,ARMC.slHi);P(x+w-3,y,3,1,ARMC.slLo);if(y%7===3)P(x+3,y,w-6,1,ARMC.fold)});
  P(-4,13,1,1,ARMC.btn);P(-6,14,1,1,ARMC.btn)}
 // shotgun, rifle and bow: every glove drawn into the first-person buffer is recorded, then a sleeve is drawn behind it down past the bottom edge
+/**
+ * ARMREC = where each gloved hand was drawn this frame. The first-person canvas's drawImage is wrapped: whenever a
+ * glove is drawn it notes the position and angle, so fpArms can afterwards draw a sleeve from that hand down off the
+ * bottom of the screen — without changing every weapon animation to know about arms.
+ */
 const ARMREC=[];
 {const _di=FPG.drawImage.bind(FPG);FPG.drawImage=function(img,...a){const G2=GLOVES;if(G2&&(img===G2.hand||img===G2.fist)&&a.length===2){const m=FPG.getTransform(),k=curW();
   // shotgun / rifle front hand: no bent wrist. The glove sits under the fore-end lined up with the barrel, fingers toward the muzzle,
@@ -7067,6 +7263,7 @@ const ARMREC=[];
    ARMREC.push({fore:true,x:m.e+ux*9-nx*dn*4,y:m.f+uy*9-ny*dn*4,ux,uy,nx:nx*dn,ny:ny*dn});FPG.save();FPG.rotate(ga-th);FPG.translate(9,-4);FPG.scale(-1,1);const r=_di(img,...a);FPG.restore();return r}
   const lx=a[0],ly=a[1]+(img===G2.hand?8:6.5),tx=a[0]+6,ty=ly;
   const pt=(x,y)=>[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f],w=pt(lx,ly),inn=pt(tx,ty);ARMREC.push({x:w[0],y:w[1],dx:w[0]-inn[0],dy:w[1]-inn[1],big:img===G2.hand})}return _di(img,...a)}}
+/** A square of sleeve; fpArms draws each recorded hand's sleeve behind the gun ("destination-over" paints under what's already there). */
 function armBlob(g,X,Y,w){g.fillStyle=ARMC.slLo;g.fillRect(X-w/2,Y-w/2,w,w);g.fillStyle=ARMC.sl;g.fillRect(X-w/2,Y-w/2,w-2,w-1);g.fillStyle=ARMC.slHi;g.fillRect(X-w/2,Y-w/2,1,w-1)}
 function fpArms(g){if(!ARMREC.length||curW()==='bow')return;g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-over';
  for(const r of ARMREC){
@@ -7079,6 +7276,7 @@ function fpArms(g){if(!ARMREC.length||curW()==='bow')return;g.save();g.setTransf
   let last=null;for(let t=0;t<=1.0001;t+=0.02){const a=1-t,x=a*a*p0[0]+2*a*t*p1[0]+t*t*p2[0],y=a*a*p0[1]+2*a*t*p1[1]+t*t*p2[1],w=(r.big?8:7)+t*4,X=Math.round(x),Y=Math.round(y);if(last&&last[0]===X&&last[1]===Y)continue;last=[X,Y];armBlob(g,X,Y,w)}
   g.fillStyle=ARMC.cuff;g.fillRect(Math.round(r.x+ux*3)-4,Math.round(r.y+uy*3)-4,8,8)}
  g.restore()}
+// Give the automated tests access; make sure the gloves exist before the first-person view draws.
 if(window.__TESTMODE)Object.assign(window.__DGX,{gloveSpr,ARMREC});
 PIPES.fpView.around('053_arms-approved-dec-10-option-b-recoloured#66',5366,function(_f,g){gloveSpr();return _f(g)});
 
@@ -7089,13 +7287,18 @@ PIPES.fpView.around('053_arms-approved-dec-10-option-b-recoloured#66',5366,funct
 const LANGS=[['en','English'],['zh','简体中文','Simplified Chinese'],['ru','Русский','Russian'],['ja','日本語','Japanese'],['ko','한국어','Korean'],['de','Deutsch','German'],['pt','Português (Brasil)','Portuguese'],['es','Español','Spanish']];
 // I18N[code] = {exact:{'English text':'translation'}, pat:[[/regex with numbers/, 'translation with $1']]}
 const I18N={zh:{exact:{},pat:[]},ru:{exact:{},pat:[]},ja:{exact:{},pat:[]},ko:{exact:{},pat:[]},de:{exact:{},pat:[]},pt:{exact:{},pat:[]},es:{exact:{},pat:[]}};
+/** Is a language ready (English, the test layout, or at least 50 translated lines)? curLang = the language in use (English until yours is ready). */
 function langReady(c){if(c==='en'||c==='xx')return true;const t=I18N[c];return!!t&&Object.keys(t.exact).length>50}
 function curLang(){const c=SAVE&&SAVE.settings&&SAVE.settings.lang;return c&&(langReady(c)||(c==='xx'&&DBG.unlocked))?c:'en'}
 // pseudo-language for testing layouts (debug only): accents and about 35% longer, so boxes that will overflow in German show up now
 function pseudo(s){const m={a:'á',e:'ë',i:'ï',o:'ö',u:'ü',A:'Å',E:'É',O:'Ø',c:'ç',n:'ñ'};let o='';for(const ch of s)o+=m[ch]||ch;return'['+o+' '+'~'.repeat(Math.ceil(s.length*0.3))+']'}
-const TRSEEN=new Set();let TRREC=false;
+/** TRSEEN = every line of text seen while recording; TRREC = recording now. */
+const TRSEEN=new Set();
+let TRREC=false;
+/** Translates one line: an exact match from the table, else a pattern (for lines with numbers in them), else the English. */
 function tr(s){if(typeof s!=='string'||!s)return s;if(TRREC&&/[A-Za-z]{2}/.test(s))TRSEEN.add(s);const c=curLang();if(c==='en')return s;if(c==='xx')return pseudo(s);
  const T=I18N[c];if(T.exact[s]!=null)return T.exact[s];for(const[re,rep]of T.pat)if(re.test(s))return s.replace(re,rep);return s}
+// HOW IT TRANSLATES EVERYTHING IN ONE PLACE: the browser's own text-drawing functions are wrapped so every piece of text passes through tr() first.
 {const P=CanvasRenderingContext2D.prototype,fT=P.fillText,sT=P.strokeText,mT=P.measureText;
  P.fillText=function(t,...a){return fT.call(this,tr(t),...a)};P.strokeText=function(t,...a){return sT.call(this,tr(t),...a)};P.measureText=function(t){return mT.call(this,tr(t))}}
 // collect every line of text the game shows (for the translators): TMO_TEXT.start(), play through, then TMO_TEXT.copy()
@@ -7103,7 +7306,9 @@ window.TMO_TEXT={start(){TRREC=true;return'recording'},stop(){TRREC=false;return
 
 /* ---- the picker, in Settings ---- */
 let LANGPICK=false;
+/** The rows of the language picker (plus the test layout in debug). LANGPICK = the picker is open. */
 function langRows(){const L=LANGS.slice();if(DBG.unlocked)L.push(['xx','Test layout (long text)','debug']);return L}
+// Adds the Language row to Settings, and draws the picker when open (languages not ready say "coming soon").
 PIPES.drawSettings.around('054_languages-step-1-picker-string-tables-an#67',5467,function(_ds,g){_ds(g);
   const cur=curLang(),name=(langRows().find(l=>l[0]===cur)||LANGS[0])[1];
   sans(g,'Language',SRX,330,15,'#4a2c14','left',800);sans(g,name,SRX,350,12,'#7a5a3a','left',700);
@@ -7116,12 +7321,15 @@ PIPES.drawSettings.around('054_languages-step-1-picker-string-tables-an#67',5467
    // native names are drawn without translation
    TRLOCK=true;g.fillText(nat,336,y+16);TRLOCK=false;g.restore();
    sans(g,ok?(on?'✓':''):'coming soon',624,y+16,12,ok?'#2e6b2e':'#9a8a74','right',700)})});
+/** TRLOCK = switch translation off for a moment (e.g. so language names show in their own language). */
 let TRLOCK=false;
 {const _tr=tr;tr=function(s){return TRLOCK?s:_tr(s)}}
+// Clicks in Settings: open the picker, pick a language, close.
 PIPES.settingsPress.around('054_languages-step-1-picker-string-tables-an#68',5468,function(_sp,x,y){
   if(LANGPICK){const R=langRows(),h=70+R.length*38,y0=(H-h)/2;R.forEach(([c],i)=>{const yy=y0+56+i*38;if(x>=320&&x<=640&&y>=yy&&y<=yy+32){if(langReady(c)||c==='xx'){SAVE.settings.lang=c;persist();SFX.click()}}});LANGPICK=false;return true}
   if(x>=SRX+SRW-96&&x<=SRX+SRW&&y>=316&&y<=346){LANGPICK=true;SFX.click();return true}
   return _sp(x,y)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{tr,LANGS,I18N,get LANGPICK(){return LANGPICK},curLang});
 
 /* ---------- Hotel Highscore (preview) ----------
@@ -12637,5 +12845,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0500';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0504';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

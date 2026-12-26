@@ -1,12 +1,21 @@
 /* ---------- weapons: art + first-person animations ported from the Review Hub (approved Dec 8/9) ---------- */
+/**
+ * WART — the long guns' art and first-person animations (the gun in your hands at the bottom of the screen):
+ * shotgun, rifle and bow, their reload animations, and their sounds. Wrapped in one function that runs once so its
+ * helpers stay private; the parts handed out are listed at the bottom.
+ */
 const WART=(()=>{
+/** Easing curves (smooth starts and stops) and a pixel-block drawing helper pxP(g, x, y, scale). */
 const easeOut=f=>1-Math.pow(1-Math.max(0,Math.min(1,f)),3),easeIn=f=>Math.pow(Math.max(0,Math.min(1,f)),3),SS=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};const a2t=()=>{},A2S='sans-serif';
 function pxP(g,x,y,S){return(a,b,c,w=1,h=1)=>{if(!c)return;g.fillStyle=c;g.fillRect(x+a*S,y+b*S,w*S,h*S)}}
+/** The first-person view's size in pixels (drawn small, then scaled up). */
 const FPW=120,FPH=68;
 function fpK(t,keys){ // smooth keyframes: [[time,value],...]
  if(t<=keys[0][0])return keys[0][1];for(let i=1;i<keys.length;i++){const[a,va]=keys[i-1],[b,vb]=keys[i];if(t<=b){const f=(t-a)/(b-a),e=f*f*(3-2*f);return va+(vb-va)*e}}return keys[keys.length-1][1]}
+/** Draws a straight pixel line (one pixel at a time, so it stays crisp pixel art). fpSpr makes a small sprite. */
 function fpLine(g,x0,y0,x1,y1,c){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;g.fillStyle=c;for(let n=0;n<400;n++){g.fillRect(x0,y0,1,1);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
 function fpSpr(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw((x,y,ww,hh,col)=>{g.fillStyle=col;g.fillRect(x,y,ww,hh)});return c}
+/** The first-person sprites (hands, shotgun, rifle, bow, shells, arrow...), made once and kept in FPS. */
 const FPS={};
 function fpSprites(){if(FPS.ok)return FPS;
  FPS.hand=fpSpr(14,12,R=>{R(0,4,10,8,'#6e4420');R(1,5,8,6,'#7a4b22');R(8,1,6,8,'#e8b48a');R(8,0,5,2,'#e8b48a');R(13,2,1,5,'#c98a5a');R(9,8,4,1,'#c98a5a')}); // sleeve + hand
@@ -25,6 +34,7 @@ function fpBow(g,x,y,rot,pull,col){ // pixel bow: limbs bent by "pull", string d
  g.save();g.translate(Math.round(x),Math.round(y));g.rotate(rot);const H=34;
  for(let yy=-H;yy<=H;yy++){const b=Math.round((7+pull*3)*(1-Math.pow(yy/H,2)));g.fillStyle=Math.abs(yy)<5?'#5a3418':(yy%5===0?'#6e4420':'#8a5a2b');g.fillRect(-b,yy,2,1)}
  const nx=Math.round(pull*18);fpLine(g,0,-H,nx,0,'#f6efe0');fpLine(g,0,H,nx,0,'#f6efe0');g.restore();return nx}
+/** Draws a sprite turned by angle a around a point (ox, oy), optionally mirrored. */
 function rot(g,img,x,y,a,ox,oy,flip){g.save();g.translate(Math.round(x),Math.round(y));g.rotate(a);if(flip)g.scale(-1,1);g.drawImage(img,-ox,-oy);g.restore()}
 function fpShotF2(g,t){const S=fpSprites();t%=2.6; // flick open, THEN the shells pop out, left hand puts two shells into the barrel holes, snap shut fast
  const gx=fpK(t,[[0,150],[0.2,158],[0.4,142],[1.75,142],[1.9,150]]),gy=fpK(t,[[0,96],[0.15,82],[0.35,100],[1.75,100],[1.85,90],[1.95,96]]),ga=fpK(t,[[0,0.42],[0.15,0.9],[0.35,0.18],[1.75,0.18],[1.85,0.7],[1.95,0.42]]),open=fpK(t,[[0.2,0],[0.34,0.62],[1.72,0.62],[1.8,0]]);
@@ -39,12 +49,15 @@ function fpShotF2(g,t){const S=fpSprites();t%=2.6; // flick open, THEN the shell
  if(eject!=null){for(const k of[0,1]){const f=eject;const x=brx+f*50+k*8,y=bry-4-Math.sin(f*Math.PI)*46+f*f*30;g.save();g.translate(Math.round(x),Math.round(y));g.rotate(f*9+k);g.scale(1+f*0.8,1+f*0.8);g.drawImage(S.shell,-4,-2);g.restore()}}
  if(t>0.8&&t<1.5){const into=t>1.35?Math.min(1,(t-1.35)/0.15):0;for(let k=0;k<2;k++){g.save();g.translate(Math.round(lx+4-into*4),Math.round(ly-4+k*3-into*2));g.rotate(ga-0.5);g.globalAlpha=1-into*0.9;g.drawImage(S.shell,-4,-2);g.restore()}}
  rot(g,S.hand,lx,ly,ga-0.2,7,6);rot(g,S.fist,gx+18*Math.cos(ga)-8*Math.sin(ga),gy+18*Math.sin(ga)+8*Math.cos(ga),ga,6,5,true)}
+/** Small rifle parts: a cartridge and the loading-gate cover. */
 const SLIM=fpSpr(7,2,R=>{R(0,0,5,2,'#d8b040');R(0,0,5,1,'#f2d070');R(5,0,2,2,'#8a9098')});
 const RCOVER=fpSpr(11,3,R=>{R(0,0,11,3,'#7a7f86');R(0,0,11,1,'#a8aeb6');R(0,2,11,1,'#5a5f66')});
 function rifleBody(g,S,back,bolt){g.drawImage(S.rfl,-96,-6);g.fillStyle='#14100c';g.fillRect(-40,-3,10,3); // the loading hole
  g.drawImage(RCOVER,-41+back*10,-4); // cover slides with the bolt: closed when the bolt is forward
  const kx=-30+back*10;g.save();g.translate(kx,-2);g.rotate(bolt*1.4);g.drawImage(S.knob,-2,-6);g.restore()}
+/** A cartridge going into the loading hole (clipped so it disappears inside the gun). */
 function roundIn(g,x,y){g.save();g.beginPath();g.rect(-60,-40,40,37);g.rect(-40,-3,10,3);g.clip();g.save();g.translate(x,y);g.rotate(1.25);g.drawImage(SLIM,-3,-1);g.restore();g.restore()}
+/** Rifle animations: firing (work the lever) and the full reload, one round at a time. */
 function fpRifleD3(g,t){const S=fpSprites();t%=1.6;const gx=170,gy=100;
  const ga=fpK(t,[[0,0.32],[0.2,0.28],[1.2,0.28],[1.5,0.32]]),bolt=fpK(t,[[0.25,0],[0.4,1],[1.05,1],[1.2,0]]),back=fpK(t,[[0.4,0],[0.65,1],[0.85,1],[1.05,0]]),casing=t>0.6&&t<1.3?(t-0.6)/0.7:null,hand=[fpK(t,[[0,164],[0.25,142],[1.2,148],[1.4,164]]),fpK(t,[[0,104],[0.25,88],[1.2,88],[1.4,104]])];
  g.save();g.translate(gx,gy);g.rotate(ga);rifleBody(g,S,back,bolt);g.restore();
@@ -58,6 +71,7 @@ function fpRifleF3(g,t){const S=fpSprites();t%=3.4;const gx=170,gy=100;
  let hx,hy;if(cyc!=null&&n<5){const f=cyc,down=SS(Math.min(1,f*1.5));const rx=-35+(1-down)*8,ry=-12+down*11;roundIn(g,rx,ry);hx=rx+3;hy=ry-6}else{hx=back>0.5?-24:2;hy=back>0.5?-10:4}
  g.save();g.translate(hx,hy);g.rotate(-0.6);g.drawImage(S.fist,-6,-5);g.restore();g.restore();
  rot(g,S.hand,gx-62*Math.cos(ga),gy-62*Math.sin(ga)+6,ga-0.1,7,6)}
+/** The bow's reload: draw an arrow from the quiver and nock it. */
 function fpBowE3(g,t){const S=fpSprites();t%=2.8;
  const pull=fpK(t,[[1.15,0],[1.75,1],[2.1,1],[2.13,0]]);
  const br=fpK(t,[[0,-0.5],[1.15,-0.5],[1.6,0],[2.25,0],[2.65,-0.5]]); // canted while nocking, level while drawing and firing, tips back after
@@ -68,6 +82,7 @@ function fpBowE3(g,t){const S=fpSprites();t%=2.8;
  else if(t>=1.0&&t<2.12){g.save();g.translate(Math.round(nwx),Math.round(nwy));g.rotate(br);g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()}
  if(t>=2.12&&t<2.5){const f=(t-2.12)/0.38;g.save();g.translate(Math.round(nwx-f*260*Math.cos(br)),Math.round(nwy-f*260*Math.sin(br)));g.rotate(br);g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()} // flies the same way it was pointing: level
  rot(g,S.fist,bx-2,by+4,br+1.57,6,5);const hx=t<1.15?fx:t<2.12?nwx+4:fpK(t,[[2.12,nwx+4],[2.5,nwx+14]]),hy=t<1.15?fy:t<2.12?nwy:fpK(t,[[2.12,nwy],[2.5,nwy+6]]);rot(g,S.hand,hx,hy,-0.2,4,6)}
+/** The guns as drawn on the HUD side panel, following their state (st.ph = phase: open, eject, load, close / draw, hold...; st.f = how far through it). */
 function wpShotgun(g,S,st){const P=pxP(g,0,0,S),ph=st.ph,f=st.f;const open=ph==='open'?easeOut(f):ph==='eject'||ph==='load'?1:ph==='close'?1-easeIn(f):0;
  P(-14,0,'#6e4420',10,3);P(-15,1,'#5a3418',2,3);P(-4,-1,'#7a7f86',6,4);P(-2,3,'#2b1d14',1,2); // stock, receiver, trigger
  g.save();g.translate(2*S,0);g.rotate(open*0.5);const Q=pxP(g,0,0,S);Q(0,-1,'#4a4f56',18,1.4);Q(0,0.6,'#3a3f46',18,1.4);Q(2,1.6,'#8a5a2b',9,1.4);Q(17,-1.4,'#9aa2aa',1,1); // barrels, fore-end, bead
@@ -90,6 +105,7 @@ function wpBow(g,S,st){const ph=st.ph,f=st.f;const draw=ph==='draw'?easeOut(f):p
  if(ph!=='release'){g.fillStyle='#8a5a2b';g.fillRect(-12*S+nx,-0.3*S,12*S+(-nx>0?0:0)+nx*0,0.6*S);g.fillRect(-12*S+nx,-0.3*S,Math.max(4*S,12*S),0.6*S);g.fillStyle='#9aa2aa';g.beginPath();g.moveTo(-13.5*S+nx,0);g.lineTo(-11.5*S+nx,-1*S);g.lineTo(-11.5*S+nx,1*S);g.fill();g.fillStyle='#c0392b';g.fillRect(-1*S+nx,-1*S,1.4*S,2*S)}
  if(ph==='release'){const t=f;g.fillStyle='#8a5a2b';g.fillRect(-12*S-t*40*S,-0.3*S,8*S*(1-t),0.6*S)}
  if(draw>=1&&ph==='hold'){g.fillStyle='rgba(242,201,76,0.35)';g.beginPath();g.arc(-12*S,0,3*S,0,7);g.fill()}g.restore()}
+/** Runs f after ms milliseconds. WSND = each long gun's sound sets (three choices each, picked by a tuning setting): fire, reload steps, empty click. */
 const at=(ms,f)=>setTimeout(f,ms);
 const WSND={
  shotgun:[{name:'A · Big boom',fire:()=>{audio();noise(0.4,600,0.55);tone(70,0.3,'sine',0.45,30)},reload:()=>{tone(700,0.04,'square',0.12);at(250,()=>{tone(2400,0.03,'triangle',0.1);at(60,()=>tone(2600,0.03,'triangle',0.1))});at(650,()=>noise(0.06,1400,0.2));at(950,()=>noise(0.06,1400,0.2));at(1250,()=>{tone(260,0.06,'square',0.2);noise(0.05,900,0.2)})}},
@@ -112,5 +128,6 @@ function bowFP(g,t,pullO,brO){const S=fpSprites();
  else if(t>=1.0&&t<2.12){g.save();g.translate(Math.round(nwx),Math.round(nwy));g.rotate(br);g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()}
  if(t>=2.12&&t<2.5){const f=(t-2.12)/0.38;g.save();g.translate(Math.round(nwx-f*260),Math.round(nwy));g.scale(-1,1);g.drawImage(S.arrow,-2,-2);g.restore()}
  rot(g,S.fist,bx-2,by+4,br+1.57,6,5);const hx=t<1.15?fx:t<2.12?nwx+4:fpK(t,[[2.12,nwx+4],[2.5,nwx+14]]),hy=t<1.15?fy:t<2.12?nwy:fpK(t,[[2.12,nwy],[2.5,nwy+6]]);rot(g,S.hand,hx,hy,-0.2,4,6)}
+// The parts other files may use.
 return{FPW,FPH,fpShotF2,fpRifleD3,fpRifleF3,bowFP,wpShotgun,wpRifle,wpBow,WSND,fpSprites}})();
 

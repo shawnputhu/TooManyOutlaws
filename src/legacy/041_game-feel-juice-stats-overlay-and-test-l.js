@@ -48,36 +48,67 @@ const FROWS=[
  ['rfNoLimit','Rifle: no time limit on the scope (sway stays steady)','Rifle',[]],
  ['rfLine','Rifle: line \'em up (collateral bonus)','Rifle',[['rfLineB','Bonus per extra outlaw',0,1000,50,250,'']]],
  ['sgSpread','Shotgun: 9 pellet lines and puffs','Shotgun',[]]];
-const FDEF={on:{},v:{}};FROWS.forEach(r=>{FDEF.on[r[0]]=true;r[3].forEach(p=>FDEF.v[p[0]]=p[5])});FDEF.on.rfNoLimit=false;FDEF.on.active=false;/* active reload: off by default (Dec 25); the tuner box turns it on */
+/** FDEF = the built-in settings: every effect on, each slider at its default (from FROWS)... */
+const FDEF={on:{},v:{}};
+FROWS.forEach(r=>{FDEF.on[r[0]]=true;r[3].forEach(p=>FDEF.v[p[0]]=p[5])});
+// ...except these two, which start off.
+FDEF.on.rfNoLimit=false;
+FDEF.on.active=false;/* active reload: off by default (Dec 25); the tuner box turns it on */
 let FEEL=JSON.parse(JSON.stringify(FDEF));
-let FUDEF=JSON.parse(JSON.stringify(FDEF));try{const t=JSON.parse(localStorage.getItem('tmo_fdef')||'null');if(t){Object.assign(FUDEF.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FUDEF.v[k]=t.v[k]}}catch(e){}
+/** FEEL = the settings in use; FUDEF = your saved defaults (the reset point); both are loaded from this device. */
+let FUDEF=JSON.parse(JSON.stringify(FDEF));
+try{const t=JSON.parse(localStorage.getItem('tmo_fdef')||'null');if(t){Object.assign(FUDEF.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FUDEF.v[k]=t.v[k]}}catch(e){}
+/** Saves the current settings as your defaults; fOffOn / fOffV: is this switch / slider different from your defaults (highlighted)? */
 function feelSaveDefaults(){FUDEF=JSON.parse(JSON.stringify(FEEL));try{localStorage.setItem('tmo_fdef',JSON.stringify(FUDEF))}catch(e){}}
-function fOffOn(k){return FEEL.on[k]!==FUDEF.on[k]}function fOffV(k){return Math.abs(FEEL.v[k]-FUDEF.v[k])>1e-6}
+function fOffOn(k){return FEEL.on[k]!==FUDEF.on[k]}
+function fOffV(k){return Math.abs(FEEL.v[k]-FUDEF.v[k])>1e-6}
 try{const t=JSON.parse(localStorage.getItem('tmo_feel')||'null');if(t){Object.assign(FEEL.on,t.on||{});for(const k in t.v||{})if(k in FDEF.v)FEEL.v[k]=t.v[k]}}catch(e){}
+/** Saves the current settings. */
 function feelSave(){try{localStorage.setItem('tmo_feel',JSON.stringify(FEEL))}catch(e){}}
+/** Reads a switch / slider: your settings while debug is unlocked, otherwise always the built-in ones (players never get tuned values). */
 function fOn(k){return DBG.unlocked?!!FEEL.on[k]:FDEF.on[k]}
 function fV(k){return DBG.unlocked?FEEL.v[k]:FDEF.v[k]}
+/** Is any game-feel setting changed from the built-in ones? */
 function feeled(){return DBG.unlocked&&(Object.keys(FDEF.on).some(k=>FEEL.on[k]!==FDEF.on[k])||Object.keys(FDEF.v).some(k=>Math.abs(FEEL.v[k]-FDEF.v[k])>1e-6))}
 
 // ---- runtime state ----
+/**
+ * FX = the effects' running state: stop = hit-stop time left, slowT = slow motion, rec / recX = crosshair recoil,
+ * marks = hit markers, holes = bullet holes on wood, parts = flying bits (splinters, glass, dust, casings),
+ * buf = a shot saved while you were still popping out, scoreShown = the score as it counts up on screen,
+ * heart / cylPop = HUD pulses, dip = the duck camera dip, duckAt = when you last ducked, glow = the danger glow,
+ * ar = perfect / fumbled active reloads, hsCount = how many hit-stops.
+ */
 const FX={stop:0,slowT:0,rec:0,recX:0,marks:[],holes:[],parts:[],buf:null,scoreShown:0,heart:0,cylPop:{L:0,R:0},dip:0,lastCT:0,duckAt:-9,tickT:0,glow:0,ar:{perfect:0,fumble:0},hsCount:0};
+/** ST = numbers for the stats overlay: frame, update and draw times, damage dealt, recent hits. now_ = the time in milliseconds. */
 const ST={fr:[],upd:[],ren:[],dmgOut:0,hitsLog:[],lastFrame:performance.now()};
 const now_=()=>performance.now();
+/** Buzzes the phone for ms milliseconds (touch only, when switched on). */
 function vib(ms){if(TOUCH&&fOn('vibe')&&ms>0&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}}
+/** Hit-stop: the game almost freezes for ms milliseconds on a hit — a tiny pause that makes hits feel solid. */
 function hitStop(ms){if(!fOn('hitstop')||ms<=0)return;FX.stop=Math.max(FX.stop,ms/1000);FX.hsCount++}
+/** Shakes the screen by at least px pixels. */
 function shakeBy(px){if(!fOn('shake')||!G)return;G.shake=Math.max(G.shake||0,px)}
+/** Adds a hit marker (the little X) at (x, y). */
 function mark(x,y,big){if(fOn('marker'))FX.marks.push({x,y,t:0,big})}
+/** Throws n flying bits of a kind (splinters, glass, dust...) from (x, y), upward and outward. */
 function parts(x,y,kind,n){for(let i=0;i<n;i++){const a=rand(-Math.PI,0),sp=rand(80,260);FX.parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0,life:rand(0.3,0.6),kind,r:rand(0,6),vr:rand(-18,18)})}}
 
 // ---- sound pitch variety: every synth sound is nudged a little ----
+// Replaces tone and noise with versions that shift the pitch slightly at random each time, so repeated sounds don't sound robotic.
 {const _tone=tone,_noise=noise;
  tone=function(freq,dur,type,vol,to){if(fOn('sndvar')&&MODE==='play'){const v=fV('pitchVar')/100,k=1+rand(-v,v);freq*=k;if(to)to*=k}return _tone(freq,dur,type,vol,to)};
  noise=function(dur,freq,vol){if(fOn('sndvar')&&MODE==='play'){const v=fV('pitchVar')/100;freq*=1+rand(-v,v)}return _noise(dur,freq,vol)}}
 
 // ---- what counts as the surface behind a miss ----
+/** What a missed shot hit: metal (the chase), glass (a window), dust (the ground), or wood (a building). */
 function surfaceAt(x,y){if(G.chase)return'metal';const w=(G.spawns||[]).find(sp=>(sp.kind==='window')&&sp.rect&&inR(x,y,sp.rect));if(w)return'glass';if(y>392)return'dust';const b=G.st?(G.st.bld||G.st.buildings||[]):[];if(b.some&&b.some(q=>q&&q.x!=null&&x>=q.x&&x<=q.x+(q.w||0)&&y>=(q.y||0)))return'wood';return y>300?'wood':null}
 
 // ---- shooting ----
+/**
+ * Firing with game feel: a shot pressed while still popping out is saved and fired the moment you can ("buffer");
+ * then recoil, shake, a buzz, a spent round flying from the cylinder, and a marker on a hit or the right bits on a miss.
+ */
 PIPES.fireGuns.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,function(_fire,guns){
  if(!G.chase&&!canShoot()&&fOn('buffer')&&G.coverTarget<0.5){FX.buf={guns,x:mx,y:my,t:now_()};return} // still popping out: fire the moment we can
  const s0=G.shots,h0=G.hits;const before=guns.map(q=>q.mag.length);_fire(guns);const n=G.shots-s0;if(n<=0)return;
@@ -86,9 +117,11 @@ PIPES.fireGuns.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,func
  guns.forEach((q,i)=>{if(before[i]>q.mag.length){const side=q===G.L?'L':'R';const c=cylPos(side);FX.parts.push({x:c.x,y:c.y,vx:(side==='L'?-1:1)*rand(60,140),vy:-rand(160,260),t:0,life:0.7,kind:'round',r:0,vr:rand(10,20)});if(fOn('ammoCue')&&q.mag.length===0)tone(80,0.16,'sine',0.3,50)}});
  if(G.hits>h0){mark(mx,my,false);vib(fV('vibHit'))}
  else if(fOn('miss')){const s=surfaceAt(mx,my);if(s==='wood'){parts(mx,my,'wood',6);FX.holes.push({x:mx,y:my,t:0})}else if(s==='glass')parts(mx,my,'glass',7);else if(s==='dust')parts(mx,my,'dust',5);else if(s==='metal')parts(mx,my,'spark',5);if(FX.holes.length>40)FX.holes.shift()}});
+/** Where each gun's cylinder is on screen (for casings and pops; moves with the touch layout and left-handed mode). */
 function cylPos(side){const lefty=!!(SAVE.settings&&SAVE.settings.lefty);if(TOUCH&&!isPortrait()){const px=lefty?10:698;return{x:px+(side==='L'?44:208),y:482}}return{x:side==='L'?58:902,y:482}}
 
 // ---- hits and knock-outs ----
+// Hits and knock-outs: record damage for the stats, flash the outlaw white, hit-stop, shake and a marker (bigger on a knock-out). Bosses the same.
 PIPES.damageEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#2',4102,function(_dmg,e,dmg,x,y){const hp0=e.hp;_dmg(e,dmg,x,y);if(e.hp<hp0){ST.dmgOut+=hp0-Math.max(0,e.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,e.hp)});if(fOn('flash'))e.flashT=fV('flashMs')/1000;if(e.hp>0)hitStop(fV('hsHit'))}});
 PIPES.killEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#3',4103,function(_kill,e){_kill(e);hitStop(fV('hsKO'));shakeBy(fV('shKO'));mark(mx,my,true);
  if(fOn('koDing')){const m=typeof cm==='function'?cm():1;tone(880*Math.pow(1.12,Math.min(12,(G.combo||0))),0.09,'triangle',0.12*fV('dingVol')*2);if(m>1)tone(1320*Math.pow(1.12,Math.min(12,G.combo||0)),0.07,'sine',0.06*fV('dingVol')*2)}
@@ -96,19 +129,29 @@ PIPES.killEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#3',4103,fun
 if(typeof bossDamage==='function'){const _bd=bossDamage;bossDamage=function(b,dmg,x,y){const hp0=b.hp;const r=_bd(b,dmg,x,y);if(b.hp<hp0){ST.dmgOut+=hp0-Math.max(0,b.hp);ST.hitsLog.push({t:now_(),d:hp0-Math.max(0,b.hp)});hitStop(b.hp<=0?fV('hsKO')*2:fV('hsHit'));mark(x,y,b.hp<=0);if(b.hp<=0)shakeBy(fV('shKO')*2)}return r}}
 
 // ---- generous hit areas ----
+// Generous hit areas: while a shot is checked, outlaws' hit boxes grow by a few pixels (more on touch, where fingers are less precise).
 hitAt=function(x,y,dmg,both){HITPAD=fOn('pad')?(TOUCH?fV('padTouch'):fV('padPC')):0;try{return hitAt0(x,y,dmg,both)}finally{HITPAD=0}};
 
 // ---- late-duck grace ----
+// Late-duck grace: if you ducked a split second before a shot lands, it counts as a miss — so ducking just in time feels fair.
 PIPES.playerExposed.around('041_game-feel-juice-stats-overlay-and-test-l#4',4104,function(_pe){if(!G.chase&&fOn('grace')&&G.coverTarget>0.5&&(now_()-FX.duckAt)<fV('graceMs')+16)return false;return _pe()});
+// A bullet pinging off your cover gets a whistle.
 PIPES.ricochet.around('041_game-feel-juice-stats-overlay-and-test-l#5',4105,function(_ric){_ric();if(fOn('duckFx')&&!G.chase&&G.coverT>0.5){const f0=rand(2200,3000);tone(f0,0.18,'sine',0.05,f0*0.35)}});
 
 // ---- reloads: casings, active reload, cylinder pop ----
+/** Seconds to load one bullet: 1.6 s for six, doubled by the Rusty twist, faster with tuning and each clock power-up. */
 function rPer(){return(1.6/6*(typeof dmod==='function'&&dmod('rusty')?2:1))/Math.max(0.05,tune('reload'))/(1+((G&&G.clocks)||0)*tune('clockR')/100)}
+/**
+ * Active reload (off by default): pressing reload again while the gold zone of the bar is passing loads the rest
+ * at once ("Perfect!"); missing it costs time ("Fumble"). One try per reload.
+ */
 function arCheck(q){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)return false;q.arTried=true;const per=rPer(),p=(q.mag.length+Math.max(0,q.rt)/per)/6,a=fV('arPos'),b=a+fV('arSize');
  if(p>=a&&p<=b){while(q.mag.length<6)q.mag.push('silver');q.reloading=false;q.rt=0;rDone();FX.ar.perfect++;stat&&stat('arPerfect');const c=cylPos(q===G.L?'L':'R');pop('Perfect!',c.x,c.y-70,'#f2c94c',20);tone(1500,0.08,'triangle',0.12);tone(2000,0.1,'triangle',0.1);FX.cylPop[q===G.L?'L':'R']=1}
  else{q.rt-=fV('arFumble');FX.ar.fumble++;const c=cylPos(q===G.L?'L':'R');pop('Fumble',c.x,c.y-70,'#d6332a',18);noise(0.1,500,0.18)}return true}
+/** A new reload gets a fresh active-reload try. spill: empty casings drop out of the cylinder. */
 function arStart(q){q.arTried=false}
 function spill(q){if(!fOn('casings'))return;const n=Math.min(fV('casN'),6-q.mag.length);const c=cylPos(q===G.L?'L':'R');for(let i=0;i<n;i++)FX.parts.push({x:c.x+rand(-8,8),y:c.y-10,vx:rand(-70,70),vy:-rand(60,180),t:-i*0.03,life:0.9,kind:'casing',r:rand(0,6),vr:rand(-16,16)});if(n>0)setTimeout(()=>{for(let i=0;i<Math.min(3,n);i++)setTimeout(()=>tone(3200+rand(0,600),0.03,'triangle',0.05),i*70)},120)}
+// Reload hooks: try an active reload if already reloading, spill casings when one starts, and pop the cylinder as each bullet goes in.
 PIPES.startReload.around('041_game-feel-juice-stats-overlay-and-test-l#6',4106,function(_sr,guns){let tried=false;for(const q of guns)if(q.reloading)tried=arCheck(q)||tried;const was=guns.map(q=>q.reloading);_sr(guns);guns.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})});
 PIPES.reloadBoth.around('041_game-feel-juice-stats-overlay-and-test-l#7',4107,function(_rb){const gs=[G.L,G.R];for(const q of gs)if(q.reloading)arCheck(q);const was=gs.map(q=>q.reloading);_rb();gs.forEach((q,i)=>{if(q.reloading&&!was[i]){arStart(q);spill(q)}})});
 PIPES.rIns.around('041_game-feel-juice-stats-overlay-and-test-l#8',4108,function(_ri){_ri();if(G){for(const s of['L','R']){const q=s==='L'?G.L:G.R;if(q&&q.reloading)FX.cylPop[s]=Math.max(FX.cylPop[s],0.6)}}});
@@ -140,17 +183,23 @@ PIPES.update.around('041_game-feel-juice-stats-overlay-and-test-l#9',4109,functi
  if(G&&G.enemies)for(const e of G.enemies)if(e.flashT>0)e.flashT-=d;
  if(G){const tgt=Math.max(0,G.score);if(!fOn('numJuice'))FX.scoreShown=tgt;else FX.scoreShown+=(tgt-FX.scoreShown)*Math.min(1,d*fV('scoreRate'));if(Math.abs(tgt-FX.scoreShown)<1)FX.scoreShown=tgt}
  ST.upd.push(now_()-t0);if(ST.upd.length>90)ST.upd.shift()});
+// Getting hurt shakes the screen and pulses the heart.
 PIPES.hurt.around('041_game-feel-juice-stats-overlay-and-test-l#1',4101,function(_hurt,n,src){const hp0=G&&G.hp;_hurt(n,src);if(G&&G.hp<hp0){G.shake=fOn('hurtFx')?fV('hurtPx'):0;if(fOn('numJuice'))FX.heart=1;vib(60)}});
+// A new stage clears all effects.
 PIPES.startStage.around('041_game-feel-juice-stats-overlay-and-test-l#10',4110,function(_ss,...a){FX.holes=[];FX.parts=[];FX.marks=[];FX.buf=null;FX.stop=0;FX.slowT=0;FX.ar={perfect:0,fumble:0};ST.dmgOut=0;ST.hitsLog=[];const r=_ss.apply(this,a);if(G)FX.scoreShown=Math.max(0,G.score||0);
  if(fOn('preload')&&G&&typeof MUSIC_BOSS!=='undefined'){try{const n=MUSIC_BOSS[G.i];const a2=new Audio();a2.preload='auto';a2.src=(typeof musicSrc==='function'?musicSrc(n):'audio/'+n+'.mp3')}catch(e){}}return r});
 
 // ---- drawing ----
 PIPES.drawEnemy.around('041_game-feel-juice-stats-overlay-and-test-l#11',4111,function(_de,g,e){_de(g,e);if(e.flashT>0&&g.filter!==undefined){g.save();g.globalAlpha=Math.min(1,e.flashT/0.03)*0.85;g.filter='brightness(0) invert(1)';_de(g,e);g.restore()}});
+// HUD pulses: the heart shakes when hurt, a cylinder grows a little as a bullet goes in.
 PIPES.heartPath.around('041_game-feel-juice-stats-overlay-and-test-l#12',4112,function(_hp,g,cx,cy,s){if(FX.heart>0&&cx===42&&cy===40&&MODE==='play'){const k=FX.heart;cx+=Math.sin(k*40)*4*k;cy+=Math.cos(k*33)*2*k;s*=1+k*0.25}return _hp(g,cx,cy,s)});
 PIPES.drawCyl.around('041_game-feel-juice-stats-overlay-and-test-l#13',4113,function(_cyl,g,cx,cy,gun,key,held,side){const s=gun===G.L?'L':'R',p=fOn('numJuice')?FX.cylPop[s]:0;if(p>0){g.save();g.translate(cx,cy);g.scale(1+p*0.12,1+p*0.12);g.translate(-cx,-cy)}_cyl(g,cx,cy,gun,key,held,side);if(p>0)g.restore();arDraw(g,gun,side<0?100:714,486,146)});
+/** Draws the active reload's gold zone on a reload bar. */
 function arDraw(g,q,bx,by,bw){if(!fOn('active')||!q.reloading||q.clearing||q.arTried)return;const a=fV('arPos'),b=a+fV('arSize');g.save();g.fillStyle='rgba(63,122,58,0.75)';rr(g,bx+bw*a,by-3,bw*(b-a),20,5);g.fill();g.restore()}
+// The combo badge wobbles, and the score counts up instead of jumping.
 PIPES.drawComboBadge.around('041_game-feel-juice-stats-overlay-and-test-l#14',4114,function(_cb,g,cx,cy){if(fOn('numJuice')&&G&&(G.combo||0)>0){const m=cm();g.save();g.translate(cx,cy);g.rotate(Math.sin(now_()/1000*(6+m*2))*0.025*m);g.translate(-cx,-cy);_cb(g,cx,cy);g.restore()}else _cb(g,cx,cy)});
 PIPES.drawHUD.around('041_game-feel-juice-stats-overlay-and-test-l#15',4115,function(_hud,g){const real=G.score;if(fOn('numJuice'))G.score=Math.round(FX.scoreShown);try{_hud(g)}finally{G.score=real}});
+// After the world is drawn: the duck dip, bullet holes, flying bits, hit markers, the red danger glow at the edges, and the Lab overlays.
 PIPES.renderPlay.around('041_game-feel-juice-stats-overlay-and-test-l#2',4102,function(_rp,g){const dip=fOn('duckFx')?Math.sin(FX.dip*Math.PI)*fV('dipPx'):0;if(dip){g.save();g.translate(0,dip)}
  _rp(g);if(dip)g.restore();if(!G||G.range)return;
  // holes and particles over the world
