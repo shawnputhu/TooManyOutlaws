@@ -1,6 +1,7 @@
 /* ---------- Hotel Highscore: Wanted posters (approved Dec 21) ----------
    - Every outlaw has a look: hat (none, normal, ten-gallon, tall) and its colour, bandana, shirt, bandoliers. Eyes are always
-     both open (Dec 25). 16 hats x 5 bandanas x 5 shirts x 3 bandolier counts = 1,200 looks.
+     both open; hats come in black, brown or grey; bandanas none, white or purple (Dec 25).
+     10 hats x 3 bandanas x 5 shirts x 3 bandolier counts = 450 looks.
      In the Hotel each goes down in one hit; hats and bandoliers are only looks.
    - One Wanted outlaw at a time. His poster, with Hampton's, is nailed low on your cover and rises with it. He pays
      $600, $50 less each time you duck (taken off out of sight); at $0 a new poster goes up.
@@ -13,8 +14,8 @@
 const HT_OY = 4, HT_K = 4; // look sprites: 4 px per game pixel, 4 rows above the head for the tall hat
 const HT_LOOK = {
   hat: ['none', 'normal', 'tengallon', 'tall'],
-  hatCol: { black: '#1e1a18', brown: '#6e4420', tan: '#c9a06a', grey: '#7d7a74', white: '#efe9dc' },
-  band: { none: null, black: '#1e1a18', white: '#efe9dc', grey: '#9a9a96', purple: '#7a3a9a' }, // never a shirt colour
+  hatCol: { black: '#1e1a18', brown: '#6e4420', grey: '#7d7a74' },
+  band: { none: null, white: '#efe9dc', purple: '#7a3a9a' }, // never a shirt colour
 };
 const htPick = a => a[Math.floor(Math.random() * a.length)];
 function htRandLook(shirt) { return { hat: htPick(HT_LOOK.hat), hatCol: htPick(Object.keys(HT_LOOK.hatCol)), band: htPick(Object.keys(HT_LOOK.band)), shirt, bando: Math.floor(Math.random() * 3) }; }
