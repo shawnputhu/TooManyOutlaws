@@ -2683,7 +2683,17 @@ function tvUpdate(dt){const v=G.tv;if(!v)return;v.t+=dt;
  v.clack-=dt;if(v.clack<=0){v.clack=0.62;const loud=v.tunnel>=0?1.6:1;noise(0.04,2200,0.05*loud);tone(95,0.05,'square',0.025*loud);setTimeout(()=>{if(MODE==='play'&&!PAUSED){noise(0.04,1900,0.045*loud);tone(85,0.05,'square',0.022*loud)}},130)}}
 
 /* ---------- stages ---------- */
+/** How big a person standing at height y looks: further down the screen = nearer = bigger (3 at y 360, growing 0.022 per pixel). */
 const gs=y=>3+(y-360)*0.022;
+/**
+ * THE NINE STAGES, in order. Each has:
+ *   name, type ('town', 'chase' = on horseback after the train, 'interior' = inside the train, 'bridge'), time (seconds),
+ *   cover (what you duck behind: crates, hay, rocks, sandbags, horse),
+ *   bld   buildings: [which building, x, y, size] (their windows and doors become spawn points)
+ *   props props in the street: [which, x, y of its base, size] (outlaws pop up behind them)
+ *   ground the strips of street outlaws walk along: [left x, right x, y]
+ *   roofs  spots on rooftops: [x, y, size];  deco = extra scenery (fence, cliff);  cows = how many cows wander about.
+ */
 const STAGES=[
  {name:'Main Street',type:'town',time:150,cover:'crates',bld:[['saloon',36,192,3],['bank',384,192,3],['store',732,192,3]],props:[['wagon',112,472,4],['barrel',600,462,5],['barrel',645,462,5],['crateStack',822,478,4]],ground:[[60,900,412],[80,880,448]],roofs:[],deco:[]},
  {name:'Water Tower',type:'town',time:150,cover:'crates',bld:[['store',16,192,3],['tower',352,104,4],['saloon',752,192,3]],props:[['trough',445,384,5],['barrel',700,462,5],['hay',815,470,5]],ground:[[60,900,410],[90,870,450]],roofs:[[410,146,3],[550,146,3]],deco:[]},
@@ -2695,9 +2705,16 @@ const STAGES=[
  {name:'Canyon Bridge',type:'bridge',time:150,cover:'sandbags',bld:[],props:[['crateStack',245,456,4],['sandbags',600,430,5],['barrel',420,412,4]],ground:[[330,630,392],[250,710,440]],roofs:[],deco:[]},
  {name:'Outlaw Hideout',type:'town',time:160,cover:'rocks',bld:[['hideout',320,80,5]],props:[['rock',84,470,6],['rock',802,470,6],['barrel',296,455,5]],ground:[[60,900,410],[90,870,452]],roofs:[],deco:'cliff'}
 ];
+/** How often each outlaw colour appears on each stage: [green, blue, red] shares. Stage 1 is all green; red outlaws arrive from stage 5. */
 const TIER_W=[[1,0,0],[.65,.35,0],[.55,.45,0],[.5,.5,0],[.4,.35,.25],[.38,.35,.27],[.33,.37,.3],[.3,.37,.33],[.25,.37,.38]];
 
+/** A prop's rectangle on screen (from its picture's size × its scale, standing on its base line). */
 function propRect(p){const s=SP.p[p[0]];return{x:p[1],y:p[2]-s.height*p[3],w:s.width*p[3],h:s.height*p[3]}}
+/**
+ * Builds a stage's spawn points from its layout: inside the train, the four carriage windows (for the boss only); for
+ * each building, its windows (outlaws lean out, drawn only inside the frame) and doors; behind each prop (outlaws pop
+ * up from behind it); two walkers per ground strip; and rooftop spots.
+ */
 function buildSpawns(st,i){
  const out=[];
  if(st.type==='interior'){[6,26,46,66].forEach(wx=>{const X=(wx+1)*12,Y=11*12,Wd=120,Ht=120,es=4.6;out.push({kind:'window',trainWin:true,bossOnly:true,x:X+Wd/2,footY:Y+Ht-4+7.5*es,s:es,clip:{x:X+4,y:Y+4,w:Wd-8,h:Ht-8},hideDist:11*es})});[24,264,504,744].forEach(x=>{const s=4.6;out.push({kind:'pop',x:x+84,footY:354,s,occl:314,hideDist:18*s*0.8})});out.push({kind:'ground',path:[70,890],y:486,s:5.4});out.push({kind:'ground',path:[120,840],y:486,s:5.4});return out}
@@ -2709,8 +2726,16 @@ function buildSpawns(st,i){
  (st.roofs||[]).forEach(([x,y,s])=>out.push({kind:'stand',x,footY:y,s}));
  return out;
 }
+/** The sandy ground: the base colour with rows of darker and lighter streaks. */
 function drawGround(g,top){g.fillStyle='#d9b77e';g.fillRect(0,top,W,H-top);g.fillStyle='#c49a5e';for(let y=top+18;y<H;y+=26){for(let x=(y*7)%40;x<W;x+=60)g.fillRect(x,y,28,3)}g.fillStyle='#e6c792';for(let y=top+30;y<H;y+=34){for(let x=(y*13)%50;x<W;x+=90)g.fillRect(x,y,6,3)}}
+/** A building's painted sign (e.g. SALOON), shrinking the text until it fits the sign board. */
 function drawSign(g,b,bx,by,s){if(!b.sign)return;const[x,y,w,h,t,c]=b.sign;let fs=Math.round(h*s*0.62);g.font=`${fs}px ${RYE}`;while(g.measureText(t).width>w*s-6&&fs>8){fs--;g.font=`${fs}px ${RYE}`}g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.fillText(t,bx+(x+w/2)*s,by+(y+h/2)*s+1)}
+/**
+ * Draws a stage's background once onto its own canvas (reused every frame, which is much faster than redrawing it):
+ * inside the train, the carriage (with the windows cut out if `live`, so the moving scenery can show through); the far
+ * backdrop of sky and mesas; the canyon and bridge, or the ground; fence and cactus, or cliffs; then the buildings
+ * with their signs.
+ */
 function renderBg__core(st,live){
  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  g.fillStyle='#f8e4bc';g.fillRect(0,0,W,H);
@@ -2727,10 +2752,17 @@ function renderBg__core(st,live){
  if(st.deco!=='fence'&&st.deco!=='cliff'){g.drawImage(SP.p.cactus,2,300,30,48)}
  return c;
 }
+/** Draws one prop at its position and size. */
 function drawProp__core(g,p){const s=SP.p[p[0]];g.drawImage(s,p[1],p[2]-s.height*p[3],s.width*p[3],s.height*p[3])}
+/** A bench inside the train carriage, cut from the interior picture. */
 function drawInteriorBench(g,x){g.drawImage(SP.p.interior,(x-24)/12+2,26,14,10,x,312,168,120)}
 
 /* foreground cover */
+/**
+ * Draws your cover in the foreground. It rises as you duck (t = how far into cover; its top goes from y 468 up to 218),
+ * with the screen darkening a little. Crates, hay bales, rocks or sandbags in rows; a boss can break pieces of the rocks
+ * and sandbags (G.broken), which are then left out.
+ */
 function drawCover__core(g,G){
  const t=G.coverT,type=G.st.cover;
  if(t>0.01){g.fillStyle=`rgba(40,25,15,${0.28*t})`;g.fillRect(0,0,W,H)}
@@ -2742,7 +2774,12 @@ function drawCover__core(g,G){
 }
 
 /* ---------- reworked bosses ---------- */
+/** Long Rifle Lou's helpers: 1–2 outlaws at a time (never more than 3 up), worth no money (so they can't be farmed). */
 function louMinions(){const alive=G.enemies.filter(e=>!e.dead&&e.state!=='dying').length,n=Math.min(1+Math.floor(Math.random()*2),3-alive);if(n<=0)return;const T=['green','blue','red'];spawnMinions(Array.from({length:n},()=>pick(T)),['pop','ground','window']).forEach(e=>e.noPts=true)}
+/**
+ * BOSS 2 — LONG RIFLE LOU, a sniper high in the water tower (8 health). He watches for you: pop out to draw his fire,
+ * duck before he shoots, then pop out and hit him while he reloads. Calls in helpers now and then.
+ */
 function bLou(){const b=bossBase(1);Object.assign(b,{hp:8,max:8,s:3.4,state:'hidden',st:1.0,layer:'back',e:0,pos:'top',vbar:true,watchT:0});
  hint('Pop out to draw his fire, then duck fast! Shoot him while he reloads.');
  const POS={top:{x:480,y:147,clip:{x:0,y:0,w:W,h:147},dx:0,dy:1,s:3.4},left:{x:356,y:234,clip:{x:0,y:0,w:410,h:H},dx:1,dy:0,s:3.4},right:{x:604,y:234,clip:{x:550,y:0,w:W,h:H},dx:-1,dy:0,s:3.4},bottom:{x:480,y:356,clip:{x:0,y:0,w:W,h:357},dx:0,dy:1,s:4.2}};
@@ -2763,6 +2800,10 @@ function bLou(){const b=bossBase(1);Object.assign(b,{hp:8,max:8,s:3.4,state:'hid
   if(b.state==='reload'){bossRing(g,b,b.st/3.0,Math.max(1,Math.ceil(b.st)),b.x,top-18);g.save();g.font=`16px ${RYE}`;g.textAlign='center';g.lineWidth=4;g.strokeStyle='#3a2414';g.strokeText('Reloading!',b.x,top-44);g.fillStyle='#f2c94c';g.fillText('Reloading!',b.x,top-44);g.restore()}};
  b.hit=(x,y,dmg)=>{if(b.e<0.6)return false;place();if(!inR(x,y,visR()))return false;bossDamage(b,dmg,x,y);return true};
  place();return b}
+/**
+ * BOSS 4 — DEPUTY DUNN at the jailhouse (12 health). Hides behind a riot shield and leans out from either side to
+ * shoot; there's a hostage to protect.
+ */
 function bDunn(){const b=bossBase(3);Object.assign(b,{hp:12,max:12,cx:720,x:720,footY:452,s:5.4,state:'closed',st:2.2,cyc:0,peek:0,side:1,hs:-1,cells:false,dir:-1});hint('He hides behind his shield and leans out from either side. Watch the hostage!');
  const same=()=>b.side===b.hs,hOff=()=>same()?(b.near==='civ'?78:146):92,dOff=()=>same()&&b.near==='civ'?142:74,civX=()=>b.cx+b.hs*hOff(),civR=()=>({x:civX()-26,y:456-90,w:52,h:90}),shR=()=>({x:b.cx-50,y:b.footY-112,w:100,h:110});
  b.prisoner=()=>b.cyc%2===1&&b.state!=='closed';
@@ -2776,6 +2817,10 @@ function bDunn(){const b=bossBase(3);Object.assign(b,{hp:12,max:12,cx:720,x:720,
   if(inR(x,y,shR())){SFX.ping();pop('Clang!',x,y-20,'#fff8ec',18);return true}
   if(b.peek>0.5&&inR(x,y,bossRect(b))){const hit=bossDamage(b,dmg,x,y);if(hit&&b.prisoner()&&b.side===b.hs){G.score+=200;pop('Clean shot! +$200',480,170,'#f2c94c',22)}if(b.hp>0&&b.hp<=6&&!b.cells){b.cells=true;pop('He opened the cells!',480,200,'#d6332a',28);b.minions=spawnMinions(['blue','red','green'],['window','pop','ground'])}return true}return false};
  return b}
+/**
+ * BOSS 5 — CATTLE BARON HOSS at the ranch (12 health). Rears up, throws a lasso, and starts stampedes (with a warning).
+ * Shooting one of his cows fills his revenge meter and he shoots back.
+ */
 function bHoss(){const b=bossBase(4);Object.assign(b,{revenge:0,revMax:1,hp:12,max:12,x:300,footY:448,s:5,dir:1,rearT:4,rear:0,lassoT:6,stampT:16,warn:0,stamp:null,cowT:0.5});hint('Shoot Hoss, not his cows! Hit a cow and he shoots back.');
  const saddle=()=>b.footY-14*b.s+3*b.s-(b.rear>0?16:0);
  const riderR=()=>({x:b.x-6*b.s,y:saddle()-11*b.s,w:12*b.s,h:11*b.s});
@@ -2797,11 +2842,17 @@ function bHoss(){const b=bossBase(4);Object.assign(b,{revenge:0,revMax:1,hp:12,m
  return b}
 
 /* ---------- Lily, Pinhead Larry, Dirty Dan ---------- */
+/** Lily throws n playing cards from (fromX, fromY): each arcs towards you and cuts you ("Card cut!") if you're out of cover when it lands. */
 function lilyThrow(b,n,fromX,fromY){let tk=-1; // Lily no longer throws the ticket: one of her Petals holds it (see popUp)
 for(let k=0;k<n;k++){if(k===tk){ticketCard(fromX,fromY);continue}const x0=fromX,y0=fromY,tx=rand(300,660),ty=rand(360,460),rot=rand(4,9);G.proj.push(makeProj({kind:'card',dur:1.3,update(dt){this.t+=dt;if(this.t>=this.dur){if(playerExposed()){hurt(1,'card');pop('Card cut!',480,320,'#d6332a',22)}return false}return true},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f),sz:14+f*44}},hit(x,y){const p=this.pos();if(Math.hypot(x-p.x,y-p.y)<p.sz*0.7){pop('Card shot!',p.x,p.y,'#f2c94c',18);return'kill'}return false},draw(g){const p=this.pos();g.save();g.translate(p.x,p.y);g.rotate(this.t*rot);g.fillStyle='#ffffff';rr(g,-p.sz*0.35,-p.sz/2,p.sz*0.7,p.sz,4);g.fill();g.strokeStyle='#5a2a6a';g.lineWidth=2;g.stroke();heartPath(g,0,0,p.sz/120);g.fillStyle='#c0392b';g.fill();g.restore()}}))}}
 // ticket colours: the Petal's ticket changes colour every time she pops up
+/** The ticket colours, and tinted copies of the ticket picture made once per colour. */
 const TKCOL=['#f2c94c','#7fe09a','#e0342a','#6fb0e8','#c38be0'],TKC={};
 function tkTint(col){if(TKC[col])return TKC[col];const s=SP.gTicket,c=document.createElement('canvas');c.width=s.width;c.height=s.height;const g=c.getContext('2d');g.drawImage(s,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=0.55;g.fillStyle=col;g.fillRect(0,0,c.width,c.height);return TKC[col]=c}
+/**
+ * BOSS 7 — LILY THE CARD SHARP, inside the train (10 health). She and her "Petals" (look-alikes) pop up over the four benches; the real
+ * Lily wears purple. One Petal holds a ticket: shoot it, then duck to pay the fare. Throws cards.
+ */
 function bLily(){const b=bossBase(6),BENCH=[108,348,588,828],S=5.6,HI=312+9*S,LO=312+17*S;
  Object.assign(b,{hp:10,max:10,x:-40,s:S,footY:LO,state:'run',tx:pick(BENCH),rise:0,st:0,copies:[],sortY:431});
  b.BENCH=BENCH;b.HI=HI;b.LO=LO;
@@ -2823,6 +2874,10 @@ function bLily(){const b=bossBase(6),BENCH=[108,348,588,828],S=5.6,HI=312+9*S,LO
   for(const c of b.copies){if(!c.alive||!inR(x,y,figR(c.x,b.footY)))continue;if(c.real){if(bossDamage(b,dmg,x,y)){pop('Got her!',c.x,HI-130,'#f2c94c',24);if(b.hp>0)lilyThrow(b,3,c.x,HI-12*S)}if(b.state!=='down')b.state='down'}else{c.alive=false;G.fx.push({k:'puff',x:c.x,y:b.footY-60,t:0,big:1});pop(c.tk?'Petal! The ticket blew away':'Petal!',c.x,HI-130,'#d6332a',22);c.tk=null;lilyThrow(b,3,c.x,HI-12*S)}return true}return false};
  return b}
 
+/**
+ * BOSS 8 — PINHEAD LARRY on the canyon bridge (15 health; the code calls him "Dan", from an earlier line-up). Throws three sticks of dynamite at a time:
+ * shoot them down before they land. His dynamite can blow holes in your sandbags (G.broken).
+ */
 function bDan(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:376,s:4,state:'idle',st:1.4,tx:480,pause:0,stagUsed:false});G.broken=[false,false,false,false,false,false];
  hint('He throws three sticks at a time! Shoot them down before they land.');
  const beltR=()=>({x:b.x-6*b.s,y:b.footY-8*b.s,w:12*b.s,h:3.5*b.s});
@@ -2837,7 +2892,12 @@ function bDan(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:37
  b.hit=(x,y,dmg)=>{if(b.state==='wind'&&!b.stagUsed&&inR(x,y,beltR())){b.stagUsed=true;bossDamage(b,dmg+2,x,y);pop('Belt blast!',b.x,b.footY-110,'#f2c94c',24);G.fx.push({k:'boom',x,y,t:0});SFX.boom();b.state='stagger';b.st=0.9;return true}if(inR(x,y,bossRect(b))){bossDamage(b,dmg,x,y);return true}return false};
  return b}
 
+/** True if (x, y) is inside one of the smoke clouds (shots into smoke are hidden). */
 function inSmoke(x,y){return(G.smokes||[]).some(s=>Math.hypot(x-s.x,y-s.y)<s.r*0.85)}
+/**
+ * BOSS 9 — DIRTY DAN at the outlaw hideout (18 health, the final boss; the code calls him "Duke"), in phases. Four armor plates must be broken
+ * before he can be hurt, and his gang never leaves his side.
+ */
 function bDuke(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:474,s:6.5,phase:1,state:'aim',st:2.4,shots:0,vx:120,turn:1.5,pause:0,jump:null,offT:0,reX:0,reT:0.4,smokeT:3,
  plates:[[3,6,3,4],[6,6,3,4],[1,5.2,2.4,2.6],[8.6,5.2,2.4,2.6]].map(p=>({u:p[0],v:p[1],w:p[2],h:p[3],hp:3}))});G.smokes=G.smokes||[];G.broken=[false,false,false,false];
  hint('Break his four armor plates! His gang never leaves his side.');
@@ -2861,14 +2921,18 @@ function bDuke(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:4
   bossDamage(b,dmg,x,y);if(b.phase===2&&b.hp>0&&b.hp<=b.max/3){b.phase=3;b.st=1.2;pop('He pulled out the dynamite! Shoot it down!',480,200,'#d6332a',28)}return true};
  return b}
 
+/** The ticket card: it flies to a random spot and waits to be shot (Lily's fare). */
 function ticketCard(x0,y0){const tx=rand(330,630),ty=rand(330,420);G.proj.push(makeProj({kind:'ticket',isTicket:true,dur:1.7,update(dt){this.t+=dt;return this.t<this.dur},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f)-Math.sin(f*Math.PI)*40,sz:22+f*50}},
  hit(x,y){const p=this.pos();if(Math.abs(x-p.x)<p.sz*0.75&&Math.abs(y-p.y)<p.sz*0.5){if(G.tix.has)pop('Already got one',p.x,p.y,'#fff8ec',16);else{G.tix.has=true;stat('ticketsCaught');SFX.coin();pop('Got a ticket!',p.x,p.y-20,'#7fe09a',22)}return'kill'}return false},
  draw(g){const p=this.pos(),w=p.sz*1.9,h=p.sz*0.66;g.save();g.translate(p.x,p.y);g.rotate(Math.sin(this.t*6)*0.35);g.shadowColor='#fff1b0';g.shadowBlur=14;g.imageSmoothingEnabled=false;g.drawImage(SP.gTicket,-w/2,-h/2,w,h);g.restore()}}))}
+/** Paying the fare with a long gun out: costs one of its rounds (a shell, a rifle round...), or a low "no" sound if it has none. */
 function tkTakeW(){const k=curW(),W=G.W,bad=()=>{tone(1500,0.05,'triangle',0.07);tone(1100,0.07,'triangle',0.05)};
  if(k==='shotgun'){if(W.sg.shells>0){W.sg.shells--;bad();pop('-1 shell',800,420,'#d6332a',26)}else SFX.empty()}
  else if(k==='rifle'){if(W.rf.n>0){W.rf.n--;bad();pop('-1 round',800,420,'#d6332a',26)}else SFX.empty()}
  else if(k==='bow'){const b=W.bw;if(b.st==='draw'){b.st='nock';b.t=0;b.charge=0;b.lvl=1;b.held=false;bad();pop('Arrow dropped!',800,420,'#d6332a',26)}else SFX.empty()}}
+/** Paying the fare with a six-shooter: costs a round (a golden one first, if it has one). */
 function tkTake(gun){if(!gun.mag.length){SFX.empty();return}let i=gun.mag.lastIndexOf('gold');if(i<0)i=gun.mag.length-1;gun.mag.splice(i,1);tone(1500,0.05,'triangle',0.07);tone(1100,0.07,'triangle',0.05);pop('-1',gun===G.L?58:902,420,'#d6332a',30)}
+/** The ticket each frame during Lily's fight: its timer; ducking into cover while holding it pays the fare. */
 function updTix(dt){const T=G.tix;if(!T||G.phase!=='boss')return;T.t-=dt;if(T.away>0)T.away-=dt;
  const down=G.coverT>0.6,duckNow=down&&!T.wasDown;T.wasDown=down;
  if(T.steal){const S=T.steal;S.t+=dt;if(!S.r&&S.t>=0.22&&G.W&&typeof wLong==='function'&&wLong()){S.r=1;S.l=1;tkTakeW()}if(!S.r&&S.t>=0.22){S.r=1;tkTake(G.R)}if(!S.l&&S.t>=0.62){S.l=1;tkTake(G.L)}if(S.t>=0.9)T.steal=null}
@@ -2879,6 +2943,7 @@ function updTix(dt){const T=G.tix;if(!T||G.phase!=='boss')return;T.t-=dt;if(T.aw
  if(here&&!T.has&&G.coverT>0.6&&!T.steal&&(T.asked||T.angry)){T.rep=(T.rep||0)+dt;if(T.rep>=(T.angry?2:4)){T.rep=0;tkSay(T.angry)}}else if(G.coverT<=0.6)T.rep=0
  if(T.t<=0&&!T.angry){T.angry=true;T.rep=0;tkSay(true);pop('Timer speeding up!',480,170,'#d6332a',26)}
  if(T.angry){T.ang=Math.min(1,T.ang+dt/4);if(!dbgOn('inv'))G.time-=dt}}
+/** Draws the ticket you're holding (a card at the bottom of the screen) and its timer. */
 function drawTix(g){const T=G.tix;if(!T||G.phase!=='boss')return;
  if(T.has){rr(g,420,438,120,34,10);g.fillStyle='rgba(255,248,236,0.92)';g.fill();g.lineWidth=2;g.strokeStyle='#1f6a3a';g.stroke();g.imageSmoothingEnabled=false;g.drawImage(SP.gTicket,422,447,52,18);sans(g,'Ticket',502,455,13,'#1f6a3a','center',800)}
  if(G.coverT<0.05)return;let off=0;if(T.away>0){const out=3.5-T.away;off=out<0.5?out/0.5:T.away<0.5?T.away/0.5:1}let sx=636,run=false,dir=1;if(T.steal){const u=T.steal.t;run=true;if(u<0.22){sx=636+(840-636)*(u/0.22)}else if(u<0.62){sx=840+(120-840)*((u-0.22)/0.4);dir=-1}else{sx=120+(636-120)*Math.min(1,(u-0.62)/0.28)}}
@@ -2896,25 +2961,38 @@ function drawTix(g){const T=G.tix;if(!T||G.phase!=='boss')return;
  const f=clamp(T.t/(9*tune('insp')),0,1);if(!T.angry)ring(g,bx+102,by+12,11,f,Math.max(0,Math.ceil(T.t)));else txt(g,'×2 time',bx+102,by+12,11,'#d6332a','center')}
 
 /* ---------- boss death animations ---------- */
+/** Draws a 16 × 20 sprite with its feet at (x, fy), scale s; options: rot (turn), flip, sx (squash sideways, e.g. spinning), alpha (fade). */
 function drawSprAt(g,spr,x,fy,s,o){o=o||{};g.save();g.translate(x,fy);if(o.rot)g.rotate(o.rot);g.scale((o.flip?-1:1)*(o.sx==null?1:o.sx),1);if(o.alpha!=null)g.globalAlpha=o.alpha;g.drawImage(spr,-8*s,-20*s,16*s,20*s);g.restore()}
+/** A hat on its own (flying off a beaten boss): crown, band and brim in the boss's colours, turned by rot. */
 function drawHat(g,x,y,s,rot,o){g.save();g.translate(x,y);g.rotate(rot||0);g.fillStyle=o.hat;g.fillRect(-2*s,-2*s,4*s,2*s);g.fillStyle=o.band||o.hat;g.fillRect(-2*s,-1*s,4*s,s);g.fillStyle=o.brim||o.hat;const bw=o.wide?6:5;g.fillRect(-bw*s,0,bw*2*s,s);g.restore()}
+/** A dark silhouette copy of a sprite (made once), for shadows and falling-away shapes. */
 function blackOf(spr){if(!spr._b){const c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#2b2422';g.fillRect(0,0,c.width,c.height);spr._b=c}return spr._b}
+/** Three little stars circling a dazed head. */
 function stars(g,x,y,t){for(let k=0;k<3;k++){const a=t*4+k*2.1,sx=x+Math.cos(a)*18,sy=y+Math.sin(a)*6;g.fillStyle='#f2c94c';g.beginPath();g.moveTo(sx,sy-6);g.lineTo(sx+2,sy-2);g.lineTo(sx+6,sy);g.lineTo(sx+2,sy+2);g.lineTo(sx,sy+6);g.lineTo(sx-2,sy+2);g.lineTo(sx-6,sy);g.lineTo(sx-2,sy-2);g.closePath();g.fill()}}
+/** A smooth 0 → 1 curve that holds at 0 before the start and 1 after the end. */
 const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
+/**
+ * Each boss's knock-out animation, in stage order. Each entry sets how long it lasts (dieDur), and the drawing (dieDraw)
+ * and update (dieUpd) to run while it plays. b.dt = seconds into the animation.
+ */
 const DEATHS=[
+ // Boss 1, Mad Dog: spins on the spot, then topples over.
  b=>{b.dieDur=3.6;const o=BOSSDEF[0].o,x=b.x,fy=b.footY,s=b.s;
   b.dieDraw=g=>{const t=b.dt;let rot=0,sx=1;if(t<0.9)sx=Math.cos(t*22);else rot=ease((t-0.9)/0.35)*Math.PI/2;drawSprAt(g,t>0.3?SP.bossNoHat[0]:SP.boss[0],x,fy,s,{rot,sx});
    if(t>0.3){const f=Math.min(1,(t-0.3)/1.6),hx=lerp(x,x+9*s,f),hy=lerp(fy-19*s,fy-6*s,f)-Math.sin(f*Math.PI)*260;drawHat(g,hx,hy,s,f<1?t*9:0.1,o)}}},
+ // Boss 2, Long Rifle Lou: falls from the water tower into the trough.
  b=>{b.dieDur=3.8;const tp=(G.st.props||[]).find(p=>p[0]==='trough'),tr=tp?propRect(tp):{x:445,y:354,w:70,h:30},cx=tr.x+tr.w/2,top=tr.y;b.layer='mid';b.sortY=(tp?tp[2]:384)-1;const x0=b.x,y0=b.footY+b.dy,s0=b.s;let splashed=false;tone(1800,1.3,'sine',0.07,420);
   b.dieUpd=()=>{if(!splashed&&b.dt>=1.3){splashed=true;noise(0.8,900,0.5);for(let k=0;k<14;k++)G.fx.push({k:'puff',x:cx+rand(-40,40),y:top+rand(-30,10),t:rand(-0.2,0),big:0})}};
   b.dieDraw=g=>{const t=b.dt;if(t<1.3){const f=t/1.3;drawSprAt(g,SP.boss[1],lerp(x0,cx,f),lerp(y0,top+12,f)-Math.sin(f*Math.PI)*90,lerp(s0,3.6,f),{rot:t*8})}};
   b.dieFront=g=>{const t=b.dt;if(t<1.3)return;const s=3.6,k=Math.sin(t*12)*2,wl=top+5;g.fillStyle='#2b1d14';g.fillRect(cx-13,wl-28+k,2*s,28-k);g.fillRect(cx+5,wl-26-k,2*s,26+k);g.fillStyle='#4a3b30';g.fillRect(cx-14,wl-31+k,2*s+2,3*s);g.fillRect(cx+4,wl-29-k,2*s+2,3*s);g.fillStyle='#1a1a1a';g.fillRect(cx-14,wl-31+k,2*s+2,3);g.fillRect(cx+4,wl-29-k,2*s+2,3);g.fillStyle='rgba(111,176,216,0.9)';g.fillRect(cx-18,wl,36,3);if(t<2.4){g.fillStyle='rgba(111,176,216,0.8)';for(let q=0;q<10;q++){const a=q/10*Math.PI,r=(t-1.3)*120;g.fillRect(cx+Math.cos(a)*r*1.4,top-Math.sin(a)*r+(t-1.3)*(t-1.3)*200,5,9)}}}},
 
+ // Boss 3, Silas Crow: the bell rings as he falls from the tower, and a flock of crows bursts out.
  b=>{b.dieDur=4.6;const x=b.x,fy=b.footY,s=b.s,gy=432;SFX.bell();G.crows.length=0;const cr=[];for(let k=0;k<9;k++)cr.push({sx:k%2?-40:W+40,sy:rand(60,300),ox:rand(-30,30),oy:rand(-60,10),dx:(k%2?-1:1)*rand(250,400)});let dropped=false,landed=false;
   b.dieUpd=()=>{if(!dropped&&b.dt>2.5){dropped=true;caw();pop('Oops!',x,fy-150,'#fff8ec',22)}if(!landed&&b.dt>3.25){landed=true;SFX.boom();G.shake=10;for(let k=0;k<8;k++)G.fx.push({k:'puff',x:x+rand(-50,50),y:gy-rand(0,20),t:rand(-0.1,0)})}};
   b.dieDraw=g=>{const t=b.dt,up=t>1.6?Math.min(1,(t-1.6)/0.9)*130:0,wob=t<0.8?Math.sin(t*30)*0.12:0;
    if(t<2.5)drawSprAt(g,SP.boss[2],x,fy-up,s,{rot:wob+(t>1.6?Math.sin(t*12)*0.1:0)});else{const f=Math.min(1,(t-2.5)/0.75),y=lerp(fy-130,gy,f*f),sc=lerp(s,4.6,f);drawSprAt(g,SP.boss[2],x,y,sc,{rot:f<1?(t-2.5)*9:Math.PI/2})}
    cr.forEach((c,k)=>{if(t<0.7)return;const f=ease((t-0.7)/0.9);let cx=lerp(c.sx,x+c.ox,f),cy=lerp(c.sy,fy-30+c.oy,f)-up;if(t>2.5){const q=t-2.5;cx+=c.dx*q;cy-=200*q}const sp=(t*8+k)%2<1?SP.p.crowA:SP.p.crowB;g.drawImage(sp,cx-20,cy-12,40,25)})}},
+ // Boss 4, Deputy Dunn: his shield clangs down and he groans as he falls.
  b=>{b.dieDur=4.6;const d=b.side||1,cx=b.cx,fy=b.footY,s=b.s,x0=b.x,X=cx+d*44;b.sortY=999;let clang=false,groan=false;
   b.dieUpd=()=>{if(!clang&&b.dt>1.62){clang=true;SFX.ping();tone(300,0.45,'square',0.14,110);tone(620,0.3,'triangle',0.08,300);tone(70,0.55,'sine',0.7,32);noise(0.45,240,0.75);G.shake=14;for(let k=0;k<12;k++)G.fx.push({k:'puff',x:cx+d*(50+rand(0,115)),y:fy-rand(0,16),t:rand(-0.15,0)})}
    if(!groan&&b.dt>2.05){groan=true;const v=BVOICE[3];voice({f0:v.f0*0.95,fm:v.fm,dur:1.4,curve:[1.05,1.0,0.88,0.74,0.62],v:v.v,vol:0.42,rasp:v.rasp+0.15,trem:v.trem,vib:0.03})}};
@@ -2922,28 +3000,33 @@ const DEATHS=[
    let r=0;if(t>0.55&&t<1.3){const f=(t-0.55)/0.75;r=Math.sin(f*Math.PI*2.5)*0.07*(1-f*0.4)}else if(t>=1.3){const f=Math.min(1,(t-1.3)/0.32);r=f*f*Math.PI/2}
    g.save();g.translate(cx+d*50,fy);g.rotate(r*d);g.drawImage(SP.shield,d>0?-100:0,-110,100,110);g.restore();
    if(t>1.7){const f=t-1.7,bx2=cx-d*f*230,by=Math.min(fy-6,fy-80+f*f*400-f*200);g.save();g.translate(bx2,by);g.rotate(f*8);g.fillStyle='#f2c94c';g.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,rad=k%2?6:15;g.lineTo(Math.cos(a)*rad,Math.sin(a)*rad)}g.closePath();g.fill();g.strokeStyle='#b5871f';g.lineWidth=2;g.stroke();g.restore()}}},
+ // Boss 5, Hoss: knocked down, and his cows run.
  b=>{b.dieDur=3.8;const x=b.x,fy=b.footY,s=b.s,dir=x<480?1:-1;let cows=false;
   b.dieUpd=()=>{if(!cows&&b.dt>1.1){cows=true;for(let k=0;k<3;k++){const y=rand(455,495);G.cows.push({x:-60-k*90,footY:y,s:5+(y-455)/40,dir:1,state:'trot',fr:0,frT:0})}}};
   b.dieDraw=g=>{const t=b.dt,hx=t<0.5?x:x-dir*(t-0.5)*260,rear=t<0.5?-0.5*Math.sin(t/0.5*Math.PI):0;g.save();g.translate(hx,fy);g.rotate(rear);g.translate(-hx,-fy);g.save();if(dir>0){g.translate(hx*2,0);g.scale(-1,1)}g.drawImage(SP.p.horseSide,hx-11*s,fy-14*s,22*s,14*s);g.restore();g.restore();
    if(t<0.3)drawSprAt(g,SP.boss[4],x,fy-9*s,s);else{const f=(t-0.3);drawSprAt(g,SP.boss[4],x+dir*f*380,fy-9*s-f*520+f*f*260,s,{rot:f*10})}}},
+ // Boss 6, the Conductor: tumbles off the train and drops behind as it pulls away.
  b=>{b.dieDur=4.6;const T0=trainGeo(),tx0=b.tx,ry0=(b.footY-T0.base)/T0.ts;let plop=false,w2=false;
   b.dieUpd=dt=>{if(!plop&&b.dt>1.45){plop=true;SFX.whistle();G.shake=6;noise(0.5,500,0.35);tone(140,0.25,'square',0.12,70);const T=trainGeo(),sx=T.sx(311),sy=T.base-39*T.ts;for(let k=0;k<12;k++)G.fx.push({k:'puff',x:sx+rand(-24,24),y:sy-rand(0,50),t:rand(-0.25,0),big:k%3?0:1})}if(!w2&&b.dt>3.2){w2=true;SFX.whistle()}};
   b.dieDraw=g=>{const T=trainGeo(),s=T.ts*1.15,t=b.dt,stx=T.sx(311),capY=T.base-39*T.ts,x0=T.sx(tx0),y0=T.base+ry0*T.ts;
    if(t<0.5){drawSprAt(g,SP.boss[5],x0+Math.sin(t*30)*3,y0,s,{rot:Math.sin(t*18)*0.18})}
    else if(t<1.45){const f=(t-0.5)/0.95;drawSprAt(g,SP.boss[5],lerp(x0,stx,f),lerp(y0,capY-10*s,f)-Math.sin(f*Math.PI)*150,s,{rot:f*Math.PI*3})}
    else{const k=Math.sin(t*16)*0.14,sink=Math.min(1,(t-1.45)/0.15);g.save();g.beginPath();g.rect(0,0,W,capY);g.clip();g.translate(stx,capY+(1-sink)*-30);g.rotate(Math.PI+k);g.drawImage(SP.boss[5],-8*s,-12*s,16*s,20*s);g.restore()}}},
+ // Boss 7, Lily: her Petals vanish in puffs of smoke and she falls.
  b=>{b.dieDur=3.8;const x=b.x,s=b.s;for(const c of b.copies||[])if(!c.real&&c.alive)G.fx.push({k:'puff',x:c.x,y:b.HI-60,t:0,big:1});const cards=[];for(let k=0;k<50;k++)cards.push({vx:rand(-260,260),vy:rand(-620,-280),r:rand(0,6),d:rand(0,0.5)});
   let thump=false;b.dieUpd=()=>{if(!thump&&b.dt>1.15){thump=true;G.shake=6;tone(110,0.25,'sine',0.5,50);noise(0.25,500,0.35);for(let k=0;k<6;k++)G.fx.push({k:'puff',x:x+rand(-60,60),y:306-rand(0,10),t:rand(-0.1,0)})}};
   b.dieDraw=g=>{const t=b.dt;g.save();g.beginPath();g.rect(0,0,W,313);g.clip();if(t<0.5)drawSprAt(g,SP.boss[6],x,b.HI,s,{rot:Math.sin(t*20)*0.05});else{const f=ease((t-0.5)/0.4),d=Math.max(0,t-0.75);drawSprAt(g,SP.boss[6],x-f*4*s,b.HI+d*d*900+f*10,s,{rot:-f*1.3})}
    if(t>1.35&&t<2.3){const k=Math.sin((t-1.35)/0.95*Math.PI),by=313-k*52,c=BOSSDEF[6].o.boots,kk=Math.sin(t*18)*6;g.fillStyle='#6a2a80';g.fillRect(x+8,by+12+kk,14,44);g.fillRect(x+30,by+18-kk,14,40);g.fillStyle=c;g.fillRect(x+5,by+kk,20,16);g.fillRect(x+27,by+6-kk,20,16)}g.restore();
    if(t>1.2){const tt=Math.min(1,(t-1.2)/1.4),cx=x+Math.sin(tt*9)*30,cy=lerp(150,326,tt);g.save();g.translate(cx,cy);g.rotate(tt<1?Math.sin(tt*12)*0.6:0.15);g.fillStyle='#ffffff';g.fillRect(-9,-12,18,24);g.strokeStyle='#5a2a6a';g.lineWidth=1.5;g.strokeRect(-9,-12,18,24);heartPath(g,0,0,0.18);g.fillStyle='#c0392b';g.fill();g.restore()}};
   b.dieFront=g=>{const t=b.dt;for(const c of cards){const tt=t-c.d;if(tt<0)continue;const cx=x+c.vx*tt,cy=b.HI-12*s+c.vy*tt+500*tt*tt;g.save();g.translate(cx,cy);g.rotate(c.r+tt*6);g.fillStyle='#ffffff';g.fillRect(-6,-8,12,16);g.fillStyle='#c0392b';g.fillRect(-2,-2,4,4);g.restore()}}},
+ // Boss 8, Pinhead Larry: a last stick of dynamite goes off.
  b=>{b.dieDur=4.4;const x=b.x,fy=b.footY,s=b.s;let boom=false;
   let huh=false,oops=false,groan=false;b.dieUpd=()=>{if(!huh&&b.dt>0.15){huh=true;sayAt('Huh?',null,null,BVOICE[7])}if(!oops&&b.dt>0.75){oops=true;sayAt('Oops.',null,null,BVOICE[7])}if(!boom&&b.dt>1.35){boom=true;SFX.boom();G.shake=14;G.fx.push({k:'boom',x:x+5*s,y:fy-10*s,t:0})}if(!groan&&b.dt>1.8){groan=true;bossScream(7)}};
   b.dieDraw=g=>{const t=b.dt;if(t<1.35){drawSprAt(g,SP.bossAim[7],x,fy,s);if(t*10%2<1){g.fillStyle='#f2c94c';g.beginPath();g.arc(x+6*s,fy-14*s,5,0,7);g.fill()}pop&&0;return}
    const rot=ease((t-2.8)/0.5)*Math.PI/2;drawSprAt(g,blackOf(SP.boss[7]),x,fy,s,{rot});if(rot<0.3){g.fillStyle='#ffffff';g.fillRect(x-3*s,fy-16*s,s,s);g.fillRect(x+1*s,fy-16*s,s,s)}
    for(let k=0;k<3;k++){const ph=(t*0.9+k*0.33)%1;g.fillStyle=`rgba(90,90,90,${0.6*(1-ph)})`;g.beginPath();g.arc(x+Math.sin(ph*6+k)*6,fy-20*s-ph*60,6+ph*12,0,7);g.fill()}};
   b.dieFront=g=>{if(b.dt>0.15&&b.dt<0.75)outlined(g,'Huh?',x+8*s,fy-24*s,24,'#fff8ec');else if(b.dt>=0.75&&b.dt<1.35)outlined(g,'Oops.',x+8*s,fy-24*s,24,'#fff8ec')}},
+ // Boss 9, Dirty Dan: the final knock-out.
  b=>{b.dieDur=4.8;const x=b.x,fy=b.footY,s=b.s,o=BOSSDEF[8].o;b.dy=0;
   b.dieDraw=g=>{const t=b.dt,sway=t<1.6?Math.sin(t*4)*0.18:0,fall=-ease((t-1.6)/1.4)*Math.PI/2;drawSprAt(g,t>1.5?SP.bossNoHat[8]:SP.boss[8],x,fy,s,{rot:sway+fall});
    [[-1,0],[1,0.1]].forEach(([side,d])=>{const f=clamp((t-0.3-d)/0.5,0,1);g.fillStyle='#6b727c';g.save();g.translate(x+side*7*s,lerp(fy-9*s,fy-4,f*f));g.rotate(f*side*1.5);g.fillRect(-10,-3,20,6);g.fillStyle='#3a2414';g.fillRect(side>0?-10:4,0,6,10);g.restore()});
@@ -2952,31 +3035,64 @@ const DEATHS=[
 ];
 
 /* ---------- bosses ---------- */
+/**
+ * THE BOSS PARTS shared by every boss. bossBase(i): a new boss for stage i with the usual starting values: name and
+ * bounty from the boss table (BOSSDEF), 10 health, position and size, bullet holes, phase (state) and its timer (st),
+ * helpers (minions), which depth layer he's drawn on, and inv = seconds of invincibility after a hit.
+ */
 function bossBase(i){const d=BOSSDEF[i];return{inv:0,i,name:d.name,bounty:d.bounty,hp:10,max:10,x:480,footY:470,s:6,holes:[],flip:false,t:0,state:'',st:0,minions:[],layer:'mid',dy:0}}
+/** A pure white copy of a sprite (made once and kept on the sprite), for the white flash when a boss is hit. */
 function whiteOf(spr){if(!spr._w){const c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#ffffff';g.fillRect(0,0,c.width,c.height);spr._w=c}return spr._w}
+/** True on the "flash" frames while the boss is invincible after a hit (5 flashes a second). */
 function bossFlash(b){return b.inv>0&&Math.floor(b.inv*10)%2===0}
+/** The boss's hit box: 12 game pixels wide and 18 tall at his size. */
 function bossRect(b){return{x:b.x-6*b.s,y:b.footY-18*b.s+b.dy,w:12*b.s,h:18*b.s}}
+/** Draws a boss: his sprite (white while flashing), mirrored if he faces left, cut to a clip area if given, with his bullet holes. */
 function drawBoss__core(g,b,spr,o){o=o||{};const s=b.s,x0=b.x-8*s,y0=b.footY-20*s+b.dy;g.save();if(o.clip){g.beginPath();g.rect(o.clip.x,o.clip.y,o.clip.w,o.clip.h);g.clip()}if(o.alpha!=null)g.globalAlpha=o.alpha;if(b.flip){g.translate(b.x*2,0);g.scale(-1,1)}g.drawImage(bossFlash(b)?whiteOf(spr||SP.boss[b.i]):(spr||SP.boss[b.i]),x0,y0,16*s,20*s);g.restore()}
+/** Draws the boss's shot timer ring above his head (and remembers how full it was, for bossJolt). */
 function bossRing(g,b,frac,num,x,y,grey){if(!grey){b._rT=G.t;b._rF=frac}ring(g,x!=null?x:b.x,y!=null?y:b.footY-18*b.s+b.dy-18,13,frac,num,grey)}
+/** Big outlined text across the screen (e.g. "DRAW!"). */
 function bigText(g,s,col,y,size){g.save();g.font=`${size||64}px ${RYE}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.strokeStyle='#3a2414';g.lineJoin='round';g.strokeText(s,480,y||200);g.fillStyle=col;g.fillText(s,480,y||200);g.restore()}
 // a hit jolts the boss: his red ring gets 1 more second (never past a full ring)
+/** A hit jolts the boss: his shot timer (or his revenge meter) gets 1 second back, never past full. Only if the ring was shown in the last 0.25 s. */
 function bossJolt(b){if(b._rT==null||G.t-b._rT>0.25||!(b._rF>0))return;const add=1;if(b.revMax&&b.revenge>0&&Math.abs(b.revenge/b.revMax-b._rF)<0.05)b.revenge=Math.min(b.revMax,b.revenge+add);else if(b.st>0){const D=b.st/b._rF;b.st=Math.min(D,b.st+add)}}
+/**
+ * Damages a boss: no effect while invincible ("Invincible!"); otherwise 2 s of invincibility, health down, his timer
+ * jolted, a bullet hole, a hit sound and "-1", and either he's beaten (bossDefeated) or he grunts.
+ */
 function bossDamage(b,dmg,x,y){if(b.hp<=0)return false;if(b.inv>0){SFX.ping();pop('Invincible!',x||b.x,(y||b.footY-100)-20,'#fff8ec',16);return false}b.inv=2;b.hp=Math.max(0,b.hp-dmg);bossJolt(b);if(x!=null&&b.holes.length<16){const u=(x-b.x)/b.s*(b.flip?-1:1),v=(y-(b.footY-18*b.s+b.dy))/b.s;b.holes.push({u,v})}SFX.hit();pop('-'+dmg,x||b.x,(y||b.footY-100)-20,'#ffffff',22);if(b.hp<=0)bossDefeated(b);else bossGrunt(b.i);return true}
+/**
+ * The boss is beaten: dust and dodging end, you're popped out of cover, his scream (most bosses), the music fades, the
+ * stage is done, his bounty is paid ("Bounty collected!"), and his gang runs off or falls.
+ */
 function bossDefeated(b){G.dustT=0;G.dustDur=0;G.dust0=-9;G.dodge=0;G.coverTarget=0;if(b.i!==7&&b.i!==3)bossScream(b.i);musicStop(3);G.phase='done';G.score+=b.bounty;G.forceOut=false;G.coverTarget=0;pop('Bounty collected!  +$'+fmt(b.bounty),480,215,'#f2c94c',30);SFX.coin();for(const e of G.enemies){if(e.state!=='dying'){if(b.i===8&&e.kind==='ground'&&e.state==='active'){e.state='flee';e.dir=e.x<480?-1:1;e.patrol=true}else{e.state='dying';e.t=0}}}G.proj.length=0;if(G.smokes)G.smokes.forEach(sm=>{sm.life=Math.min(sm.life,sm.t+0.5)});b.dead=true;b.dt=0;b.inv=0;b.dieDur=3.8;DEATHS[b.i](b);G.doneT=b.dieDur;if(b.dieDraw)b.draw=b.dieDraw;b.front=b.dieFront||(()=>{})}
+/** The boss fires (dmg hearts): the shot and muzzle flash, then you're hit if exposed (or force = no matter what), otherwise a ricochet. */
 function bossShoot(b,dmg,force){SFX.eshot();G.fx.push({k:'flash',x:b.x+(b.flip?-7:7)*b.s,y:b.footY-8*b.s+b.dy,t:0});if(force||playerExposed())hurt(dmg,'boss');else ricochet()}
+/** True once all the boss's helpers are down. */
 function minionsGone(b){return b.minions.every(m=>m.dead||m.state==='dying')}
+/** lerp: the point a fraction f of the way from a to b (f = 0.5 → halfway). */
 function lerp(a,b,f){return a+(b-a)*f}
+/**
+ * Makes a thrown thing (bottle, dynamite, card, crate...): it gets a clock (t), a kind (for per-kind tuning), and an
+ * adjustable arc. Returns the object for the caller to add to the stage's flying things (G.proj).
+ */
 function makeProj(o){o.t=0;o.kind=o.kind||'other';const P=o.pos;
  // tuning: per-projectile arc height (scales how far it bends away from a straight line)
  if(P&&o.dur)o.pos=function(){const k=tune('pa_'+this.kind);if(k===1||k==null)return P.call(this);const t=this.t;this.t=0;const a=P.call(this);this.t=this.dur;const b=P.call(this);this.t=t;const c=P.call(this),f=clamp(t/this.dur,0,1),lx=a.x+(b.x-a.x)*f,ly=a.y+(b.y-a.y)*f;return Object.assign({},c,{x:lx+(c.x-lx)*k,y:ly+(c.y-ly)*k})};
  return o}
 
+/** Mad Dog's voice lines, made with the game's voice synthesizer: "Draw!" and "Too late!". */
 function mdDrawVoice(){let at=0;[['u',0.1,[0.9,1]],['o',0.6,[1,1.1,0.7]]].forEach(([v,d,c])=>{setTimeout(()=>voice({f0:64,fm:0.9,dur:d,curve:c,v,vol:0.42,rasp:0.45}),at*1000);at+=d})}
 // Mad Dog's "Too late!" taunt in his gibberish voice
 function mdTooLate(){let at=0;for(const[v,d,c]of[['o',0.2,[0.9,0.85]],['e',0.5,[0.95,1,0.7]]]){setTimeout(()=>voice({f0:54,fm:0.9,dur:d,curve:c,v,vol:0.42,rasp:0.65}),at*1000);at+=d+0.02}} // hub option 4: low growl
 // knee slide pose: the boss's top half lowered two rows, with kneeling legs
+/** Draws a boss kneeling (beaten, or on one knee mid-fight). */
 function drawKneel(g,b,spr){const s=b.s,x=b.x,fy=b.footY+b.dy;g.save();if(b.flip){g.translate(x*2,0);g.scale(-1,1)}g.imageSmoothingEnabled=false;g.drawImage(bossFlash(b)?whiteOf(spr):spr,0,0,16,14,x-8*s,fy-16*s,16*s,14*s);
  const o=BOSSDEF[b.i].o,P=(a,c,w,h,col)=>{g.fillStyle=col;g.fillRect(x+(a-6)*s,fy+c*s,w*s,h*s)};P(3,-2,3,2,o.pants);P(6,-2,3,1,o.pants);P(6,-1,2,1,o.pants);P(2,0,3,1,o.boots);P(8,-1,3,1,o.boots);g.restore()}
+/**
+ * BOSS 1 — MAD DOG McCRAE on Main Street (12 health). He walks in and calls a duel: you're forced out of cover, and you fire
+ * both guns on "DRAW!". He ducks behind the wagon to send in his gang, then comes back for another duel.
+ */
 function bMadDog(){const b=bossBase(0);Object.assign(b,{hp:12,max:12,x:-60,s:6,state:'enter',tx:480,fr:0,frT:0});G.forceOut=true;hint('He wants a duel! Fire both guns (A+D) on DRAW!');
  b.update=BOSS_AI.brain(b,{before:dt=>{b.t+=dt;},
   phases:{enter:dt=>{{const d=b.tx-b.x;b.flip=d<0;b.x+=Math.sign(d)*Math.min(Math.abs(d),240*dt);b.frT+=dt;if(b.frT>.15){b.frT=0;b.fr^=1}if(Math.abs(d)<2){b.state='ready';b.st=rand(1.4,2.8);b.flip=false;G.forceOut=true}}},
@@ -2994,6 +3110,10 @@ function bMadDog(){const b=bossBase(0);Object.assign(b,{hp:12,max:12,x:-60,s:6,s
   pop('Wait for the draw!',b.x,b.footY-140,'#fff8ec',18);return true};
  return b}
 
+/**
+ * BOSS 3 — SILAS CROW in the church bell tower (10 health). He rings the bell to call in more outlaws: shoot the bell
+ * rope to stop him (or shoot him any time). Sends crows.
+ */
 function bSilas(){const b=bossBase(2);Object.assign(b,{hp:10,max:10,x:480,footY:122+18*2.6,s:2.6,state:'idle',st:3.2,layer:'back',ropeCut:0,crowT:9,crowRe:0});for(let k=0;k<4;k++)spawnPatrolCrow(true);hint('Shoot him any time. Shoot the rope to stop him ringing in more outlaws!');
  const clip={x:466,y:121,w:28,h:34},rope={x:483,y:158,w:14,h:96};
  b.update=BOSS_AI.brain(b,{before:dt=>{b.t+=dt;if(b.ropeCut>0)b.ropeCut-=dt;b.crowT-=dt;if(b.crowT<=0){b.crowT=rand(10,13);spawnFlock()}if(G.crows.filter(c=>c.patrol&&c.state==='fly').length<4){b.crowRe=(b.crowRe||0)-dt;if(b.crowRe<=0){b.crowRe=1.6;spawnPatrolCrow()}}},
@@ -3007,9 +3127,14 @@ function bSilas(){const b=bossBase(2);Object.assign(b,{hp:10,max:10,x:480,footY:
  return b}
 
 // a shot crate bursts into planks, splinters and dust
+/** A crate smashes at (x, y): flying planks and splinters, a puff of dust, and a crunch. */
 function crateBreak(x,y,sz){const bits=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+rand(-0.3,0.3),v=rand(160,320)*(sz/80);bits.push({vx:Math.cos(a)*v,vy:Math.sin(a)*v-160,r:rand(0,3),vr:rand(-10,10),w:sz*rand(0.35,0.6),h:sz*0.13,c:pick(['#b8854a','#9a6a35','#c99a5a'])})}
  for(let i=0;i<10;i++)bits.push({vx:rand(-260,260),vy:rand(-360,-60),r:rand(0,3),vr:rand(-16,16),w:sz*0.08,h:sz*0.03,c:'#e0c080'});
  G.fx.push({k:'crate',x,y,sz,t:0,bits});G.fx.push({k:'puff',x,y,t:0,big:1});noise(0.18,2400,0.25);tone(140,0.12,'square',0.08,70)}
+/**
+ * BOSS 6 — THE CONDUCTOR on the train chase (14 health). Shoots his shotgun from the train (kick up dust to hide from
+ * it) and throws crates (press S to dodge). Blows the train whistle.
+ */
 function bConductor(){const b=bossBase(5);Object.assign(b,{hp:14,max:14,layer:'back',state:'aim',st:5,crateT:2.4,whT:7});hint('Tap W to kick up dust and hide from his shotgun. Press S to dodge crates!');
  b.tx=282;b.goal=282;b.pause=0.5;const roofY=(T,tx)=>tx<250?T.base-38*T.ts+3*T.ts:tx<272?T.base-42*T.ts+8*T.ts:T.base-42*T.ts+16*T.ts;const place=()=>{const T=trainGeo();b.s=T.ts*1.15;b.x=T.sx(b.tx);let hop=0;for(const bd of [250,272]){const d=Math.abs(b.tx-bd);if(d<9)hop=Math.max(hop,Math.cos(d/9*Math.PI/2)*9*T.ts)}b.footY=roofY(T,b.tx)-hop};
  b.update=BOSS_AI.brain(b,{before:dt=>{b.t+=dt;},attacks:[
@@ -3021,28 +3146,43 @@ function bConductor(){const b=bossBase(5);Object.assign(b,{hp:14,max:14,layer:'b
  b.hit=(x,y,dmg)=>{place();if(!inR(x,y,bossRect(b)))return false;if(G.chase.gap<0.6)bossDamage(b,dmg,x,y);else pop('Too far! Ride closer (W)',480,240,'#fff8ec',20);return true};
  place();return b}
 
+/** The nine boss builders, in stage order (the older list; BOSS_REGISTRY in src/game/050_bosses.js has replaced it). */
 const BOSSES=[bMadDog,bLou,bSilas,bDunn,bHoss,bConductor,bLily,bDan,bDuke];
 
 /* ---------- music (one track per stage, one per boss; files in audio/) ---------- */
+/** The music files: one per stage, one per boss (in stage order), and the screens' tracks [file, name shown in the music player]. */
 const MUSIC_STAGE=['stage1-main-street','stage2-water-tower','stage3-church','stage4-jailhouse','stage5-cattle-ranch','stage6-train-chase','stage7-inside-the-train','stage8-canyon-bridge','stage9-hideout'];
 const MUSIC_BOSS=['boss1-mad-dog','boss2-long-rifle-lou','boss3-silas-crow','boss4-deputy-dunn','boss5-cattle-baron-hoss','boss6-conductor','boss7-lily','boss8-pinhead-larry','boss9-dirty-dan'];
 const MUSIC_SCREEN=[['screen-menu','Home menu'],['screen-map','Map'],['screen-victory','Victory'],['screen-loss','Loss'],['screen-shop','5 Cent Shop'],['screen-ending','Ending'],['screen-credits','Credits'],['range-practice','Range'],['range-trial','Time trial']];
+/** MUS = the music now: el = the track playing, cur = its name, vol = the overall music level. */
 const MUS={el:null,cur:null,vol:0.45};
 // music goes through the Web Audio 'music' bus when possible (works on iPhone, where element.volume is ignored)
+/** The volume a track should play at (the music setting, unless it already goes through the music channel, which applies it). */
 function musicVol(a){return a&&a._g?MUS.vol:MUS.vol*SAVE.settings.music}
+/** Reading and setting a track's volume, whichever way it's connected. */
 function elVol(a){return a._g?a._g.gain.value:a.volume}
 function setElVol(a,v){v=clamp(v,0,1);if(a._g)a._g.gain.value=v;else a.volume=v}
+/** Sends a music file through the 'music' volume channel (so the music setting works, including on iPhones, which ignore a file's own volume). */
 function musicRoute(a){try{audio();if(!AC||!BUS)return;const src=AC.createMediaElementSource(a),g=AC.createGain();g.gain.value=a.volume;src.connect(g);g.connect(BUS.music);a.volume=1;a._g=g}catch(e){}}
+/** Fades a track's volume to `to` over `dur` seconds, then runs `done`. */
 function fadeEl(a,to,dur,done){cancelAnimationFrame(a._fade);a._fading=true;const from=elVol(a),t0=performance.now();const step=()=>{const f=dur<=0?1:Math.min(1,(performance.now()-t0)/(dur*1000));try{setElVol(a,from+(to-from)*f)}catch(e){}if(f<1)a._fade=requestAnimationFrame(step);else{a._fading=false;if(done)done()}};step()}
 // Mix with other audio: game music plays through the sound engine (phones treat it like game sound, not media),
 // so a video or another app keeps playing. The debug music player uses a normal media element so it keeps
 // playing with the screen locked and shows lock-screen controls.
+/** Whether to mix music with other apps' sound (on by default): plays music through the game's own sound system. */
 function mixOn(){return!SAVE.settings||SAVE.settings.mix!==false}
+/** Music already loaded and decoded, by file (each file is only downloaded once). */
 const BUFC={};
+/**
+ * BUFTRACK — a music track played from a fully loaded sound buffer, made to behave like a browser <audio> element
+ * (play, pause, currentTime, duration, volume, muted, 'ended'), so the rest of the music code can use either. This way
+ * plays reliably alongside other apps' audio on phones.
+ */
 function BufTrack(url){const T=this;T.url=url;T.paused=true;T.off=0;T.start=0;T.src=null;T.buf=null;T.want=false;T._h=[];T.volume=1;
  T._mu=false;audio();if(AC&&BUS){T._g=AC.createGain();T._g.gain.value=0;T._m=AC.createGain();T._g.connect(T._m);T._m.connect(BUS.music)}
  const p=BUFC[url]||(BUFC[url]=fetch(url).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>AC.decodeAudioData(b,ok,no))));
  p.then(b=>{T.buf=b;if(T.want)T._go()}).catch(()=>{})}
+// BufTrack's methods: muting, length, playback position (seeking restarts it from there), starting and stopping the sound.
 BufTrack.prototype={get muted(){return this._mu},set muted(v){this._mu=!!v;if(this._m)this._m.gain.value=v?0:1},get duration(){return this.buf?this.buf.duration:NaN},
  get currentTime(){return this.paused||!this.buf?this.off:Math.min(this.buf.duration,AC.currentTime-this.start)},
  set currentTime(v){const was=!this.paused;this._kill();this.off=v;if(was)this._go()},
@@ -3051,27 +3191,49 @@ BufTrack.prototype={get muted(){return this._mu},set muted(v){this._mu=!!v;if(th
  play(){this.want=true;if(this.paused&&this.buf)this._go();return Promise.resolve()},
  pause(){this.want=false;if(!this.paused){this.off=this.currentTime;this._kill();this.paused=true}},
  addEventListener(k,h){if(k==='ended')this._h.push(h)},removeAttribute(){},load(){this.pause();if(this._m)try{this._m.disconnect()}catch(e){}}};
+/** Tells the phone how the game's sound should mix with other apps ('ambient' = mix, 'playback' = take over). */
 function setAudioSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+/** Shows the track's name on the phone's lock screen / media controls (used in the music player). */
 function mediaSessionFor(name){try{if(!('mediaSession' in navigator))return;const all=(typeof MUSIC_STAGE!=='undefined'?MUSIC_STAGE.concat(MUSIC_BOSS,MUSIC_SCREEN):[]),row=all.find(r=>r[0]===name);
  navigator.mediaSession.metadata=new MediaMetadata({title:row?row[1]:name,artist:'Too Many Outlaws soundtrack',album:'Too Many Outlaws'});
  const list=all.map(r=>r[0]),jump=d=>{const i=list.indexOf(MUS.cur);musicPlay(list[(i+d+list.length)%list.length])};
  navigator.mediaSession.setActionHandler('play',()=>{if(MUS.el)MUS.el.play()});navigator.mediaSession.setActionHandler('pause',()=>{if(MUS.el)MUS.el.pause()});
  navigator.mediaSession.setActionHandler('nexttrack',()=>jump(1));navigator.mediaSession.setActionHandler('previoustrack',()=>jump(-1))}catch(e){}}
 // every music track that might still be making sound; only one may play at a time (a second copy of the same song played out of phase)
+/** Every music track that's loaded (so stray ones can be found and stopped). */
 const MLIVE=new Set();
+/** Stops a track completely and unloads it. */
 function musicKill(a){try{cancelAnimationFrame(a._fade);a._fading=false;a.pause();a.removeAttribute('src');a.load()}catch(e){}MLIVE.delete(a)}
+/** Stops any loaded track that isn't the current one and isn't fading out (cleans up after interruptions). */
 function musicSweep(){MLIVE.forEach(t=>{if(t!==MUS.el&&!t._fading)musicKill(t)})}
+/**
+ * Plays a music track by name (does nothing if it's already playing). The old track fades out over 0.8 s; the new one
+ * fades in over 1.2 s. Normally it uses BufTrack; the debug music player uses a plain <audio> element (so the phone's
+ * media controls work). When a track ends, it starts again from the beginning.
+ */
 function musicPlay(name){if(MUS.cur===name&&MUS.el)return;musicStop(0.8);MLIVE.forEach(t=>{if(t._name===name)musicKill(t)});const dbg=MODE==='debug';
  if(!dbg&&mixOn()){try{setAudioSession('ambient');const a=new BufTrack('audio/'+name+'.mp3');a._name=name;MLIVE.add(a);a.addEventListener('ended',()=>{if(MUS.el===a){a.currentTime=0;a._looping=false;a.play();fadeEl(a,musicVol(a),1.2)}});a.play();MUS.el=a;MUS.cur=name;fadeEl(a,musicVol(a),1.2)}catch(e){}return}
  setAudioSession(dbg?'playback':'auto');
  try{const a=new Audio('audio/'+name+'.mp3');a._name=name;MLIVE.add(a);a.loop=false;a.addEventListener('ended',()=>{if(MUS.el===a){a.currentTime=0;a._looping=false;const p=a.play();if(p&&p.catch)p.catch(()=>{});fadeEl(a,musicVol(a),1.2)}});a.volume=0;if(!dbg)musicRoute(a);else{a.setAttribute('playsinline','');mediaSessionFor(name)}a.muted=muted;const p=a.play();if(p&&p.catch)p.catch(()=>{});MUS.el=a;MUS.cur=name;fadeEl(a,musicVol(a),1.2)}catch(e){}}
+/** Fades the music out over `dur` seconds (2.5 unless given), then unloads it. A timer makes sure it stops even if the fade is interrupted. */
 function musicStop(dur){const a=MUS.el;if(!a)return;MUS.el=null;MUS.cur=null;const d=dur==null?2.5:dur;fadeEl(a,0,d,()=>musicKill(a));setTimeout(()=>{if(MUS.el!==a)musicKill(a)},d*1000+400)} // the timer stops it even if the fade stalls (e.g. while the screen switches to full screen)
-document.addEventListener('fullscreenchange',()=>setTimeout(musicSweep,50));document.addEventListener('webkitfullscreenchange',()=>setTimeout(musicSweep,50));document.addEventListener('visibilitychange',()=>setTimeout(musicSweep,50));
+// Clean up stray tracks after switching full screen or switching away from the app and back.
+document.addEventListener('fullscreenchange',()=>setTimeout(musicSweep,50));
+document.addEventListener('webkitfullscreenchange',()=>setTimeout(musicSweep,50));
+document.addEventListener('visibilitychange',()=>setTimeout(musicSweep,50));
+/** Lowers the music to volume v for a moment (e.g. under the Wanted poster's sting), over `dur` seconds. */
 function musicDuck(v,dur){if(MUS.el)fadeEl(MUS.el,MUS.el._g?v:v*SAVE.settings.music,dur||0.6)}
+/** Which track the current screen wants: menus → menu music, map → map music, results → victory, fail → loss, and so on. null = silence; '' = leave it alone. */
 function screenTrack__core(){if(MODE==='menu'||MODE==='journal'||MODE==='daily')return'screen-menu';if(MODE==='title'||MODE==='trail')return'screen-map';if(MODE==='result')return'screen-victory';if(MODE==='fail')return'screen-loss';if(MODE==='shop'||MODE==='gunsmith')return'screen-shop';if(MODE==='loadout')return'screen-map';if(MODE==='ending')return'screen-ending';
  if(MODE==='rushResult')return RUSHRES&&RUSHRES.won?'screen-victory':'screen-loss';
  if(MODE==='play'&&G&&G.range){if(G.range.chico)return'range-trial';const m=G.range.mode;return m==='trial'||m==='count'?'range-trial':m==='over'?null:'range-practice'}return undefined}
+// Every 2 seconds, clean up any stray tracks.
 setInterval(()=>{try{musicSweep()}catch(e){}},2000);
+/**
+ * Every frame: plays the track the screen wants (or stops the music for null); mutes it with M; near the end of a
+ * longer track, fades it out and back in from the start so the loop isn't abrupt; pauses it with the pause menu and
+ * resumes it after.
+ */
 function musicTick(){const want=screenTrack();if(want===null){if(MUS.el)musicStop(1)}else if(want)musicPlay(want);
  const a=MUS.el;if(!a)return;a.muted=muted;
  if(isFinite(a.duration)&&a.duration>8&&!a._looping&&a.currentTime>a.duration-1.4){a._looping=true;fadeEl(a,0,1.2,()=>{if(MUS.el!==a)return;a.currentTime=0;a._looping=false;fadeEl(a,musicVol(a),1.2)})}
@@ -3079,9 +3241,16 @@ function musicTick(){const want=screenTrack();if(want===null){if(MUS.el)musicSto
  if(PAUSED&&!a.paused)a.pause();else if(!PAUSED&&a.paused&&(want||MODE==='play'||MODE==='countdown'||MODE==='poster')){const p=a.play();if(p&&p.catch)p.catch(()=>{})}}
 
 /* ---------- Jumper outlaw (yellow shirt, red bandana) + Stage 3 power-up crows ---------- */
+/**
+ * THE JUMPER (yellow shirt): leaps from side to side across the street, dodging your shots while he's on his feet.
+ * Shoot him in mid-air to bring him down. Appears on stages 4, 5, 8 and 9 (indices 3, 4, 7, 8).
+ */
 const JUMP_STAGES=[3,4,7,8];
+/** True if Jumpers can appear here: those stages only, not on the train chase or inside the train, not at the range. */
 function jumperOK(){return !!G&&!G.range&&JUMP_STAGES.includes(G.i)&&G.st.type!=='chase'&&G.st.type!=='interior'}
+/** A random roll for a Jumper (more likely with a higher 'jumpF' tuning). */
 function jumperRoll(){return jumperOK()&&Math.random()<tune('jumpF')/6}
+/** Creates a Jumper on a ground strip: standing, kept 40 px from the ends; noJumpIn = he's already there rather than leaping in. */
 function makeJumper(sp,noJumpIn){const lo=sp.path[0]+40,hi=sp.path[1]-40,x=rand(lo,hi),e=makeEnemy(sp,'yellow',{stand:true,x});
  Object.assign(e,{tier:'yellow',jumper:true,hp:1,patrol:false,stand:true,bottle:false,tall:false,hatOn:false});
  if(G.phase==='boss'&&e.x<100+6*e.s)e.x=100+6*e.s+rand(0,120);
@@ -3089,24 +3258,30 @@ function makeJumper(sp,noJumpIn){const lo=sp.path[0]+40,hi=sp.path[1]-40,x=rand(
  G.jumpN=(G.jumpN||0)+1;e.jNo=G.jumpN;if(!noJumpIn&&G.st.type!=='bridge'&&Math.random()<0.4){const d=Math.random()<.5?1:-1;e.dir=d;jumpTo(e,d>0?-70:W+70,e.x,true)}
  return e}
 // bridge deck edges at a given height (the deck is a trapezoid)
+/** The bridge deck's left and right edges at height y (it widens towards the camera). */
 function deckEdges(y){const f=clamp((y-330)/210,0,1);return[380-340*f,580+340*f]}
+/** Starts a leap from x0 to x1 (longer and higher when jumping in from off-screen), with a "hup!" from his voice. */
 function jumpTo(e,x0,x1,fromOff){Object.assign(e,{state:'jump',jx0:x0,jx1:x1,jt:0,jd:fromOff?0.95:0.75,jy:0,jumped:true,rise:1,held:false});e.dir=x1>=x0?1:-1;
  voice({f0:e.vf*1.15,fm:e.vfm,dur:0.16,curve:[0.95,1.35],v:'u',vol:0.32,rasp:0.25});SFX.hup()}
 // first hit on a standing Jumper: he tuck-and-rolls to one side instead (counts as a hit)
+/** Hit while on his feet: instead of taking damage he leaps 170–250 px to one side (away from the strip's ends). */
 function jumperDodge(e){const p=e.sp.path,lo=p[0]+30,hi=p[1]-30;let d=Math.random()<.5?1:-1,dist=rand(170,250);
  if(e.x+d*dist>hi||e.x+d*dist<lo)d=-d;let tx=clamp(e.x+d*dist,lo,hi);e.offEdge=false;
  if(G.st.type==='bridge'){const[L,R]=deckEdges(e.footY);if(e.opener||(!G.jFell&&e.jNo>=3)||Math.random()<0.4){d=e.x<480?-1:1;tx=d<0?L-70:R+70;e.offEdge=true}else tx=clamp(tx,L+40,R-40)}
  stat('jumperDodges');pop('Dodged!',e.x,eTop(e)-16,'#fff8ec',20);jumpTo(e,e.x,tx,false)}
+/** Each frame of a leap: moves across, rising and falling in an arc (sin), then lands with a squash. */
 function updJump(e,dt){e.jt+=dt*tune('jump');const f=Math.min(1,e.jt/e.jd);e.x=e.jx0+(e.jx1-e.jx0)*f;e.jy=Math.sin(f*Math.PI)*(e.jd>0.9?170:130);
  if(f<1)return;e.jy=0;if(e.offEdge){jumperFall(e);return}
  e.state='active';e.prone=true;e.tmax=e.timer=3*tune('ring');SFX.thud();for(let k=0;k<4;k++)G.fx.push({k:'dust',x:e.x+rand(-60,60),y:e.footY-4,t:rand(0,0.1)})}
 // off the Canyon Bridge: keeps falling, screaming, quieter and quieter
+/** Shot down on the canyon bridge: he falls off the bridge (counts as a knock-out, with his money and a scream). */
 function jumperFall(e){G.jFell=(G.jFell||0)+1;stat('jumpersFell');e.state='fall';e.t=0;e.vy=-240;e.jy=0;if(e.sp.busy===e)e.sp.busy=null;
  G.kills++;const kp=Math.round(PTS.yellow*cm()*tune('ptsK'));G.score+=kp;G.time+=2;pop('Fell off! +$'+kp,e.x,e.footY-60,'#f2c94c',22);
  // "hup" when he rolled, now a surprised "whoops!" as the deck runs out, then the long scream
  const vf=e.vf||150,fm=e.vfm||1;voice({f0:vf*1.25,fm,dur:0.13,curve:[1,1.35],v:'u',vol:0.34,rasp:0.15});setTimeout(()=>voice({f0:vf*1.3,fm,dur:0.24,curve:[1.4,1.1,0.85],v:'o',vol:0.36,rasp:0.15}),140);
  setTimeout(()=>screamSyn({f0:330*rand(0.93,1.05),pitch:[1,1.08,1,0.9,0.78,0.66],vib:0.04,vibHz:6,v:'ah'}),520);G.fallThud=3.6}
 // 3-second falling wail (hub option 1): slides down, fades and muffles with distance, then a thud
+/** The falling scream, made with the sound system: a harsh tone sliding down in pitch over 3 seconds. */
 function screamSyn(o){const a=audio();if(!a)return;const t=a.currentTime,D=3;
  const osc=a.createOscillator();osc.type='sawtooth';const f=new Float32Array(o.pitch.map(m=>o.f0*m));osc.frequency.setValueCurveAtTime(f,t,D);
  const lfo=a.createOscillator(),lg=a.createGain();lfo.frequency.value=o.vibHz;lg.gain.value=o.f0*o.vib;lfo.connect(lg);lg.connect(osc.frequency);
@@ -3120,8 +3295,11 @@ function screamSyn(o){const a=audio();if(!a)return;const t=a.currentTime,D=3;
  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(6000,t);lp.frequency.exponentialRampToValueAtTime(1100,t+D);out.connect(lp);lp.connect(busOut('voice'));
  osc.start(t);lfo.start(t);osc.stop(t+D+0.05);lfo.stop(t+D+0.05);
  setTimeout(()=>{tone(70,0.35,'sine',0.5,38);noise(0.18,500,0.35);setTimeout(()=>noise(0.12,300,0.15),90)},D*1000+40)}
+/** Each frame of a fall: gravity pulls him down until he's well off the bottom of the screen. */
 function updFall(e,dt){e.jt+=dt;e.vy+=620*dt;e.jy-=e.vy*dt;if(e.t>2.2&&e.footY-e.jy-10*e.s>H+40)e.dead=true} // falls all the way down off the screen
+/** The Jumper's skin colour (for the lying-down drawing). */
 const JSKIN='#e8b48a';
+/** Draws a Jumper lying on the ground (knocked out), at see-through amount a. */
 function drawProne(g,e,a){const s=e.s,o=TIERS.yellow;g.save();g.globalAlpha=a;g.translate(e.x,e.footY);g.scale(e.dir,1);
  g.save();g.translate(0,-3.7*s);g.rotate(Math.PI/2);g.scale(0.62,1);g.drawImage(SP.enemy.yellow.stand,-6*s,-9*s,12*s,18*s);g.restore();
  // on his side, both arms stacked one above the other, reaching straight at you; each widens toward the hand and you look down a small barrel
@@ -3129,13 +3307,20 @@ function drawProne(g,e,a){const s=e.s,o=TIERS.yellow;g.save();g.globalAlpha=a;g.
  for(const[sx,sy,hx,hy]of[[3.4,-3.4,3.6,-2.0],[3.4,-6.2,3.4,-6.4]]){Q([[sx-0.7,sy-0.6],[sx+0.7,sy-0.6],[hx+1.2,hy],[hx-1.2,hy]],o.shirt);Q([[sx-0.7,sy-0.6],[sx-0.2,sy-0.6],[hx-0.5,hy],[hx-1.2,hy]],'#d8a83a');R(hx-1.2,hy-0.2,2.4,1.2,JSKIN);
   const gw=2.4,gh=2,cy=hy+0.5;R(hx-gw/2,cy-gh/2,gw,gh,'#3a3a3a');R(hx-gw/2,cy-gh/2,gw,0.35,'#5a5f66');R(hx-0.75,cy-0.75,1.5,1.5,'#555c66');R(hx-0.45,cy-0.45,0.9,0.9,'#22262c');R(hx-0.25,cy-0.25,0.5,0.5,'#000')}
  g.restore()}
+/** Draws a Jumper tucked into a spinning ball in mid-air. */
 function drawTuck(g,e,y,a){const s=e.s;g.save();g.globalAlpha=a;g.translate(e.x,y);g.rotate(e.dir*e.jt*14);g.scale(0.9,0.62);g.drawImage(SP.enemy.yellow.stand,-6*s,-9*s,12*s,18*s);g.restore()}
+/** Draws a Jumper in whatever state he's in: tucked in a leap or fall, lying down, or standing. */
 function drawJumper__core(g,e){if(e.state==='jump'||e.state==='airdie'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);return}
  if(e.state==='fall'){drawTuck(g,e,e.footY-5.6*e.s-e.jy,1);if(G.st.type==='bridge'&&G.bg)bridgeFront(g,e.footY);return}
  drawProne(g,e,e.state==='dying'?Math.max(0,1-e.t/0.7):1)}
+/** The hit box of a Jumper lying down (wide and low). */
 function proneRect(e){const s=e.s;return e.dir>0?{x:e.x-9*s,y:e.footY-7.5*s,w:24*s,h:7.5*s}:{x:e.x-15*s,y:e.footY-7.5*s,w:24*s,h:7.5*s}}
 
 /* Stage 3: a crow swoops in for every power-up */
+/**
+ * Stage 3's crow thieves: a crow swoops down for any power-up lying around and flies off with it. Shoot the crow
+ * and you get the power-up it was carrying, plus $50.
+ */
 function updThieves(dt){if(G.i!==2||G.range)return;G.thieves=G.thieves||[];const V=230*tune('crow');
  for(const p of G.pickups){if(p.crow)continue;const side=p.x<480?-1:1,c={x:side<0?-40:W+40,y:rand(80,140),p,state:'in',fr:0,far:-side};p.crow=c;G.thieves.push(c);caw()}
  for(const c of G.thieves){c.fr+=dt;const live=c.p&&G.pickups.includes(c.p);
@@ -3144,18 +3329,24 @@ function updThieves(dt){if(G.i!==2||G.range)return;G.thieves=G.thieves||[];const
    if(c.x<-50||c.x>W+50){if(c.p){G.pickups=G.pickups.filter(q=>q!==c.p);stat('puStolen');pop('The crow got it!',c.far>0?W-110:110,110,'#d6332a',18)}c.dead=true}}
   if(c.state==='scatter'){c.vy-=600*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;if(c.y<-40)c.dead=true}}
  G.thieves=G.thieves.filter(c=>!c.dead)}
+/** True (and the crow is shot) if a shot at (x, y) hits a thieving crow. */
 function thiefHit(x,y){if(!G.thieves)return false;for(const c of G.thieves){if(c.state!=='scatter'&&Math.abs(x-c.x)<30&&Math.abs(y-c.y)<22){thiefShot(c);return true}}return false}
+/** A thieving crow is shot: it caws and scatters; if it was carrying a power-up, you collect it and +$50 (otherwise just "Caw!"). */
 function thiefShot(c){caw();stat('crowsShot');const p=c.p;c.state='scatter';c.vy=-200;c.vx=(c.vx||0)*0.4;c.p=null;
  if(p&&G.pickups.includes(p)){G.pickups=G.pickups.filter(q=>q!==p);G.score+=50;applyPickup(p.type,c.x,c.y-20);pop('+$50',c.x,c.y+16,'#fff1b0',18)}else pop('Caw!',c.x,c.y-14,'#fff8ec',16)}
+/** Draws the thieving crows (flapping, facing their way). */
 function drawThieves(g){if(!G.thieves)return;for(const c of G.thieves){const s=(c.fr*8%2<1)?SP.p.crowA:SP.p.crowB;g.save();if((c.vx||0)<0){g.translate(c.x*2,0);g.scale(-1,1)}g.drawImage(s,c.x-22,c.y-14,44,28);g.restore()}}
 
 // air shot: hit a Jumper mid-roll and he drops in one shot, with a bonus
+/** A shot at a Jumper in mid-air: if it hits, he drops out of the air (airdie) and lands knocked out. */
 function airShot(x,y){for(const e of G.enemies){if(!e.jumper||e.state!=='jump'||e.dead)continue;const s=e.s,cy=e.footY-5.6*s-e.jy;if(Math.abs(x-e.x)<8*s+HITPAD&&Math.abs(y-cy)<7*s+HITPAD){
   if(e.offEdge){jumperFall(e);const b=Math.round(250*cm()*tune('ptsK'));G.score+=b;stat('airShots');pop('Air shot! +$'+b,e.x,cy-70,'#f2c94c',22);return true}
   e.state='airdie';e.vy=0;e.offEdge=false;if(e.sp.busy===e)e.sp.busy=null;G.kills++;stat('airShots');const kp=Math.round((PTS.yellow+250)*cm()*tune('ptsK'));G.score+=kp;G.time+=2;SFX.hit();deathCry(e.vf,e.vfm);pop('Air shot! +'+kp,e.x,cy-40,'#f2c94c',24);return true}}return false}
+/** Each frame of a mid-air knock-out: falls, then hits the ground with a thud and a puff of dust. */
 function updAirDie(e,dt){e.vy+=900*dt;e.jy-=e.vy*dt;e.jt+=dt*0.4;if(e.jy<=0){e.jy=0;e.prone=true;e.state='dying';e.t=0;SFX.thud();G.fx.push({k:'dust',x:e.x,y:e.footY-4,t:0})}}
 
 // the part of the bridge deck nearer the camera than a falling outlaw is drawn back over him, so he drops behind it
+/** The front edge of the canyon bridge, drawn over anything below the deck (so fallers disappear behind it). */
 function bridgeFront(g,y){y=Math.max(330,y);const[L,R]=deckEdges(y),[L2,R2]=deckEdges(540),rl=v=>374-(v-322)*340/188,rr=v=>586+(v-322)*340/188,t=y-36;g.save();g.beginPath();
  g.moveTo(L-2,y);g.lineTo(R+2,y);g.lineTo(R2+2,540);g.lineTo(L2-2,540);g.closePath(); // deck nearer than him
  g.moveTo(rl(t)-10,t);g.lineTo(L,t);g.lineTo(L2,540);g.lineTo(rl(540)-10,540);g.closePath(); // left railing and posts
@@ -11647,5 +11838,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0432';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0437';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

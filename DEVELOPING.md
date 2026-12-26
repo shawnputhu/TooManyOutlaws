@@ -94,7 +94,8 @@ Every variable, method, object and structure gets a comment saying what it's for
 plain language. Anything done for a non-obvious reason (a workaround, a timing trick, a performance choice) says why
 in simple terms. Keep the JSDoc `@param` / `@returns` / `@type` notes: editors read the types from them.
 Done so far: `engine/` and `shooter/` (phase 1), `src/game/` and `game/` (phase 2). Phase 3 (`src/legacy/`) goes in batches; done: batch 1, the core (000–005 platform, save, audio, input, drawing;
-016–022 game state, outlaws, pickups, hits, input actions, stage flow, the main update; 025 the main loop). In these
+016–022 game state, outlaws, pickups, hits, input actions, stage flow, the main update; 025 the main loop) and
+batch 2, stages and bosses (009–015: stage layouts, the nine bosses and their knock-outs, music, the Jumper). In these
 files every top-level statement sits on its own line with a comment above it; the code inside is unchanged.
 The three big scene files (`110`, `120`, `150`) have a comment above every function, constant and section, with the
 dense lines themselves left as they were; the rest are laid out readably with comments throughout.

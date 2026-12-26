@@ -1,5 +1,10 @@
 /* ---------- reworked bosses ---------- */
+/** Long Rifle Lou's helpers: 1–2 outlaws at a time (never more than 3 up), worth no money (so they can't be farmed). */
 function louMinions(){const alive=G.enemies.filter(e=>!e.dead&&e.state!=='dying').length,n=Math.min(1+Math.floor(Math.random()*2),3-alive);if(n<=0)return;const T=['green','blue','red'];spawnMinions(Array.from({length:n},()=>pick(T)),['pop','ground','window']).forEach(e=>e.noPts=true)}
+/**
+ * BOSS 2 — LONG RIFLE LOU, a sniper high in the water tower (8 health). He watches for you: pop out to draw his fire,
+ * duck before he shoots, then pop out and hit him while he reloads. Calls in helpers now and then.
+ */
 function bLou(){const b=bossBase(1);Object.assign(b,{hp:8,max:8,s:3.4,state:'hidden',st:1.0,layer:'back',e:0,pos:'top',vbar:true,watchT:0});
  hint('Pop out to draw his fire, then duck fast! Shoot him while he reloads.');
  const POS={top:{x:480,y:147,clip:{x:0,y:0,w:W,h:147},dx:0,dy:1,s:3.4},left:{x:356,y:234,clip:{x:0,y:0,w:410,h:H},dx:1,dy:0,s:3.4},right:{x:604,y:234,clip:{x:550,y:0,w:W,h:H},dx:-1,dy:0,s:3.4},bottom:{x:480,y:356,clip:{x:0,y:0,w:W,h:357},dx:0,dy:1,s:4.2}};
@@ -20,6 +25,10 @@ function bLou(){const b=bossBase(1);Object.assign(b,{hp:8,max:8,s:3.4,state:'hid
   if(b.state==='reload'){bossRing(g,b,b.st/3.0,Math.max(1,Math.ceil(b.st)),b.x,top-18);g.save();g.font=`16px ${RYE}`;g.textAlign='center';g.lineWidth=4;g.strokeStyle='#3a2414';g.strokeText('Reloading!',b.x,top-44);g.fillStyle='#f2c94c';g.fillText('Reloading!',b.x,top-44);g.restore()}};
  b.hit=(x,y,dmg)=>{if(b.e<0.6)return false;place();if(!inR(x,y,visR()))return false;bossDamage(b,dmg,x,y);return true};
  place();return b}
+/**
+ * BOSS 4 — DEPUTY DUNN at the jailhouse (12 health). Hides behind a riot shield and leans out from either side to
+ * shoot; there's a hostage to protect.
+ */
 function bDunn(){const b=bossBase(3);Object.assign(b,{hp:12,max:12,cx:720,x:720,footY:452,s:5.4,state:'closed',st:2.2,cyc:0,peek:0,side:1,hs:-1,cells:false,dir:-1});hint('He hides behind his shield and leans out from either side. Watch the hostage!');
  const same=()=>b.side===b.hs,hOff=()=>same()?(b.near==='civ'?78:146):92,dOff=()=>same()&&b.near==='civ'?142:74,civX=()=>b.cx+b.hs*hOff(),civR=()=>({x:civX()-26,y:456-90,w:52,h:90}),shR=()=>({x:b.cx-50,y:b.footY-112,w:100,h:110});
  b.prisoner=()=>b.cyc%2===1&&b.state!=='closed';
@@ -33,6 +42,10 @@ function bDunn(){const b=bossBase(3);Object.assign(b,{hp:12,max:12,cx:720,x:720,
   if(inR(x,y,shR())){SFX.ping();pop('Clang!',x,y-20,'#fff8ec',18);return true}
   if(b.peek>0.5&&inR(x,y,bossRect(b))){const hit=bossDamage(b,dmg,x,y);if(hit&&b.prisoner()&&b.side===b.hs){G.score+=200;pop('Clean shot! +$200',480,170,'#f2c94c',22)}if(b.hp>0&&b.hp<=6&&!b.cells){b.cells=true;pop('He opened the cells!',480,200,'#d6332a',28);b.minions=spawnMinions(['blue','red','green'],['window','pop','ground'])}return true}return false};
  return b}
+/**
+ * BOSS 5 — CATTLE BARON HOSS at the ranch (12 health). Rears up, throws a lasso, and starts stampedes (with a warning).
+ * Shooting one of his cows fills his revenge meter and he shoots back.
+ */
 function bHoss(){const b=bossBase(4);Object.assign(b,{revenge:0,revMax:1,hp:12,max:12,x:300,footY:448,s:5,dir:1,rearT:4,rear:0,lassoT:6,stampT:16,warn:0,stamp:null,cowT:0.5});hint('Shoot Hoss, not his cows! Hit a cow and he shoots back.');
  const saddle=()=>b.footY-14*b.s+3*b.s-(b.rear>0?16:0);
  const riderR=()=>({x:b.x-6*b.s,y:saddle()-11*b.s,w:12*b.s,h:11*b.s});

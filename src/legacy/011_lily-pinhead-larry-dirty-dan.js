@@ -1,9 +1,15 @@
 /* ---------- Lily, Pinhead Larry, Dirty Dan ---------- */
+/** Lily throws n playing cards from (fromX, fromY): each arcs towards you and cuts you ("Card cut!") if you're out of cover when it lands. */
 function lilyThrow(b,n,fromX,fromY){let tk=-1; // Lily no longer throws the ticket: one of her Petals holds it (see popUp)
 for(let k=0;k<n;k++){if(k===tk){ticketCard(fromX,fromY);continue}const x0=fromX,y0=fromY,tx=rand(300,660),ty=rand(360,460),rot=rand(4,9);G.proj.push(makeProj({kind:'card',dur:1.3,update(dt){this.t+=dt;if(this.t>=this.dur){if(playerExposed()){hurt(1,'card');pop('Card cut!',480,320,'#d6332a',22)}return false}return true},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f),sz:14+f*44}},hit(x,y){const p=this.pos();if(Math.hypot(x-p.x,y-p.y)<p.sz*0.7){pop('Card shot!',p.x,p.y,'#f2c94c',18);return'kill'}return false},draw(g){const p=this.pos();g.save();g.translate(p.x,p.y);g.rotate(this.t*rot);g.fillStyle='#ffffff';rr(g,-p.sz*0.35,-p.sz/2,p.sz*0.7,p.sz,4);g.fill();g.strokeStyle='#5a2a6a';g.lineWidth=2;g.stroke();heartPath(g,0,0,p.sz/120);g.fillStyle='#c0392b';g.fill();g.restore()}}))}}
 // ticket colours: the Petal's ticket changes colour every time she pops up
+/** The ticket colours, and tinted copies of the ticket picture made once per colour. */
 const TKCOL=['#f2c94c','#7fe09a','#e0342a','#6fb0e8','#c38be0'],TKC={};
 function tkTint(col){if(TKC[col])return TKC[col];const s=SP.gTicket,c=document.createElement('canvas');c.width=s.width;c.height=s.height;const g=c.getContext('2d');g.drawImage(s,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=0.55;g.fillStyle=col;g.fillRect(0,0,c.width,c.height);return TKC[col]=c}
+/**
+ * BOSS 7 — LILY THE CARD SHARP, inside the train (10 health). She and her "Petals" (look-alikes) pop up over the four benches; the real
+ * Lily wears purple. One Petal holds a ticket: shoot it, then duck to pay the fare. Throws cards.
+ */
 function bLily(){const b=bossBase(6),BENCH=[108,348,588,828],S=5.6,HI=312+9*S,LO=312+17*S;
  Object.assign(b,{hp:10,max:10,x:-40,s:S,footY:LO,state:'run',tx:pick(BENCH),rise:0,st:0,copies:[],sortY:431});
  b.BENCH=BENCH;b.HI=HI;b.LO=LO;
@@ -25,6 +31,10 @@ function bLily(){const b=bossBase(6),BENCH=[108,348,588,828],S=5.6,HI=312+9*S,LO
   for(const c of b.copies){if(!c.alive||!inR(x,y,figR(c.x,b.footY)))continue;if(c.real){if(bossDamage(b,dmg,x,y)){pop('Got her!',c.x,HI-130,'#f2c94c',24);if(b.hp>0)lilyThrow(b,3,c.x,HI-12*S)}if(b.state!=='down')b.state='down'}else{c.alive=false;G.fx.push({k:'puff',x:c.x,y:b.footY-60,t:0,big:1});pop(c.tk?'Petal! The ticket blew away':'Petal!',c.x,HI-130,'#d6332a',22);c.tk=null;lilyThrow(b,3,c.x,HI-12*S)}return true}return false};
  return b}
 
+/**
+ * BOSS 8 — PINHEAD LARRY on the canyon bridge (15 health; the code calls him "Dan", from an earlier line-up). Throws three sticks of dynamite at a time:
+ * shoot them down before they land. His dynamite can blow holes in your sandbags (G.broken).
+ */
 function bDan(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:376,s:4,state:'idle',st:1.4,tx:480,pause:0,stagUsed:false});G.broken=[false,false,false,false,false,false];
  hint('He throws three sticks at a time! Shoot them down before they land.');
  const beltR=()=>({x:b.x-6*b.s,y:b.footY-8*b.s,w:12*b.s,h:3.5*b.s});
@@ -39,7 +49,12 @@ function bDan(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:37
  b.hit=(x,y,dmg)=>{if(b.state==='wind'&&!b.stagUsed&&inR(x,y,beltR())){b.stagUsed=true;bossDamage(b,dmg+2,x,y);pop('Belt blast!',b.x,b.footY-110,'#f2c94c',24);G.fx.push({k:'boom',x,y,t:0});SFX.boom();b.state='stagger';b.st=0.9;return true}if(inR(x,y,bossRect(b))){bossDamage(b,dmg,x,y);return true}return false};
  return b}
 
+/** True if (x, y) is inside one of the smoke clouds (shots into smoke are hidden). */
 function inSmoke(x,y){return(G.smokes||[]).some(s=>Math.hypot(x-s.x,y-s.y)<s.r*0.85)}
+/**
+ * BOSS 9 — DIRTY DAN at the outlaw hideout (18 health, the final boss; the code calls him "Duke"), in phases. Four armor plates must be broken
+ * before he can be hurt, and his gang never leaves his side.
+ */
 function bDuke(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:474,s:6.5,phase:1,state:'aim',st:2.4,shots:0,vx:120,turn:1.5,pause:0,jump:null,offT:0,reX:0,reT:0.4,smokeT:3,
  plates:[[3,6,3,4],[6,6,3,4],[1,5.2,2.4,2.6],[8.6,5.2,2.4,2.6]].map(p=>({u:p[0],v:p[1],w:p[2],h:p[3],hp:3}))});G.smokes=G.smokes||[];G.broken=[false,false,false,false];
  hint('Break his four armor plates! His gang never leaves his side.');
@@ -63,14 +78,18 @@ function bDuke(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:4
   bossDamage(b,dmg,x,y);if(b.phase===2&&b.hp>0&&b.hp<=b.max/3){b.phase=3;b.st=1.2;pop('He pulled out the dynamite! Shoot it down!',480,200,'#d6332a',28)}return true};
  return b}
 
+/** The ticket card: it flies to a random spot and waits to be shot (Lily's fare). */
 function ticketCard(x0,y0){const tx=rand(330,630),ty=rand(330,420);G.proj.push(makeProj({kind:'ticket',isTicket:true,dur:1.7,update(dt){this.t+=dt;return this.t<this.dur},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f)-Math.sin(f*Math.PI)*40,sz:22+f*50}},
  hit(x,y){const p=this.pos();if(Math.abs(x-p.x)<p.sz*0.75&&Math.abs(y-p.y)<p.sz*0.5){if(G.tix.has)pop('Already got one',p.x,p.y,'#fff8ec',16);else{G.tix.has=true;stat('ticketsCaught');SFX.coin();pop('Got a ticket!',p.x,p.y-20,'#7fe09a',22)}return'kill'}return false},
  draw(g){const p=this.pos(),w=p.sz*1.9,h=p.sz*0.66;g.save();g.translate(p.x,p.y);g.rotate(Math.sin(this.t*6)*0.35);g.shadowColor='#fff1b0';g.shadowBlur=14;g.imageSmoothingEnabled=false;g.drawImage(SP.gTicket,-w/2,-h/2,w,h);g.restore()}}))}
+/** Paying the fare with a long gun out: costs one of its rounds (a shell, a rifle round...), or a low "no" sound if it has none. */
 function tkTakeW(){const k=curW(),W=G.W,bad=()=>{tone(1500,0.05,'triangle',0.07);tone(1100,0.07,'triangle',0.05)};
  if(k==='shotgun'){if(W.sg.shells>0){W.sg.shells--;bad();pop('-1 shell',800,420,'#d6332a',26)}else SFX.empty()}
  else if(k==='rifle'){if(W.rf.n>0){W.rf.n--;bad();pop('-1 round',800,420,'#d6332a',26)}else SFX.empty()}
  else if(k==='bow'){const b=W.bw;if(b.st==='draw'){b.st='nock';b.t=0;b.charge=0;b.lvl=1;b.held=false;bad();pop('Arrow dropped!',800,420,'#d6332a',26)}else SFX.empty()}}
+/** Paying the fare with a six-shooter: costs a round (a golden one first, if it has one). */
 function tkTake(gun){if(!gun.mag.length){SFX.empty();return}let i=gun.mag.lastIndexOf('gold');if(i<0)i=gun.mag.length-1;gun.mag.splice(i,1);tone(1500,0.05,'triangle',0.07);tone(1100,0.07,'triangle',0.05);pop('-1',gun===G.L?58:902,420,'#d6332a',30)}
+/** The ticket each frame during Lily's fight: its timer; ducking into cover while holding it pays the fare. */
 function updTix(dt){const T=G.tix;if(!T||G.phase!=='boss')return;T.t-=dt;if(T.away>0)T.away-=dt;
  const down=G.coverT>0.6,duckNow=down&&!T.wasDown;T.wasDown=down;
  if(T.steal){const S=T.steal;S.t+=dt;if(!S.r&&S.t>=0.22&&G.W&&typeof wLong==='function'&&wLong()){S.r=1;S.l=1;tkTakeW()}if(!S.r&&S.t>=0.22){S.r=1;tkTake(G.R)}if(!S.l&&S.t>=0.62){S.l=1;tkTake(G.L)}if(S.t>=0.9)T.steal=null}
@@ -81,6 +100,7 @@ function updTix(dt){const T=G.tix;if(!T||G.phase!=='boss')return;T.t-=dt;if(T.aw
  if(here&&!T.has&&G.coverT>0.6&&!T.steal&&(T.asked||T.angry)){T.rep=(T.rep||0)+dt;if(T.rep>=(T.angry?2:4)){T.rep=0;tkSay(T.angry)}}else if(G.coverT<=0.6)T.rep=0
  if(T.t<=0&&!T.angry){T.angry=true;T.rep=0;tkSay(true);pop('Timer speeding up!',480,170,'#d6332a',26)}
  if(T.angry){T.ang=Math.min(1,T.ang+dt/4);if(!dbgOn('inv'))G.time-=dt}}
+/** Draws the ticket you're holding (a card at the bottom of the screen) and its timer. */
 function drawTix(g){const T=G.tix;if(!T||G.phase!=='boss')return;
  if(T.has){rr(g,420,438,120,34,10);g.fillStyle='rgba(255,248,236,0.92)';g.fill();g.lineWidth=2;g.strokeStyle='#1f6a3a';g.stroke();g.imageSmoothingEnabled=false;g.drawImage(SP.gTicket,422,447,52,18);sans(g,'Ticket',502,455,13,'#1f6a3a','center',800)}
  if(G.coverT<0.05)return;let off=0;if(T.away>0){const out=3.5-T.away;off=out<0.5?out/0.5:T.away<0.5?T.away/0.5:1}let sx=636,run=false,dir=1;if(T.steal){const u=T.steal.t;run=true;if(u<0.22){sx=636+(840-636)*(u/0.22)}else if(u<0.62){sx=840+(120-840)*((u-0.22)/0.4);dir=-1}else{sx=120+(636-120)*Math.min(1,(u-0.62)/0.28)}}

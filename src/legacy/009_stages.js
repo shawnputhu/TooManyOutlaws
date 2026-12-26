@@ -1,5 +1,15 @@
 /* ---------- stages ---------- */
+/** How big a person standing at height y looks: further down the screen = nearer = bigger (3 at y 360, growing 0.022 per pixel). */
 const gs=y=>3+(y-360)*0.022;
+/**
+ * THE NINE STAGES, in order. Each has:
+ *   name, type ('town', 'chase' = on horseback after the train, 'interior' = inside the train, 'bridge'), time (seconds),
+ *   cover (what you duck behind: crates, hay, rocks, sandbags, horse),
+ *   bld   buildings: [which building, x, y, size] (their windows and doors become spawn points)
+ *   props props in the street: [which, x, y of its base, size] (outlaws pop up behind them)
+ *   ground the strips of street outlaws walk along: [left x, right x, y]
+ *   roofs  spots on rooftops: [x, y, size];  deco = extra scenery (fence, cliff);  cows = how many cows wander about.
+ */
 const STAGES=[
  {name:'Main Street',type:'town',time:150,cover:'crates',bld:[['saloon',36,192,3],['bank',384,192,3],['store',732,192,3]],props:[['wagon',112,472,4],['barrel',600,462,5],['barrel',645,462,5],['crateStack',822,478,4]],ground:[[60,900,412],[80,880,448]],roofs:[],deco:[]},
  {name:'Water Tower',type:'town',time:150,cover:'crates',bld:[['store',16,192,3],['tower',352,104,4],['saloon',752,192,3]],props:[['trough',445,384,5],['barrel',700,462,5],['hay',815,470,5]],ground:[[60,900,410],[90,870,450]],roofs:[[410,146,3],[550,146,3]],deco:[]},
@@ -11,9 +21,16 @@ const STAGES=[
  {name:'Canyon Bridge',type:'bridge',time:150,cover:'sandbags',bld:[],props:[['crateStack',245,456,4],['sandbags',600,430,5],['barrel',420,412,4]],ground:[[330,630,392],[250,710,440]],roofs:[],deco:[]},
  {name:'Outlaw Hideout',type:'town',time:160,cover:'rocks',bld:[['hideout',320,80,5]],props:[['rock',84,470,6],['rock',802,470,6],['barrel',296,455,5]],ground:[[60,900,410],[90,870,452]],roofs:[],deco:'cliff'}
 ];
+/** How often each outlaw colour appears on each stage: [green, blue, red] shares. Stage 1 is all green; red outlaws arrive from stage 5. */
 const TIER_W=[[1,0,0],[.65,.35,0],[.55,.45,0],[.5,.5,0],[.4,.35,.25],[.38,.35,.27],[.33,.37,.3],[.3,.37,.33],[.25,.37,.38]];
 
+/** A prop's rectangle on screen (from its picture's size × its scale, standing on its base line). */
 function propRect(p){const s=SP.p[p[0]];return{x:p[1],y:p[2]-s.height*p[3],w:s.width*p[3],h:s.height*p[3]}}
+/**
+ * Builds a stage's spawn points from its layout: inside the train, the four carriage windows (for the boss only); for
+ * each building, its windows (outlaws lean out, drawn only inside the frame) and doors; behind each prop (outlaws pop
+ * up from behind it); two walkers per ground strip; and rooftop spots.
+ */
 function buildSpawns(st,i){
  const out=[];
  if(st.type==='interior'){[6,26,46,66].forEach(wx=>{const X=(wx+1)*12,Y=11*12,Wd=120,Ht=120,es=4.6;out.push({kind:'window',trainWin:true,bossOnly:true,x:X+Wd/2,footY:Y+Ht-4+7.5*es,s:es,clip:{x:X+4,y:Y+4,w:Wd-8,h:Ht-8},hideDist:11*es})});[24,264,504,744].forEach(x=>{const s=4.6;out.push({kind:'pop',x:x+84,footY:354,s,occl:314,hideDist:18*s*0.8})});out.push({kind:'ground',path:[70,890],y:486,s:5.4});out.push({kind:'ground',path:[120,840],y:486,s:5.4});return out}
@@ -25,8 +42,16 @@ function buildSpawns(st,i){
  (st.roofs||[]).forEach(([x,y,s])=>out.push({kind:'stand',x,footY:y,s}));
  return out;
 }
+/** The sandy ground: the base colour with rows of darker and lighter streaks. */
 function drawGround(g,top){g.fillStyle='#d9b77e';g.fillRect(0,top,W,H-top);g.fillStyle='#c49a5e';for(let y=top+18;y<H;y+=26){for(let x=(y*7)%40;x<W;x+=60)g.fillRect(x,y,28,3)}g.fillStyle='#e6c792';for(let y=top+30;y<H;y+=34){for(let x=(y*13)%50;x<W;x+=90)g.fillRect(x,y,6,3)}}
+/** A building's painted sign (e.g. SALOON), shrinking the text until it fits the sign board. */
 function drawSign(g,b,bx,by,s){if(!b.sign)return;const[x,y,w,h,t,c]=b.sign;let fs=Math.round(h*s*0.62);g.font=`${fs}px ${RYE}`;while(g.measureText(t).width>w*s-6&&fs>8){fs--;g.font=`${fs}px ${RYE}`}g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.fillText(t,bx+(x+w/2)*s,by+(y+h/2)*s+1)}
+/**
+ * Draws a stage's background once onto its own canvas (reused every frame, which is much faster than redrawing it):
+ * inside the train, the carriage (with the windows cut out if `live`, so the moving scenery can show through); the far
+ * backdrop of sky and mesas; the canyon and bridge, or the ground; fence and cactus, or cliffs; then the buildings
+ * with their signs.
+ */
 function renderBg__core(st,live){
  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  g.fillStyle='#f8e4bc';g.fillRect(0,0,W,H);
@@ -43,10 +68,17 @@ function renderBg__core(st,live){
  if(st.deco!=='fence'&&st.deco!=='cliff'){g.drawImage(SP.p.cactus,2,300,30,48)}
  return c;
 }
+/** Draws one prop at its position and size. */
 function drawProp__core(g,p){const s=SP.p[p[0]];g.drawImage(s,p[1],p[2]-s.height*p[3],s.width*p[3],s.height*p[3])}
+/** A bench inside the train carriage, cut from the interior picture. */
 function drawInteriorBench(g,x){g.drawImage(SP.p.interior,(x-24)/12+2,26,14,10,x,312,168,120)}
 
 /* foreground cover */
+/**
+ * Draws your cover in the foreground. It rises as you duck (t = how far into cover; its top goes from y 468 up to 218),
+ * with the screen darkening a little. Crates, hay bales, rocks or sandbags in rows; a boss can break pieces of the rocks
+ * and sandbags (G.broken), which are then left out.
+ */
 function drawCover__core(g,G){
  const t=G.coverT,type=G.st.cover;
  if(t>0.01){g.fillStyle=`rgba(40,25,15,${0.28*t})`;g.fillRect(0,0,W,H)}
