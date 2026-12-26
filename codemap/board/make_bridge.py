@@ -4,7 +4,7 @@ import json
 from boardlib import Page, PAGES, HERE, D, ITEMS
 B = Page('p7', 3, 601, {})
 B.header('Bridge: 81 game functions turned into pipelines',
- 'src/engine-bridge.js makes the shared ENGINE and turns 81 of the older game functions into pipelines. Each pipeline keeps the original code in the middle (its core) and lets other files add steps around it, so 219 changes from 41 files sit in layers instead of edits to the old code. Left: one call, unpacked. Right: how many steps each pipeline carries; the long bars are the game functions that change most. In Unity this becomes C# events or ordered handler lists.')
+ 'src/engine-bridge.js makes the shared ENGINE and turns 81 of the older game functions into pipelines. Each pipeline keeps the original code in the middle (its core) and lets other files add steps around it, so 219 changes from 47 files sit in layers instead of edits to the old code. Left: one call, unpacked. Right: how many steps each pipeline carries; the long bars are the game functions that change most. In Unity this becomes C# events or ordered handler lists.')
 # ---- left: the onion for fireGuns ----
 B.add(type='text', x=0, y=-70, text='One call, unpacked: fireGuns', size='large')
 B.block(0, -10, 700, 56, 'green', '**onLeft__core** · pipeline core (020)\nyou clicked with A held, so it calls fireGuns([left gun])')
