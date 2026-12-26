@@ -93,7 +93,7 @@ function updRange(dt,rdt){const R=G.range;updFenceBreak(dt);updChico(dt);
   if(c.y>=RGROUND&&c.vy>0){c.y=RGROUND;c.state='ground';c.t=0;tone(300,0.12,'square',0.08,200);if(!R.cans.some(q=>q.state==='air')){if(R.mult>=2)pop(`Combo ×${R.mult} ended`,c.x,c.y-50,'#fff8ec',18);R.mult=0;R.lastCan=null}}}
  else if(c.state==='ground'){c.t+=dt;if(c.t>1.2){G.fx.push({k:'puff',x:c.post.x,y:c.post.top-14,t:0,big:1});Object.assign(c,{state:'post',x:c.post.x,y:c.post.top,vx:0,vy:0,r:0})}}}}
 function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
- g.drawImage(SP.rangeBg,0,0);
+ const cpM=coverPar(G.coverT,'mid',300,'room');g.translate(0,-cpM);g.drawImage(SP.rangeBg,0,0);if(cpM)g.drawImage(SP.rangeBg,0,H-3,W,3,0,H-1,W,cpM+2); // cover parallax
  // can post (behind the can)
  for(const P of[RPOST,RPOST2]){g.fillStyle='#7a4b22';g.fillRect(P.x-7,P.top,14,RGROUND-P.top+8);g.fillStyle='#5a3418';g.fillRect(P.x+3,P.top,4,RGROUND-P.top+8)}
  // hands (behind the fence)
@@ -114,7 +114,7 @@ function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(
  for(const p of G.pickups){const bob=Math.sin(p.t*4)*6,bl=p.life*tune('life')-p.t<2&&(p.t*8%2<1);if(bl)continue;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const s=p.type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[p.type],z=s.width>10?3:5;g.drawImage(s,p.x-s.width*z/2,p.y+bob-s.height*z/2,s.width*z,s.height*z)}
  // cover
  drawChicoMid(g);
- if(G.coverT>0.01){const top=H-G.coverT*300;for(let r=0;r<3;r++)for(let k=-1;k<10;k++)g.drawImage(SP.p.crate,k*100+(r%2)*50,top+r*100,100,100)}
+ g.translate(0,cpM);if(G.coverT>0.01){const top=H-G.coverT*300;for(let r=0;r<3;r++)for(let k=-1;k<10;k++)g.drawImage(SP.p.crate,k*100+(r%2)*50,top+r*100,100,100)}g.translate(0,-cpM);
  for(const f of G.fx){const k=f.t/0.35;if(f.k==='flash'){g.fillStyle=`rgba(255,230,120,${1-k})`;const r=16*(1-k)+4;g.beginPath();for(let a=0;a<8;a++){const rad=a%2?r*0.4:r,an=a*Math.PI/4;g.lineTo(f.x+Math.cos(an)*rad,f.y+Math.sin(an)*rad)}g.fill()}else if(f.k==='puff'){g.fillStyle=`rgba(240,230,210,${0.7*(1-k)})`;g.beginPath();g.arc(f.x,f.y,(f.big?30:8)+k*(f.big?30:14),0,7);g.fill()}}
  for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
  for(const p of G.pops)popDraw(g,p)

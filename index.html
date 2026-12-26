@@ -2557,7 +2557,8 @@ function drawChaseFront(g){const c=G.chase;for(const s of c.scen){const spr=SP.p
 function renderPlay__core(g){
  if(G.range){drawRange(g);return}
  g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));if(G.bottled)bottledSway(g);
- if(G.chase)drawChaseBack(g);else{if(G.tv)drawTrainView(g,G.tv.t,tvDark());drawStageBg(g)}
+ const cpM=G.chase?0:coverPar(G.coverT,'mid',250,stagePar()),cpF=G.chase?0:coverPar(G.coverT,'far',250,stagePar());g.translate(0,-cpM); // cover parallax: the world rises as you duck (src/game/012)
+ if(G.chase)drawChaseBack(g);else{if(G.tv){const dv=cpM-cpF;if(!dv)drawTrainView(g,G.tv.t,tvDark());else{const c=coverTvCanvas(),cg=c.getContext('2d');cg.clearRect(0,0,W,H);drawTrainView(cg,G.tv.t,tvDark());g.drawImage(c,0,dv);const ty=Math.min(...TV_WIN.map(w=>w.y));g.drawImage(c,0,ty,W,3,0,ty-1,W,dv+3)}}drawStageBg(g)}
  const boss=G.boss&&(G.phase==='boss'||G.phase==='done')?G.boss:null;
  for(const e of G.enemies)if(e.kind==='window'||e.kind==='door'||e.kind==='stand')drawEnemy(g,e);
  if(boss&&boss.layer==='back')boss.draw(g);
@@ -2575,7 +2576,7 @@ function renderPlay__core(g){
  for(const p of G.proj)p.draw(g);
  drawThieves(g);for(const c of G.crows){const s=(c.fr*8%2<1)?SP.p.crowA:SP.p.crowB;g.save();if(c.vx<0){g.translate(c.x*2,0);g.scale(-1,1)}g.drawImage(s,c.x-20,c.y-12,40,25);g.restore()}
  drawTk();
- if(!G.chase)drawCover(g,G);
+ g.translate(0,cpM);if(!G.chase)drawCover(g,G);g.translate(0,-cpM);
  for(const e of G.enemies)drawEnemyRing(g,e);
  if(boss&&boss.front)boss.front(g);
  if(G.smokes)for(const sm of G.smokes){const a=Math.min(1,sm.t/0.5)*Math.min(1,(sm.life-sm.t)/(sm.life-sm.t<=0.5?0.5:1.5))*0.62;for(let k=0;k<6;k++){const an=k*1.05+sm.t*0.3,ox=Math.cos(an)*sm.r*0.45,oy=Math.sin(an)*sm.r*0.3;g.fillStyle=`rgba(205,198,186,${a})`;g.beginPath();g.arc(sm.x+ox,sm.y+oy,sm.r*0.62,0,7);g.fill()}}
@@ -3161,7 +3162,7 @@ function updRange(dt,rdt){const R=G.range;updFenceBreak(dt);updChico(dt);
   if(c.y>=RGROUND&&c.vy>0){c.y=RGROUND;c.state='ground';c.t=0;tone(300,0.12,'square',0.08,200);if(!R.cans.some(q=>q.state==='air')){if(R.mult>=2)pop(`Combo ×${R.mult} ended`,c.x,c.y-50,'#fff8ec',18);R.mult=0;R.lastCan=null}}}
  else if(c.state==='ground'){c.t+=dt;if(c.t>1.2){G.fx.push({k:'puff',x:c.post.x,y:c.post.top-14,t:0,big:1});Object.assign(c,{state:'post',x:c.post.x,y:c.post.top,vx:0,vy:0,r:0})}}}}
 function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
- g.drawImage(SP.rangeBg,0,0);
+ const cpM=coverPar(G.coverT,'mid',300,'room');g.translate(0,-cpM);g.drawImage(SP.rangeBg,0,0);if(cpM)g.drawImage(SP.rangeBg,0,H-3,W,3,0,H-1,W,cpM+2); // cover parallax
  // can post (behind the can)
  for(const P of[RPOST,RPOST2]){g.fillStyle='#7a4b22';g.fillRect(P.x-7,P.top,14,RGROUND-P.top+8);g.fillStyle='#5a3418';g.fillRect(P.x+3,P.top,4,RGROUND-P.top+8)}
  // hands (behind the fence)
@@ -3182,7 +3183,7 @@ function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(
  for(const p of G.pickups){const bob=Math.sin(p.t*4)*6,bl=p.life*tune('life')-p.t<2&&(p.t*8%2<1);if(bl)continue;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const s=p.type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[p.type],z=s.width>10?3:5;g.drawImage(s,p.x-s.width*z/2,p.y+bob-s.height*z/2,s.width*z,s.height*z)}
  // cover
  drawChicoMid(g);
- if(G.coverT>0.01){const top=H-G.coverT*300;for(let r=0;r<3;r++)for(let k=-1;k<10;k++)g.drawImage(SP.p.crate,k*100+(r%2)*50,top+r*100,100,100)}
+ g.translate(0,cpM);if(G.coverT>0.01){const top=H-G.coverT*300;for(let r=0;r<3;r++)for(let k=-1;k<10;k++)g.drawImage(SP.p.crate,k*100+(r%2)*50,top+r*100,100,100)}g.translate(0,-cpM);
  for(const f of G.fx){const k=f.t/0.35;if(f.k==='flash'){g.fillStyle=`rgba(255,230,120,${1-k})`;const r=16*(1-k)+4;g.beginPath();for(let a=0;a<8;a++){const rad=a%2?r*0.4:r,an=a*Math.PI/4;g.lineTo(f.x+Math.cos(an)*rad,f.y+Math.sin(an)*rad)}g.fill()}else if(f.k==='puff'){g.fillStyle=`rgba(240,230,210,${0.7*(1-k)})`;g.beginPath();g.arc(f.x,f.y,(f.big?30:8)+k*(f.big?30:14),0,7);g.fill()}}
  for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
  for(const p of G.pops)popDraw(g,p)
@@ -5166,7 +5167,7 @@ function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470
  for(const p of H_.pickups){const bob=Math.sin(p.t*4)*6,type=({heart:'health',clock:'time'})[p.k]||p.k;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sp=type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[type],z=sp.width>10?3:5;g.imageSmoothingEnabled=false;g.drawImage(sp,p.x-sp.width*z/2,p.y+bob-sp.height*z/2,sp.width*z,sp.height*z)}
  if(H_.swapFx>0){g.fillStyle=`rgba(255,248,236,${H_.swapFx*0.5})`;g.fillRect(BX,BY,BW,BH)}
  for(const f of H_.fx){const a=1-f.t/0.6;if(f.k==='flash'){g.fillStyle=`rgba(255,230,140,${a})`;g.beginPath();g.arc(f.x,f.y,10*a+3,0,7);g.fill()}if(f.k==='dust'){g.fillStyle=`rgba(200,160,110,${a})`;g.beginPath();g.arc(f.x,f.y-f.t*20,6+f.t*16,0,7);g.fill()}if(f.k==='hat'){g.fillStyle=f.c;g.fillRect(f.x-16+f.t*60,f.y-f.t*120+f.t*f.t*300,32,10)}if(f.k==='ding')sans(g,'Missed you!',f.x,f.y-f.t*30,16,`rgba(255,248,236,${a})`,'center',800)}}
-function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shake>0)g.translate(rand(-1,1)*H_.shake,rand(-1,1)*H_.shake);drawHotelScene(g);
+function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shake>0)g.translate(rand(-1,1)*H_.shake,rand(-1,1)*H_.shake);{const cpM=coverPar(H_.cover,'mid',290,'street');g.save();g.translate(0,-cpM);drawHotelScene(g);if(cpM){g.fillStyle='#d9a868';g.fillRect(0,H,W,cpM+2)}g.restore()} // cover parallax
  // cover: a stack of luggage trunks and crates rises in front of you
  if(H_.cover>0.01){const top=H-H_.cover*290;g.fillStyle='#6e4420';g.fillRect(40,top,880,H-top);g.fillStyle='#8a5a2b';for(let y=top;y<H;y+=26){g.fillRect(40,y,880,3)}g.fillStyle='#4a2c14';for(const x of[120,360,600,840]){g.fillRect(x,top,8,H-top)}g.fillStyle='#c9a046';for(const x of[200,480,760])g.fillRect(x-14,top+30,28,12);
   htCoverPosters(g,top)}
@@ -6717,6 +6718,34 @@ const HUD_VIEW = { hp: 0, slow: false, touch: false, deadEyeBars: [0, 0], time: 
 function hudView() { const v = HUD_VIEW; v.hp = G.hp; v.slow = !!G.slow; v.touch = TOUCH; v.deadEyeBars = deVals(RUN.deadeye); v.time = G.time; v.t = G.t; v.phase = G.phase; v.score = G.score; v.hint = G.hint; v.hintT = G.hintT; return v; }
 
 if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_HUD, PLAYER: () => ENGINE.player, Health, Invulnerable, Cover, WEAPON_DEFS, PIPES, eTop });
+/* ---------- Cover parallax (Dec 25) ----------
+   Taking cover lowers your eye, so everything in front of you rises on screen: the cover the most, the town less, the sky
+   and mountains least. Every cover system uses this, and new levels and modes should too: draw the far layer at
+   coverPar(t,'far'), the world at coverPar(t,'mid') and the cover at its full rise. Vertical only.
+   The shift starts at 30% into cover (the point where you can no longer shoot) and eases in from there, so whenever you
+   can shoot the world is exactly where it is drawn and no hit test needs to change.
+   How far a layer moves depends on how far away it is, so each scene picks a depth profile (approved Dec 25):
+     outdoor  wide streets, the town across from your cover (campaign stages)       world 20%, sky and mountains 4%
+     street   a building right across the street that fills the view (the Hotel)    world 25%, sky 5%
+     room     a small room, targets a few steps away (lessons, the Shooting Range,
+              the train car interior)                                               world 30%, beyond 6%
+   A new level or mode picks the profile that matches its distances. */
+const COVER_PAR = { on: true, outdoor: { mid: 0.20, far: 0.04 }, street: { mid: 0.25, far: 0.05 }, room: { mid: 0.30, far: 0.06 } };
+function coverPar(t, depth, rise, prof) { if (!COVER_PAR.on || !(t > 0.3)) return 0; const P = COVER_PAR[prof || 'outdoor'] || COVER_PAR.outdoor, k = Math.min(1, (t - 0.3) / 0.7), e = k * k * (3 - 2 * k); return Math.round(e * (rise || 250) * (P[depth] || 0)); }
+// the train car: the view through the windows is drawn on its own canvas so it can sit lower and be carried on above
+let COVER_TV = null; function coverTvCanvas() { if (!COVER_TV) { COVER_TV = document.createElement('canvas'); COVER_TV.width = W; COVER_TV.height = H; } return COVER_TV; }
+function stagePar() { return G && G.st && G.st.type === 'interior' ? 'room' : 'outdoor'; }
+
+// campaign stages: the world is already shifted by the mid amount (src/legacy/024); here the sky and mountains are drawn
+// lower by the difference so they rise less, and the ground is carried on below the screen's edge
+PIPES.drawStageBg.around('012_cover_parallax#bg', 9100, function (_d, g) {
+  if (!G || !G.st || G.chase || G.range) return _d(g); const m = coverPar(G.coverT, 'mid', 250, stagePar()); if (!m) return _d(g);
+  const d = m - coverPar(G.coverT, 'far', 250, stagePar()), jolt = G.st.bld && G.st.bld.length && stageBlds().some(b => b.jolt > 0 || b.wob > 0);
+  if (G.st.type === 'interior' || jolt || !G.bg) _d(g);
+  else { if (!G.hz || G.hz.bg !== G.bg) { try { hzBuild(); } catch (e) { return _d(g); } } g.save(); g.translate(0, d); g.drawImage(G.hz.far, 0, 0); if (hzOn()) hzStrips(g, G.hz.far, 210, 362); g.restore(); g.drawImage(G.hz.near, 0, 0); }
+  if (G.bg) g.drawImage(G.bg, 0, H - 3, W, 3, 0, H - 1, W, m + 2);
+});
+if (window.__TESTMODE) Object.assign(window.__DGX, { COVER_PAR, coverPar });
 /* ---------- Weapons through the shooter kit (engine rebuild, stage 3b) ----------
    The shotgun, rifle and bow are classes in shooter/weapons/LongGuns.js. This file is the Campaign/Range/Daily/
    Jailbreak side: the registry, and the ShooterContext that tells the weapons how this game aims, hits, sounds and
@@ -8749,6 +8778,7 @@ function lesRoom(L_,st){const g=LES_LC.getContext('2d'),R=lesR(g),th=st.th;g.cle
  const sm=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(st.face||'n',st.arms):null;if(sm)g.drawImage(sm,234,92+(st.bob||0),68,72);
  if(st.shield>0){const top=Math.round(166-st.shield*56),x0=236;R(x0,top,62,166-top,'#6b727c');R(x0,top,62,2,'#9aa0a8');R(x0,top,2,166-top,'#8a9098');R(x0+60,top,2,166-top,'#4a4f56');for(let y=top+6;y<166;y+=14)for(const rx of [x0+5,x0+55])R(rx,y,2,2,'#c4c9d0');if(166-top>20){R(x0+18,top+8,26,6,'#3a3f46');R(x0+19,top+9,24,1,'#2a2e34')}}
  // the half-wall you shoot over; it rises when you duck
+ {const cpM=coverPar(clamp(G.coverT,0,1),'mid',390,'room');L_.save();L_.imageSmoothingEnabled=false;L_.drawImage(LES_LC,0,-cpM,960,540);if(cpM)L_.drawImage(LES_LC,0,177,320,3,0,540-cpM-1,960,cpM+2);L_.restore();g.clearRect(0,0,320,180)} // cover parallax: the room so far, then the wall on its own
  const top=Math.round(166-st.cover*130);R(0,top,320,180-top,'#8a5a2b');for(let x=0;x<320;x+=16)R(x,top,1,180-top,'#6e4420');R(0,top,320,3,'#b07a44');R(0,top+3,320,1,'#5a3a1c');
  if(st.cover>0.5)for(let x=24;x<320;x+=64){R(x,top+20,8,8,'#9a6838');R(x+2,top+22,4,4,'#6e4420')}
  if(st.party){const P=st.party,k=st.pk;for(const b of P.B){const y=b.y+k*b.v,x=b.x+Math.sin(k*1.3+b.ph)*4;if(y>190)continue;g.strokeStyle='#e8dcc0';g.lineWidth=1;g.beginPath();g.moveTo(x,y+7);g.lineTo(x+Math.sin(k*2+b.ph)*2,y+20);g.stroke();for(let yy=-7;yy<=7;yy++){const hw=Math.round(5*Math.sqrt(1-(yy/7.5)**2));R(Math.round(x-hw),Math.round(y+yy),hw*2,1,b.c)}R(Math.round(x-2),Math.round(y-4),2,2,'rgba(255,255,255,0.6)');R(Math.round(x-1),Math.round(y+7),2,2,b.c)}
@@ -8911,6 +8941,7 @@ function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.s
  const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&Math.floor(performance.now()/140)%2?'talk':'n'}
  const ck=S.complete?S.t-S.complete.t0:-1,pull=ck>=0&&ck<0.9;S.bob=talking&&Math.floor(S.t*7)%2?-1:0;
  lesRoom(g,{daisy:S.def.slots[0]==='shotgun'?{f:S.daisy.f,hurt:Math.max(0,(S.daisy.hurtT||0)-S.t)}:null,th:S.th,flip:S.flip,tok:S.tok,t:S.t,shield:S.shield,cover:clamp(G.coverT,0,1),face:pull?'smile':face,arms:pull?'up':cur&&lesNeedsTargets(cur.k)&&!S.complete&&!talking?'dial':undefined,bob:S.bob,lever:ck<0?0:clamp((ck-0.3)/0.15,0,1),party:ck>=0.55?S.party:null,pk:ck-0.55});
+ const cpL=coverPar(clamp(G.coverT,0,1),'mid',390,'room');g.translate(0,-cpL);
  for(let i=0;i<LES_TOK.length;i++){if(S.tok[i])continue;const x=LES_TOKX[i],y=LES_TOKY+Math.sin(S.t*2+i)*4.5,p=SP.p[LES_TOK[i]];g.beginPath();g.arc(x,y,26,0,7);g.fillStyle='rgba(255,248,236,0.88)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sc=LES_TOK[i]==='star'||LES_TOK[i]==='time'?2.6:3.6;g.imageSmoothingEnabled=false;g.drawImage(p,x-p.width*sc/2,y-p.height*sc/2,p.width*sc,p.height*sc)}
  for(const f of G.fx){const k=f.t/0.35;if(f.k==='flash'){g.fillStyle=`rgba(255,230,120,${1-k})`;g.beginPath();g.arc(f.x,f.y,16*(1-k)+4,0,7);g.fill()}else if(f.k==='spark'){g.strokeStyle=`rgba(255,248,200,${1-k})`;g.lineWidth=2;g.beginPath();for(let a=0;a<5;a++){const an=-Math.PI*(0.15+a*0.17);g.moveTo(f.x,f.y);g.lineTo(f.x+Math.cos(an)*18*k+Math.cos(an)*4,f.y+Math.sin(an)*18*k)}g.stroke()}}
  for(const t of G.tracers){g.strokeStyle=t.gold?'rgba(242,201,76,0.9)':'rgba(255,255,255,0.8)';g.lineWidth=3;g.beginPath();g.moveTo(t.x,H);g.lineTo(lerp(t.x,t.tx,0.85),lerp(H,t.ty,0.85));g.stroke()}
@@ -9001,5 +9032,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261225-2235';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-2305';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

@@ -64,7 +64,8 @@ function drawChaseFront(g){const c=G.chase;for(const s of c.scen){const spr=SP.p
 function renderPlay__core(g){
  if(G.range){drawRange(g);return}
  g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));if(G.bottled)bottledSway(g);
- if(G.chase)drawChaseBack(g);else{if(G.tv)drawTrainView(g,G.tv.t,tvDark());drawStageBg(g)}
+ const cpM=G.chase?0:coverPar(G.coverT,'mid',250,stagePar()),cpF=G.chase?0:coverPar(G.coverT,'far',250,stagePar());g.translate(0,-cpM); // cover parallax: the world rises as you duck (src/game/012)
+ if(G.chase)drawChaseBack(g);else{if(G.tv){const dv=cpM-cpF;if(!dv)drawTrainView(g,G.tv.t,tvDark());else{const c=coverTvCanvas(),cg=c.getContext('2d');cg.clearRect(0,0,W,H);drawTrainView(cg,G.tv.t,tvDark());g.drawImage(c,0,dv);const ty=Math.min(...TV_WIN.map(w=>w.y));g.drawImage(c,0,ty,W,3,0,ty-1,W,dv+3)}}drawStageBg(g)}
  const boss=G.boss&&(G.phase==='boss'||G.phase==='done')?G.boss:null;
  for(const e of G.enemies)if(e.kind==='window'||e.kind==='door'||e.kind==='stand')drawEnemy(g,e);
  if(boss&&boss.layer==='back')boss.draw(g);
@@ -82,7 +83,7 @@ function renderPlay__core(g){
  for(const p of G.proj)p.draw(g);
  drawThieves(g);for(const c of G.crows){const s=(c.fr*8%2<1)?SP.p.crowA:SP.p.crowB;g.save();if(c.vx<0){g.translate(c.x*2,0);g.scale(-1,1)}g.drawImage(s,c.x-20,c.y-12,40,25);g.restore()}
  drawTk();
- if(!G.chase)drawCover(g,G);
+ g.translate(0,cpM);if(!G.chase)drawCover(g,G);g.translate(0,-cpM);
  for(const e of G.enemies)drawEnemyRing(g,e);
  if(boss&&boss.front)boss.front(g);
  if(G.smokes)for(const sm of G.smokes){const a=Math.min(1,sm.t/0.5)*Math.min(1,(sm.life-sm.t)/(sm.life-sm.t<=0.5?0.5:1.5))*0.62;for(let k=0;k<6;k++){const an=k*1.05+sm.t*0.3,ox=Math.cos(an)*sm.r*0.45,oy=Math.sin(an)*sm.r*0.3;g.fillStyle=`rgba(205,198,186,${a})`;g.beginPath();g.arc(sm.x+ox,sm.y+oy,sm.r*0.62,0,7);g.fill()}}
