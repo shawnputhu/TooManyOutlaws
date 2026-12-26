@@ -1,5 +1,18 @@
 /* ---------- pixel sprites ---------- */
+/**
+ * PIXEL SPRITES — every character, building and prop is drawn here from code, once at start-up, as tiny pixel art
+ * (an outlaw is 12 × 18 pixels), then scaled up when drawn. No image files.
+ * mkS(w, h, fn): makes a w × h picture; fn gets R(x, y, w, h, colour) to fill blocks of pixels (and g, the canvas).
+ */
 function mkS(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');const R=(x,y,ww,hh,col)=>{g.fillStyle=col;g.fillRect(x,y,ww,hh)};fn(R,g);return c}
+/**
+ * Draws a person (12 × 18 pixels) with R, at offset (ox, oy), from a description o (colours and extras) and a pose:
+ * 'stand', 'walk1' / 'walk2' (legs apart), 'aim' (arms raised with guns), 'hands' (hands up).
+ * Built in layers: legs and boots (or a dress), coat, shirt and vest, armour, apron, badge, belt and buckle, arms (and
+ * guns) for the pose, the face (eyes, or closed eyes), anything held (a ticket, a bottle), bandana / beard / moustache,
+ * hair, then the hat (cap, bonnet, or a hat with a band and brim; o.wide = a ten-gallon).
+ * Any part whose colour isn't given is simply not drawn, so one function makes everyone.
+ */
 function ch(R,o,pose,ox,oy){const P=(x,y,w,h,c)=>{if(c)R(ox+x,oy+y,w,h,c)};const sk=o.skin||'#e8b48a',dk='#2b1d14',sl=o.sleeve||o.shirt;
 if(o.dress){P(3,12,6,1,o.pants);P(2,13,8,2,o.pants);P(2,15,8,2,o.pants2||o.pants);P(3,17,2,1,o.boots);P(7,17,2,1,o.boots)}
 else{const L={walk1:[2,8,1,8],walk2:[4,6,3,6]}[pose]||[3,7,2,7];P(L[0],12,2,4,o.pants);P(L[1],12,2,4,o.pants);P(L[2],16,3,2,o.boots);P(L[3],16,3,2,o.boots)}
@@ -16,17 +29,23 @@ if(o.mask){P(3,5,6,1,o.mask);P(5,6,2,1,o.mask)}if(o.beard){P(3,5,6,1,o.beard);P(
 if(o.hair){P(3,3,1,3,o.hair);P(8,3,1,3,o.hair)}if(o.hairTop&&!o.hat&&!o.cap&&!o.bonnet){P(3,2,6,1,o.hairTop);P(2,3,1,2,o.hairTop);P(9,3,1,2,o.hairTop);P(3,3,1,1,o.hairTop);P(8,3,1,1,o.hairTop);P(4,1,4,1,o.hairTop)}
 if(o.cap){P(4,1,4,2,o.hat);P(3,2,6,1,o.band||o.hat)}else if(o.bonnet){P(3,1,6,2,o.hat);P(2,2,1,3,o.hat);P(9,2,1,3,o.hat)}
 else if(o.hat){P(4,0,4,2,o.hat);P(4,1,4,1,o.band||o.hat);P(o.wide?0:1,2,o.wide?12:10,1,o.brim||o.hat)}}
+/** Small pixel-art pieces used inside bigger pictures: a crate, a heart, a star. */
 function crate(R,x,y){R(x,y,8,8,'#a06a35');R(x,y,8,1,'#7a4b22');R(x,y+7,8,1,'#7a4b22');R(x,y,1,8,'#7a4b22');R(x+7,y,1,8,'#7a4b22');for(let i=1;i<7;i++)R(x+i,y+i,1,1,'#7a4b22')}
 function heart(R,x,y,c){[[1,0,2,1],[4,0,2,1],[0,1,7,2],[1,3,5,1],[2,4,3,1],[3,5,1,1]].forEach(r=>R(x+r[0],y+r[1],r[2],r[3],c))}
 function star(R,x,y){[[3,0,1,1],[2,1,3,1],[0,2,7,1],[1,3,5,1],[1,4,2,1],[4,4,2,1],[0,5,1,1],[6,5,1,1]].forEach(r=>R(x+r[0],y+r[1],r[2],r[3],'#e0b33a'))}
+/** Building materials: wooden planks with lines (b = base colour, l = line colour, st = spacing), a window, bricks, stone. */
 function planks(R,x,y,w,h,b,l,st){R(x,y,w,h,b);for(let yy=y+(st||3)-1;yy<y+h;yy+=(st||3))R(x,yy,w,1,l)}
 function win(R,x,y,w,h){R(x,y,w,h,'#3a2414');R(x+1,y+1,w-2,h-2,'#2b3a4a');R(x+1,y+1,2,1,'#8fb0d0');R(x+(w>>1),y+1,1,h-2,'#3a2414');R(x+1,y+(h>>1),w-2,1,'#3a2414')}
 function bricks(R,x,y,w,h,b,m){R(x,y,w,h,b);for(let r=0;r*3<h;r++){const yy=y+r*3;if(yy+2<y+h)R(x,yy+2,w,1,m);for(let xx=x+(r%2?2:0);xx<x+w;xx+=5)R(xx,yy,1,Math.min(2,y+h-yy),m)}}
 function stone(R,x,y,w,h){R(x,y,w,h,'#9a948a');for(let r=0;r*4<h;r++){const yy=y+r*4;if(yy+3<y+h)R(x,yy+3,w,1,'#7a756c');for(let xx=x+(r%2?3:0);xx<x+w;xx+=6)R(xx,yy,1,Math.min(3,y+h-yy),'#7a756c');R(x,yy,w,1,'#aaa498')}}
+/** A filled pixel circle at (cx, cy), radius r (with an optional ring colour). */
 function circ(R,cx,cy,r,f,ring){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const d=dx*dx+dy*dy;if(d<=r*r+r*0.6)R(cx+dx,cy+dy,1,1,d>(r-1)*(r-1)?ring:f)}}
 
+/** Each outlaw colour's outfit (hat, band, shirt, vest, trousers, boots, bandana...), for ch(). */
 const TIERS={yellow:{hat:'#7a4b22',band:'#c23b22',shirt:'#f2c94c',vest:'#c98a1c',pants:'#4a3b30',boots:'#2b1d14',mask:'#d6332a',brow:1},green:{hat:'#3a5a2a',band:'#2b1d14',shirt:'#5a9a40',vest:'#3d6a2c',pants:'#4a3b30',boots:'#2b1d14',mask:'#2f4a22'},blue:{hat:'#24406e',band:'#c9a46a',shirt:'#3f72c0',vest:'#24406e',pants:'#3a3330',boots:'#1a1a1a',mask:'#1f3358',brow:1},red:{hat:'#2b2b2b',band:'#b83a30',shirt:'#c0392b',vest:'#3a3a3a',pants:'#3a2a24',boots:'#1a1a1a',mask:'#7a1c16',brow:1},orange:{hat:'#6e4420',band:'#2b1d14',shirt:'#e8862a',vest:'#8a5a2b',pants:'#4a3b30',boots:'#2b1d14',mask:'#a0521c'},purple:{hat:'#3a1f52',band:'#d4af37',shirt:'#8e44ad',vest:'#5b2c6f',pants:'#3a2a3a',boots:'#1a1a1a',mask:'#4a235a',brow:1}};
+/** The townspeople's outfits (the bonneted lady, the shopkeeper...). */
 const CIVS=[{bonnet:1,hat:'#d98aa8',shirt:'#f0c0d0',dress:1,pants:'#d98aa8',pants2:'#c97898',boots:'#4a2c14',hair:'#7a4b22',gun:false},{hat:'#4a3a2a',shirt:'#e8dcc0',apron:1,pants:'#5a4a3a',boots:'#2b1d14',stache:'#5a3a1c',gun:false},{hat:'#8a7a5a',shirt:'#b5653f',beard:'#e8e8e8',pants:'#4a5a7a',boots:'#3a2414',gun:false}];
+/** THE BOSS TABLE — for each of the nine bosses: name, bounty, crimes (for the Wanted poster and Journal), outfit (o), and any extra pixels (ex). */
 const BOSSDEF=[
 {name:'Mad Dog McCrae',bounty:500,crimes:'Bank robbery, horse theft and shooting up the saloon piano.',o:{hat:'#1a1a1a',band:'#b83a30',shirt:'#5a1a16',coat:'#1f1f1f',pants:'#2b2b2b',boots:'#111',mask:'#b83a30',brow:1}},
 {name:'Long Rifle Lou',bounty:750,crimes:'Ambushing stagecoaches from a mile away.',o:{hat:'#c9a46a',band:'#5a3a1c',shirt:'#6b7a3a',vest:'#5a3a1c',pants:'#4a3b30',boots:'#2b1d14',stache:'#5a3a1c',gun:false},ex:R=>{R(1,12,4,1,'#6e4420');R(5,12,11,1,'#555c66')}},
@@ -39,6 +58,7 @@ const BOSSDEF=[
 {name:'Dirty Dan',bounty:5000,crimes:'Leader of the whole outlaw gang. Wanted in four territories.',o:{hat:'#2b2b2b',band:'#f2c94c',shirt:'#5a1a16',armor:'#8a9099',coat:'#9a2a22',pants:'#2b2b2b',boots:'#111',mask:'#2b2b2b',brow:1,buckle:'#f2c94c'}}];
 
 /* buildings: draw functions + metadata (pixel units) */
+/** THE BUILDINGS — for each: size in pixels (w, h), its sign (position, size, text, colour), windows and doors (positions and sizes; these become spawn points). */
 const BLD={
 saloon:{w:64,h:56,sign:[17,6,30,7,'Saloon','#f6e7c8'],win:[[10,17,9,8],[27,17,10,8],[45,17,9,8],[9,33,10,10],[45,33,10,10]],door:[[26,33,12,19]],d:R=>{planks(R,4,14,56,38,'#a8743f','#96652f');planks(R,14,4,36,10,'#a8743f','#96652f');R(14,4,36,1,'#6e4420');R(4,14,10,1,'#6e4420');R(50,14,10,1,'#6e4420');R(17,6,30,7,'#5a3a1c');R(18,7,28,5,'#6e4420');win(R,10,17,9,8);win(R,27,17,10,8);win(R,45,17,9,8);R(2,24,60,1,'#7a4b22');for(let x=2;x<62;x+=3)R(x,25,1,2,'#7a4b22');R(2,27,60,2,'#6e4420');R(6,29,52,2,'#7a4b22');R(4,29,2,23,'#6e4420');R(58,29,2,23,'#6e4420');win(R,9,33,10,10);win(R,45,33,10,10);R(26,33,12,19,'#2b1d14');R(26,37,5,8,'#c49a5e');R(33,37,5,8,'#c49a5e');[39,42].forEach(y=>{R(26,y,5,1,'#8a5a2b');R(33,y,5,1,'#8a5a2b')});R(22,34,2,3,'#f2c94c');R(40,34,2,3,'#f2c94c');R(0,52,64,4,'#7a4b22');R(0,53,64,1,'#6e4420');for(let x=0;x<64;x+=6)R(x,52,1,4,'#5a3a1c')}},
 bank:{w:64,h:56,sign:[18,13,28,6,'Bank','#f2c94c'],win:[[14,22,10,14],[40,22,10,14]],door:[[28,30,8,20]],d:R=>{R(24,0,16,2,'#d9c7a0');R(20,2,24,4,'#d9c7a0');R(2,6,60,4,'#d9c7a0');R(2,10,60,1,'#a8946a');bricks(R,4,11,56,41,'#b5653f','#8a4a2f');R(18,13,28,6,'#2b2b2b');R(19,14,26,4,'#3a3a3a');[8,53].forEach(x=>{R(x,21,3,28,'#ece2c8');R(x+2,21,1,28,'#c9b89a');R(x-1,20,5,1,'#d9c7a0');R(x-1,49,5,2,'#d9c7a0')});[14,40].forEach(x=>{R(x,22,10,14,'#3a2414');R(x+1,23,8,12,'#2b3a4a');for(let xx=x+2;xx<x+9;xx+=2)R(xx,23,1,12,'#1a1a1a')});R(28,30,8,20,'#4a2c14');R(29,29,6,1,'#4a2c14');R(30,28,4,1,'#4a2c14');R(32,30,1,20,'#2b1d14');R(31,40,1,1,'#f2c94c');R(33,40,1,1,'#f2c94c');R(24,50,16,2,'#c9c0b0');R(22,52,20,2,'#b0a898');R(0,54,64,2,'#9a9488')}},
@@ -50,7 +70,13 @@ barn:{w:64,h:56,sign:null,win:[[27,18,10,7],[9,34,6,6],[49,34,6,6]],door:[[18,30
 hideout:{w:64,h:56,sign:[36,24,22,6,'Keep out','#3a2414'],win:[[22,36,4,4],[38,36,4,4]],door:[[28,38,8,14]],d:R=>{for(let x=0;x<64;x++){const t=6+Math.round(4*Math.sin(x/5));R(x,t,1,52-t,'#8a6a5a')}[16,30,42].forEach(y=>R(0,y,64,1,'#6e5244'));for(let y=18;y<52;y++){const h=Math.round(15*Math.sqrt(1-Math.pow((52-y)/34,2)));R(32-h,y,h*2,1,'#1a1210')}planks(R,20,32,24,20,'#7a5a3a','#5a4232');R(17,29,30,3,'#4a3a2a');R(28,38,8,14,'#2b1d14');R(22,36,4,4,'#f2c94c');R(38,36,4,4,'#f2c94c');R(46,34,2,3,'#f2c94c');R(36,24,22,6,'#a8743f');R(36,29,22,1,'#7a4b22');R(0,52,64,4,'#a88a6a')}}
 };
 
+/** SP — every finished sprite, by kind: enemy[colour][pose], civ, boss, bld (buildings), p (props and pickups)... Filled by buildSprites. */
 let SP=null;
+/**
+ * Builds every sprite once at start-up: each outlaw colour in every pose (with and without hat and bandana variants),
+ * the townspeople, the bosses (standing, aiming, walking, without hat), the buildings, and the props, pickups and
+ * effects (crates, hay, barrels, wagon, cactus, fence, crows, cows, horses, bullets, tickets, the shield...).
+ */
 function buildSprites(){
  SP={enemy:{},civ:[],boss:[],bossAim:[],bld:{},p:{}};
  for(const t in TIERS){SP.enemy[t]={};['stand','walk1','walk2','aim'].forEach(p=>SP.enemy[t][p]=mkS(12,18,R=>ch(R,TIERS[t],p,0,0)))}
@@ -116,6 +142,7 @@ function buildSprites(){
 }
 
 // smoother, more natural mountain range for every stage backdrop (approved in the Review Hub, Dec 8)
+/** Draws the far backdrop (sky gradient, sun, distant mesas and hills) at a given size. */
 function mkBackdrop(w,h,opt){opt=opt||{};const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
  const sky=g.createLinearGradient(0,0,0,h*0.8);sky.addColorStop(0,'#f8e4bc');sky.addColorStop(0.55,'#f4d9a6');sky.addColorStop(1,'#f0cc90');g.fillStyle=sky;g.fillRect(0,0,w,h);
  if(!opt.noSun){/* the opening intro's sun glare (approved Dec 25 for the Campaign Trail) */const sx=w*0.77,sy=h*0.27,k=w/960,r0=6*k,r1=130*k;const r=g.createRadialGradient(sx,sy,r0,sx,sy,r1);r.addColorStop(0,'rgba(255,250,225,1)');r.addColorStop(0.12,'rgba(255,240,190,0.9)');r.addColorStop(0.4,'rgba(255,230,170,0.25)');r.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=r;g.fillRect(sx-r1,sy-r1,r1*2,r1*2)}
@@ -133,5 +160,6 @@ function mkBackdrop(w,h,opt){opt=opt||{};const c=document.createElement('canvas'
  for(let x=0;x<w;x++){const u=x/w,y=h*(0.8-N(u,[5,0.03,17,0.015,41,0.006]));col(x,y,h,'#d2a066');col(x,y,y+Math.max(1,h*0.01),'#e0b47a')}
  if(!opt.noGround){g.fillStyle='#d9b77e';g.fillRect(0,Math.round(h*0.87),w,h)}
  return c}
+/** The 960 × 300 backdrop, made the first time it's needed and then reused (kept on the function itself as BACKDROP2.c). */
 function BACKDROP2(){return BACKDROP2.c||(BACKDROP2.c=mkBackdrop(960,300))}
 
