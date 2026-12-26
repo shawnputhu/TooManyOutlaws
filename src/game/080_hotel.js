@@ -18,6 +18,15 @@ const HOTEL_HOST = { phase: 'play', fx: [], tracers: [], civs: [], enemies: [], 
   get time() { return HT ? HT.time : 0; }, set time(v) { if (HT) HT.time = v; } };
 function withHost(fn) { const G0 = G; G = HOTEL_HOST; try { return fn(); } finally { G = G0; } }
 
+// ---- the six-shooters: the campaign's SixShooters system with the Hotel's two guns ----
+// Each gun is the campaign's gun object { mag, reloading, rt, clearing, jam, flash, empty }. HT.L and HT.R still read and set
+// the round counts, so older code (and the tests) keep working.
+function htSixGuns(H_) { const gun = () => ({ mag: Array(6).fill('silver'), reloading: false, rt: 0, clearing: false, jam: false, flash: 0, empty: 0 }); H_.gL = gun(); H_.gR = gun();
+  for (const [k, q] of [['L', 'gL'], ['R', 'gR']]) Object.defineProperty(H_, k, { get() { return this[q].mag.length; }, set(v) { this[q].mag = Array(Math.max(0, Math.min(6, v | 0))).fill('silver'); }, enumerable: true, configurable: true }); }
+const HT_SIX = Object.assign(Object.create(SIX_CTX), {
+  onRound: () => {}, stat: () => {}, unjam: gun => { if (!gun.jam) return false; gun.jam = false; gun.clearing = false; gun.reloading = false; gun.rt = 0; return true; },
+  modifier: () => false, reloadPowerUps: () => (HT && HT.clocks) || 0, isLeft: gun => !!HT && gun === HT.gL,
+  pop: (t, x, y, c) => htPopXY(t, x, y, c), empty: () => SFX.empty(), hint: () => {}, flashReload: () => {} });
 function htWeapon() { const W = HT && HT.W; return W ? W.slots[W.cur] : 'six'; }
 function htLong() { return GAME_MODES.uses('weapons') && htWeapon() !== 'six'; }
 
@@ -88,6 +97,9 @@ function htPowerUp(k, x, y) {
 
 // ---- HUD for a long gun in hand, and the swap button ----
 // on touch the Hotel has its own Reload button, so the weapon's corner reload pill is not drawn
+// in cover the long gun is lowered out of sight (like the six-shooters, which only show their cylinders here), so it never
+// covers the Wanted posters; its HUD (ammo pill, heat gauge, swap) still shows
+PIPES.fpView.around('080_hotel#coverGun', 9800, function (_f, g, ...a) { if (MODE === 'hotel' && HT && HT.cover > 0.5) { if (htWeapon() === 'gatling' && HT.W && typeof gatHeatPanel === 'function') gatHeatPanel(g, HT.W.gt); return; } return _f(g, ...a); });
 function htLongHUD(g) { const T = TOUCH; TOUCH = false; try { withHost(() => wHUD(g)); } finally { TOUCH = T; } }
 function htSlots(g) { if (HT && HT.W && HT.W.slots.length > 1 && !HT.intro && !HT.over) withHost(() => drawSlots(g)); }
 PIPES.drawCrosshair.around('hotel_weapon_crosshair', 5590, function (_c, g) {

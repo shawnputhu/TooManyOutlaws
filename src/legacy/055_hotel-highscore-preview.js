@@ -38,7 +38,7 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
  HT={t:0,time:90,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:1,coverTgt:1,wasCover:true,outs:0,
-  L:6,R:6,next:0,rel:0,gold:0,openCD:1,popCD:4,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);htWantedStart();
+  next:0,rel:0,gold:0,openCD:1,popCD:4,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};htSixGuns(HT);HT.boss.update=hamptonBrain(HT.boss);htWantedStart();
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
@@ -71,7 +71,7 @@ function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
 function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.over)H_.over.t+=dt;return}
  H_.t+=dt;H_.time-=dt;if(H_.time<=0){H_.time=0;htEnd(false,'Checkout time!');return}
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
- if(H_.rel>0){H_.rel-=dt;if(H_.rel<=0){H_.L=6;H_.R=6;SFX.click()}}
+ SIX.update(HT_SIX,H_.gL,H_.gR,dt);
  for(const r of H_.rooms){r.open+=(r.tgt-r.open)*Math.min(1,dt*9);if(r.flinch>0)r.flinch-=dt;if(r.deadT!=null)r.deadT+=dt;
   if(r.prov>0&&r.who==='outlaw'&&!r.dead){const p0=r.prov;r.prov-=dt;if(Math.ceil(r.prov)!==Math.ceil(p0)&&r.prov>0)try{tone(1100,0.04,'square',0.05)}catch(e){}if(r.prov<=0){r.prov=0;SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.45}} // a wrong shot's 2 s red ring (htProvoke)
   if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6&&!H_.reveal&&!(r.prov>0)){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(6,7.5);if(htWanted(r)>=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.3}else r.leaving=0.01}} // only the Wanted man fires as he leaves (or anyone provoked: htProvoke)
@@ -85,7 +85,7 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
  for(const p of H_.pops)p.t+=dt;H_.pops=H_.pops.filter(p=>p.t<1.2);for(const f of H_.fx)f.t+=dt;H_.fx=H_.fx.filter(f=>f.t<0.6);
  for(const p of H_.pickups){p.t+=dt}H_.pickups=H_.pickups.filter(p=>p.t<8&&!p.got)}
 // shooting
-function htShoot(both){const H_=HT;if(H_.over||H_.intro)return;if(H_.coverTgt){H_.coverTgt=0;return}if(htLong()){htFireLong();return}if(H_.rel>0){SFX.empty();return}
+function htShoot(both){const H_=HT;if(H_.over||H_.intro)return;if(H_.coverTgt){H_.coverTgt=0;return}if(htLong()){htFireLong();return}
  const useL=keys.KeyA&&!keys.KeyD?true:keys.KeyD&&!keys.KeyA?false:(H_.next=1-H_.next)===0;let n=0;
  if(both||(keys.KeyA&&keys.KeyD)){if(H_.L>0){H_.L--;n++}if(H_.R>0){H_.R--;n++}}else if(useL&&H_.L>0){H_.L--;n=1}else if(!useL&&H_.R>0){H_.R--;n=1}else if(H_.L>0){H_.L--;n=1}else if(H_.R>0){H_.R--;n=1}
  if(!n){SFX.empty();HT.pops.push({txt:TOUCH?'Tap Reload':'Right-click or R to reload',x:480,y:470,t:0,col:'#f2c94c'});return}
@@ -108,7 +108,8 @@ function htHitAt(x,y,dmg){const H_=HT;if(!H_||H_.over)return false;
   r.holes.push([x-R.x,y-R.y]);return false}
  H_.fx.push({k:'dust',x:x,y:y,t:0});return false}
 function htPopXY(txt,x,y,col){HT.pops.push({txt,x,y,t:0,col:col||'#fff8ec'})}
-function htReload(){const H_=HT;if(H_.over||H_.intro)return;if(htLong()){htReloadLong();return}if(H_.rel>0||(H_.L===6&&H_.R===6))return;H_.rel=0.9;SFX.click()}
+// reloading works like the Campaign Trail: R (or the Reload button) reloads both guns; hold A or D and right-click for that gun; tap a cylinder on touch. In cover too.
+function htReload(held){const H_=HT;if(H_.over||H_.intro)return;if(htLong()){htReloadLong();return}const g=[];if(held){if(keys.KeyA)g.push(H_.gL);if(keys.KeyD)g.push(H_.gR)}if(g.length)SIX.startReload(HT_SIX,g);else SIX.reloadAll(HT_SIX,H_.gL,H_.gR)}
 // drawing
 function htCurtain(g,x,y,o,seed){const w=HTL.WW,h=HTL.WH,pw=(w/2)*(1-o*0.82),sway=Math.sin(performance.now()/600+seed)*1.2*(1-o);
  for(const side of[0,1]){const px=side?x+w-pw:x;for(let k=0;k<pw;k+=6){const fold=Math.floor((k+(side?3:0))/6)%2;g.fillStyle=fold?HTST.curD:HTST.cur;g.fillRect(px+k+(side?-sway:sway)*(k/pw),y,Math.min(6,pw-k),h)}
@@ -144,7 +145,7 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
  if(H_.hurtT>0){g.fillStyle=`rgba(200,20,20,${H_.hurtT*0.6*FLASHK()})`;g.fillRect(0,0,W,H)}
  hotelHUD(g,H_);
  for(const p of H_.pops){const a=Math.min(1,(1.2-p.t)*2);sans(g,p.txt,p.x,p.y-p.t*26,15,p.col,'center',800);void a}
- if(H_.say){rr(g,240,488,480,36,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();txt(g,H_.say.txt,480,506,18,'#3a2414')}
+ if(H_.say){rr(g,240,90,480,36,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();txt(g,H_.say.txt,480,108,18,'#3a2414')} // under the timer row, clear of the gun HUD
  if(H_.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,130,50,700,440,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
   txt(g,'Hotel Highscore',480,92,32,'#4a2c14');sans(g,'PREVIEW · scores here are for trying it out',480,122,12,'#9a1f18','center',800);
   g.imageSmoothingEnabled=false;hamptonFull(g,170,150,6,{aim:true});
@@ -164,8 +165,8 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
   button(g,290,350,180,48,'Play again',startHotel,{size:18,fill:'#f2c94c'});button(g,490,350,180,48,'Menu',()=>{HT=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}},{size:18})}}
 // hooks into the game loop and input
 PIPES.update.around('055_hotel-highscore-preview#69',5569,function(_u,rdt){if(MODE==='hotel'){if(HT&&HT.paused)return;hotelUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)});
-PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(Math.hypot(mx-929,my-31)<26){HT.paused=!HT.paused;SFX.click();return}if(HT.paused){if(mx>=330&&mx<=470&&my>=290&&my<=334){HT.paused=false;SFX.click()}if(mx>=490&&mx<=630&&my>=290&&my<=334){HT=null;MODE='menu';SFX.click()}return}if(HT.W&&HT.W.slots.length>1&&mx>=SWAPR.x&&mx<=SWAPR.x+SWAPR.w&&my>=SWAPR.y&&my<=SWAPR.y+SWAPR.h){htSwitch();return}if(TOUCH){if(mx>=840&&my>=326&&my<=370){HT.coverTgt=HT.coverTgt?0:1;SFX.click();return}if(mx>=840&&my>=380&&my<=424){htReload();return}if(GAME_MODES.uses('deadEye')&&mx>=836&&mx<=952&&my>=160&&my<=224){htDeadEyeGo();return}}htShoot(false);return}return _l()});
-PIPES.onRight.around('055_hotel-highscore-preview#71',5571,function(_r){if(MODE==='hotel'&&HT){htReload();return}return _r()});
+PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(Math.hypot(mx-929,my-31)<26){HT.paused=!HT.paused;SFX.click();return}if(HT.paused){if(mx>=330&&mx<=470&&my>=290&&my<=334){HT.paused=false;SFX.click()}if(mx>=490&&mx<=630&&my>=290&&my<=334){HT=null;MODE='menu';SFX.click()}return}if(HT.W&&HT.W.slots.length>1&&mx>=SWAPR.x&&mx<=SWAPR.x+SWAPR.w&&my>=SWAPR.y&&my<=SWAPR.y+SWAPR.h){htSwitch();return}if(TOUCH){if(mx>=840&&my>=326&&my<=370){HT.coverTgt=HT.coverTgt?0:1;SFX.click();return}if(mx>=840&&my>=380&&my<=424){htReload();return}if(my>=434&&(mx<=262||mx>=698)&&!htLong()){htReload();return}if(GAME_MODES.uses('deadEye')&&mx>=836&&mx<=952&&my>=160&&my<=224){htDeadEyeGo();return}}htShoot(false);return}return _l()});
+PIPES.onRight.around('055_hotel-highscore-preview#71',5571,function(_r){if(MODE==='hotel'&&HT){htReload(true);return}return _r()});
 PIPES.onKey.around('055_hotel-highscore-preview#72',5572,function(_k,code){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over){if(code==='KeyR')htReload();if(code==='KeyW'){HT.coverTgt=HT.coverTgt?0:1}if(code==='KeyS')htDeadEyePop();if(code==='KeyQ')htSwitch();if(code==='Digit1')htSwitch(0);if(code==='Digit2')htSwitch(1);if(code==='Escape'){HT=null;MODE='menu'}return}return _k(code)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startHotel,htGet:()=>HT,htShoot,hotelUpdate,update,onLeft,onKey});
 
@@ -178,9 +179,9 @@ function hotelHUD(g,H_){if(H_.slow)htSlowTint(g);if(H_.reveal)htRevealHUD(g);pan
  panel(g,732,10,162,50);txt(g,money(Math.max(0,H_.score)),813,36,18,'#4a2c14');
  const left=htOutlawsLeft();outlined(g,left?T('Tenants left')+': '+left:T('The Landlord!'),886,78,15,'#fff8ec','right');
  {const B=H_.boss;rr(g,12,128,72,300,20);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle='#9a1f18';g.stroke();['Hampton','Foster'].forEach((w,k)=>txt(g,w,48,146+k*15,12,'#4a2c14'));const by0=180,bh=414-by0;rr(g,38,by0,20,bh,10);g.fillStyle='#ecd5c8';g.fill();const f=B.hp/B.max;if(f>0){rr(g,38,by0+bh*(1-f),20,Math.max(20,bh*f),10);g.fillStyle='#c0392b';g.fill()}}
- if(H_.cover<0.5&&htLong())htLongHUD(g);
- else if(H_.cover<0.5){panel(g,10,434,252,96);panel(g,698,434,252,96);const gun=n=>({mag:Array(n).fill(H_.gold>0?'gold':'n'),reloading:H_.rel>0,rt:H_.rel>0?(0.9-H_.rel)/0.9*1.6:0,jam:false,empty:0,flash:0});
-  const gl=gun(H_.L),gr=gun(H_.R),G0=G;G={L:gl,R:gr,t:H_.t||0};try{drawCyl(g,58,482,gl,'A',!!keys.KeyA,-1);drawCyl(g,902,482,gr,'D',!!keys.KeyD,1)}finally{G=G0}}
+ if(htLong())htLongHUD(g);
+ else{panel(g,10,434,252,96);panel(g,698,434,252,96);const show=q=>H_.gold>0?Object.assign({},q,{mag:q.mag.map(()=> 'gold')}):q;
+  const gl=show(H_.gL),gr=show(H_.gR),G0=G;G={L:gl,R:gr,t:H_.t||0};try{drawCyl(g,58,482,gl,'A',!!keys.KeyA,-1);drawCyl(g,902,482,gr,'D',!!keys.KeyD,1)}finally{G=G0}}
  // in cover: the Wanted posters are on the cover; the cover tip panel says how to pop out
  if(!H_.over&&!H_.intro)htCoverTip(g,H_);
  if(TOUCH&&!H_.over&&!H_.intro){button(g,840,326,110,44,H_.coverTgt?'Pop out':'Duck',()=>{},{size:15,fill:'#fff8ec'});button(g,840,380,110,44,'Reload',()=>{},{size:15,fill:'#f2c94c'})}

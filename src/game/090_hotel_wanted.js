@@ -161,14 +161,14 @@ function htRevealHUD(g) { const R = HT.reveal, f = Math.max(0, R.t / HT_REVEAL);
   rr(g, 304, 64, 352 * f, 14, 7); g.fillStyle = '#f2c94c'; g.fill(); sans(g, 'Curtains up! Get both Wanted men · ' + Math.ceil(R.t) + ' s', 480, 71, 11, '#fff8ec', 'center', 800); }
 
 // ---- the posters on the cover: Hampton, then the two Wanted men ----
-const HT_PW = 230, HT_PH = 188, HT_PX = [96, 348, 600]; // clear of Hampton's bar (x 86), the touch buttons (x 838) and the swap button (y 454)
+const HT_PW = 230, HT_PH = 168, HT_PX = [96, 348, 600]; // clear of Hampton's bar (x 86), the touch buttons (x 838), and (ending at y 426) the gun HUD that now shows in cover too
 function htPaper(g, x, y, w, h) { g.fillStyle = '#f1dfb4'; g.fillRect(x, y, w, h); g.strokeStyle = '#8a5a2b'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.fillStyle = 'rgba(138,90,43,0.12)'; g.fillRect(x, y + h - 14, w, 14); }
 function htNail(g, x, y) { g.fillStyle = '#5a5048'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); g.fillStyle = '#a8a098'; g.fillRect(x - 1, y - 2, 2, 2); }
 function htPoster(g, x, y, kind, look, bounty) {
-  htPaper(g, x, y, HT_PW, HT_PH); txt(g, 'WANTED', x + HT_PW / 2, y + 20, 22, '#5a2a1a'); g.imageSmoothingEnabled = false; const cx = x + HT_PW / 2, bx = cx - 64, by = y + 34;
-  if (kind === 'hampton') { g.save(); g.beginPath(); g.rect(bx, by, 128, 112); g.clip(); hamptonFull(g, cx - 7 * 5.4, by + 3, 5.4, {}); g.restore(); sans(g, 'Hampton Foster', cx, y + HT_PH - 34, 12, '#3a2414', 'center', 700); txt(g, '$2,000', cx, y + HT_PH - 15, 18, '#9a1f18'); }
-  else { const sp = htLookSpr(look, 'stand'); g.fillStyle = '#e8d2a0'; g.fillRect(bx, by, 128, 112); g.drawImage(sp, 0, 0, 12 * HT_K, 15 * HT_K, cx - 42, by + 4, 84, 105); g.strokeStyle = '#5a3a1c'; g.lineWidth = 2; g.strokeRect(bx, by, 128, 112);
-    sans(g, 'Dead or alive', cx, y + HT_PH - 34, 11, '#5a3a1c', 'center', 600); txt(g, '$' + bounty, cx, y + HT_PH - 15, 18, '#9a1f18'); }
+  htPaper(g, x, y, HT_PW, HT_PH); txt(g, 'WANTED', x + HT_PW / 2, y + 20, 22, '#5a2a1a'); g.imageSmoothingEnabled = false; const cx = x + HT_PW / 2, bx = cx - 64, by = y + 32;
+  if (kind === 'hampton') { g.save(); g.beginPath(); g.rect(bx, by, 128, 94); g.clip(); hamptonFull(g, cx - 7 * 4.8, by + 3, 4.8, {}); g.restore(); sans(g, 'Hampton Foster', cx, y + HT_PH - 30, 12, '#3a2414', 'center', 700); txt(g, '$2,000', cx, y + HT_PH - 12, 18, '#9a1f18'); }
+  else { const sp = htLookSpr(look, 'stand'); g.fillStyle = '#e8d2a0'; g.fillRect(bx, by, 128, 94); g.drawImage(sp, 0, 0, 12 * HT_K, 15 * HT_K, cx - 36, by + 2, 72, 90); g.strokeStyle = '#5a3a1c'; g.lineWidth = 2; g.strokeRect(bx, by, 128, 94);
+    sans(g, 'Dead or alive', cx, y + HT_PH - 30, 11, '#5a3a1c', 'center', 600); txt(g, '$' + bounty, cx, y + HT_PH - 12, 18, '#9a1f18'); }
   htNail(g, x + 12, y + 10); htNail(g, x + HT_PW - 12, y + 10);
 }
 /** Drawn onto the cover at its current height, so the posters rise and fall with it. */
