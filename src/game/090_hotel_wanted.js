@@ -192,7 +192,10 @@ function htDirector(dt) {
     // guests, empty rooms and fallen outlaws close again after a while (outlaws leave on their own timer)
     if (r.tgt && r.open > 0.6 && !(B.state === 'pop' && B.room === r.i)) {
       const done = r.who === 'hostage' || r.who === 'empty' || (r.who === 'outlaw' && r.dead && r.deadT > 1);
-      if (done) { if (!(r.stay > 0)) r.stay = r.who === 'hostage' ? rand(6, 7.5) : r.dead ? 0.2 : rand(3.75, 6); // 50% longer (Dec 25) r.stay -= dt;
+      // (Fixed Dec 26: the countdown `r.stay -= dt` had ended up inside the comment on this line, so it never ran
+      // and these curtains never closed by themselves.)
+      if (done) { if (!(r.stay > 0)) r.stay = r.who === 'hostage' ? rand(6, 7.5) : r.dead ? 0.2 : rand(3.75, 6); // 50% longer (Dec 25)
+        r.stay -= dt;
         if (r.stay <= 0) { r.tgt = 0; r.stay = 0; r.extra = false; if (r.who === 'outlaw' && r.dead) Object.assign(r, { who: 'empty', dead: false, deadT: null, look: null, oid: null, imp: 0 }); } }
     }
   }
