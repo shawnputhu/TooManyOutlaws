@@ -11,7 +11,7 @@ const BOSS_AI=new BossBrain(ENGINE.world.events);
 const BOSS_REGISTRY=new BossRegistry();
 // The nine campaign bosses, one per stage, in order: [id, the function that builds him]. `stage` is the list
 // position (0 = stage 1). The display name comes from BOSSDEF, the campaign's boss table.
-[['madDog',bMadDog],['lou',bLou],['silas',bSilas],['dunn',bDunn],['hoss',bHoss],['conductor',bConductor],['lily',bLily],['dan',bDan],['duke',bDuke]]
+[['madDog',bMadDog],['lou',bLou],['silas',bSilas],['dunn',bDunn],['hoss',bHoss],['conductor',bConductor],['lily',bLily],['larry',bLarry],['dan',bDan]]
  .forEach(([id,make],stage)=>BOSS_REGISTRY.register({id,stage,mode:'campaign',name:BOSSDEF[stage].name,make}));
 // the modes' own bosses: same boss parts, their own triggers and rules
 // Chico (the shooting range's tin-can boss) and Hampton Foster (the Hotel's landlord).

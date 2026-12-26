@@ -6,7 +6,7 @@
  *   attacks       a list of [name, fn(dt)] that ALL run every frame (timed attacks such as a lasso or a stampede)
  *   after(dt)     runs last every frame
  *   attacksFirst  run the attacks before the phase (Chico throws his bottles, then changes phase)
- *   phaseKey      which of the boss's fields holds the phase name ('state' unless given; Duke uses his numbered 'phase')
+ *   phaseKey      which of the boss's fields holds the phase name ('state' unless given; Dirty Dan uses his numbered 'phase')
  * When the phase changes, a BossPhaseChanged event is announced, so music, hints or a mode can react without that
  * being written into the boss. BossRegistry is the list of bosses; modes ask it for a boss by id or stage.
  *

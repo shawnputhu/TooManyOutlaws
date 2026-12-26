@@ -111,5 +111,5 @@ function bConductor(){const b=bossBase(5);Object.assign(b,{hp:14,max:14,layer:'b
  place();return b}
 
 /** The nine boss builders, in stage order (the older list; BOSS_REGISTRY in src/game/050_bosses.js has replaced it). */
-const BOSSES=[bMadDog,bLou,bSilas,bDunn,bHoss,bConductor,bLily,bDan,bDuke];
+const BOSSES=[bMadDog,bLou,bSilas,bDunn,bHoss,bConductor,bLily,bLarry,bDan];
 

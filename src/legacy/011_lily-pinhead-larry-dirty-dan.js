@@ -32,10 +32,10 @@ function bLily(){const b=bossBase(6),BENCH=[108,348,588,828],S=5.6,HI=312+9*S,LO
  return b}
 
 /**
- * BOSS 8 — PINHEAD LARRY on the canyon bridge (15 health; the code calls him "Dan", from an earlier line-up). Throws three sticks of dynamite at a time:
+ * BOSS 8 — PINHEAD LARRY on the canyon bridge (15 health). Throws three sticks of dynamite at a time:
  * shoot them down before they land. His dynamite can blow holes in your sandbags (G.broken).
  */
-function bDan(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:376,s:4,state:'idle',st:1.4,tx:480,pause:0,stagUsed:false});G.broken=[false,false,false,false,false,false];
+function bLarry(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:376,s:4,state:'idle',st:1.4,tx:480,pause:0,stagUsed:false});G.broken=[false,false,false,false,false,false];
  hint('He throws three sticks at a time! Shoot them down before they land.');
  const beltR=()=>({x:b.x-6*b.s,y:b.footY-8*b.s,w:12*b.s,h:3.5*b.s});
  const land=tx=>{G.fx.push({k:'boom',x:tx,y:500,t:0});SFX.boom();G.shake=10;if(!b.volCol){b.volCol=true;let idx=clamp(Math.floor((tx-120)/120),0,5);if(G.broken[idx]){const ok=G.broken.map((v,i)=>v?-1:i).filter(i=>i>=0);if(ok.length)idx=pick(ok)}if(!G.broken[idx]){G.broken[idx]=true;pop('Cover destroyed!',120+idx*120+60,430,'#d6332a',20)}}if((playerExposed()||G.broken.every(v=>v))&&b.volDmg<2){b.volDmg++;hurt(1,'dyn')}};
@@ -52,10 +52,10 @@ function bDan(){const b=bossBase(7);Object.assign(b,{hp:15,max:15,x:480,footY:37
 /** True if (x, y) is inside one of the smoke clouds (shots into smoke are hidden). */
 function inSmoke(x,y){return(G.smokes||[]).some(s=>Math.hypot(x-s.x,y-s.y)<s.r*0.85)}
 /**
- * BOSS 9 — DIRTY DAN at the outlaw hideout (18 health, the final boss; the code calls him "Duke"), in phases. Four armor plates must be broken
+ * BOSS 9 — DIRTY DAN at the outlaw hideout (18 health, the final boss), in phases. Four armor plates must be broken
  * before he can be hurt, and his gang never leaves his side.
  */
-function bDuke(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:474,s:6.5,phase:1,state:'aim',st:2.4,shots:0,vx:120,turn:1.5,pause:0,jump:null,offT:0,reX:0,reT:0.4,smokeT:3,
+function bDan(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:474,s:6.5,phase:1,state:'aim',st:2.4,shots:0,vx:120,turn:1.5,pause:0,jump:null,offT:0,reX:0,reT:0.4,smokeT:3,
  plates:[[3,6,3,4],[6,6,3,4],[1,5.2,2.4,2.6],[8.6,5.2,2.4,2.6]].map(p=>({u:p[0],v:p[1],w:p[2],h:p[3],hp:3}))});G.smokes=G.smokes||[];G.broken=[false,false,false,false];
  hint('Break his four armor plates! His gang never leaves his side.');
  const pad=()=>TOUCH?16:0,big=r=>{const q=pad();return{x:r.x-q,y:r.y-q,w:r.w+2*q,h:r.h+2*q}};
@@ -64,11 +64,11 @@ function bDuke(){const b=bossBase(8);Object.assign(b,{hp:18,max:18,x:480,footY:4
  const land=tx=>{G.fx.push({k:'boom',x:tx,y:500,t:0});SFX.boom();G.shake=12;const n=G.broken.length,idx0=clamp(Math.floor((tx-130)/175),0,n-1);let idx=idx0;const was=G.broken[idx];if(was){const ok=G.broken.map((v,i)=>v?-1:i).filter(i=>i>=0);if(ok.length)idx=pick(ok)}const had=!G.broken.every(v=>v);if(!G.broken[idx]){G.broken[idx]=true;pop('Cover blown up!',130+idx*175+90,430,'#d6332a',20)}if(playerExposed()||!had||was)hurt(1,'dyn')};
  const throwDyn=()=>{const x0=b.x+6*b.s,y0=b.footY-10*b.s+b.dy,tx=rand(160,800);G.proj.push(makeProj({kind:'danDyn',dur:1.9,update(dt){this.t+=dt;if(this.t>=this.dur){land(tx);return false}return true},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,500,f)-Math.sin(f*Math.PI)*170,sz:16+f*58,f}},hit(x,y){const p=this.pos(),q=TOUCH?14:5;if(Math.abs(x-p.x)<p.sz*0.5+q&&Math.abs(y-p.y)<p.sz*0.6+q){G.fx.push({k:'boom',x:p.x,y:p.y,t:0});SFX.boom();return'kill'}return false},draw(g){const p=this.pos();g.save();g.translate(p.x,p.y);g.rotate(this.t*8);g.drawImage(SP.p.dyn,-p.sz/2,-p.sz/2,p.sz,p.sz*7/6);g.restore()}}))};
  const startJump=()=>{let dir=b.x<200?1:b.x>760?-1:pick([-1,1]);let x1;if(Math.random()<0.18)x1=dir>0?W+100:-100;else x1=clamp(b.x+dir*rand(140,300),150,850);b.jump={x0:b.x,x1,t:0,dur:rand(0.8,1.05),h:rand(150,210)}};
- const dukeJump=dt=>{if(b.offT>0){b.offT-=dt;if(b.offT<=0){b.x=b.reX;b.jump={x0:b.reX,x1:b.reX<0?rand(180,400):rand(560,800),t:0,dur:0.95,h:rand(150,200)}}}else{if(!b.jump)startJump();const j=b.jump;j.t+=dt;const f=Math.min(1,j.t/j.dur);b.x=lerp(j.x0,j.x1,f);b.dy=-Math.sin(f*Math.PI)*j.h;b.flip=j.x1<j.x0;if(f>=1){b.dy=0;b.jump=null;if(b.x<-60||b.x>W+60){b.offT=rand(0.6,1.2);b.reX=b.x<0?W+80:-80}}}}; // phases 2 and 3: off-screen re-entries and jumps
+ const danJump=dt=>{if(b.offT>0){b.offT-=dt;if(b.offT<=0){b.x=b.reX;b.jump={x0:b.reX,x1:b.reX<0?rand(180,400):rand(560,800),t:0,dur:0.95,h:rand(150,200)}}}else{if(!b.jump)startJump();const j=b.jump;j.t+=dt;const f=Math.min(1,j.t/j.dur);b.x=lerp(j.x0,j.x1,f);b.dy=-Math.sin(f*Math.PI)*j.h;b.flip=j.x1<j.x0;if(f>=1){b.dy=0;b.jump=null;if(b.x<-60||b.x>W+60){b.offT=rand(0.6,1.2);b.reX=b.x<0?W+80:-80}}}}; // phases 2 and 3: off-screen re-entries and jumps
  b.update=BOSS_AI.brain(b,{phaseKey:'phase',
   before:dt=>{b.t+=dt;b.minions=b.minions.filter(m=>!m.dead&&m.state!=='dying'&&m.state!=='flee');if(b.minions.length<2){b.reT-=dt;if(b.reT<=0){b.reT=1.1;b.minions=b.minions.concat(spawnMinions([pick(['green','blue','red'])],['ground','pop','window']))}}b.smokeT-=dt;if(b.smokeT<=0&&b.offT<=0){b.smokeT=rand(5,7);const x0=b.x,y0=b.footY-12*b.s+b.dy,tx=rand(120,840),ty=rand(180,440);G.proj.push(makeProj({kind:'danBundle',dur:1.0,update(dt){this.t+=dt;if(this.t>=this.dur){G.smokes.push({x:tx,y:ty,r:20,R:rand(120,170),t:0,life:7,vx:rand(-18,18)});noise(0.6,380,0.35);return false}return true},pos(){const f=this.t/this.dur;return{x:lerp(x0,tx,f),y:lerp(y0,ty,f)-Math.sin(f*Math.PI)*120}},draw(g){const p=this.pos();g.beginPath();g.arc(p.x,p.y,9,0,7);g.fillStyle='#2b2b2b';g.fill();g.fillStyle='#f29a2b';g.fillRect(p.x+5,p.y-12,3,5)}}))}},
   phases:{1:dt=>{if(b.pause>0)b.pause-=dt;else b.x+=b.vx*dt;b.turn-=dt;if(b.turn<=0||b.x<160||b.x>800){b.vx=(b.x<160?1:b.x>800?-1:pick([-1,1]))*rand(70,170);b.turn=rand(0.8,2.2);if(Math.random()<0.3)b.pause=rand(0.3,0.8)}b.flip=b.vx<0},
-   2:dukeJump,3:dukeJump},
+   2:danJump,3:danJump},
   attacks:[['shoot',dt=>{if(b.offT>0)return;b.st-=dt;if(b.phase<3){if(b.st<=0){bossShoot(b,1);b.st=b.phase===1?2.4:2.2}}else{if(b.st<=0){throwDyn();b.st=rand(3,3.5)}}}]]});
  b.draw=g=>{if(b.offT>0)return;drawBoss(g,b,b.st<0.7?SP.bossAim[8]:SP.boss[8]);if(b.phase===3){g.drawImage(SP.p.dyn,b.x+5*b.s,b.footY-12*b.s+b.dy,4*b.s,4.6*b.s)}if(b.phase===1)for(const p of b.plates){if(p.hp<=0)continue;const r=pr(p);g.fillStyle='#9aa3ad';rr(g,r.x,r.y,r.w,r.h,4);g.fill();g.lineWidth=2;g.strokeStyle='#5f6772';g.stroke();g.fillStyle='#e8ecf0';g.beginPath();g.arc(r.x+4,r.y+4,2,0,7);g.arc(r.x+r.w-4,r.y+4,2,0,7);g.fill();g.strokeStyle='#2b2b2b';g.lineWidth=1.5;for(let c=0;c<3-p.hp;c++){g.beginPath();g.moveTo(r.x+r.w*(0.3+c*0.2),r.y+2);g.lineTo(r.x+r.w*(0.45+c*0.15),r.y+r.h*0.5);g.lineTo(r.x+r.w*(0.3+c*0.2),r.y+r.h-2);g.stroke()}}};
  b.front=g=>{if(b.offT>0||inSmoke(b.x,b.footY-10*b.s+b.dy))return;if(b.phase===3){g.save();g.font=`16px ${RYE}`;g.textAlign='center';g.lineWidth=4;g.strokeStyle='#3a2414';const y=b.footY-18*b.s+b.dy-16;g.strokeText('Dynamite!',b.x,y);g.fillStyle='#f2c94c';g.fillText('Dynamite!',b.x,y);g.restore()}else bossRing(g,b,b.st/(b.phase===1?2.4:2.2),Math.max(1,Math.ceil(b.st)))};
