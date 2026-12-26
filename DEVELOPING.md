@@ -103,3 +103,7 @@ dense lines themselves left as they were; the rest are laid out readably with co
 Comment-only passes are checked with an AST comparison (the program must be unchanged; only comments and layout differ).
 
 The build strips every comment from the code players download (1.48 MB with comments, 1.08 MB without; 533 KB vs 371 KB compressed). Comments are found by the acorn parser, not by text search, and the build re-reads the stripped code and stops with an error if its structure differs from the original in any way. `tests/engine/build.test.mjs` covers the tricky cases (// inside strings, template text, line breaks).
+
+## Code map
+
+`node build/tools/codemap.mjs` reads every module and writes `codemap/data.json` (every named thing: kind, file, owner, note, and every mention) and `codemap/index.html`, the Code Explorer (template: `codemap/explorer.html`). Run it after code changes, then update the Code Explorer artifact with `codemap/index.html`. `codemap/board/make.py` writes the code map whiteboard's pages (Overview, Follow one shot, Code Explorer).

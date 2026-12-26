@@ -75,7 +75,8 @@ function kbStepE(e,dt){const k=e.kb;if(k.st==='room'){k.shrink=Math.max(0.7,k.sh
  else if(k.st==='down'){k.dt+=dt;k.rot+=((k.rot>=0?1.45:-1.45)-k.rot)*Math.min(1,dt*8);if(k.dt>1.4)k.a=Math.max(0,k.a-dt*1.5);if(k.a<=0)kbDone(e)}}
 /** The knock-back is over: the outlaw is gone and his spot is free. */
 function kbDone(e){e.dead=true;e.state='dying';if(e.sp.busy===e)e.sp.busy=null}
-// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
+// (This file used to change how some outlaws behave here; that code moved to game/systems/OutlawBehaviours.js, OUTLAW_OVERRIDES.)
+
 // building jolts, prop jolts and loose bits
 PIPES.update.after('058_knock-backs-v3-approved-dec-13-14#83',5883,function(rdt){if(!G||MODE!=='play')return;const dt=Math.min(0.05,rdt);
  for(const b of G.kbB||[]){b.jolt=Math.max(0,b.jolt-dt*3.2);b.wob=Math.max(0,b.wob-dt*0.9)}for(const p of G.props||[])if(p.kbJ)p.kbJ=Math.max(0,p.kbJ-dt*4);

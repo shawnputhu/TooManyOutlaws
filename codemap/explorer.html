@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Too Many Outlaws — Code Explorer</title>
+<style>
+/* ---- Colours: one family per kind of thing, the same four as on the whiteboard ----
+   --cls  classes and objects (blueprints and the things made from them)
+   --fn   functions and methods (things that do something)
+   --var  variables, constants and properties (things that hold a value)
+   --pipe pipelines and their steps (the layered game functions) */
+:root{--bg:#fbf8f2;--panel:#fff;--ink:#2b2118;--soft:#6e6257;--line:#e6ddd0;--hi:#fff3d6;
+  --cls:#2f6fb5;--clsBg:#e3eefa;--fn:#2e7d4f;--fnBg:#e2f3e8;--var:#9a6a00;--varBg:#fbefcf;--pipe:#7a46b0;--pipeBg:#efe6f8}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1a17;--panel:#25221e;--ink:#f1ebe2;--soft:#b3a89b;--line:#3b362f;--hi:#3a3222;
+  --cls:#7fb2ec;--clsBg:#20324a;--fn:#78c99a;--fnBg:#1d3828;--var:#e8c060;--varBg:#3d3218;--pipe:#c09ae8;--pipeBg:#33264a}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+/* top bar: search, type filters, expand / collapse */
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+#q{flex:1 1 220px;min-width:160px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--bg);cursor:pointer;font-size:13px}
+.chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.btn{border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--bg);cursor:pointer;font-size:13px}
+label.opt{font-size:13px;color:var(--soft);display:flex;gap:4px;align-items:center}
+/* two panes: the tree on the left, the details on the right (stacked on narrow screens) */
+#main{display:grid;grid-template-columns:minmax(260px,42%) 1fr;min-height:0}
+@media (max-width:720px){#main{grid-template-columns:1fr;grid-template-rows:45% 55%}}
+#tree,#detail{overflow:auto;min-height:0}
+#tree{border-right:1px solid var(--line);padding:6px 0}
+#detail{padding:14px 18px}
+.row{display:flex;align-items:baseline;gap:6px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+.row:hover{background:var(--hi)}
+.row.sel{background:var(--hi);outline:1px solid var(--line)}
+.tw{width:14px;flex:none;color:var(--soft);text-align:center}
+.nm{font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden;text-overflow:ellipsis}
+.cnt{color:var(--soft);font-size:12px;margin-left:auto;padding-left:8px}
+.note1{color:var(--soft);font-size:12px;white-space:normal;padding:0 8px 4px 0}
+.part>.nm,.file>.nm{font-family:inherit;font-weight:600}
+/* the coloured type labels */
+.tag{font-size:11px;border-radius:5px;padding:0 5px;flex:none;font-weight:600}
+.k-cls{color:var(--cls);background:var(--clsBg)}.k-fn{color:var(--fn);background:var(--fnBg)}
+.k-var{color:var(--var);background:var(--varBg)}.k-pipe{color:var(--pipe);background:var(--pipeBg)}
+/* details pane */
+h2{margin:0 0 4px;font-size:20px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+h3{margin:18px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft)}
+.where{color:var(--soft);font-size:13px}
+.note{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.note.shared{border-style:dashed}
+.small{font-size:12px;color:var(--soft)}
+.link{color:inherit;text-decoration:underline;text-decoration-color:var(--line);cursor:pointer;background:none;border:0;padding:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+ul.list{list-style:none;padding:0;margin:0}
+ul.list li{padding:3px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
+ul.list li .grow{flex:1;min-width:0}
+.warn{background:var(--hi);border-radius:8px;padding:6px 10px;font-size:13px;margin-top:8px}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:baseline}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <input id="q" type="search" placeholder="Search names (press / to start typing)" aria-label="Search names">
+    <label class="opt"><input id="inNotes" type="checkbox"> search notes too</label>
+    <span id="chips"></span>
+    <button class="btn" id="expand" type="button">Expand all</button>
+    <button class="btn" id="collapse" type="button">Collapse all</button>
+  </div>
+  <div id="main">
+    <div id="tree" role="tree" aria-label="Every part, file and name in the game"></div>
+    <div id="detail" aria-live="polite"></div>
+  </div>
+</div>
+<!-- The code map, made by build/tools/codemap.mjs. Stored as JSON text so it is read as data, never run. -->
+<script type="application/json" id="data">/*@@DATA@@*/</script>
+<script>
+/* =====================================================================================================
+   CODE EXPLORER — a browser for every named thing in Too Many Outlaws.
+   Left: a tree of parts > files > names > what each name holds (a class's methods, a module's helpers).
+   Right: the selected name's details: its note, where it lives, how many times the code mentions it and
+   from where, and what it would become in C# / Unity.
+   ===================================================================================================== */
+
+/** D = the whole code map: parts, files, items (every name) and names (mentions of each name). */
+const D = JSON.parse(document.getElementById('data').textContent);
+
+/**
+ * KINDS — every kind of thing, with: its colour family (one of the four), the label shown, and a plain
+ * explanation for learners. The family decides the colour, so the whole page uses just four colours.
+ */
+const KINDS = {
+  class:       ['cls',  'class',       'A blueprint for making objects: it lists the data each object holds and the methods it can run.'],
+  object:      ['cls',  'object',      'One ready-made bundle of named values and methods (made with { } or new).'],
+  module:      ['cls',  'module',      'A function that runs once and hands back a few chosen parts, keeping its helpers private (a "closure").'],
+  constructor: ['fn',   'constructor', 'The method that runs when a new object is made from a class; it sets the object\'s starting data.'],
+  method:      ['fn',   'method',      'A function that belongs to a class or object and works on its data.'],
+  function:    ['fn',   'function',    'A named set of steps the game can run, given some inputs.'],
+  core:        ['fn',   'pipeline core','The original code at the centre of a pipeline. Other files add layers around it.'],
+  override:    ['fn',   'replacement', 'A later file that replaces an earlier function with a new version (an older style, before pipelines).'],
+  variable:    ['var',  'variable',    'A named value that can change while the game runs (declared with let).'],
+  constant:    ['var',  'constant',    'A named value that never changes once set (declared with const).'],
+  property:    ['var',  'property',    'A value stored on each object made from a class (this.name = ...).'],
+  pipeline:    ['pipe', 'pipeline',    'A game function built in layers: the original code in the middle, and steps from other files around it.'],
+  step:        ['pipe', 'step',        'One layer a file adds to a pipeline. A higher order number wraps further out.'],
+};
+/** The four families, for the filter chips and the key: [family, label]. */
+const FAMILIES = [['cls', 'Classes & objects'], ['fn', 'Functions & methods'], ['var', 'Variables'], ['pipe', 'Pipelines']];
+
+// ---- Indexes worked out once at start-up ----
+/** kids[id] = the ids of names that belong to item id (a class's methods...). topIds[f] = the top-level ids in file f. */
+const kids = D.items.map(() => []), topIds = D.files.map(() => []);
+D.items.forEach((it, id) => { if (it.p >= 0) kids[it.p].push(id); else topIds[it.f].push(id); });
+/** filesOf[p] = the file ids in part p. */
+const filesOf = D.parts.map(() => []);
+D.files.forEach((f, i) => filesOf[f.part].push(i));
+/** sameName[name] = how many items carry that name (a mention can't tell them apart). */
+const sameName = {};
+D.items.forEach(it => { sameName[it.n] = (sameName[it.n] || 0) + 1; });
+/** steps[pipelineId] = that pipeline's steps, outermost last (by order). core[pipelineId] = its original code. */
+const steps = {}, core = {};
+D.items.forEach((it, id) => { if (it.k === 'step' && it.to != null) (steps[it.to] = steps[it.to] || []).push(id); if (it.k === 'core' && it.to != null) core[it.to] = id; });
+Object.values(steps).forEach(s => s.sort((a, b) => D.items[a].o - D.items[b].o));
+
+// ---- Page state ----
+const opened = new Set();          // which tree rows are expanded: 'p3' (part), 'f12' (file), 'i45' (item)
+const families = new Set(FAMILIES.map(f => f[0])); // which colour families are shown
+let selected = null;             // the selected item id, or null
+const $ = id => document.getElementById(id);
+
+/** Makes an element: tag, class, text (always set as text, never as HTML, so names can't become page code). */
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+/** The coloured type label for an item. */
+function tag(it) { const [fam, label] = KINDS[it.k]; const t = el('span', 'tag k-' + fam, (it.s ? 'static ' : '') + (it.g ? it.g + 'ter ' : '') + label); t.title = KINDS[it.k][2]; return t; }
+/**
+ * Re-flows a note for the page: in the code, long sentences are broken across lines to fit the editor. Here a line
+ * break is kept only where it means something (a blank line, a list item, an indented line); otherwise the
+ * lines are joined back into one sentence so they wrap to fit the pane.
+ */
+const reflow = s => (s || '').replace(/(?<!\n)\n(?!\n|\s|[-•*]|\d+[.)] |[A-Z][A-Za-z_]* ?[=:—])/g, ' ');
+/** An item's own note, or the note it shares with the names just above it, or '' (re-flowed). */
+const noteOf = it => reflow(it.c || it.cg || '');
+/** The first line of a note (for the tree). */
+const firstLine = s => (s || '').split('\n')[0].slice(0, 140);
+/** "file.js:line" for an item. */
+const loc = it => D.files[it.f].path + ':' + it.l;
+/** Is this item's colour family switched on? */
+const shown = it => families.has(KINDS[it.k][0]);
+/** A short label for an item, used in lists ("Pipeline.after" for a method). */
+function label(id) { const it = D.items[id]; return it.p >= 0 ? D.items[it.p].n + '.' + it.n : (it.k === 'step' ? it.n + ' step' : it.n); }
+
+// =================================== THE TREE ===================================
+/**
+ * Draws the tree from scratch (fast enough: only expanded rows are made). Each row is one of:
+ * part (bold), file (bold, its note under it), or an item (type label + name + mention count).
+ */
+function drawTree() {
+  const t = $('tree'); t.textContent = '';
+  const q = $('q').value.trim().toLowerCase();
+  if (q) return drawResults(q);
+  D.parts.forEach((p, pi) => {
+    const pid = 'p' + pi, n = D.items.filter(it => D.files[it.f].part === pi).length; // every name in the part, methods included
+    t.append(row(0, pid, el('b', null, p.n), n + ' names', 'part', p.s));
+    if (!opened.has(pid)) return;
+    filesOf[pi].forEach(fi => {
+      const f = D.files[fi], fid = 'f' + fi, name = f.path.split('/').pop();
+      t.append(row(1, fid, el('b', null, name), topIds[fi].length + '', 'file', opened.has(fid) ? firstLine(f.h) : ''));
+      if (opened.has(fid)) topIds[fi].forEach(id => itemRows(t, id, 2));
+    });
+  });
+}
+/** Adds an item's row (and its children's rows when expanded) at a given depth. */
+function itemRows(t, id, depth) {
+  const it = D.items[id]; if (!shown(it)) return;
+  const iid = 'i' + id, has = kids[id].length > 0, m = D.names[it.n];
+  const r = row(depth, has ? iid : null, null, m ? String(m.t) : '', '', '');
+  r.querySelector('.lbl').append(tag(it), el('span', 'nm', it.n));
+  r.title = firstLine(noteOf(it)) || KINDS[it.k][2];
+  r.onclick = e => { e.stopPropagation(); if (has && e.target.classList.contains('tw')) toggle(iid); else select(id); };
+  if (id === selected) r.classList.add('sel');
+  t.append(r);
+  if (has && opened.has(iid)) kids[id].forEach(k => itemRows(t, k, depth + 1));
+}
+/**
+ * One tree row: indent by depth, a ▸ / ▾ toggle if it can open, its label, a count on the right, and an optional
+ * note line under it. key = the row's open/close key (null = can't open).
+ */
+function row(depth, key, labelEl, count, cls, note) {
+  const r = el('div', 'row ' + cls); r.setAttribute('role', 'treeitem'); r.style.paddingLeft = (8 + depth * 16) + 'px';
+  const tw = el('span', 'tw', key ? (opened.has(key) ? '▾' : '▸') : '');
+  const lbl = el('span', 'lbl'); lbl.style.cssText = 'display:flex;gap:6px;align-items:baseline;min-width:0';
+  if (labelEl) lbl.append(labelEl);
+  r.append(tw, lbl, el('span', 'cnt', count));
+  if (key) { r.setAttribute('aria-expanded', opened.has(key)); if (!r.onclick) r.onclick = () => toggle(key); }
+  if (note) { const wrap = el('div'); wrap.append(r, el('div', 'note1', note)); wrap.lastChild.style.paddingLeft = (30 + depth * 16) + 'px'; wrap.lastChild.onclick = () => r.onclick(); return wrap; /* clicking the note line acts like clicking its row */ }
+  return r;
+}
+/** Opens or closes a tree row and redraws. */
+function toggle(key) { opened.has(key) ? opened.delete(key) : opened.add(key); drawTree(); }
+
+/** Search results: every item whose name (and, if ticked, note) contains the search words, as a flat list. */
+function drawResults(q) {
+  const t = $('tree'), inNotes = $('inNotes').checked, out = [];
+  D.items.forEach((it, id) => { if (shown(it) && (it.n.toLowerCase().includes(q) || (inNotes && noteOf(it).toLowerCase().includes(q)))) out.push(id); });
+  // exact matches first, then names that start with the words, then the rest
+  const rank = id => { const n = D.items[id].n.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : 2; };
+  out.sort((a, b) => rank(a) - rank(b) || D.items[a].n.localeCompare(D.items[b].n));
+  t.append(el('div', 'small', `  ${out.length} match${out.length === 1 ? '' : 'es'}${out.length > 400 ? ' (first 400 shown)' : ''}`));
+  out.slice(0, 400).forEach(id => {
+    const it = D.items[id], r = row(0, null, null, D.names[it.n] ? String(D.names[it.n].t) : '', '', '');
+    r.querySelector('.lbl').append(tag(it), el('span', 'nm', label(id)), el('span', 'small', D.files[it.f].path.split('/').pop()));
+    r.onclick = () => select(id); if (id === selected) r.classList.add('sel');
+    t.append(r);
+  });
+}
+
+// =================================== DETAILS ===================================
+/**
+ * WHAT IT BECOMES IN UNITY — a rule of thumb per kind (and per base class), for the planned C# port.
+ * It's a guide for learning, not a decision: each part is decided properly when it's ported.
+ */
+function unityFor(it) {
+  const x = it.x || '', n = it.n;
+  if (it.k === 'class') {
+    if (x === 'GameSystem') return 'A system that runs every frame: in Unity, a MonoBehaviour with Update(), or an ECS System.';
+    if (x === 'HudWidget') return 'A piece of the on-screen HUD: a Unity UI / UI Toolkit element.';
+    if (x === 'Weapon' || /Weapon$/.test(n)) return 'A C# class that inherits the Weapon base class; its numbers go in a ScriptableObject.';
+    if (x === 'Screen') return 'A screen: a Unity scene or a UI panel shown by a screen manager.';
+    if (/(Pressed|Changed|Started|Ended|Event|Hit|Died)$/.test(n)) return 'An event message: a small C# struct sent through an event bus (or a C# event).';
+    if (/components\//.test(D.files[it.f].path) || /Tag$/.test(n)) return 'A component: data attached to a game object (a MonoBehaviour\'s fields, or an ECS IComponentData struct).';
+    return 'A C# class.';
+  }
+  if (it.k === 'constructor') return 'A C# constructor (or Awake() on a MonoBehaviour).';
+  if (it.k === 'method') return it.g ? 'A C# property with a ' + it.g + '.' : (it.s ? 'A static C# method.' : 'A C# method on that class.');
+  if (it.k === 'property') return 'A C# field (or property) on that class.';
+  if (it.k === 'module') return 'A C# static class: the parts it hands out become public, its helpers private.';
+  if (it.k === 'object') return /^[A-Z0-9_]+$/.test(n) ? 'A table of settings or data: a ScriptableObject, or a static readonly dictionary.' : 'A C# object (an instance of a class).';
+  if (it.k === 'constant') return /^[A-Z0-9_]+$/.test(n) ? 'A const or static readonly value, or a field on a ScriptableObject.' : 'A local readonly value.';
+  if (it.k === 'variable') return 'A field on a game manager object (C# avoids true globals).';
+  if (it.k === 'pipeline') return 'A C# event, or an ordered list of handlers ("middleware") that each can act before or after the next.';
+  if (it.k === 'step') return 'A handler added to that event or middleware list, with a priority number.';
+  if (it.k === 'core') return 'The default handler, or the base version of a virtual method.';
+  if (it.k === 'override') return 'An override: a subclass replacing a virtual method (here done by swapping the function).';
+  return 'A static method in a C# static class, or a method on a manager MonoBehaviour.';
+}
+
+/** A clickable name that selects that item. */
+function nameLink(id, text) { const b = el('button', 'link', text || label(id)); b.type = 'button'; b.onclick = () => select(id, true); return b; }
+
+/** Shows an item's details on the right. reveal = also open its place in the tree and scroll to it. */
+function select(id, reveal) {
+  selected = id; const it = D.items[id], f = D.files[it.f], d = $('detail'); d.textContent = '';
+  if (reveal) { $('q').value = ''; opened.add('p' + f.part); opened.add('f' + it.f); for (let p = it.p; p >= 0; p = D.items[p].p) opened.add('i' + p); }
+  drawTree();
+  if (reveal) { const s = $('tree').querySelector('.sel'); if (s) s.scrollIntoView({ block: 'center' }); }
+
+  // Title, type and place
+  const h = el('h2', null, label(id)); d.append(h);
+  const meta = el('div', 'where'); meta.append(tag(it), document.createTextNode('  in ' + D.parts[f.part].n + ' › ' + loc(it)));
+  d.append(meta);
+  if (it.p >= 0) { const b = el('div', 'where'); b.append('belongs to ', nameLink(it.p, D.items[it.p].n)); d.append(b); }
+  if (it.x) { const b = el('div', 'where'); const base = D.items.findIndex(o => o.k === 'class' && o.n === it.x); b.append('built on (extends) ', base >= 0 ? nameLink(base, it.x) : it.x); d.append(b); }
+  if (it.k === 'step') { const b = el('div', 'where'); b.append(`${it.w === 'around' ? 'wraps around' : 'runs after'} the pipeline `, it.to != null ? nameLink(it.to, it.n) : it.n, `, order ${it.o}`); d.append(b); }
+
+  // The note: its own, a shared one (dashed), or its owner's, or the file's
+  const own = it.c, shared = !own && it.cg, parent = it.p >= 0 ? noteOf(D.items[it.p]) : '';
+  const n = el('div', 'note' + (own ? '' : ' shared'));
+  n.textContent = reflow(own) || reflow(shared) || (parent ? 'No note of its own. Its owner, ' + D.items[it.p].n + ', says:\n' + parent : (it.k === 'pipeline' ? 'A pipeline (see the list below for its original code and every step added to it).' : 'No note of its own. The file says:\n' + (reflow(f.h) || '(nothing)')));
+  if (shared) d.append(el('div', 'small', 'This note sits above it and a few names next to it, so it describes them together:'));
+  d.append(n);
+
+  // What it holds (a class's methods and properties, a module's helpers)
+  if (kids[id].length) {
+    d.append(el('h3', null, `Holds ${kids[id].length}`));
+    const ul = el('ul', 'list');
+    kids[id].forEach(k => { const li = el('li'); li.append(tag(D.items[k]), nameLink(k, D.items[k].n), el('span', 'grow small', firstLine(noteOf(D.items[k])))); ul.append(li); });
+    d.append(ul);
+  }
+
+  // A pipeline: its original code and its layers, innermost first
+  if (it.k === 'pipeline') {
+    d.append(el('h3', null, 'How it runs (innermost first)'));
+    const ul = el('ul', 'list');
+    if (core[id] != null) { const li = el('li'); li.append(el('span', 'small', 'core'), nameLink(core[id], D.items[core[id]].n), el('span', 'grow small', firstLine(noteOf(D.items[core[id]])))); ul.append(li); }
+    (steps[id] || []).forEach(s => { const st = D.items[s], li = el('li'); li.append(el('span', 'small', st.o + ' ' + st.w), nameLink(s, D.files[st.f].path.split('/').pop()), el('span', 'grow small', firstLine(noteOf(st)))); ul.append(li); });
+    d.append(ul);
+  }
+
+  // Unity
+  d.append(el('h3', null, 'In C# / Unity'), el('div', null, unityFor(it)));
+
+  // Mentions: how many, from which named things, and where
+  const m = D.names[it.n];
+  d.append(el('h3', null, m ? `Mentioned ${m.t} time${m.t === 1 ? '' : 's'} in the code` : 'Not mentioned anywhere else'));
+  if (sameName[it.n] > 1) d.append(el('div', 'warn', `${sameName[it.n]} different things are called "${it.n}". These counts include every one of them, because the name alone can't tell them apart.`));
+  if (m) {
+    d.append(el('div', 'small', 'Used by (the named thing whose code mentions it, and how often; the first is usually its own definition):'));
+    const ul = el('ul', 'list');
+    m.by.slice(0, 60).forEach(([own2, c]) => { const li = el('li'); li.append(el('span', 'small', '×' + c), own2 >= 0 ? nameLink(own2) : el('span', 'small', 'top of a file'), el('span', 'grow small', own2 >= 0 ? D.files[D.items[own2].f].path.split('/').pop() : '')); ul.append(li); });
+    d.append(ul);
+    if (m.by.length > 60) d.append(el('div', 'small', `…and ${m.by.length - 60} more.`));
+    const det = el('details'); det.append(el('summary', 'small', `Every place (file:line${m.at.length < m.t ? ', first ' + m.at.length : ''})`));
+    const pre = el('div', 'small'); pre.style.cssText = 'font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap';
+    pre.textContent = m.at.map(([fi, l]) => D.files[fi].path + ':' + l).join('\n'); det.append(pre); d.append(det);
+  }
+}
+
+/** The start page on the right: what the explorer is and the colour key. */
+function welcome() {
+  const d = $('detail'); d.textContent = '';
+  const counts = {}; D.items.forEach(it => { const f = KINDS[it.k][0]; counts[f] = (counts[f] || 0) + 1; });
+  d.append(el('h2', null, 'Code Explorer'), el('div', 'where', `${D.items.length} names in ${D.files.length} files, ${D.parts.length} parts. Made from the code on ${D.made.slice(0, 10)}.`));
+  d.append(el('div', 'note', 'Open a part on the left, then a file, then click any name to see its note, where it lives, what it would be in Unity, and every place the code mentions it. Type in the search box to find a name anywhere.'));
+  // A link back to the whiteboard this explorer belongs to (overview and the one-shot walkthrough are there).
+  const back = el('a', 'small', 'Open the code map whiteboard (overview and "Follow one shot")'); back.href = 'https://claude.ai/artifact/4BXNmUvkbQd6aRRVtay1Qw'; back.target = '_blank'; back.rel = 'noopener';
+  const p = el('p'); p.append(back); d.append(p);
+  d.append(el('h3', null, 'Colour key'));
+  const g = el('div', 'legend');
+  for (const [k, [fam, lbl, why]] of Object.entries(KINDS)) { g.append(el('span', 'tag k-' + fam, lbl), el('span', 'small', why)); }
+  d.append(g);
+  d.append(el('h3', null, 'Counts'), el('div', 'small', FAMILIES.map(([f, l]) => `${l}: ${counts[f] || 0}`).join(' · ')));
+}
+
+// =================================== CONTROLS ===================================
+/** The four colour-family chips: click to hide or show that family everywhere. */
+FAMILIES.forEach(([fam, lbl]) => {
+  const c = el('button', 'chip tag k-' + fam, lbl); c.type = 'button'; c.setAttribute('aria-pressed', 'true');
+  c.onclick = () => { families.has(fam) ? families.delete(fam) : families.add(fam); c.setAttribute('aria-pressed', families.has(fam)); drawTree(); };
+  $('chips').append(c);
+});
+$('q').oninput = drawTree;
+$('inNotes').onchange = drawTree;
+/** Expand all opens every part and file (not every class, which would be very long); Collapse all closes everything. */
+$('expand').onclick = () => { D.parts.forEach((p, i) => opened.add('p' + i)); D.files.forEach((f, i) => opened.add('f' + i)); drawTree(); };
+$('collapse').onclick = () => { opened.clear(); drawTree(); };
+/** Press / anywhere to jump to the search box (like many code sites). */
+addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); } });
+
+// A link can open the explorer on a name: ...#name=fireGuns
+const start = decodeURIComponent((location.hash.match(/name=([^&]+)/) || [])[1] || '');
+drawTree(); welcome();
+if (start) { const id = D.items.findIndex(it => it.n === start && it.k !== 'step'); if (id >= 0) select(id, true); }
+</script>
+</body>
+</html>

@@ -6,7 +6,8 @@ PIPES.damageEnemy.around('051_more-animation-flinch-window-knock-outs#56',5156,f
 PIPES.killEnemy.around('051_more-animation-flinch-window-knock-outs#57',5157,function(_k,e){const w=LASTW;_k(e);if(e.state!=='dying')return;
  if(e.sp&&e.sp.kind==='window'&&!e.sp.dyn&&e.clip&&!e.d8&&fOn('winKO')){e.winKO=Math.random()<0.5?'slump':'back';e.winTop=eTop(e);e.winT=0}
  if(w==='bow'&&!e.hatGone&&!e.hatOn&&fOn('arrows')&&!G.chase){e.d8hatless=true;const T=TIERS[e.tier],top=eTop(e);ARROWS.push({pin:true,x:e.x+rand(-14,14),y:top-6*e.s,s:e.s*0.8,col:T.hat,band:T.band,t:0.12,stick:fV('arrowT')+1})}});
-// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
+// (This file used to change how some outlaws behave here; that code moved to game/systems/OutlawBehaviours.js, OUTLAW_OVERRIDES.)
+
 PIPES.drawEnemy.around('051_more-animation-flinch-window-knock-outs#59',5159,function(_d,g,e){
  if(e.state==='dying'&&e.winKO){drawWinKO(g,e);return}
  if(e.flinch>0&&e.state!=='dying'){const k=e.flinch/(e.flinch0||0.2),a=Math.sin((1-k)*Math.PI)*fV('flAng')*e.flDir;g.save();g.translate(e.x,e.footY);g.rotate(a);g.translate(-e.x,-e.footY-Math.sin((1-k)*Math.PI)*e.s*1.2);_d(g,e);g.restore();return}

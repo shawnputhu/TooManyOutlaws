@@ -28,7 +28,8 @@ PIPES.killEnemy.around('046_game-glue-which-outlaws-use-them-the-che#24',4624,fu
  if(e.sp.kind==='door'){c={k:Math.random()<0.5?'crA':'crC',flip:Math.random()<0.5,kneelOnly:true}}else c=dChoose(e);
  if(!c){c={k:Math.random()<0.5?'crA':'crC',flip:false,kneelOnly:true}}
  e.d8=c.k;e.d8flip=c.flip;e.d8kneel=!!c.kneelOnly;e.d8t=0.5;e.d8end=c.kneelOnly?(c.k==='crA'?1.5:1.75):2.75;stat&&stat('dth_'+c.k);if(e.sp.busy===e&&e.sp.kind==='ground')e.sp.busy=null});
-// outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
+// (This file used to change how some outlaws behave here; that code moved to game/systems/OutlawBehaviours.js, OUTLAW_OVERRIDES.)
+
 PIPES.drawEnemy.around('046_game-glue-which-outlaws-use-them-the-che#26',4626,function(_d,g,e){if(!(e.state==='dying'&&e.d8))return _d(g,e);const life=e.d8end+(e.d8kneel?0:tune('dthLie'));const fade=e.d8t>life?Math.max(0,1-(e.d8t-life)/0.45):1;const t=Math.min(e.d8t,e.d8end);
  g.save();g.globalAlpha=fade;if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}g.translate(e.x,e.footY);const sc=e.s/6;g.scale(sc*(e.d8flip?-1:1),sc);g.imageSmoothingEnabled=false;
  DEATHS8.setHatless(!!(e.hatGone||e.d8hatless));try{DEATHS8.withShadow(g,gg=>DEATHS8.D8[e.d8](gg,t,e.tier,0,0,6))}catch(err){}DEATHS8.setHatless(false);g.restore()});
