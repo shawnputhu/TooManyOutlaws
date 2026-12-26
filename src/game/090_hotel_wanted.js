@@ -79,7 +79,7 @@ function htWantedPick(k) {
 /** An outlaw goes down: a Wanted man pays his bounty; anyone else pays nothing and gets you shot at. */
 function htOutlawDown(r, cx, top) {
   const k = htWanted(r);
-  if (k >= 0) { const w = HT.posters[k], pts = w.bounty; HT.score += pts; htPopXY('Bounty! +$' + pts, cx, top - 10, '#f2c94c'); HT.rips[k] = { look: w.look, bounty: pts, t: -1 }; SFX.coin(); htWantedPick(k); return; }
+  if (k >= 0) { const w = HT.posters[k], pts = Math.round(w.bounty * htCm()); HT.score += pts; htPopXY('Bounty! +$' + pts, cx, top - 10, '#f2c94c'); HT.rips[k] = { look: w.look, bounty: pts, t: -1 }; SFX.coin(); htWantedPick(k); return; }
   htPopXY((r.imp ? 'Imposter! ' : 'Wrong man! ') + '$0', cx, top - 10, '#ff8a7a'); htProvoke();
 }
 /** Shoot the wrong man: each Wanted man with his curtain open gets a 2 s red ring and fires when it runs out (unless you
@@ -191,11 +191,11 @@ PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
   const H_ = HT; const live = MODE === 'hotel' && H_ && !H_.intro && !H_.over && !H_.paused; const dt = Math.min(0.05, rdt || 0.016);
   if (live) { if (H_.reveal) htRevealStep(dt); else htDirector(dt); }
   const r = next(rdt); if (!live || H_.over) return r;
-  // each time you pop out (the posters go out of sight) every bounty drops $50; at $0 a new poster goes up
+  // each time you pop out (the posters go out of sight) every bounty drops $100; at $0 a new poster goes up
   // you start in cover, so the first pop-out is free: the $50 is for each duck after that
   const inCover = H_.cover > 0.5, poppedOut = H_.wasCover && !inCover, charge = poppedOut && H_.outs > 0; if (poppedOut) H_.outs++;
   for (let k = 0; k < HT_SLOTS; k++) { const w = H_.posters[k];
-    if (charge && w) { w.bounty -= 50; if (w.bounty <= 0) { H_.rips[k] = { look: w.look, bounty: 0, t: -1 }; htWantedPick(k); } }
+    if (charge && w) { w.bounty -= 100; if (w.bounty <= 0) { H_.rips[k] = { look: w.look, bounty: 0, t: -1 }; htWantedPick(k); } }
     if (!H_.posters[k] && htLive().length > k) htWantedPick(k);
     const rp = H_.rips[k]; if (rp) { if (rp.t < 0) { if (H_.cover > 0.3) rp.t = 0; } else if ((rp.t += dt) > 3.2) H_.rips[k] = null; } }
   H_.wasCover = inCover;

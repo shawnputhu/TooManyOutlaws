@@ -56,7 +56,7 @@ if(typeof wHUD==='function'&&wHUD(g)){}else if(TOUCH&&!isPortrait())drawTouchGun
   }
 }
 class SituationWidget extends HudWidget {
-  constructor() { super('situation'); }
+  constructor(o = {}) { super('situation', { y: 410, ...o }); }
   draw(g, v, ui) {
 if(G.chase&&chaseDust()){const X=890,Y=128,PW=60,PH=300,m=G.dustT>0?0:G.dustM;panel(g,X,Y,PW,PH);sans(g,'Kickup',X+PW/2,Y+16,10,'#4a2c14','center',800);sans(g,'Dust',X+PW/2,Y+29,10,'#4a2c14','center',800);sans(g,'Cooldown',X+PW/2,Y+42,9,'#7a5a3a','center',700);
   const bx=X+18,bt=Y+54,bh=PH-96;rr(g,bx,bt,24,bh,10);g.fillStyle='#efdcb8';g.fill();if(G.dustT>0){const f=G.dustT/Math.max(0.01,G.dustDur);rr(g,bx,bt+bh-bh*f,24,Math.max(10,bh*f),10);g.fillStyle='#b8c4d6';g.fill()}else if(m>0.02){rr(g,bx,bt+bh-bh*m,24,Math.max(10,bh*m),10);g.fillStyle=m>=1?'#c49a5e':'#d9b77e';g.fill()}
@@ -69,7 +69,7 @@ if(G.chase&&chaseDust()){const X=890,Y=128,PW=60,PH=300,m=G.dustT>0?0:G.dustM;pa
   if(rate>0.01&&G.phase!=='done')outlined(g,T('Hold W!'),X-8,hy+4,16,'#d6332a','right');
   const ttl=rate>0.001?(1-gap)/rate:99;if(G.phase!=='done'&&(ttl<3||gap>0.88)&&(G.t*4%2<1))outlined(g,T('W to catch up!'),480,250,54,'#d6332a');
   if(G.dodge>0)outlined(g,'Dodge!',480,430,17,'#f2c94c')}
- else if(G.coverT>0.6&&G.phase!=='done')outlined(g,T('In cover · press W to pop out'),480,410-G.coverT*0,17,'#fff8ec');
+ else if(G.coverT>0.6&&G.phase!=='done')outlined(g,T('In cover · press W to pop out'),480,this.y,17,'#fff8ec');
   }
 }
 class StatusAndControlsWidget extends HudWidget {

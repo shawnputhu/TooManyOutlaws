@@ -308,7 +308,7 @@ async def t_mode_traces(b, port):
         X.htSwitch(); window.__step(60); const b = H.rooms.find(q => q.who === 'outlaw' && !q.dead); b.tgt = 1; b.open = 1; b.hatOn = false; p = rc(b.i); X.setMX(p.x, p.y + 4); const n = H.W.rf.n; X.htShoot(false); window.__step(30); out.rifle = H.W.rf.n === n - 1;
         keys.Space = true; window.__step(30); out.deadeye = H.slow && H.deadeye < 1; keys.Space = false; window.__step(5);
         H.hp = 5; for (const k of ['health', 'time', 'gold', 'deadeye', 'star']) H.pickups.push({ k, x: 300, y: 300, t: 0 }); const t0 = H.time, d0 = H.deadeye;
-        for (let i = 0; i < 5; i++) X.htHitAt(300, 300, 1); out.powerUps = H.hp === 6 && H.time > t0 + 9 && H.gold === 6 && H.deadeye > d0 + 0.9 && H.stars === 1;
+        for (let i = 0; i < 5; i++) X.htHitAt(300, 300, 1); out.powerUps = H.hp === 6 && H.time > t0 + 9 && H.gL.mag.every(b => b === 'gold') && H.gR.mag.length === 6 && H.deadeye > d0 + 0.9 && H.stars === 1;
         out.entity = X.HOTEL_PLAYER.player > 0 && X.GAME_MODES.id === 'hotel'; return out; }""")
     record('hotel: weapons, Dead-eye and power-ups work', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
@@ -319,13 +319,13 @@ async def t_mode_traces(b, port):
         const wo = H.posters[0].oid, w = H.rooms.find(q => q.oid === wo); w.tgt = 1; w.open = 1; let p = rc(w.i); X.setMX(p.x, p.y); let sc = H.score; X.htShoot(false);
         out.bounty = w.dead && H.score - sc === 600 && !!H.rips[0] && H.posters[0].oid !== wo;
         const o = H.rooms.find(q => q.who === 'outlaw' && !q.dead && !q.imp && X.htWanted(q) < 0); o.tgt = 1; o.open = 1; const wq = H.rooms.find(q => X.htWanted(q) >= 0 && !q.dead); wq.tgt = 1; wq.open = 1; wq.leaving = 0; wq.ring = wq.rmax = 9; H.boss.state = 'hidden'; p = rc(o.i); X.setMX(p.x, p.y); sc = H.score; H.L = 6; const hp0 = H.hp; X.htShoot(false); out.wrongMan = o.dead && H.score === sc && H.hp === hp0 && wq.prov > 1.9; for (let i = 0; i < 130; i++) window.__step(1); out.ringFires = H.hp < hp0;
-        H.coverTgt = 1; window.__step(30); H.coverTgt = 0; window.__step(30); out.duckCosts50 = X.htBounty(0) === 550 && X.htBounty(1) === 550;
+        H.coverTgt = 1; window.__step(30); H.coverTgt = 0; window.__step(30); out.duckCosts100 = X.htBounty(0) === 500 && X.htBounty(1) === 500;
         const w2 = H.rooms.find(q => q.oid === H.posters[1].oid); w2.tgt = 1; w2.open = 1; w2.ring = 0.05; H.coverTgt = 0; const hpW = H.hp; window.__step(40); out.wantedFiresAsHeLeaves = H.hp === hpW - 1;
         const m = H.rooms.find(q => q.who === 'outlaw' && !q.dead && q.tgt === 0); const id = m.oid; m.tgt = 1; m.open = 1; m.ring = 0.01; window.__step(40);
         const now = H.rooms.find(q => q.oid === id); out.moves = !!now && now.i !== m.i && m.who === 'empty';
         const B = H.boss, e = H.rooms.find(q => q.who === 'empty' && q.i !== m.i && !q.tgt && q.i !== B.room); H.pickups.length = 0; H.stars = 0; e.tgt = 1; e.open = 1; B.room = e.i; B.state = 'pop'; B.t = 0.1; B.ring = B.rmax = 5; B.hp = 1; p = rc(e.i); X.setMX(p.x, p.y - 20); sc = H.score; H.L = 6; X.htShoot(false);
         out.hampton = !!H.over && H.over.win && H.score - sc === 200 + 2000 + H.hp * 100; return out; }""")
-    record('hotel: Wanted bounty, wrong man pays $0 and draws fire, $50 a duck, imposters, look-alikes, moving outlaws, Hampton any time', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    record('hotel: Wanted bounty, wrong man pays $0 and draws fire, $100 a duck, imposters, look-alikes, moving outlaws, Hampton any time', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
     pg = await new_page(b, port)
     r = await pg.evaluate("""() => { const X = window.__DGX; const rc = i => ({ x: 168 + (i % 6) * 108 + 39, y: 96 + Math.floor(i / 6) * 96 + 36 }); X.startHotelRun(['six']); const H = X.htGet(); H.intro = false; H.cover = H.coverTgt = 0; window.__step(60); const out = {};

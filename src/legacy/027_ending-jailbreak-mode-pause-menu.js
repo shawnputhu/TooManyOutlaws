@@ -160,14 +160,20 @@ function drawPauseMenu__core(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,
  if(PAUSEVIEW==='controls'){rr(g,200,70,560,400,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Controls',480,108,30,'#4a2c14');
   const rows=TOUCH?TOUCHROWS:[['Mouse','Aim'],['Hold A + left-click','Fire left gun'],['Hold D + left-click','Fire right gun'],['A + D + left-click','Fire both, double damage'],['A or D + right-click','Reload that gun (Casual Pilgrim: R reloads both)'],['W','Pop out of cover or duck back in / speed up the horse'],['S','Pop out with Dead-eye on / dodge on the horse'],['Hold Space','Dead-eye slow motion'],['P or Esc','Pause'],['M','Mute']];
   rows.forEach((r,k)=>{sans(g,r[0],240,146+k*26,14,'#4a2c14','left',700);sans(g,r[1],480,146+k*26,14,'#7a5a3a','left')});button(g,380,412,200,44,'Back',()=>{PAUSEVIEW='main'},{fill:'#f2c94c'});return}
- const rush=G&&G.rush,rng=G&&G.range,items=[['Resume',()=>{PAUSED=false}]];
+ const items=(PAUSE_MENU[MODE]||campaignPauseItems)();drawPausePanel(g,items)}
+/** Pause menus by mode: PAUSE_MENU.myMode = () => [[label, callback], ...]. Modes not listed use the campaign's list. */
+const PAUSE_MENU={};
+/** Fullscreen, Controls, Settings and Sound: in every pause menu. */
+function pauseCommonItems(){const a=[];if(FSOK)a.push([fsLabel(),fsToggle]);a.push(['Controls',()=>openControls('pause')],['Settings',()=>openSettings()],[muted?'Sound: Off':'Sound: On',()=>{muted=!muted}]);return a}
+function campaignPauseItems(){const rush=G&&G.rush,rng=G&&G.range,items=[['Resume',()=>{PAUSED=false}]];
  if(G&&G.daily){}
  else if(rng)items.push(['Restart range',pconf('Restart the range?','Your score in this round is lost.',()=>{PAUSED=false;startRange()})]);
  else if(!rush){items.push(['Restart stage',pconf('Restart this stage?','Everything you\'ve done in it so far is lost.',()=>{PAUSED=false;startStage(G.i,false,true)})])}
- if(FSOK)items.push([fsLabel(),fsToggle]);items.push(['Controls',()=>openControls('pause')],['Settings',()=>openSettings()],[muted?'Sound: Off':'Sound: On',()=>{muted=!muted}]);
+ items.push(...pauseCommonItems());
  if(G&&G.daily){const gu=G.daily.scored&&!G.daily.done,cb=()=>{PAUSED=false;musicStop(0.5);dailyAbandon();openDaily()};items.push([gu?'Give up (uses your run)':'Back to Daily',gu?pconf('Give up today\'s run?','You only get one run a day.',cb):cb])}
  else if(!rush&&!rng)items.push(['Quit to map',pconf('Quit to the map?','This stage\'s progress is lost.',()=>{PAUSED=false;musicStop(0.5);startStage(G.i,false)})]);
- items.push([rush?'Quit Jailbreak!':'Quit to main menu',pconf(rush?'Quit Jailbreak!?':'Quit to the main menu?',rush?'This Jailbreak! run ends here.':'This stage\'s progress is lost.',()=>{PAUSED=false;musicStop(0.5);if(G&&G.daily){dailyAbandon();openDaily()}MODE='menu';G=null;RUSH=null})]);
+ items.push([rush?'Quit Jailbreak!':'Quit to main menu',pconf(rush?'Quit Jailbreak!?':'Quit to the main menu?',rush?'This Jailbreak! run ends here.':'This stage\'s progress is lost.',()=>{PAUSED=false;musicStop(0.5);if(G&&G.daily){dailyAbandon();openDaily()}MODE='menu';G=null;RUSH=null})]);return items}
+function drawPausePanel(g,items){
  const sp=items.length>7?46:52,h=100+items.length*sp,y0=Math.max(4,(H-h)/2);rr(g,330,y0,300,h,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Paused',480,y0+44,36,'#4a2c14');
  items.forEach(([l,cb],k)=>button(g,360,y0+72+k*sp,240,sp-8,l,cb,{fill:k===0?'#f2c94c':'#fff8ec',size:17}))}
 

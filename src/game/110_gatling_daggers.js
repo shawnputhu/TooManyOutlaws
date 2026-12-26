@@ -96,7 +96,7 @@ function gatHitAt(x, y, st) {
   if (bh) B.hit = function (a, b, d, both) { const inv = B.inv || 0; B.inv = 0; const r = bh.call(B, a, b, d * tune('gtBoss'), both); if (r) { B.inv = inv; gatStreak(st, B); } else if (!B.inv) B.inv = inv; return r; };
   try { return hitAt(x, y, 1, false); } finally { GAT_FLAG = false; if (bh) B.hit = bh; }
 }
-function gatStreak(st, tgt) { if (st.last !== tgt) { st.last = tgt; st.streak = 0; } st.streak++; const n = Math.max(1, Math.round(tune('gtPerCombo'))); if (st.streak % n === 0 && MODE === 'play') comboHit(); }
+function gatStreak(st, tgt) { if (st.last !== tgt) { st.last = tgt; st.streak = 0; } st.streak++; const n = Math.max(1, Math.round(tune('gtPerCombo'))); if (st.streak % n === 0 && (MODE === 'play' || MODE === 'hotel')) comboHit(); }
 function gatEndStreak(st) { st.streak = 0; st.last = null; if (st.rid) gatRelease(st); }
 function gatRelease(st) { const e = st.rid; st.rid = null; if (!e || e.state === 'dying') return; e.riddled = false; e.hp = 0; LASTW = 'gatling'; damageEnemy(e, 1, e.x, eTop(e) + 8 * e.s); }
 PIPES.damageEnemy.around('110_gatling_daggers#gat', 9100, function (_de, e, dmg, x, y) {

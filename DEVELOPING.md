@@ -70,6 +70,11 @@ leaves the same trace (phase, health, position, shots) as the baseline.
 - **Hotel Highscore** (`src/game/080_hotel.js`): its own rules, plus the shared player entity (its own field map),
   Dead-eye, power-ups and the long guns through `HOTEL_CTX`. The campaign weapon code reads `G`; for the Hotel it runs
   inside `withHost(fn)`, which hands it `HOTEL_HOST`, a stand-in whose fields point at the Hotel's state.
+  The Hotel's HUD is `HOTEL_HUD` (`src/game/085_hotel_hud.js`): the campaign's own widget classes (health, timer, money,
+  combo, weapons, cover prompt, hint, warnings, touch buttons) plus two Hotel widgets (tenants left, Hampton's bar). Its
+  combo, damage (`hurt`), RELOAD / DUCK FOR COVER warnings, hints, hit-stop and pause menu are the campaign's, run through
+  `HOTEL_HOST`. A new mode should do the same: a host object, a `HudLayout` built from the shared widgets, and an entry in
+  `PAUSE_MENU` (`027`) for its pause items.
 - **Screens**: `MODE` is the bottom screen of `SCREENS` (the engine ScreenStack) and `PAUSED` its pause overlay. Each
   screen draws through `SCREEN_DRAW` in `src/game/070_screens.js`; a screen not listed draws like play.
 - **Fixed time step**: the game loop (`025_boot.js`) runs `update` in 1/60 s steps (`FIXED`, an engine `Time`), up to

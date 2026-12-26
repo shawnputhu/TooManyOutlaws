@@ -99,13 +99,15 @@ function renderPlay__core(g){
  for(const p of G.pops)popDraw(g,p)
  g.restore();
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
- if(G.hurtT>0){const gr=g.createRadialGradient(480,270,160,480,270,560);gr.addColorStop(0,'rgba(214,51,42,0)');gr.addColorStop(1,`rgba(214,51,42,${G.hurtT*1.2})`);g.fillStyle=gr;g.fillRect(0,0,W,H)}
+ drawHurtVignette(g,G.hurtT);
  if(G.tv){const d=tvDark();if(d>0){g.fillStyle=`rgba(10,6,4,${0.36*d})`;g.fillRect(0,0,W,H)}}
  drawTix(g);drawHUD(g)}
 
 function drawCyl__core(g,cx,cy,gun,key,held,side){SIX.drawCylinder(g,UI_KIT,SIX_CTX,cx,cy,gun,key,held,side)}
 // big red flashing warnings: RELOAD (clicked an empty gun) and DUCK FOR COVER (hit twice in 4 seconds)
 function drawWarnFlash(g,dt){for(const[k,label,y]of[['flashR','RELOAD',200],['flashD','DUCK FOR COVER',260]]){if(!(G[k]>0))continue;G[k]-=dt;const on=(G[k]*6%2)>0.7;if(!on)continue;const a=Math.min(1,G[k]*2);g.save();g.globalAlpha=a;outlined(g,label,480,y,k==='flashR'?64:52,'#e0342a');g.restore()}}
+/** The red edges after a hit (every mode). */
+function drawHurtVignette(g,t){if(!(t>0))return;const gr=g.createRadialGradient(480,270,160,480,270,560);gr.addColorStop(0,'rgba(214,51,42,0)');gr.addColorStop(1,`rgba(214,51,42,${t*1.2})`);g.fillStyle=gr;g.fillRect(0,0,W,H)}
 function healthBar(g,hp,max){heartPath(g,42,40,0.9);g.fillStyle='#d6332a';g.fill();g.lineWidth=2;g.strokeStyle='#9a1f18';g.stroke();sans(g,String(Math.max(0,hp)),42,38,20,'#ffffff','center',800);
  const pw=(182-(max-1)*4.2)/max;for(let k=0;k<max;k++){rr(g,78+k*(pw+4.2),30,pw,18,3);g.fillStyle=k<hp?'#d6332a':'#e7d6bc';g.fill()}}
 function drawHUD__core(g){GAME_HUD.draw(g,hudView(),UI_KIT)}

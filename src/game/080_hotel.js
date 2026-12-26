@@ -3,7 +3,7 @@
    now takes these from the shared kit, as its recipe in 060_modes.js lists:
    - the player entity (health, cover, money, Dead-eye, power-up stacks) through its own field map
    - Dead-eye with the campaign's rules: hold Space, S pops out with it, tap the bar on touch; time runs at 0.35
-   - power-ups through applyPowerUp, with the Hotel's own amounts where it had them (+1 heart, +10 s, 6 golden rounds)
+   - power-ups through applyPowerUp, with the Hotel's own amounts where it had them (+1 heart, +10 s); golden rounds as in the campaign
    - the shotgun, rifle and bow, picked before the run, through a Hotel ShooterContext
    The campaign's weapon code reads the stage object G; while it works for the Hotel it is handed HOTEL_HOST, a stand-in
    whose fields point at the Hotel's state (withHost). */
@@ -15,7 +15,14 @@ const HOTEL_PLAYER = new PlayerBinding(ENGINE.world, HOTEL_FIELDS);
 const HOTEL_HOST = { phase: 'play', fx: [], tracers: [], civs: [], enemies: [], crows: [], proj: [], pickups: [], shots: 0, hits: 0, hint: '', hintT: 0, range: null, boss: null, chase: null, forceOut: false,
   get W() { return HT && HT.W; }, get t() { return HT ? HT.t : 0; }, get clocks() { return HT ? HT.clocks : 0; },
   get coverT() { return HT ? HT.cover : 1; }, set coverT(v) {}, get coverTarget() { return HT ? HT.coverTgt : 1; }, set coverTarget(v) { if (HT) HT.coverTgt = v; },
-  get time() { return HT ? HT.time : 0; }, set time(v) { if (HT) HT.time = v; } };
+  get time() { return HT ? HT.time : 0; }, set time(v) { if (HT) HT.time = v; },
+  // shared rules that read and write the stage object: damage (hurt), the combo, the RELOAD / DUCK FOR COVER warnings, hints
+  isHost: true, st: { cover: 'hotel' }, stat: null, onDown: () => htEnd(false, 'Evicted!'),
+  get phase() { return HT && HT.over ? 'done' : 'play'; }, set phase(v) {},
+  get L() { return HT && HT.gL; }, get R() { return HT && HT.gR; }, get slow() { return !!(HT && HT.slow); } };
+// these fields live on the Hotel's state, so a new run starts them fresh
+for (const k of ['hp', 'maxHp', 'score', 'hurtT', 'shake', 'pops', 'combo', 'comboPop', 'comboBreak', 'comboHitPop', 'cbk', 'flashR', 'flashD', 'hurtLog', 'dmg', 'dmgAcc', 'hint', 'hintT'])
+  Object.defineProperty(HOTEL_HOST, k, { get() { return HT ? HT[k] : undefined; }, set(v) { if (HT) HT[k] = v; }, enumerable: true });
 function withHost(fn) { const G0 = G; G = HOTEL_HOST; try { return fn(); } finally { G = G0; } }
 
 // ---- the six-shooters: the campaign's SixShooters system with the Hotel's two guns ----
@@ -26,7 +33,7 @@ function htSixGuns(H_) { const gun = () => ({ mag: Array(6).fill('silver'), relo
 const HT_SIX = Object.assign(Object.create(SIX_CTX), {
   onRound: () => {}, stat: () => {}, unjam: gun => { if (!gun.jam) return false; gun.jam = false; gun.clearing = false; gun.reloading = false; gun.rt = 0; return true; },
   modifier: () => false, reloadPowerUps: () => (HT && HT.clocks) || 0, isLeft: gun => !!HT && gun === HT.gL,
-  pop: (t, x, y, c) => htPopXY(t, x, y, c), empty: () => SFX.empty(), hint: () => {}, flashReload: () => {} });
+  pop: (t, x, y, c) => htPopXY(t, x, y, c), empty: () => SFX.empty(), hint: t => htHint(t), flashReload: () => { HT.flashR = 1.4; } });
 function htWeapon() { const W = HT && HT.W; return W ? W.slots[W.cur] : 'six'; }
 function htLong() { return GAME_MODES.uses('weapons') && htWeapon() !== 'six'; }
 
@@ -35,9 +42,9 @@ const HOTEL_CTX = Object.assign(Object.create(SHOOTER_CTX), {
   canShoot: () => !!HT && HT.cover < 0.3,
   shotgunHit: (x, y) => htSpread(x, y),
   pierce: (x, y, d) => { const hit = htHitAt(x, y, d); return { n: hit ? 1 : 0, list: hit ? [1] : [] }; },
-  shotFx: (hit, kick, shake) => { const W = HT.W; W.kick = kick; W.flash = 0.08; HT.shake = Math.max(HT.shake, 3 * shake); HT.fx.push({ k: 'flash', x: mx, y: my, t: 0 }); if (!hit) HT.fx.push({ k: 'dust', x: mx, y: my, t: 0 }); },
-  isCurrent: W => !!HT && HT.W === W, reload: () => htReload(), lastWeapon: () => {}, flashReload: () => {}, hitStop: () => {},
-  hint: t => htPopXY(t, 480, 470, '#f2c94c'), pop: (t, x, y, c) => htPopXY(t, x, y, c),
+  shotFx: (hit, kick, shake) => { const W = HT.W; W.kick = kick; W.flash = 0.08; HT.shake = Math.max(HT.shake, 3 * shake); HT.fx.push({ k: 'flash', x: mx, y: my, t: 0 }); if (!hit) HT.fx.push({ k: 'dust', x: mx, y: my, t: 0 }); htComboShot(hit); },
+  isCurrent: W => !!HT && HT.W === W, reload: () => htReload(), lastWeapon: () => {}, flashReload: () => { HT.flashR = 1.4; }, hitStop: s => hitStop(s),
+  hint: t => htHint(t), pop: (t, x, y, c) => htPopXY(t, x, y, c),
   later: (fn, ms) => setTimeout(() => { if (MODE === 'hotel' && HT) withHost(fn); }, ms),
   bowStart: () => withHost(() => bowStart__core()), bowLoose: () => htBowLoose(),
 });
@@ -55,13 +62,13 @@ function htSpread(x, y) {
   return n;
 }
 
-function htFireLong() { const W = HT.W, wp = WEAPONS.get(htWeapon()); withHost(() => { if (!wp.drawsInCover && (!HOTEL_CTX.canShoot() || !wReady())) return; wp.fire(HOTEL_CTX, W[wp.stateKey], W); }); }
+function htFireLong() { const W = HT.W, wp = WEAPONS.get(htWeapon()); htShotStart(); withHost(() => { if (!wp.drawsInCover && (!HOTEL_CTX.canShoot() || !wReady())) return; wp.fire(HOTEL_CTX, W[wp.stateKey], W); }); }
 function htReloadLong() { const W = HT.W, wp = WEAPONS.get(htWeapon()); withHost(() => { if (wReady()) wp.reload(HOTEL_CTX, W[wp.stateKey], W); }); }
 function htSwitch(i) { if (!HT || !HT.W || HT.over || HT.intro) return; withHost(() => wSwitch(i)); }
 function htBowLoose() {
   const W = HT && HT.W; if (!W) return; const b = W.bw; if (b.st !== 'draw') return;
   if (!HOTEL_CTX.canShoot()) { b.held = false; b.st = 'ready'; b.charge = 0; b.lvl = 1; b.pop = 0; b.full = 0; tone(180, 0.12, 'triangle', 0.05, 90); return; }
-  b.held = false; const mult = b.charge >= 1 ? 3 : b.charge >= 1 / 3 ? 2 : 1; wSnd('bow', 'fire');
+  b.held = false; const mult = b.charge >= 1 ? 3 : b.charge >= 1 / 3 ? 2 : 1; wSnd('bow', 'fire'); htShotStart();
   const hit = htHitAt(mx, my, tune('bwDmg') * mult); if (hit && mult > 1) htPopXY('×' + mult, mx, my - 40, mult === 3 ? '#f2c94c' : '#e8862a');
   HOTEL_CTX.shotFx(hit, 1, 1); b.st = 'loose'; b.loose = 0; b.charge = 0;
 }
@@ -89,18 +96,18 @@ function htSlowTint(g) { g.fillStyle = 'rgba(63,114,192,0.14)'; g.fillRect(0, 0,
 
 // ---- power-ups through the shared system ----
 const HOTEL_PU_CTX = { get healthCap() { return HT.maxHp; }, healthGain: 1, get deadEyeMax() { return DE_MAX; },
-  goldRounds: () => { HT.gold = 6; }, addTime: () => { HT.time += 10; }, comboUp: () => {} };
+  // golden rounds as in the campaign: both cylinders filled with gold (3 damage a round)
+  goldRounds: () => [HT.gL, HT.gR].forEach(q => { q.mag = Array(6).fill('gold'); q.reloading = false; q.rt = 0; q.jam = false; q.clearing = false; }),
+  addTime: () => { HT.time += 10; }, comboUp: () => withHost(() => comboUp()) };
 function htPowerUp(k, x, y) {
   const type = ({ heart: 'health', clock: 'time' })[k] || k; SFX.coin(); HOTEL_PLAYER.sync(HT); applyPowerUp(ENGINE.world, HOTEL_PLAYER.player, type, HOTEL_PU_CTX);
   htPopXY({ health: '+1 heart', time: '+10 seconds', gold: 'Golden bullets!', deadeye: 'Dead-eye +1 bar', star: 'Star! +' + tune('starP') + '% score' }[type] || type, x, y);
 }
 
 // ---- HUD for a long gun in hand, and the swap button ----
-// on touch the Hotel has its own Reload button, so the weapon's corner reload pill is not drawn
 // in cover the long gun is lowered out of sight (like the six-shooters, which only show their cylinders here), so it never
 // covers the Wanted posters; its HUD (ammo pill, heat gauge, swap) still shows
 PIPES.fpView.around('080_hotel#coverGun', 9800, function (_f, g, ...a) { if (MODE === 'hotel' && HT && HT.cover > 0.5) { if (htWeapon() === 'gatling' && HT.W && typeof gatHeatPanel === 'function') gatHeatPanel(g, HT.W.gt); return; } return _f(g, ...a); });
-function htLongHUD(g) { const T = TOUCH; TOUCH = false; try { withHost(() => wHUD(g)); } finally { TOUCH = T; } }
 function htSlots(g) { if (HT && HT.W && HT.W.slots.length > 1 && !HT.intro && !HT.over) withHost(() => drawSlots(g)); }
 PIPES.drawCrosshair.around('hotel_weapon_crosshair', 5590, function (_c, g) {
   if (!(MODE === 'hotel' && HT && !HT.intro && !HT.over && !HT.paused && htLong()) || TOUCH && htWeapon() !== 'bow' && !(htWeapon() === 'gatling' && HT.W.gt.held)) return _c(g);
