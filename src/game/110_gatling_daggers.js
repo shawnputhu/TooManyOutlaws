@@ -209,7 +209,7 @@ class DaggersWeapon extends Weapon {
       if (d.st === 'fly') { d.t += dt; if (d.t >= d.T) { d.st = 'stuck'; dResolve(ctx, st, d); } }
       else if (d.st === 'back') { d.t += dt; }
       if (d.st === 'stuck' && d.tgt) { const p = dTgtPos(d); if (p) { d.x = p.x; d.y = p.y; d.slack = false; } else d.slack = true; }
-      else if (d.st === 'stuck' && d.fall) { const F = d.fall; F.t = Math.min(F.T, F.t + dt); const k = F.t / F.T; d.x = F.x0 + (F.lx - F.x0) * k; d.y = F.y0 + (F.ly - F.y0) * k - Math.sin(k * Math.PI) * F.arc; if (k >= 1) d.slack = true; }
+      else if (d.st === 'stuck' && d.fall) { const F = d.fall; F.t = Math.min(F.T, F.t + dt); const k = F.t / F.T; d.x = F.x0 + (F.lx - F.x0) * k; d.y = F.y0 + (F.ly - F.y0) * k - Math.sin(k * Math.PI) * F.arc; if (k >= 1) { d.slack = true; if (!F.landed) { F.landed = true; try { parts(d.x, d.y, 'dust', 4); } catch (e) {} } } }
     }
     if (st.ret) { st.ret.f += dt * 30; if (st.ret.f >= 12 && !st.ret.caught) { st.ret.caught = true; st.hand[-1] = 5; st.hand[1] = 5; st.list = []; tone(1500, 0.05, 'triangle', 0.1); } if (st.ret.f >= 31) { st.ret = null; st.pos = { [-1]: DSIDE[-1], [1]: DSIDE[1] }; } }
     // a marked volley flies once Dead-eye or the frozen smoke ends
@@ -244,7 +244,7 @@ function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.ene
   DAG_FLAG = { e: null }; let hit = false; try { hit = hitAt(a.x, a.y, tune('dgDmg'), false); } finally { if (bh) B.hit = bh; DAG_FLAG = null; }
   d.hit = hit; if (bossHit) { d.tgt = 'boss'; d.bx = a.x - B.x; d.by = a.y - B.footY - (B.dy || 0); comboHit(); } else if (hit) comboHit(); else { comboBreak(); try { const s = surfaceAt(a.x, a.y); if (s) parts(a.x, a.y, s === 'metal' ? 'spark' : s, 4); } catch (e2) {} dFall(d, a.x, a.y); } }
 // a dagger that hits nothing keeps going like a missed arrow: it arcs down to the ground and its rope goes slack
-function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f) return; d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
+function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f || f.hidden) return; /* it would land behind a building: it sticks in the building instead */ d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
 function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
   if (!ctx.canShoot()) { ctx.hint("Can't retract in cover: pop out first"); return; }
   st.ret = { f: 0, caught: false, x0: { [-1]: st.pose ? st.pose[-1][0] : DSIDE[-1], [1]: st.pose ? st.pose[1][0] : DSIDE[1] } }; st.marks = [];
@@ -270,6 +270,10 @@ function dDrawWorld(g, st) { const W2 = 3;
   for (const d of st.list) { let x = d.x, y = d.y, h = dHandScreen(st, d.side); const hy = h.y - 40;
     if (d.st === 'fly') { const k = Math.min(1, d.t / d.T); x = d.x0 + (d.tx - d.x0) * k; y = d.y0 + (d.ty - d.y0) * k - Math.sin(k * Math.PI) * 24; }
     else if (d.st === 'back') { const f = st.ret ? st.ret.f : 12, k = gIn(clamp((f - 4) / 8, 0, 1)); x = d.bx0 + (h.x - d.bx0) * k; y = d.by0 + (hy - d.by0) * k; }
+    // how the blade sits: flying (whole), dropping (along its arc), stuck (tip buried at the hit point) or dug into the ground
+    let ang = Math.atan2(y - hy, x - h.x) + Math.PI / 2, sc = 2.2, bury = 0, ground = false;
+    if (d.st === 'stuck') { if (d.fall) { const F = d.fall, k = F.t / F.T, ddx = F.lx - F.x0, ddy = (F.ly - F.y0) - F.arc * Math.PI * Math.cos(k * Math.PI); ang = Math.atan2(ddy, ddx) + Math.PI / 2; if (k >= 1) { bury = 0.45; ground = true; sc = 2.2 * clamp((y - 230) / 200, 0.5, 1); } } else bury = 0.4; }
+    const fx = Math.sin(ang), fy = -Math.cos(ang), P0x = x, P0y = y; if (bury) { x = P0x - fx * 15 * (1 - bury) * sc; y = P0y - fy * 15 * (1 - bury) * sc; }
     // rope from the glove: taut, or slack when its outlaw has gone off screen or into hiding
     const jerk = st.ret && st.ret.f < 8 ? (8 - st.ret.f) * 1.2 : 0;
     g.strokeStyle = 'rgba(255,241,208,0.85)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(h.x, hy);
@@ -278,7 +282,8 @@ function dDrawWorld(g, st) { const W2 = 3;
     else if (jerk) { for (let i = 1; i <= 12; i++) { const u = i / 12, px2 = h.x + (x - h.x) * u, py2 = hy + (y - hy) * u, off = Math.sin(u * Math.PI * 3 - st.ret.f) * jerk * (1 - u); g.lineTo(px2 + off, py2 - off); } }
     else g.lineTo(x, y);
     g.stroke();
-    const ang = Math.atan2(y - hy, x - h.x) + Math.PI / 2; g.save(); g.translate(x, y); g.rotate(ang); g.scale(2.2, 2.2); gBlade(g, 15, 2.3); g.restore();
+    if (bury) { g.fillStyle = ground ? 'rgba(96,64,32,0.55)' : 'rgba(34,22,12,0.6)'; g.beginPath(); g.ellipse(P0x, P0y + (ground ? 1 : 0), (ground ? 5 : 2.6) * sc / 2.2, (ground ? 2 : 2.2) * sc / 2.2, 0, 0, 7); g.fill(); }
+    g.save(); g.translate(x, y); g.rotate(ang); g.scale(sc, sc); if (bury) { g.beginPath(); g.rect(-6, -15 * (1 - bury), 12, 30); g.clip(); } gBlade(g, 15, 2.3); g.restore();
   }
   // markers (Dead-eye or frozen smoke)
   st.marks.forEach((m, k) => { const p = dAnchorPos(m); g.save(); g.translate(p.x, p.y); g.strokeStyle = '#f2c94c'; g.lineWidth = 3; g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.stroke(); outlined(g, String(k + 1), 17, -13, 13, '#fff8ec'); g.restore(); }); }

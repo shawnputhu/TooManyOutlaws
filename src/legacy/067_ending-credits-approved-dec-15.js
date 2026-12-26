@@ -4,7 +4,7 @@
    then goes back to the menu (or to Debug when it was started from there). Skip ends it early. */
 const CREDITS_SONG='screen-credits',CREDITS_LEN=152.8;
 function creditsCast(){const heroSp=()=>{if(!creditsCast.h){const c=document.createElement('canvas');c.width=48;c.height=70;hero2(c.getContext('2d'),{t:0});creditsCast.h=c}return creditsCast.h};
- const C_=[['The bounty hunter','You',heroSp],['Smitty W. Jensen','Gunsmith',()=>GS_CAST&&GS_CAST.smitty()],['Cecil \u201cthe Crosshair\u201d Sullivan','Got away',()=>GS_CAST&&GS_CAST.cecil()]];
+ const C_=[['The bounty hunter','You',heroSp],['Smitty Werbenj\u00e4germanjensen I','Gunsmith',()=>GS_CAST&&GS_CAST.smitty()],['Cecil \u201cthe Crosshair\u201d Sullivan','Got away',()=>GS_CAST&&GS_CAST.cecil()]];
  BOSSDEF.forEach((b,i)=>C_.push([b.name,'Boss '+(i+1),()=>SP.boss[i]]));C_.push(['Greenhorn','Outlaw',()=>SP.enemy.green.stand],['Bluecoat','Outlaw',()=>SP.enemy.blue.stand],['Wildcard','Outlaw',()=>SP.enemy.purple.stand],['Daisy','Folks',()=>SP.civ[0]],['Earl','Folks',()=>SP.civ[1]],['Gus','Folks',()=>SP.civ[2]]);
  const rows=[];for(let i=0;i<C_.length;i+=2)rows.push(['cast',C_[i],C_[i+1]]);return rows}
 const CREDITS=[

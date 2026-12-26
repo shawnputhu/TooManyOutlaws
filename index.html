@@ -6088,7 +6088,7 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{deadeyePop,DEP,onKey,setDE:v=>{
    then goes back to the menu (or to Debug when it was started from there). Skip ends it early. */
 const CREDITS_SONG='screen-credits',CREDITS_LEN=152.8;
 function creditsCast(){const heroSp=()=>{if(!creditsCast.h){const c=document.createElement('canvas');c.width=48;c.height=70;hero2(c.getContext('2d'),{t:0});creditsCast.h=c}return creditsCast.h};
- const C_=[['The bounty hunter','You',heroSp],['Smitty W. Jensen','Gunsmith',()=>GS_CAST&&GS_CAST.smitty()],['Cecil \u201cthe Crosshair\u201d Sullivan','Got away',()=>GS_CAST&&GS_CAST.cecil()]];
+ const C_=[['The bounty hunter','You',heroSp],['Smitty Werbenj\u00e4germanjensen I','Gunsmith',()=>GS_CAST&&GS_CAST.smitty()],['Cecil \u201cthe Crosshair\u201d Sullivan','Got away',()=>GS_CAST&&GS_CAST.cecil()]];
  BOSSDEF.forEach((b,i)=>C_.push([b.name,'Boss '+(i+1),()=>SP.boss[i]]));C_.push(['Greenhorn','Outlaw',()=>SP.enemy.green.stand],['Bluecoat','Outlaw',()=>SP.enemy.blue.stand],['Wildcard','Outlaw',()=>SP.enemy.purple.stand],['Daisy','Folks',()=>SP.civ[0]],['Earl','Folks',()=>SP.civ[1]],['Gus','Folks',()=>SP.civ[2]]);
  const rows=[];for(let i=0;i<C_.length;i+=2)rows.push(['cast',C_[i],C_[i+1]]);return rows}
 const CREDITS=[
@@ -7366,7 +7366,7 @@ class DaggersWeapon extends Weapon {
       if (d.st === 'fly') { d.t += dt; if (d.t >= d.T) { d.st = 'stuck'; dResolve(ctx, st, d); } }
       else if (d.st === 'back') { d.t += dt; }
       if (d.st === 'stuck' && d.tgt) { const p = dTgtPos(d); if (p) { d.x = p.x; d.y = p.y; d.slack = false; } else d.slack = true; }
-      else if (d.st === 'stuck' && d.fall) { const F = d.fall; F.t = Math.min(F.T, F.t + dt); const k = F.t / F.T; d.x = F.x0 + (F.lx - F.x0) * k; d.y = F.y0 + (F.ly - F.y0) * k - Math.sin(k * Math.PI) * F.arc; if (k >= 1) d.slack = true; }
+      else if (d.st === 'stuck' && d.fall) { const F = d.fall; F.t = Math.min(F.T, F.t + dt); const k = F.t / F.T; d.x = F.x0 + (F.lx - F.x0) * k; d.y = F.y0 + (F.ly - F.y0) * k - Math.sin(k * Math.PI) * F.arc; if (k >= 1) { d.slack = true; if (!F.landed) { F.landed = true; try { parts(d.x, d.y, 'dust', 4); } catch (e) {} } } }
     }
     if (st.ret) { st.ret.f += dt * 30; if (st.ret.f >= 12 && !st.ret.caught) { st.ret.caught = true; st.hand[-1] = 5; st.hand[1] = 5; st.list = []; tone(1500, 0.05, 'triangle', 0.1); } if (st.ret.f >= 31) { st.ret = null; st.pos = { [-1]: DSIDE[-1], [1]: DSIDE[1] }; } }
     // a marked volley flies once Dead-eye or the frozen smoke ends
@@ -7401,7 +7401,7 @@ function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.ene
   DAG_FLAG = { e: null }; let hit = false; try { hit = hitAt(a.x, a.y, tune('dgDmg'), false); } finally { if (bh) B.hit = bh; DAG_FLAG = null; }
   d.hit = hit; if (bossHit) { d.tgt = 'boss'; d.bx = a.x - B.x; d.by = a.y - B.footY - (B.dy || 0); comboHit(); } else if (hit) comboHit(); else { comboBreak(); try { const s = surfaceAt(a.x, a.y); if (s) parts(a.x, a.y, s === 'metal' ? 'spark' : s, 4); } catch (e2) {} dFall(d, a.x, a.y); } }
 // a dagger that hits nothing keeps going like a missed arrow: it arcs down to the ground and its rope goes slack
-function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f) return; d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
+function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f || f.hidden) return; /* it would land behind a building: it sticks in the building instead */ d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
 function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
   if (!ctx.canShoot()) { ctx.hint("Can't retract in cover: pop out first"); return; }
   st.ret = { f: 0, caught: false, x0: { [-1]: st.pose ? st.pose[-1][0] : DSIDE[-1], [1]: st.pose ? st.pose[1][0] : DSIDE[1] } }; st.marks = [];
@@ -7427,6 +7427,10 @@ function dDrawWorld(g, st) { const W2 = 3;
   for (const d of st.list) { let x = d.x, y = d.y, h = dHandScreen(st, d.side); const hy = h.y - 40;
     if (d.st === 'fly') { const k = Math.min(1, d.t / d.T); x = d.x0 + (d.tx - d.x0) * k; y = d.y0 + (d.ty - d.y0) * k - Math.sin(k * Math.PI) * 24; }
     else if (d.st === 'back') { const f = st.ret ? st.ret.f : 12, k = gIn(clamp((f - 4) / 8, 0, 1)); x = d.bx0 + (h.x - d.bx0) * k; y = d.by0 + (hy - d.by0) * k; }
+    // how the blade sits: flying (whole), dropping (along its arc), stuck (tip buried at the hit point) or dug into the ground
+    let ang = Math.atan2(y - hy, x - h.x) + Math.PI / 2, sc = 2.2, bury = 0, ground = false;
+    if (d.st === 'stuck') { if (d.fall) { const F = d.fall, k = F.t / F.T, ddx = F.lx - F.x0, ddy = (F.ly - F.y0) - F.arc * Math.PI * Math.cos(k * Math.PI); ang = Math.atan2(ddy, ddx) + Math.PI / 2; if (k >= 1) { bury = 0.45; ground = true; sc = 2.2 * clamp((y - 230) / 200, 0.5, 1); } } else bury = 0.4; }
+    const fx = Math.sin(ang), fy = -Math.cos(ang), P0x = x, P0y = y; if (bury) { x = P0x - fx * 15 * (1 - bury) * sc; y = P0y - fy * 15 * (1 - bury) * sc; }
     // rope from the glove: taut, or slack when its outlaw has gone off screen or into hiding
     const jerk = st.ret && st.ret.f < 8 ? (8 - st.ret.f) * 1.2 : 0;
     g.strokeStyle = 'rgba(255,241,208,0.85)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(h.x, hy);
@@ -7435,7 +7439,8 @@ function dDrawWorld(g, st) { const W2 = 3;
     else if (jerk) { for (let i = 1; i <= 12; i++) { const u = i / 12, px2 = h.x + (x - h.x) * u, py2 = hy + (y - hy) * u, off = Math.sin(u * Math.PI * 3 - st.ret.f) * jerk * (1 - u); g.lineTo(px2 + off, py2 - off); } }
     else g.lineTo(x, y);
     g.stroke();
-    const ang = Math.atan2(y - hy, x - h.x) + Math.PI / 2; g.save(); g.translate(x, y); g.rotate(ang); g.scale(2.2, 2.2); gBlade(g, 15, 2.3); g.restore();
+    if (bury) { g.fillStyle = ground ? 'rgba(96,64,32,0.55)' : 'rgba(34,22,12,0.6)'; g.beginPath(); g.ellipse(P0x, P0y + (ground ? 1 : 0), (ground ? 5 : 2.6) * sc / 2.2, (ground ? 2 : 2.2) * sc / 2.2, 0, 0, 7); g.fill(); }
+    g.save(); g.translate(x, y); g.rotate(ang); g.scale(sc, sc); if (bury) { g.beginPath(); g.rect(-6, -15 * (1 - bury), 12, 30); g.clip(); } gBlade(g, 15, 2.3); g.restore();
   }
   // markers (Dead-eye or frozen smoke)
   st.marks.forEach((m, k) => { const p = dAnchorPos(m); g.save(); g.translate(p.x, p.y); g.strokeStyle = '#f2c94c'; g.lineWidth = 3; g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.stroke(); outlined(g, String(k + 1), 17, -13, 13, '#fff8ec'); g.restore(); }); }
@@ -7896,20 +7901,26 @@ function door7(o){const R=mkR(L);R(28,50,56,94,'#4a2e1a');R(30,52,52,92,'#3a2414
  const lw=Math.round(ow*(1-o)),sw=Math.round(o*14);// leaf closing the gap, and its swung edge on the hinge side
  if(lw>0){const lx=ox+ow-lw,k=lw/ow;R(lx,oy,lw,oh,'#8a5a2b');R(lx,oy,lw,2,'#a06a38');const pw=Math.max(1,Math.round(16*k)),g1=Math.round(4*k),g2=Math.round(24*k);for(const [px_,py_,ph] of [[lx+g1,oy+4,32],[lx+g2,oy+4,32],[lx+g1,oy+42,40],[lx+g2,oy+42,40]]){if(px_+pw>lx+lw)continue;R(px_,py_,pw,ph,'#6e4420');R(px_,py_,pw,1,'#5a3a1c');R(px_,py_,1,ph,'#5a3a1c');R(px_+1,py_+ph-1,Math.max(1,pw-1),1,'#a06a38');R(px_+pw-1,py_+1,1,ph-1,'#a06a38')}R(lx,oy+38,lw,2,'#6e4420');if(lw>8){R(ox+ow-6,oy+8,6,3,C.ironD);R(ox+ow-6,oy+70,6,3,C.ironD)}if(lw>14){R(lx+3,oy+42,4,5,C.brass);R(lx+4,oy+43,2,2,'#f6d870')}}
  if(sw>0){R(ox+ow,oy-4,sw,oh+6,'#7a4b22');R(ox+ow,oy-4,2,oh+6,'#5a3a1c');R(ox+ow+sw-2,oy-4,2,oh+6,'#9a6a3a')}}
+const SLAM7=2.5;
+function gsDoorO(t){if(t<0.95)return 0;if(t<2.22)return Math.min(1,(t-0.95)/0.1);if(t<SLAM7){const k=(t-2.22)/(SLAM7-2.22);return 1-k*k}if(t<SLAM7+0.11){const k=(t-SLAM7)/0.11;return 0.16*Math.sin(k*Math.PI/2)}if(t<SLAM7+0.22){const k=(t-SLAM7-0.11)/0.11;return 0.16*Math.cos(k*Math.PI/2)}return 0}
+// dust from the slam: puffs at the foot of the door and specks shaken off the top of the frame (native px)
+function slamDust(t){const k=t-SLAM7;if(k<0||k>0.9)return;const R=mkR(L);for(let i=0;i<9;i++){const a=(i/9)*Math.PI,sp=10+((i*37)%9),r=Math.round(2+k*6),x=Math.round(56+Math.cos(a)*(sp*k*2.2)*1.4),y=Math.round(143-Math.sin(a)*sp*k*1.6+k*k*6);L.globalAlpha=Math.max(0,0.75*(1-k/0.9));R(x-r,y-r,r*2,r*2,i%2?'#d9bb8c':'#c9a476')}
+ for(let i=0;i<7;i++){const x=34+((i*13)%46),y=Math.round(50+k*k*120+((i*7)%5)*k*8);L.globalAlpha=Math.max(0,1-k/0.9);R(x,y,1+(i%2),1+(i%2),'#8a6a44')}L.globalAlpha=1}
 function stage7(t){const R=mkR(L);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,144);
  // Cecil: pops up behind the counter, runs left, kicks the back door, and he's gone (gun in hand)
  let cx=150,cy=150,img=null,clip=false;
- const doorO=t<0.95?0:Math.min(1,(t-0.95)/0.1);door7(doorO);
+ door7(gsDoorO(t));
  L.drawImage(SPR.safeOpen,238,92);
  // Smitty walks from the safe to where Cecil fell
  let sx=262,simg=SMS.front,lift=0;if(t>2.4){const steps=Math.floor((t-2.4)*6),dist_=Math.min(112,steps*SMSTEP);sx=262-dist_;if(dist_<112){simg=SMS.walk[steps%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-2.4)*6):steps;if(steps!==sp&&steps%2===0)EX('step',0.35)}}
  if(t>5.7){const k=Math.min(1,(t-5.7)/0.3);lift=Math.round(14*k+Math.sin(k*Math.PI)*10);simg=k<1?SMS.cheer:SMS.talk;E(5.7,'hop');E(6.0,'stool')}
+ {const k=t-SLAM7;if(k>=0&&k<0.35){lift+=Math.round(Math.sin(k/0.35*Math.PI)*5);if(t<2.4)simg=SMS.cheer||simg}}
  L.imageSmoothingEnabled=false;L.drawImage(simg,sx-28,150-70-lift,56,70);S.smR7={x:sx,y:84-lift};
  let sc_=2;if(t<0.2){img=CECB.run[1];cy=150+Math.round((1-t/0.2)*40)}else if(t<0.75){const k=(t-0.2)/0.55;cx=Math.round(150-k*88);cy=148;img=CECB.run[Math.floor(t*14)%4];const si=Math.floor(t*14/2),sp=Math.floor((GSB.prev||0)*14/2);if(si!==sp)EX('step',0.8)}else if(t<1.0){cx=60;cy=146;img=CECB.kick}else if(t<1.15){cx=57;cy=145;img=CECB.run[Math.floor(t*14)%4]}else if(t<2.2){const k=(t-1.15)/1.05;cx=Math.round(57+k*8);cy=Math.round(144-k*38);sc_=1.7-k*1.3;img=CECB.run[Math.floor(t*12)%4];clip=true;const si=Math.floor(t*12/2),sp=Math.floor((GSB.prev||0)*12/2);if(si!==sp)EX('step',Math.max(0.1,0.6-k*0.5))}
  if(GSB.noCecil)img=null;
  if(img){L.save();if(clip){L.beginPath();L.rect(32,54,48,90);L.clip()}else if(cx>=86){L.beginPath();L.rect(0,0,320,150);L.clip()}L.imageSmoothingEnabled=false;L.drawImage(img,Math.round(cx-img.width*sc_/2),Math.round(cy-img.height*sc_),Math.round(img.width*sc_),Math.round(img.height*sc_));L.restore()}
  // the counter in front
- L.drawImage(SPR.counter,92,114);L.drawImage(SPR.register,200,94);L.drawImage(SPR.gunFloor,128,170)}
+ L.drawImage(SPR.counter,92,114);L.drawImage(SPR.register,200,94);L.drawImage(SPR.gunFloor,128,170);slamDust(t)}
 let TB_IMG=null;
 // ---------- Dead-eye, exactly as on the Campaign Trail ----------
 function deadEyeFx(g){htSlowTint(g)}
@@ -7978,35 +7989,52 @@ const SMS={front:smBoss({}),smile:smBoss({face:'smile'}),talk:smBoss({face:'talk
 
 
 // ====================== the playable scene ======================
-const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1", "What\u2019s with these bullets? He survived?": "vh2", "Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.": "vs14", "But my only customers are outlaws and they don\u2019t like peaceful solutions.": "vs15", "I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.": "vh3", "They\u2019re all yours as long as you use them on the outlaws in this town.": "vs16", "I can\u2019t sell them anyway and they have been taking storage space.": "vs17", "Much obliged, old man.": "vh4", "It\u2019s time to hunt.": "vh5"};
+const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4","It\u2019s open!": "vs18","Wait\u2026 that locks it.": "vs19", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1", "What\u2019s with these bullets? He survived?": "vh2", "Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.": "vs14", "But my only customers are outlaws and they don\u2019t like peaceful solutions.": "vs15", "I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.": "vh3", "They\u2019re all yours as long as you use them on the outlaws in this town.": "vs16", "I can\u2019t sell them anyway and they have been taking storage space.": "vs17", "Much obliged, old man.": "vh4", "It\u2019s time to hunt.": "vh5"};
 const GSND={buf:{},loading:false};
-function gsLoad(){if(GSND.loading)return;GSND.loading=true;const a=audio();if(!a)return;const names=['step','plant','crash','creak','dash','bump','tick','spotted','dart','turn','dialspin','dialshort','locked','snap','grab','ropen','load','rclose','safe','prompt','pop','dein','heart','deout','shot','miss','clatter','kick','hop','stool','next','tw','wind','sting','sting125'].concat(Object.values(VIDX));
+function gsLoad(){if(GSND.loading)return;GSND.loading=true;const a=audio();if(!a)return;const names=['step','plant','crash','creak','dash','bump','tick','spotted','dart','turn','dialspin','dialshort','locked','snap','grab','ropen','load','rclose','safe','prompt','pop','dein','heart','deout','shot','miss','clatter','kick','hop','stool','next','tw','wind','sting','sting125','slam'].concat(Object.values(VIDX));
  for(const n of names)fetch('audio/gsi/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(d=>{GSND.buf[n]=d}).catch(()=>{})}
 function gsPlay(n,gain,voice){const a=audio();if(!a||muted||!GSND.buf[n])return;try{const src=a.createBufferSource();src.buffer=GSND.buf[n];const gn=a.createGain();gn.gain.value=gain==null?1:gain;src.connect(gn);gn.connect(voice?BUS.voice:BUS.sfx);src.start()}catch(e){}}
-function gsCue(type,arg){if(!GS)return;if(type==='bang'){gsPlay('shot',1.9);gsPlay('shot',1.2);return}if(type==='sting125'){gsPlay('sting125',0.9);return}if(type==='vc'||type==='vs'||type==='vh'){const n=VIDX[arg];if(n)gsPlay(n,1,true);return}
+function gsCue(type,arg){if(!GS)return;if(type==='bang'){gsPlay('shot',1.9);gsPlay('shot',1.2);return}if(type==='sting125'){gsPlay('sting125',0.9);return}if(type==='slam'){gsPlay('slam',1.6);return}if(type==='vc'||type==='vs'||type==='vh'){const n=VIDX[arg];if(n)gsPlay(n,1,true);return}
  if(type==='dialspin'){gsPlay((arg||1)>=0.8?'dialspin':'dialshort',0.9);return}if(type==='clunk')type='locked';if(type==='step'){gsPlay('step',arg==null?0.7:arg);return}
  if(type==='dein'){gsPlay('dein');gsPlay('heart',0.9);return}gsPlay(type,1)}
 let GS=null;
 const GUN=()=>({mag:[],reloading:false,rt:0,jam:false,clearing:false});
 function startGsIntro(){gsLoad();try{musicStop(0.6)}catch(e){}GS={st:'street',t:0,clock:0,lean:0,h:0,L:GUN(),R:GUN(),holes:[],paused:false,lastDrawT:null,lastSt:null,ptr:false};MODE='gsintro';try{audio()}catch(e){}}
 function gsGo(st){GS.st=st;GS.t=0;GS.sub=null;GS.lastDrawT=null}
-function gsFinish(toCounter){if(!GS)return;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu';if(toCounter&&typeof openCounter==='function')openCounter({from:'gs'})}
+function gsFinish(toCounter){if(!GS)return;const fromTrail=!!GS.trail;GS=null;SAVE.gsDone=true;try{persist()}catch(e){}PAUSED=false;MODE='menu';
+ if(fromTrail){openLoadout(()=>startStage(0,true,true));return} // started from the Campaign Trail's shop: ride straight on to 1 · Main Street
+ if(toCounter&&typeof openCounter==='function')openCounter({from:'gs'})}
 function gsHold(){return !!(keys.KeyW||(GS&&GS.ptr))}
+// Smitty's tries at the safe, in turn (each one is what keeps Cecil's back to you)
+const SM_PAIRS=[['Got it!','\u2026 Oops. Let me try again.'],['There!','Hmm. Nope.'],['It\u2019s open!','Wait\u2026 that locks it.']];
+function smPair(S_){return SM_PAIRS[(S_.smN||0)%SM_PAIRS.length]}
 const CYC=4.6,CL_LINES=['Hurry up!','Open that safe or you\u2019ll get it!','There better be a lot inside!','Remember the code or you get another one!','FASTER!'];
 // ---- update ----
 function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;S_.t+=dt;S_.clock+=dt;const hold=gsHold();
  const leanStep=()=>{S_.lean=cl(S_.lean+dt*(hold?0.5:-1.4),0,1)};
  if(S_.st==='street'){if(S_.t>=7)gsGo('door')}
- else if(S_.st==='door'){leanStep();if(S_.lean>=1){S_.lean=0;gsGo('crawl0')}}
+ else if(S_.st==='door'){if(!S_.sub)S_.sub={ph:'attempt',t:0};const sb=S_.sub;sb.t+=dt;const D=5;
+  if(sb.ph==='attempt'){leanStep();if(S_.lean>=1){S_.lean=0;gsGo('crawl0');return}if(sb.t>=1.2){sb.ph='ring';sb.t=0}}
+  else if(sb.ph==='ring'){leanStep();if(S_.lean>=1){S_.lean=0;gsGo('crawl0');return}if(sb.t>=D){if(S_.lean>0.15){sb.ph='spotted';sb.t=0;gsCue('spotted')}else{sb.ph='look';sb.t=0;gsCue('turn')}}}
+  else if(sb.ph==='look'){S_.lean=cl(S_.lean-dt*1.4,0,1);if(hold&&S_.lean>0.15){sb.ph='spotted';sb.t=0;gsCue('spotted')}else if(sb.t>=1.2){sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}
+  else if(sb.ph==='spotted'){S_.lean=cl(S_.lean-dt*0.8,0,1);if(sb.t>=3.0){S_.lean=0;sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}}
  else if(S_.st==='crawl0'){if(S_.t>=0.6)gsGo('cover0')}
  else if(S_.st==='cover0'||S_.st==='cover1'){const k=S_.st==='cover0'?0:1,D=k?4:5;if(!S_.sub)S_.sub={ph:'attempt',t:0};const sb=S_.sub;sb.t+=dt;
   if(sb.ph==='attempt'){leanStep();if(sb.t>=1.2){sb.ph='ring';sb.t=0}}
   else if(sb.ph==='ring'){leanStep();if(S_.lean>=1){S_.lean=0;gsGo(k?'dash1':'dash0');return}if(sb.t>=D){if(S_.lean>0.15){sb.ph='spotted';sb.t=0;gsCue('spotted')}else{sb.ph='look';sb.t=0;gsCue('turn')}}}
-  else if(sb.ph==='look'){S_.lean=cl(S_.lean-dt*1.4,0,1);if(sb.t>=1.2){sb.ph='attempt';sb.t=0}}
-  else if(sb.ph==='spotted'){S_.lean=cl(S_.lean-dt*0.8,0,1);if(sb.t>=3.0){S_.lean=0;sb.ph='attempt';sb.t=0}}}
+  else if(sb.ph==='look'){S_.lean=cl(S_.lean-dt*1.4,0,1);if(sb.t>=1.2){sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}
+  else if(sb.ph==='spotted'){S_.lean=cl(S_.lean-dt*0.8,0,1);if(sb.t>=3.0){S_.lean=0;sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}}
  else if(S_.st==='dash0'||S_.st==='dash1'){if(S_.t>=0.6)gsGo(S_.st==='dash0'?'cover1':'barrel')}
  else if(S_.st==='barrel'){if(!S_.sub)S_.sub={ph:'reach',t:0};const sb=S_.sub;sb.t+=dt;
-  if(sb.ph==='reach'){const h0=S_.h;if(hold)S_.h=Math.min(1,S_.h+dt*(0.35+0.9*(1-S_.h)));else S_.h=Math.max(0,S_.h-dt*5);if(h0>0.3&&S_.h<h0&&!hold&&!S_.snapped){S_.snapped=true;gsCue('snap')}if(hold)S_.snapped=false;if(S_.h>=0.995){sb.ph='got';sb.t=0;gsCue('grab')}}
+  // Cecil's look cycle runs beside the reach: attempt -> ring (D s) -> he turns. Reaching when he turns, or while he looks, gets you spotted.
+  // Let go in the last moments before the turn, or while he looks, and your hand freezes where it is.
+  if(sb.ph==='reach'){if(!S_.lk)S_.lk={ph:'attempt',t:0};const lk=S_.lk,D=5;lk.t+=dt;const freeze=(lk.ph==='ring'&&lk.t>=D-1.5)||lk.ph==='look';
+   if(lk.ph==='spotted'){S_.h=Math.max(0,S_.h-dt*3);if(lk.t>=3.0){lk.ph='attempt';lk.t=0;S_.smN=(S_.smN||0)+1}}
+   else{const h0=S_.h;if(hold)S_.h=Math.min(1,S_.h+dt*(0.35+0.9*(1-S_.h)));else if(!freeze)S_.h=Math.max(0,S_.h-dt*5);if(h0>0.3&&S_.h<h0&&!hold&&!S_.snapped){S_.snapped=true;gsCue('snap')}if(hold)S_.snapped=false;
+    if(lk.ph==='attempt'&&lk.t>=1.2){lk.ph='ring';lk.t=0}
+    else if(lk.ph==='ring'&&lk.t>=D){if(hold&&S_.h>0.02){lk.ph='spotted';lk.t=0;gsCue('spotted')}else{lk.ph='look';lk.t=0;gsCue('turn')}}
+    else if(lk.ph==='look'){if(hold){lk.ph='spotted';lk.t=0;gsCue('spotted')}else if(lk.t>=1.2){lk.ph='attempt';lk.t=0;S_.smN=(S_.smN||0)+1}}
+    if(S_.h>=0.995&&lk.ph!=='spotted'){sb.ph='got';sb.t=0;gsCue('grab')}}}
   else if(sb.ph==='got'){S_.h=Math.max(0,1-sb.t/0.35);if(sb.t>=0.4){sb.ph='reload';sb.t=0}}
   else if(sb.ph==='reloading'){const per=1.6/6;for(const gun of [S_.L,S_.R]){if(!gun.reloading)continue;gun.rt+=dt;while(gun.rt>=per&&gun.mag.length<6){gun.rt-=per;gun.mag.push('silver');if(gun===S_.L)gsCue('load')}if(gun.mag.length>=6){gun.reloading=false;gun.rt=0}}if(!S_.L.reloading&&!S_.R.reloading){gsCue('rclose');sb.ph='ready';sb.t=0}}
   else if(sb.ph==='ready'){if(sb.t>=1.0)gsGo('shot')}}
@@ -8054,32 +8082,49 @@ function gsTiming(){GSB.prev=(GS.lastSt===GS.st&&GS.lastDrawT!=null&&GS.lastDraw
 function gsCycleTiming(c,prevC){GSB.prev=(prevC!=null&&prevC<=c)?prevC:-0.001;GSB.cur=c}
 function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTransform(K,0,0,K,0,0);g.textAlign='left';gsTiming();const st=S_.st;
  if(st==='street'){streetFrame(g,S_.t)}
- else if(st==='door'||st==='crawl0'){const cyc=S_.clock%CYC,pc=S_.lastCyc;const n=Math.floor(S_.clock/CYC);
+ else if(st==='door'){const sb=S_.sub||{ph:'attempt',t:0},sp=sb.ph==='spotted';
+  const smImg=(sb.ph==='attempt'&&sb.t<1.0)?SMS.backDial:((S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial);
+  S={smitty:{x:3.8,z:22.6,img:smImg},cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},door:0,hands:null};GSB.glow=[-6.3,5,3];
+  if(sp&&sb.t>=0.6&&sb.t<2.9)gsSpotCloseUp(g,S_,sb.t);
+  else{S_.lastSpT=sp?S_.lastSpT:null;if(sp||sb.ph==='look')S.cecil.img=gsCecilLook(sb.ph,sb.t);
+   CAM.x=0;CAM.z=-1.2;CAM.e=2.4;CAM.yaw=0.05;CAM.roll=0;CAM.bob=0;scene();const gap=Math.round(16+S_.lean*234);
+   if(sp&&sb.t>=0.3)gsSpotZoom(sb.t);else{L.fillStyle='#2b1d14';L.fillRect(0,0,160-gap/2,LH);L.fillRect(160+gap/2,0,LW,LH);L.fillStyle='#7a4b22';L.fillRect(160+gap/2,0,10,LH);L.fillRect(160-gap/2-10,0,10,LH)}
+   up(g);hudGuns(g,0);if(S_.lean>0.02&&S_.t<0.1)gsCue('creak');
+   if(!(sp&&sb.t>=0.3)){leanMeter(g,S_.lean);prompt(g,sp?'Too slow! He turns\u2026':sb.ph==='look'?'He turns to look\u2026 stay hidden!':(TOUCH?'His back is turned. Lean out (hold a finger down)':'His back is turned. Lean out (hold W)'),sp||sb.ph==='look'?'#ff7a5a':null)}
+   if(sb.ph==='ring'&&S.ceR&&Math.abs((S.ceR.x+S.ceR.w/2)-160)<gap/2){const fr=cl(1-sb.t/5,0,1);ringAt(g,S.ceR,fr,Math.ceil(fr*5))}
+   if(sb.ph==='ring'&&Math.floor(sb.t)!==Math.floor(sb.t-0.017)&&sb.t>0.1)gsCue('tick');
+   gsSmAttempt(g,S_,sb.ph,sb.t);const cc=S_.clock%7;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[4.2,CL_LINES[Math.floor(S_.clock/7)%5]]]);S_.lastCc=cc}}
+ else if(st==='crawl0'){const cyc=S_.clock%CYC,pc=S_.lastCyc;const n=Math.floor(S_.clock/CYC);
   S={smitty:{x:3.8,z:22.6,img:smPose(cyc,0.8)},cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},door:0,hands:null};GSB.glow=[-6.3,5,3];
   const sinceReset=((cyc-1.8)%CYC+CYC)%CYC,rfrac=cl(1-sinceReset/5,0,1);
-  if(st==='door'){CAM.x=0;CAM.z=-1.2;CAM.e=2.4;CAM.yaw=0.05;CAM.roll=0;CAM.bob=0;scene();const gap=Math.round(16+S_.lean*234);L.fillStyle='#2b1d14';L.fillRect(0,0,160-gap/2,LH);L.fillRect(160+gap/2,0,LW,LH);L.fillStyle='#7a4b22';L.fillRect(160+gap/2,0,10,LH);L.fillRect(160-gap/2-10,0,10,LH);up(g);hudGuns(g,0);leanMeter(g,S_.lean);prompt(g,TOUCH?'His back is turned. Lean out (hold a finger down)':'His back is turned. Lean out (hold W)');
-   if(S_.lean>0.02&&S_.t<0.1)gsCue('creak');if(S.ceR&&Math.abs((S.ceR.x+S.ceR.w/2)-160)<gap/2)ringAt(g,S.ceR,rfrac,Math.ceil(rfrac*5))}
-  else{const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');CAM.x=COVER[0].x*ease(f);CAM.z=-1.2+(COVER[0].z+1.2)*ease(f);CAM.e=1.6;CAM.bob=Math.sin(f*Math.PI*6)*3;CAM.roll=Math.sin(f*Math.PI*3)*0.05;scene();up(g);hudGuns(g,0)}
-  gsCycleTiming(cyc,pc);const P=[['Got it!','\u2026 Oops. Let me try again.'],['There!','Hmm. Nope.']][n%2];smAttempt(g,cyc,0.8,P[0],P[1]);ceSay(g,cyc,[[3.4,CL_LINES[n%3]]]);S_.lastCyc=cyc}
+  {const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');CAM.x=COVER[0].x*ease(f);CAM.z=-1.2+(COVER[0].z+1.2)*ease(f);CAM.e=1.6;CAM.bob=Math.sin(f*Math.PI*6)*3;CAM.roll=Math.sin(f*Math.PI*3)*0.05;scene();up(g);hudGuns(g,0)}
+  gsCycleTiming(cyc,pc);const P=SM_PAIRS[n%SM_PAIRS.length];smAttempt(g,cyc,0.8,P[0],P[1]);ceSay(g,cyc,[[3.4,CL_LINES[n%3]]]);S_.lastCyc=cyc}
  else if(st==='cover0'||st==='cover1'||st==='dash0'||st==='dash1'){const k=(st==='cover1'||st==='dash1')?1:0,sb=S_.sub||{ph:'attempt',t:0};
   const smImg=(sb.ph==='attempt'&&sb.t<1.0)?SMS.backDial:((S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial);
   S={cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:smImg},door:0};SB_glow(k);
   if(st==='dash0'||st==='dash1'){const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');if(f>=0.97&&!S_.bumped){S_.bumped=true;gsCue('bump')}dash(k,f);scene();up(g);hudGuns(g,0)}
   else{S_.bumped=false;const sp=sb.ph==='spotted';
-   if(sp&&sb.t>=0.6&&sb.t<2.9){closeUp(sb.t-0.6);up(g);GSB.prev=S_.lastSpT!=null&&S_.lastSpT<=sb.t?S_.lastSpT:null;GSB.cur=sb.t;E(1.3,'vs','WAIT! I remember now\u2026');E(1.42,'dart');if(sb.t>1.3)bubble(g,640,380,300,60,null,null,['WAIT!','I remember now\u2026'],16);S_.lastSpT=sb.t}
+   if(sp&&sb.t>=0.6&&sb.t<2.9)gsSpotCloseUp(g,S_,sb.t);
    else{S_.lastSpT=sp?S_.lastSpT:null;if(sp||sb.ph==='look')S.cecil.img=(sp&&sb.t>0.3)||(sb.ph==='look'&&sb.t>0.2&&sb.t<1.0)?CECB.squint:CECB.turn;atCover(k,S_.lean);scene();
     if(sp&&sb.t>=0.3&&sb.t<0.6&&S.ceR){const z=1+((sb.t-0.3)/0.3)*5,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.25;const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,fx-160/z,fy-90/z,320/z,180/z,0,0,320,180)}
     up(g);hudGuns(g,0);if(!(sp&&sb.t>=0.3)){leanMeter(g,S_.lean);prompt(g,sp?'Too slow! He turns\u2026':sb.ph==='look'?'He turns to look\u2026 stay hidden!':(k?'Lean all the way out to reach the barrel':'Smitty has his attention. Lean all the way out before the ring runs out'),sp||sb.ph==='look'?'#ff7a5a':null)}
     if(sb.ph==='ring'){const D=k?4:5,fr=cl(1-sb.t/D,0,1);ringAt(g,S.ceR,fr,Math.ceil(fr*D));if(Math.floor(sb.t)!==Math.floor(sb.t-0.017)&&sb.t>0.1)gsCue('tick')}
-    const at=sb.ph==='attempt'?sb.t:99;GSB.prev=S_.lastAt!=null&&S_.lastAt<=at?S_.lastAt:null;GSB.cur=at;smAttempt(g,at,0,k?'There!':'Got it!',k?'Hmm. Nope.':'\u2026 Oops.');S_.lastAt=at;
+    gsSmAttempt(g,S_,sb.ph,sb.t);
     const cc=S_.clock%7;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[4.2,CL_LINES[(Math.floor(S_.clock/7)+k*2)%5]]]);S_.lastCc=cc}}}
- else if(st==='barrel'){const sb=S_.sub||{ph:'reach',t:0};S={cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:(S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial},door:0};GSB.glow=null;atCover(2,0);CAM.e=2.4;CAM.yaw=0.04;
+ else if(st==='barrel'){const sb=S_.sub||{ph:'reach',t:0},lk=sb.ph==='reach'?(S_.lk||{ph:'attempt',t:0}):{ph:'none',t:0},lsp=lk.ph==='spotted';
+  if(lsp&&lk.t>=0.6&&lk.t<2.9)gsSpotCloseUp(g,S_,lk.t);else{S_.lastSpT=lsp?S_.lastSpT:null;
+  S={cecil:{x:2.6,z:21.2,img:(lsp||lk.ph==='look')?gsCecilLook(lk.ph,lk.t):ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:(lk.ph==='attempt'&&lk.t<1.0)?SMS.backDial:((S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial)},door:0};GSB.glow=null;atCover(2,0);CAM.e=2.4;CAM.yaw=0.04;
   const got=sb.ph!=='reach';S.hideBox=got;const h=S_.h;S.hands=()=>{if(S.boxR&&!got)GSB.lastBox=Object.assign({},S.boxR);const B=(got?GSB.lastBox:S.boxR)||GSB.lastBox||{x:120,y:60,w:16,h:12},tx=B.x+B.w*0.5,ty=B.y+B.h+10,hx=Math.round(tx),hy=Math.round(200+(ty-200)*h);if(h>0.01||sb.ph==='got')armReach(hx,hy,!got,got);if(got&&sb.ph==='got')L.drawImage(SPR.box,Math.round(hx-B.w/2),Math.round(hy-8-B.h),Math.round(B.w),Math.round(B.h))};
-  scene();up(g);hudGuns(g,0);const full=S_.L.mag.length>=6&&S_.R.mag.length>=6;
-  if(sb.ph==='reach'){if(gsHold()){GSB.gauge=S_.h;GSB.gaugeLab='Reach'}prompt(g,gsHold()?(TOUCH?'Holding on: reaching up\u2026':'Holding W: reaching up\u2026'):(TOUCH?'Hold a finger down to reach for the box':'Hold W to reach for the box'))}else if(sb.ph==='got'||sb.ph==='reload')prompt(g,TOUCH?'Got the box! Tap to reload both guns':'Got the box! Right-click or R to reload both guns');else if(sb.ph==='reloading'){GSB.gauge=(S_.L.mag.length+S_.L.rt/(1.6/6))/6;GSB.gaugeLab='Reloading';prompt(g,'Reloading both guns\u2026')}else prompt(g,'Loaded. Six and six');
-  const cc=S_.clock%6;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[1.0,'FASTER!']]);S_.lastCc=cc}
+  scene();if(lsp)gsSpotZoom(lk.t);up(g);hudGuns(g,0);const full=S_.L.mag.length>=6&&S_.R.mag.length>=6;
+  if(sb.ph==='reach'){const fz=(lk.ph==='ring'&&lk.t>=3.5)||lk.ph==='look';if(gsHold()||S_.h>0.01){GSB.gauge=S_.h;GSB.gaugeLab=fz&&!gsHold()?'Frozen':'Reach'}
+   if(!(lsp&&lk.t>=0.3))prompt(g,lsp?'Too slow! He turns\u2026':lk.ph==='look'?(S_.h>0.01?'He turns to look\u2026 freeze! Keep still':'He turns to look\u2026 stay hidden!'):gsHold()?(TOUCH?'Holding on: reaching up\u2026':'Holding W: reaching up\u2026'):fz&&S_.h>0.01?'Hand frozen. Reach again once he turns back':(TOUCH?'Hold a finger down to reach for the box':'Hold W to reach for the box'),lsp||lk.ph==='look'?'#ff7a5a':null);
+   if(lk.ph==='ring'){const fr=cl(1-lk.t/5,0,1);ringAt(g,S.ceR,fr,Math.ceil(fr*5));if(Math.floor(lk.t)!==Math.floor(lk.t-0.017)&&lk.t>0.1)gsCue('tick')}
+   gsSmAttempt(g,S_,lk.ph,lk.t)}else if(sb.ph==='got'||sb.ph==='reload')prompt(g,TOUCH?'Got the box! Tap to reload both guns':'Got the box! Right-click or R to reload both guns');else if(sb.ph==='reloading'){GSB.gauge=(S_.L.mag.length+S_.L.rt/(1.6/6))/6;GSB.gaugeLab='Reloading';prompt(g,'Reloading both guns\u2026')}else prompt(g,'Loaded. Six and six');
+  const cc=S_.clock%6;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[1.0,'FASTER!']]);S_.lastCc=cc}}
  else if(st==='shot'){drawShot(g)}
- else if(st==='gone'){if(!TB_IMG)TB_IMG=BACK;S={};stage7(S_.t);E(0.05,'vc','Hrrgh!');E(0.95,'kick');const sh=S_.t>0.95&&S_.t<1.25?Math.sin(S_.t*90)*(1-(S_.t-0.95)/0.3)*3:0;g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();hudGuns(g,0);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
+ else if(st==='gone'){if(!TB_IMG)TB_IMG=BACK;S={};stage7(S_.t);E(0.05,'vc','Hrrgh!');E(0.95,'kick');E(SLAM7,'slam');E(SLAM7+0.22,'step',0.5);const ks=SLAM7,sh=S_.t>0.95&&S_.t<1.25?Math.sin(S_.t*90)*(1-(S_.t-0.95)/0.3)*3:0,sl=S_.t>ks&&S_.t<ks+0.4?(1-(S_.t-ks)/0.4):0,shx=sh+Math.sin(S_.t*110)*sl*5,shy=Math.cos(S_.t*97)*sl*4;g.save();g.translate(Math.round(shx*3)/3*3,Math.round(shy*3)/3*3);up(g);g.restore();
+  if(sl>0.6){g.fillStyle=`rgba(255,241,208,${(sl-0.6)*0.5})`;g.fillRect(0,0,W,H)}hudGuns(g,0);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
+  if(S_.t>ks&&S_.t<ks+0.75){const k=S_.t-ks,sc=k<0.08?0.6+k/0.08*0.7:k<0.16?1.3-(k-0.08)/0.08*0.3:1;g.save();g.translate(170,250);g.rotate(-0.08);g.scale(sc,sc);g.globalAlpha=k>0.55?Math.max(0,1-(k-0.55)/0.2):1;outlined(g,'SLAM!',0,0,34,'#fff1b0');g.restore()}
   E(6.3,'vs','He got out fast.');E(8.4,'vs','Thanks for the help.');const L2=S_.t>=8.4?'Thanks for the help.':S_.t>=6.3?'He got out fast.':null;if(L2){g.font='15px '+RYE;const w=g.measureText(L2).width+44;bubble(g,500,96,w,48,S.smR7.x*3,S.smR7.y*3+24,[L2],15)}}
  else if(st==='sale'){const sb=S_.sub||{li:0,lt:0,T:0,pT:null};GSB.cur=sb.T;GSB.prev=sb.pT;GSB.T=S_.t;SAY8_NEXT=sb.lt>=2;SAY8_LI=sb.li;g.save();gsSale7(g,sb.T);g.restore()}
  // pause button, top right, like the Campaign Trail
@@ -8313,7 +8358,7 @@ GSB.glow=null;CAM.roll=0;
   else if(t<T8.walk2){const d=(t-T8.walk1)*SMV,p=smPath(d,false);sm.x=p.x;sm.z=p.z;sm.lift=0;if(!p.done){const st=Math.floor((t-T8.walk1)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk1)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}else sm.img=(t<6.6&&t>T8.pan1)?SMS.wave:(cur&&cur[1]==='S'&&t-cur[0]<3.4?SMS.talk:SMS.front)}
   else{const d=(t-T8.walk2)*SMV,p=smPath(d,true);sm.x=p.x;sm.z=p.z;sm.lift=0;const tEnd=T8.walk2+SMLEN/SMV;if(!p.done){const st=Math.floor((t-T8.walk2)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk2)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}
    else{const k=cl((t-tEnd)/0.3,0,1);sm.lift=1.4*k+Math.sin(k*Math.PI)*0.6;sm.img=k<1?SMS.cheer:(cur&&cur[1]==='S'&&t-cur[0]<3.6?SMS.talk:SMS.front);E(tEnd,'hop');E(tEnd+0.3,'stool')}}
-  S={smitty:sm,door:1,boxes3d:true};
+  S={smitty:sm,door:0,boxes3d:true};
   // the camera: down at the box, pan to the display (during lines 1-2), hold; follow Smitty back to the counter
   CAM.x=-1.5;CAM.e=5.2;CAM.z=12.4;
   if(t<T8.pan0){CAM.yaw=-0.2;CAM.bob=-70+t*3}
@@ -8334,6 +8379,11 @@ GSB.glow=null;CAM.roll=0;
   if(cur&&cur[0]>=T8.pose)say8(g,t,cur,null,[40,300,330,190]);
   cap(g,'8 · The sale',frz?'Freeze frame, Sting A. Then it cuts to Smitty’s counter.':'…snaps into the pose; the poncho flies.')}}
 
+// the spotted close-up (Cecil's squint), then Smitty's save: shared by the door, the cover beats and the reach
+function gsSpotCloseUp(g,S_,t){closeUp(t-0.6);up(g);GSB.prev=S_.lastSpT!=null&&S_.lastSpT<=t?S_.lastSpT:null;GSB.cur=t;E(1.3,'vs','WAIT! I remember now\u2026');E(1.42,'dart');if(t>1.3)bubble(g,640,380,300,60,null,null,['WAIT!','I remember now\u2026'],16);S_.lastSpT=t}
+function gsSpotZoom(t){if(t>=0.3&&t<0.6&&S.ceR){const z=1+((t-0.3)/0.3)*5,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.25;const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,fx-160/z,fy-90/z,320/z,180/z,0,0,320,180)}}
+function gsCecilLook(ph,t){return (ph==='spotted'&&t>0.3)||(ph==='look'&&t>0.2&&t<1.0)?CECB.squint:CECB.turn}
+function gsSmAttempt(g,S_,ph,t){const at=ph==='attempt'?t:99;GSB.prev=S_.lastAt!=null&&S_.lastAt<=at?S_.lastAt:null;GSB.cur=at;const P=smPair(S_);smAttempt(g,at,0,P[0],P[1]);S_.lastAt=at}
 function SB_glow(k){GSB.glow=k?[BX,BZ,3]:[-2.6,11,3.2]}
 function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;const open=ph!=='open'||t>1.0,hit=ph==='hit';
  const cimg=hit?cecBack({arm:0,empty:true}):(open?CECB.taunt[3]:ceTaunt(S_.clock));
@@ -8361,7 +8411,7 @@ SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
 // no music during the scene for now (its own track comes later)
 PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gsintro')return null;return _t()});
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
-GS_CAST={wall:()=>BACK,smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
+GS_CAST={street:()=>STREET,startTrail:()=>{startGsIntro();if(GS)GS.trail=true},wall:()=>BACK,smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 // the crosshair only shows while you aim in Dead-eye
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish});
@@ -8427,7 +8477,7 @@ ENGINE.world.events.on(ModeChanged,e=>{if(e.to==='menu')MENU_NEW.t0=performance.
  g.fillStyle='rgba(160,120,60,0.10)';for(let y=-h/2+30;y<h/2;y+=22)g.fillRect(-w/2+14,y,w-28,1);txt(g,'SMITTY W. JENSEN',0,-h/2+30,17,'#3a2414');sans(g,'GUNSMITH \u00b7 DRY GULCH',0,-h/2+52,11,'#7a4b22','center',800);g.fillStyle='#7a4b22';g.fillRect(-w/2+20,-h/2+66,w-40,2);
  sans(g,'RECEIPT No. 1',-w/2+22,-h/2+88,12,'#3a2414','left',900);sans(g,'Non-lethal ammo',-w/2+22,-h/2+118,13,'#3a2414','left',800);sans(g,'clearance \u00b7 as many as you need',-w/2+22,-h/2+136,11,'#7a5a3a','left',700);sans(g,'$0.00',w/2-22,-h/2+118,14,'#3a2414','right',900);
  g.fillStyle='#7a4b22';g.fillRect(-w/2+20,-h/2+156,w-40,1);sans(g,'TOTAL',-w/2+22,-h/2+176,13,'#3a2414','left',900);sans(g,'$0.00',w/2-22,-h/2+176,15,'#3a2414','right',900);sans(g,'Paid in full by: clearing out outlaws',0,-h/2+206,11,'#7a5a3a','center',700);
- g.font='italic 15px Georgia, serif';g.fillStyle='#2b3a6a';g.textAlign='center';g.fillText('Smitty Werbenj\u00e4germanjensen',0,-h/2+248);g.fillStyle='#7a4b22';g.fillRect(-80,-h/2+256,160,1);sans(g,'signed',0,-h/2+268,9,'#9a8a70','center',700);
+ g.font='italic 15px Georgia, serif';g.fillStyle='#2b3a6a';g.textAlign='center';g.fillText('Smitty Werbenj\u00e4germanjensen I',0,-h/2+248);g.fillStyle='#7a4b22';g.fillRect(-104,-h/2+256,208,1);sans(g,'signed',0,-h/2+268,9,'#9a8a70','center',700);
  g.save();g.translate(64,h/2-46);g.rotate(-0.3);g.strokeStyle='rgba(180,40,30,0.8)';g.lineWidth=3;g.strokeRect(-40,-16,80,32);g.font=`20px ${RYE}`;g.fillStyle='rgba(180,40,30,0.8)';g.textAlign='center';g.textBaseline='middle';g.fillText('PAID',0,1);g.restore();g.restore()}}
 {const old=jReplayEnding;jReplayEnding=function(t){if(t==='gs'){if(GS_CAST)GS_CAST.start();return}return old(t)}}
 {const old=jBackDocs;jBackDocs=function(g){old(g);const L=jDocList();if(!L.length||!JN)return;const k=clamp(JN.docK||0,0,L.length-1);if(L[k]==='gs'){const RX=688;button(g,RX-110,66,220,30,'Replay the Gunsmith scene',()=>jReplayEnding('gs'),{size:13,r:10,fill:'#f2c94c'})}}}
@@ -8917,6 +8967,31 @@ cv.addEventListener('touchmove',e=>{if(RST.id==null)return;for(const t of e.chan
 addEventListener('touchend',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){RST.id=null;if(RST.moved<14&&RS.on&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else{const r=G.W.rf;if(r&&r.bolt>0)pop(T('Wait for the bolt'),RS.cx,RS.cy-60,'#f2c94c',16)}}e.stopImmediatePropagation()}},true);
 addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===RST.id)RST.id=null},true);
 if(window.__TESTMODE)Object.assign(window.__DGX,{RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});
+/* ---------- Campaign Trail: Smitty's Gunsmith before the Saloon (Dec 25) ----------
+   A storefront on the map, up and left of stage 1, with a dashed trail to it. Clicking it opens a small card;
+   Start plays the Gunsmith scene and then rides straight on into 1 · Main Street (skipping the counter). */
+const TRAIL_GS={x:70,y:300};
+let TRAIL_GS_IMG=null;
+// the map icon is the storefront from the scene's own street art (SMITTY W. JENSEN · GUNSMITH)
+function trailGsImg(){if(TRAIL_GS_IMG)return TRAIL_GS_IMG;const ST=GS_CAST&&GS_CAST.street&&GS_CAST.street();if(!ST)return null;const c=document.createElement('canvas');c.width=112;c.height=92;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(ST,104,28,112,92,0,0,112,92);
+ return TRAIL_GS_IMG=c}
+function trailGsDraw(g,t){const P=TRAIL_GS,img=trailGsImg(),s1=MAPPTS[0],bx=P.x,by=P.y+30;
+ g.setLineDash([10,8]);g.strokeStyle='#8a5a2b';g.lineWidth=3;g.beginPath();g.moveTo(bx,by);g.lineTo(s1[0],s1[1]+30);g.stroke();g.setLineDash([]);
+ if(img){const w=74,h=Math.round(74*img.height/img.width);g.imageSmoothingEnabled=false;g.drawImage(img,Math.round(bx-w/2),Math.round(P.y-h+18),w,h)}
+ const hov=MODE==='trail'&&TRAIL&&TRAIL.pop==null&&mx>=bx-44&&mx<=bx+44&&my>=P.y-44&&my<=P.y+48;
+ if(!SAVE.gsDone||hov){const pr=17+Math.sin(t*5)*3;g.beginPath();g.arc(bx,by,pr,0,7);g.strokeStyle='#f2c94c';g.lineWidth=3;g.stroke()}
+ g.beginPath();g.arc(bx,by,12,0,7);g.fillStyle='#b07a1e';g.fill();g.lineWidth=2;g.strokeStyle='#fff8ec';g.stroke();
+ g.fillStyle='#fff8ec';g.beginPath();g.moveTo(bx-3,by-6);g.lineTo(bx+6,by);g.lineTo(bx-3,by+6);g.closePath();g.fill()}
+{const old=drawMapBase;drawMapBase=function(g,i,t){old(g,i,t);trailGsDraw(g,t||0);if(MODE==='trail'&&TRAIL&&TRAIL.pop==null){const P=TRAIL_GS;BTNS.push({x:P.x-44,y:P.y-44,w:88,h:92,cb:()=>{SFX.click&&SFX.click();TRAIL.pop='gs'},quiet:true})}}}
+function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillStyle='rgba(20,10,4,0.55)';g.fillRect(0,0,W,H);
+ const PW=520,PH=250,X=480-PW/2,Y=150;rr(g,X,Y,PW,PH,18);g.fillStyle='#f6e7c8';g.fill();g.lineWidth=4;g.strokeStyle='#5a3518';g.stroke();
+ const img=trailGsImg();if(img){g.imageSmoothingEnabled=false;g.drawImage(img,X+28,Y+34,112,92)}
+ txt(g,'Smitty\u2019s Gunsmith',X+PW/2+70,Y+48,28,'#3a2414');sans(g,'Where the story starts',X+PW/2+70,Y+76,14,'#7a5a3a','center',700);
+ const L_=['Play the Gunsmith scene, then ride','straight on to 1 \u00b7 Main Street.'];L_.forEach((l,j)=>sans(g,l,X+PW/2+70,Y+108+j*20,14,'#4a2c14','center',600));
+ button(g,X+PW/2-180,Y+PH-66,170,44,'Close',()=>{TRAIL.pop=null},{size:18});
+ button(g,X+PW/2+10,Y+PH-66,170,44,'Start',()=>{TRAIL=null;GS_CAST.startTrail()},{size:20,fill:'#f2c94c'})}
+PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
+if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261225-1302';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261225-1909';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
