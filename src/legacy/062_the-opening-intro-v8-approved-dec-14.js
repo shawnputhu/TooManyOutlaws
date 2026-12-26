@@ -1,11 +1,16 @@
 /* ---------- The opening (intro v8, approved Dec 14) ----------
    He walks in out of the haze; the lines; walking toward us, the angry squint; under the DRY GULCH sign he draws, twirls twice, holds;
    then the main menu. Two presses or taps skip it: the first shows "Tap again to skip" / "Click or press again to skip" for 3 seconds; a press after it has gone just shows it again. */
+/** The hero's colours (hat, studs, orange shirt, blue jeans, skin...) for the opening and the endings. */
 const HC={hat:'#6e4420',hatD:'#4a2c14',hatL:'#8a5a2b',band:'#2a1a10',stud:'#c9a046',shade:'#120c0a',eye:'#f6f0e0',eyeG:'rgba(246,240,224,0.35)',
  org:'#e8862a',orgD:'#b8641a',orgL:'#f2a44a',blu:'#2f5fa8',bluD:'#1f4078',bluL:'#4a7cc4',
  red:'#b8261e',redD:'#8a1a14',redL:'#d8442e',yel:'#f2c94c',yelD:'#c9a02a',stitch:'#fff1b0',
  sl:'#36455a',slD:'#283444',slL:'#4a5c74',glove:'#34363c',gloveD:'#1e1f23',gloveL:'#4a4d55',
  shirt:'#2a3a34',pants:'#3e4a44',pantsD:'#2e3833',belt:'#4a2c14',gold:'#c9a046',boot:'#6e4420',bootD:'#4a2c14',spur:'#c9ced4',strap:'#4a2a12',bul:'#e0b33a'};
+/**
+ * Draws the bounty hunter (48 × 70 pixels) in the pose described by o: t = animation time, walking (v = speed),
+ * facing away (back), coat open, eyes narrowed, guns drawn and twirling... Used by the opening, the endings and the credits.
+ */
 function hero2(g,o){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w||1,h||1)};const t=o.t||0,v=o.v||1,open=!!o.open,back=!!o.back,cx=24;
  const wv=(y,amp)=>Math.sin(t*3.1-y*0.28)*amp*((y-24)/34)*(o.windK||1);
  // legs, boots and spurs (mostly hidden by the cape; they show below the hem and through the opening)
@@ -33,13 +38,16 @@ function hero2(g,o){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x)
  if(o.noHat&&!back){P(17,8,14,4,'#3a2414');P(19,7,10,1,'#3a2414');P(16,10,1,4,'#3a2414');P(31,10,1,4,'#3a2414');P(20,8,4,1,'#5a3a1c');return}if(o.noHat){P(17,8,14,6,'#3a2414');return}
  P(17,3,14,8,HC.hat);P(18,2,12,1,HC.hat);P(19,1,4,1,HC.hat);P(25,1,4,1,HC.hat);P(23,2,2,1,HC.hatD);P(17,3,2,8,HC.hatL);P(29,3,2,8,HC.hatD);P(17,8,14,2,HC.band);P(19,8,1,1,HC.stud);P(23,8,1,1,HC.stud);P(27,8,1,1,HC.stud);
  P(6,10,36,2,HC.hat);P(4,9,3,1,HC.hat);P(41,9,3,1,HC.hat);P(3,8,2,1,HC.hat);P(43,8,2,1,HC.hat);P(6,12,36,1,HC.hatD);P(8,10,10,1,HC.hatL)}
+/** Easing curves for the opening: smooth (i3ease), fast-then-slow (i3out), and overshoot-then-settle (i3back). */
 const i3ease=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 const i3out=f=>{f=Math.max(0,Math.min(1,f));return 1-Math.pow(1-f,3)};
 const i3back=f=>{f=Math.max(0,Math.min(1,f));const c=1.7;return 1+(c+1)*Math.pow(f-1,3)+c*Math.pow(f-1,2)};
+/** A small canvas the hero is drawn on at full pixel size before being scaled onto the screen; i3hero does that (with a shadow). */
 const I3F=(()=>{const c=document.createElement('canvas');c.width=48;c.height=70;return c})();
 function i3hero(g,o,x,footY,sc,shadow){const f=I3F.getContext('2d');f.clearRect(0,0,48,70);f.save();f.translate(0,2+(o.bob||0));hero2(f,o);f.restore();
  if(shadow!==false){g.fillStyle='rgba(60,30,10,0.28)';g.beginPath();g.ellipse(x,footY,17*sc,3.2*sc,0,0,7);g.fill()}
  g.imageSmoothingEnabled=false;g.drawImage(I3F,x-24*sc,footY-67*sc,48*sc,70*sc)}
+/** Scenery for the opening: the sky, the sun's glow, hill ridges, mesas, the ground, the road to the horizon, scrub, cactus, dust, a tumbleweed. */
 function i3sky(g,h){const s=g.createLinearGradient(0,0,0,h);s.addColorStop(0,'#4f8fca');s.addColorStop(0.65,'#9fcbe8');s.addColorStop(1,'#f0dcb0');g.fillStyle=s;g.fillRect(0,0,960,h+2)}
 function i3sun(g,x,y){const r=g.createRadialGradient(x,y,6,x,y,130);r.addColorStop(0,'rgba(255,250,225,1)');r.addColorStop(0.12,'rgba(255,240,190,0.9)');r.addColorStop(0.4,'rgba(255,230,170,0.25)');r.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=r;g.fillRect(x-130,y-130,260,260)}
 function i3ridge(g,pts,base,col){g.fillStyle=col;g.beginPath();g.moveTo(0,base);pts.forEach(([x,y])=>g.lineTo(x,y));g.lineTo(960,base);g.closePath();g.fill()}
@@ -55,6 +63,7 @@ function i3scrub(g,hz,seed){for(let i=0;i<26;i++){const a=(seed*31+i*97)%960,d=(
 function i3cactus(g,x,y,s){g.fillStyle='#4f7a3a';g.fillRect(x-3*s,y-26*s,6*s,26*s);g.fillRect(x-10*s,y-18*s,4*s,9*s);g.fillRect(x-10*s,y-12*s,8*s,3*s);g.fillRect(x+6*s,y-22*s,4*s,10*s);g.fillRect(x+2*s,y-14*s,8*s,3*s);g.fillStyle='#3e6430';g.fillRect(x+1*s,y-26*s,2*s,26*s)}
 function i3dust(g,P,dt){for(let i=P.length-1;i>=0;i--){const p=P[i];p.l+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.gr*dt;if(p.l>p.L){P.splice(i,1);continue}g.fillStyle=`rgba(${p.c||'205,170,120'},${(1-p.l/p.L)*p.a})`;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill()}}
 function i3tumble(g,x,y,s,rot){g.save();g.translate(x,y);g.rotate(rot);g.strokeStyle='#8a6a3a';g.lineWidth=Math.max(1,s*0.7);for(let k=0;k<9;k++){g.beginPath();g.arc(Math.cos(k*2.3)*s*2,Math.sin(k*1.7)*s*2,s*(5+k%3),k,k+3.5);g.stroke()}g.restore()}
+/** A wanted poster flapping in the wind (its corners lift by different amounts, so it looks like real paper). */
 function i3poster(g,x,y,w,h,rot,seed,t,flut){g.save();g.translate(x,y);g.rotate(rot);g.fillStyle='rgba(40,20,5,0.25)';g.fillRect(-w/2+3,-h/2+4,w,h);
  const pap=['#efe2bc','#e9d8a8','#f2e6c4','#e2cf9c'][seed%4];g.fillStyle=pap;g.fillRect(-w/2,-h/2,w,h);g.strokeStyle='rgba(120,80,30,0.35)';g.lineWidth=1;g.strokeRect(-w/2+3,-h/2+3,w-6,h-6);
  g.fillStyle='#3a2414';g.font=`${Math.round(w*0.19)}px ${RYE}`;g.textAlign='center';g.textBaseline='middle';g.fillText('WANTED',0,-h*0.36);
@@ -64,6 +73,7 @@ function i3poster(g,x,y,w,h,rot,seed,t,flut){g.save();g.translate(x,y);g.rotate(
  g.fillStyle='#7a7a80';g.beginPath();g.arc(0,-h/2+5,2.2,0,7);g.fill();
  if(flut){const f=(Math.sin(t*5+seed)*0.5+0.5)*flut;g.fillStyle='rgba(0,0,0,0.12)';g.beginPath();g.moveTo(w/2,h/2);g.lineTo(w/2-14*f-2,h/2);g.lineTo(w/2,h/2-14*f-2);g.fill();g.fillStyle='#fff6dc';g.beginPath();g.moveTo(w/2-14*f-2,h/2);g.lineTo(w/2,h/2-14*f-2);g.lineTo(w/2-12*f-3,h/2-12*f-3);g.closePath();g.fill()}
  g.restore()}
+/** The DRY GULCH sign's wood-grain lines, made once from a fixed seed (so the grain never changes). i3sign draws the sign. */
 const I3SIGN=(()=>{const L=[];let s=1;const R=()=>{s=(s*9301+49297)%233280;return s/233280};
  // posts: covered top to bottom
  for(const px of[0,1])for(let j=0;j<8;j++)L.push({post:px,y:j,dx:(R()-0.5)*8,rot:(R()-0.5)*0.18,w:58+R()*10,h:72+R()*10,seed:L.length});
@@ -79,16 +89,20 @@ function i3sign__core(g,cx,baseY,sc,t,front){g.save();g.translate(cx,baseY);g.sc
   for(const p of I3SIGN){if(p.post!=null)i3poster(g,(p.post?230:-230)+p.dx,-262+p.y*36+60,p.w*0.7,p.h*0.7,p.rot,p.seed,t,0.6)}
   for(const p of I3SIGN){if(p.bx!=null)i3poster(g,p.bx,-272+p.by,p.w*0.66,p.h*0.66,p.rot,p.seed,t,p.by>20?1:0.4)}}
  g.restore()}
+/** The town's buildings in a row on the horizon (moving slightly with parallax). */
 function i3town(g,hz,sc,par){const L=[['saloon',-330],['bank',-170],['jail',10],['church',150],['tower',300]];for(const[k,x]of L){const s=SP.bld[k];if(!s)continue;const w=BLD[k].w*sc,h=BLD[k].h*sc;g.imageSmoothingEnabled=false;g.drawImage(s,480+x*sc/1.6-w/2+(par||0),hz-h+4,w,h)}
  g.fillStyle='rgba(240,220,180,0.35)';g.fillRect(0,hz-140,960,140)}
+/** The squint: eyes snap narrower, overshoot a little, settle. i5eyes draws the narrowed eyes; i5hero draws the hero with them. */
 function i5snap(u){if(u<=0)return 0;if(u<0.14){const f=u/0.14;return f*f*1.08}if(u<0.24)return 1.08-0.08*((u-0.14)/0.1);return 1}
 function i5eyes(g,x,footY,sc,bob,nar){const X=c=>x-24*sc+c*sc,Y=r=>footY-67*sc+(r+2+bob)*sc;nar=Math.max(0,nar);
  g.fillStyle=HC.eye;for(const[x0,inner]of[[19,1],[26,-1]]){if(nar<0.02){g.fillRect(X(x0),Y(14),3*sc,sc);g.fillRect(X(x0+(inner>0?1:0)),Y(15),2*sc,sc);continue}
   const h=Math.max(0.32,2*(1-Math.min(1,nar)))*sc,sl=Math.min(1,nar)*0.55*sc,top=Y(14)+(2*sc-h)*0.55,xa=X(x0)-(inner<0?0.3*sc*nar:0),xb=X(x0+3)+(inner>0?0.3*sc*nar:0);
   const yOut=inner>0?top:top+sl,yIn=inner>0?top+sl:top;g.beginPath();g.moveTo(xa,inner>0?yOut:yIn);g.lineTo(xb,inner>0?yIn:yOut);g.lineTo(xb,(inner>0?yIn:yOut)+h);g.lineTo(xa,(inner>0?yOut:yIn)+h);g.closePath();g.fill()}}
 function i5hero(g,o,x,footY,sc,nar){const bob=o.bob||0;i3hero(g,Object.assign({noEyes:!o.back},o),x,footY,sc);if(!o.back)i5eyes(g,x,footY,sc,bob,nar||0)}
+/** Dust drifting across the screen (a back and a front layer). */
 function i5dust(g,t,layer){const F=layer==='front',n=F?4:6;for(let k=0;k<n;k++){const sp=F?150+k*30:50+k*12,span=1500,x=((k*397+t*sp)%span)-270,y=F?430+((k*53)%90):232+((k*37)%40),r=F?120+(k%3)*40:60+(k%3)*24,a=F?0.16:0.2;
  for(let j=0;j<4;j++){const cx=x+j*r*0.55,cy=y+Math.sin(t*0.8+k+j)*6-j*4,rr2=r*(0.7+0.2*((j+k)%3));const gr=g.createRadialGradient(cx,cy,0,cx,cy,rr2);gr.addColorStop(0,`rgba(226,196,150,${a})`);gr.addColorStop(1,'rgba(226,196,150,0)');g.fillStyle=gr;g.fillRect(cx-rr2,cy-rr2,rr2*2,rr2*2)}}}
+/** A cow skull sprite (made once) and drawing it; i5wagon = a wagon in the scenery. */
 const I5SK=(()=>{const c=document.createElement('canvas');c.width=40;c.height=18;const x=c.getContext('2d'),R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};const B='#efe6d2',S='#c9bda4',D='#5a4a3a';
  // ribs and spine
  R(16,12,18,1,S);for(let i=0;i<6;i++){R(17+i*3,6,1,6,B);R(17+i*3,5,2,1,B)}R(16,5,19,1,S);R(34,9,4,1,B);R(37,10,2,1,S);
@@ -108,6 +122,7 @@ function i5wagon(g,x,y,s){const t=performance.now()/1000;g.save();g.translate(x,
  // one wheel on, one fallen flat, a broken spoke
  g.strokeStyle='#4a2c14';g.lineWidth=1.6*s;g.beginPath();g.arc(8*s,-4*s,6*s,0,7);g.stroke();for(let i=0;i<6;i++){const a=i/6*Math.PI*2;g.beginPath();g.moveTo(8*s,-4*s);g.lineTo(8*s+Math.cos(a)*6*s,-4*s+Math.sin(a)*6*s);g.stroke()}
  g.beginPath();g.ellipse(58*s,0,7*s,2*s,0,0,7);g.stroke();R(48,-2,7,1,'#6a4428');R(-8,-3,12,1.4,'#6a4428');g.restore()}
+/** Later versions of the eyes and the hero (v6). */
 const SS6=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 function i6eyes(g,x,footY,sc,bob,nar){const X=c=>x-24*sc+c*sc,Y=r=>footY-67*sc+(r+2+bob)*sc;nar=Math.max(0,Math.min(1.08,nar));g.fillStyle=HC.eye;
  for(const[x0,innerRight]of[[19,true],[26,false]]){if(nar<0.02){g.fillRect(X(x0),Y(14),3*sc,sc);g.fillRect(X(x0+(innerRight?1:0)),Y(15),2*sc,sc);continue}
@@ -115,10 +130,12 @@ function i6eyes(g,x,footY,sc,bob,nar){const X=c=>x-24*sc+c*sc,Y=r=>footY-67*sc+(
   g.beginPath();g.moveTo(xo,yb-ho);g.lineTo(xi,yb-hi);g.lineTo(xi,yb);g.lineTo(xo,yb);g.closePath();g.fill()}}
 function i6hero(g,o,x,footY,sc,nar){const bob=o.bob||0,f=I3F.getContext('2d');f.clearRect(0,0,48,70);f.save();f.translate(0,2+bob);hero2(f,Object.assign({noEyes:!o.back},o));if(o.back&&o.gd)i6guns(f,o.gd);f.restore();
  g.fillStyle='rgba(60,30,10,0.28)';g.beginPath();g.ellipse(x,footY,17*sc,3.2*sc,0,0,7);g.fill();g.imageSmoothingEnabled=false;g.drawImage(I3F,x-24*sc,footY-67*sc,48*sc,70*sc);if(!o.back)i6eyes(g,x,footY,sc,bob,nar||0)}
+/** The desert wind: a looping noise sound (I6A holds it) whose volume gusts up and down. */
 const I6A={src:null,gain:null,filt:null};
 function i6windStart(){if(I6A.src||typeof AC==='undefined')return;audio();if(!AC)return;const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=(l+0.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
  const s=AC.createBufferSource();s.buffer=b;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=420;f.Q.value=0.6;const gn=AC.createGain();gn.gain.value=0;s.connect(f);f.connect(gn);gn.connect(busOut('sfx'));s.start();I6A.src=s;I6A.gain=gn;I6A.filt=f}
 function i6wind(t,on,level){if(!on){if(I6A.gain)I6A.gain.gain.setTargetAtTime(0,AC.currentTime,0.2);return}i6windStart();if(!I6A.gain)return;const gust=0.65+0.3*Math.sin(t*0.7)+0.15*Math.sin(t*2.3+1);I6A.gain.gain.setTargetAtTime(level*gust,AC.currentTime,0.15);I6A.filt.frequency.setTargetAtTime(330+260*(0.5+0.5*Math.sin(t*0.45)),AC.currentTime,0.3)}
+/** The revolver sprite for the draw (made once). i7guns: he draws both guns, twirls them twice, and holds them up. */
 const I7REV=(()=>{const c=document.createElement('canvas');c.width=26;c.height=12;const x=c.getContext('2d'),R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
  R(12,3,13,2,'#9aa2aa');R(12,3,13,1,'#c9ced4');R(24,2,1,1,'#5a5f66');R(12,5,9,1,'#5a5f66');
  R(8,2,5,5,'#7a828c');R(8,2,5,1,'#a8b0b8');R(9,3,1,3,'#5a5f66');R(11,3,1,3,'#5a5f66');
@@ -131,12 +148,15 @@ function i7guns(g,x,footY,sc,u){const gd=SSX((u-3.7)/0.5);if(gd<=0)return;const 
   g.strokeStyle=HC.sl;g.lineCap='round';g.lineWidth=3.4*sc;g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(X(24+d*(13+8*gd)),Y(40),hx,hy);g.stroke();g.lineWidth=2.6*sc;g.strokeStyle='#1d2b48';g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+(hx-sx)*0.25,sy+(hy-sy)*0.25);g.stroke();
   const base=Math.PI/2-0.55,ang=(Math.PI/2)*(1-gd)+base*gd+spin+sway;g.save();g.translate(hx,hy);g.scale(d,1);g.rotate(ang);g.imageSmoothingEnabled=false;g.drawImage(I7REV,-11*k,-7*k,26*k,12*k);
   g.fillStyle=HC.glove;g.fillRect(-6*k,-1.5*k,5.5*k,5*k);g.fillStyle=HC.gloveL;g.fillRect(-6*k,-1.5*k,5.5*k,1.2*k);g.fillStyle=HC.glove;g.fillRect(-0.5*k,0.5*k,2.4*k,1.6*k);g.restore()}}
+/** Opening sounds: boot steps (with spur jingles), a hawk's cry, a whoosh, and the gun clicks. */
 function i7crunch(spur){noise(0.07,1900,0.05);tone(90,0.06,'sine',0.06,60);if(spur)setTimeout(()=>{tone(2700,0.09,'triangle',0.018);tone(3500,0.07,'triangle',0.012)},40)}
 function i7hawk(){audio();if(!AC)return;const t0=AC.currentTime+0.02,o=AC.createOscillator(),bp=AC.createBiquadFilter(),gn=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(2300,t0);o.frequency.exponentialRampToValueAtTime(2900,t0+0.12);o.frequency.exponentialRampToValueAtTime(1500,t0+0.95);bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=3;gn.gain.setValueAtTime(0.0001,t0);gn.gain.exponentialRampToValueAtTime(0.05,t0+0.06);gn.gain.exponentialRampToValueAtTime(0.0001,t0+1.0);o.connect(bp);bp.connect(gn);gn.connect(busOut('sfx'));o.start(t0);o.stop(t0+1.05)}
 function i7whoosh(){audio();if(!AC)return;const t0=AC.currentTime,n=AC.sampleRate*0.25,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const s=AC.createBufferSource(),bp=AC.createBiquadFilter(),gn=AC.createGain();s.buffer=b;bp.type='bandpass';bp.Q.value=2;bp.frequency.setValueAtTime(500,t0);bp.frequency.exponentialRampToValueAtTime(2200,t0+0.2);gn.gain.setValueAtTime(0.0001,t0);gn.gain.exponentialRampToValueAtTime(0.09,t0+0.08);gn.gain.exponentialRampToValueAtTime(0.0001,t0+0.24);s.connect(bp);bp.connect(gn);gn.connect(busOut('sfx'));s.start(t0)}
 function i7click(){tone(3200,0.02,'square',0.04);setTimeout(()=>tone(1800,0.03,'square',0.035),45)}
+/** The opening lasts 26.8 s. i8tick = a quick run of ticks (the guns spinning). */
 const I8={T:26.8};
 function i8tick(n,dur){for(let i=0;i<n;i++)setTimeout(()=>{tone(2600+Math.random()*500,0.012,'square',0.03);noise(0.01,4000,0.025)},i*dur*1000/n)}
+/** Plays each sound once at its moment (p = last frame's time, t = now: a sound plays when its time falls between them). */
 function i8sounds(p,t){const X=T=>p<T&&t>=T,cnt=(f)=>Math.floor(f(t))!==Math.floor(f(Math.max(0,p)))&&p>=0;
  if(X(1.1)||X(3.9))i7hawk();
  if(t<5.6&&cnt(q=>7.19*q/Math.PI))i7crunch(true);
@@ -146,6 +166,11 @@ function i8sounds(p,t){const X=T=>p<T&&t>=T,cnt=(f)=>Math.floor(f(t))!==Math.flo
  for(let k=0;k<4;k++)if(X(14.8+k*1.6))noise(0.3,900,0.05);
  if(X(17.62)){noise(0.25,1200,0.07);setTimeout(i7click,330)}
  if(X(18.32)){i7whoosh();i8tick(12,0.5)}if(X(18.8)){i7whoosh();i8tick(12,0.5)}if(X(19.3))i7click()}
+/**
+ * The opening film, as five shots with a quick dip to black at each cut: he walks in out of the haze; the lines;
+ * walking toward us with the angry squint; under the DRY GULCH sign he draws, twirls twice and holds; then the menu.
+ * Returns a function that draws the film at time t.
+ */
 function introScene8(){const S={dust:[],step:-1,last:-1,homeBg:null,tcan:null};
  // shots: [start,end]; a quick dip to black at every cut
  const SH=[[0,5.6],[5.6,9.8],[9.8,13.9],[13.9,24.4],[24.8,I8.T]],FD=0.32;
@@ -187,12 +212,19 @@ function introScene8(){const S={dust:[],step:-1,last:-1,homeBg:null,tcan:null};
   g.restore();
   {const on=!muted&&!!AC&&MODE==='intro';i6wind(t,on,shot===1?0.06:shot===4?0:0.2);const p=S.lastSndT==null||S.lastSndT>t?-1:S.lastSndT;if(on)i8sounds(p,t);S.lastSndT=t}
 }}
+/** The opening's state: playing, time, the film, the skip prompt, and the menu fade-in after. */
 const INTRO={on:false,t:0,last:0,S:null,skip:0,fadeMenu:0};
+/** Starts sound (browsers only allow it after a tap or click). */
 function introUnlock(){try{audio();if(AC&&AC.state!=='running')AC.resume()}catch(e){}}
+/** Starts the opening. If sound isn't allowed yet (no tap so far), it first waits for a tap ("gate") so it can play with sound. */
 function introStart__core(){INTRO.on=true;INTRO.t=0;INTRO.skip=0;INTRO.gate=!(typeof AC!=='undefined'&&AC&&AC.state==='running');INTRO.S=introScene8();INTRO.last=performance.now();MODE='intro';try{musicStop(0)}catch(e){}introBars(true)}
+/** Black page edges during the opening (so it looks like a film on any screen shape). */
 function introBars(on){try{document.documentElement.style.background=document.body.style.background=on?'#000':''}catch(e){}}
+/** Ends the opening: the wind fades, the menu fades in. */
 function introEnd__core(){INTRO.on=false;introBars(false);if(I6A.gain)try{I6A.gain.gain.setTargetAtTime(0,AC.currentTime,0.1)}catch(e){}MODE='menu';INTRO.fadeMenu=0.45}
+/** A press during the opening: the first starts it (if waiting for sound); otherwise the first shows "Tap again to skip" (3 s) and a second skips. */
 function introInput(){if(MODE!=='intro')return false;introUnlock();if(INTRO.gate){INTRO.gate=false;INTRO.t=0;INTRO.last=performance.now();INTRO.S=introScene8();return true}if(INTRO.skip>0){introEnd();SFX.click();return true}INTRO.skip=3.0;return true}
+// While the opening plays it takes over drawing, clicks and keys, and the game itself doesn't update.
 PIPES.render.around('062_the-opening-intro-v8-approved-dec-14#108',6208,function(_r){if(MODE==='intro'){const g=ctx,now=performance.now(),dt=Math.min(0.05,(now-INTRO.last)/1000);INTRO.last=now;INTRO.t+=dt;if(INTRO.skip>0)INTRO.skip=Math.max(0,INTRO.skip-dt);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,g.canvas.width,g.canvas.height);g.setTransform(K,0,0,K,0,0);g.imageSmoothingEnabled=false;
   if(INTRO.gate){INTRO.t=0;const a=0.55+0.45*Math.sin(now/380);g.save();g.globalAlpha=a;g.textAlign='center';g.textBaseline='middle';g.font=`30px ${RYE}`;g.fillStyle='#f6e7c8';g.fillText(T(TOUCH?'Tap to begin':'Click or press any key to begin'),W/2,H/2);g.restore();return}
@@ -204,9 +236,11 @@ PIPES.onKey.around('062_the-opening-intro-v8-approved-dec-14#110',6210,function(
 PIPES.update.around('062_the-opening-intro-v8-approved-dec-14#111',6211,function(_u,rdt){if(MODE==='intro')return;return _u(rdt)});
 // while it plays, every press, click or tap goes to the skip logic first (nothing underneath reacts)
 for(const ty of['touchend','mouseup','pointerup'])document.addEventListener(ty,()=>{if(MODE==='intro')introUnlock()},{capture:true});
+// Press handling for the opening (ignoring held-down key repeats and Tab).
 for(const ty of['mousedown','touchstart','keydown'])document.addEventListener(ty,e=>{if(MODE!=='intro')return;if(ty==='keydown'&&(e.repeat||e.key==='Tab'))return;e.stopPropagation();if(ty!=='keydown')e.preventDefault();introInput()},{capture:true,passive:false});
 // play it when the game starts (not in tests or the Hub's prototype copy)
 if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search)&&!/[?&]nointro/.test(location.search)&&introShouldPlay())introStart();
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{introStart,introEnd,introInput,INTRO,getMODE:()=>MODE});
 
 /* ===== Dec 14 bow fixes =====
@@ -214,6 +248,7 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{introStart,introEnd,introInput,
    2. Quick shots: a press while the next arrow is still being nocked is remembered. Still holding: it starts drawing the moment it's ready. Already let go: it fires a quick ×1 arrow then.
    3. Missed arrows that stick are drawn at the right depth: in a wall behind everything in front of it, in a barrel or crate at that object's depth, in the ground at the spot's depth, and far-off landings at their depth. */
 const BOWIN={down:false};
+// Track whether the mouse button / a finger is down (for the bow's "still holding" check).
 cv.addEventListener('mousedown',e=>{if(e.button===0)BOWIN.down=true},true);
 addEventListener('mouseup',e=>{if(e.button===0)BOWIN.down=false},true);
 cv.addEventListener('touchstart',()=>{BOWIN.down=true},{capture:true,passive:true});
@@ -230,6 +265,7 @@ bowAim=function(b){const cv0=fOn('coverView')?SS01(G.coverT||0):0,sc=3+(fV('cvSc
 // 2. remember a press made too early
 PIPES.bowStart.around('062_the-opening-intro-v8-approved-dec-14#112',6212,function(_bs){const b=G.W.bw;if(b.st!=='ready'||!wReady()){if(b.st!=='draw'){b.queue=true;b.qT=performance.now()}return}b.queue=false;_bs()});
 PIPES.bowLoose.around('062_the-opening-intro-v8-approved-dec-14#113',6213,function(_bl){const b=G.W.bw;if(b.queue&&b.st!=='draw'){b.qUp=true;return}return _bl()});
+// When the bow is ready again, a remembered press starts drawing (still held) or fires a quick ×1 arrow (already let go).
 PIPES.update.after('062_the-opening-intro-v8-approved-dec-14#114',6214,function(rdt){if(MODE!=='play'||PAUSED||!G||!G.W||curW()!=='bow'){if(G&&G.W)G.W.bw.queue=false;return}const b=G.W.bw;
  if(b.queue&&performance.now()-b.qT>1500)b.queue=b.qUp=false;
  if(b.queue&&b.st==='ready'&&wReady()){const up=b.qUp||!BOWIN.down&&!WT.down;b.queue=false;b.qUp=false;bowStart();if(up&&b.st==='draw'){if(canShoot())bowLoose();else b.held=true}}});
@@ -239,16 +275,20 @@ PIPES.arrowFly.around('062_the-opening-intro-v8-approved-dec-14#115',6215,functi
  if(a.far){a.lay=a.far.ly;return}
  let best=null;for(const p of G.props||[]){if(!SP.p[p[0]]||p.broken||p.gone)continue;const r=propRect(p);if(inR(x,y,r)&&(!best||p[2]>best[2]))best=p}
  if(best)a.lay=best[2]+0.01;else if(y>392)a.lay=y;else a.lay='bg'});
+/** Is an arrow stuck (landed and staying)? drawArrowStuck draws it at its landing spot (far-off ones at their depth). */
 function arrowStuck(a){if(a.lay==null||a.pin)return false;if(a.far)return a.t>=0.12+a.far.T&&!a.far.hidden;return a.t>=0.12}
 function drawArrowStuck(g,a){g.save();if(a.far){const F=a.far,dx=F.lx-a.x,dy=F.ly-a.y+F.arc*Math.PI,ang=Math.atan2(dy,dx);g.globalAlpha=Math.max(0,Math.min(1,(0.12+F.T+a.stick-a.t)/0.5));g.translate(F.lx,F.ly);g.rotate(ang);g.fillStyle='rgba(60,40,20,0.35)';g.fillRect(-1,2,4,1);g.scale(0.42,0.42);g.fillStyle='#8a5a2b';g.fillRect(-26,-2,26,4);g.fillStyle='#c0392b';g.fillRect(-26,-5,8,4);g.fillRect(-26,1,8,4);g.restore();return}
  const ang=Math.atan2(a.y-a.y0,a.x-a.x0);g.globalAlpha=Math.max(0,Math.min(1,(0.12+a.stick-a.t)/0.5));g.translate(a.x,a.y);g.rotate(ang);g.fillStyle='#8a5a2b';g.fillRect(-22,-1.5,22,3);g.fillStyle='#c0392b';g.fillRect(-22,-4,7,3);g.fillRect(-22,1,7,3);g.restore()}
+/** Arrows stuck in the background (drawn right after the background, behind everything in front). */
 let ARW_BG=[];
 PIPES.drawStageBg.around('062_the-opening-intro-v8-approved-dec-14#116',6216,function(_d,g){_d(g);for(const a of ARW_BG)drawArrowStuck(g,a)});
+// Arrows stuck in a prop or the ground are slipped into the depth-sorted list as pretend props, so they're drawn at the right depth.
 PIPES.drawProp.around('062_the-opening-intro-v8-approved-dec-14#117',6217,function(_dp,g,p){if(p.__arw){drawArrowStuck(g,p.__arw);return}return _dp(g,p)});
 PIPES.renderPlay.around('062_the-opening-intro-v8-approved-dec-14#5',6201,function(_rp,g){if(!G||G.range||G.chase||!ARROWS.length)return _rp(g);
  const all=ARROWS.slice(),lay=all.filter(arrowStuck),fake=[];ARW_BG=lay.filter(a=>a.lay==='bg');
  for(const a of lay)if(a.lay!=='bg'){const p=['__arw',0,a.lay,1];p.__arw=a;fake.push(p)}
  ARROWS.length=0;for(const a of all)if(!lay.includes(a))ARROWS.push(a);const props=G.props;G.props=props.concat(fake);
  try{_rp(g)}finally{G.props=props;const now=ARROWS.slice();ARROWS.length=0;for(const a of all)if(lay.includes(a)||now.includes(a))ARROWS.push(a);for(const a of now)if(!all.includes(a))ARROWS.push(a);ARW_BG=[]}});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{bowAim,bowStart,bowLoose,arrowFly,BOWIN});
 

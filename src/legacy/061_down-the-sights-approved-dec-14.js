@@ -1,12 +1,20 @@
 /* ---------- Down the sights (approved Dec 14) ----------
    Shotgun and rifle: while you aim, you look down the barrel, foreshortened toward the crosshair, front sight under it,
    left hand on the fore-end, right hand on the grip. Reloads (and swaps, and cover) show the side view as before. */
-const ADS={f:0,last:0,M:null};const ADC=document.createElement('canvas');ADC.width=240;ADC.height=135;const ADG=ADC.getContext('2d');
+/** ADS = aiming down the sights: f = how far raised (0–1), last = last frame time. ADC / ADG = the small canvas (240 × 135) the view is drawn on, then scaled up. */
+const ADS={f:0,last:0,M:null};
+const ADC=document.createElement('canvas');
+ADC.width=240;
+ADC.height=135;
+const ADG=ADC.getContext('2d');
+/** Should the sights view show? Not while swapping, scoped, working the rifle's bolt or reloading the shotgun. */
 function adsWanted(k){const W=G.W;if(!fOn('ads')||W.swap>0||RS.on)return false;if(k==='rifle'&&W.rf.bolt>0)return false;if(k==='shotgun'&&W.sg.rel)return false;if(k==='rifle'&&W.rf.rel)return false;return (G.coverT||0)<0.3}
+// Replaces the first-person side view with the down-the-sights view while aiming (raising and lowering smoothly).
 PIPES.fpView.around('061_down-the-sights-approved-dec-14#106',6106,function(_fv,g){const k=curW();if((k!=='shotgun'&&k!=='rifle')||!fOn('ads')||RS.on){ADS.f=0;ADS.M=null;return _fv(g)}
  const now=performance.now(),dt=Math.min(0.05,(now-(ADS.last||now))/1000);ADS.last=now;ADS.f+=((adsWanted(k)?1:0)-ADS.f)*Math.min(1,dt*fV('adsBlend'));const f=ADS.f*ADS.f*(3-2*ADS.f);
  if(f<0.99){g.save();g.translate(0,f*260);_fv(g);g.restore()}
  if(f>0.01)adsDraw(g,k,f,G.W);else ADS.M=null});
+/** Draws the down-the-sights view: the barrel narrowing toward the crosshair (foreshortened), the front sight, both hands; it rises into place and kicks when fired. */
 function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.kick||0,rise=(1-f)*60;
  const C={x:mx/4,y:my/4},B={x:C.x*0.5+90+kick*4,y:150+rise+kick*6},M={x:B.x+(C.x-B.x)*0.56,y:B.y+(C.y-B.y)*0.56+kick*3};const dx=M.x-B.x,dy=M.y-B.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
  const P=(t,side,w)=>[B.x+dx*t+nx*side*w/2,B.y+dy*t+ny*side*w/2];

@@ -2114,8 +2114,23 @@ class BossRegistry {
    The engine core (World, EventBus, Pipeline, Time, InputActions, ScreenStack) is bundled above this file.
    Each game function below runs as a Pipeline: its original body is NAME__core, and every addition is a named
    system with an order (lower = closer to the core). List them in the console with ENGINE.pipes.get('update').list(). */
+/** ENGINE = the shared engine: the world of components and systems, the registry of pipelines, and the clock. */
 const ENGINE={world:new World(),pipes:new PipelineRegistry(),time:new Time()};
+/**
+ * PIPES = every game function that other files are allowed to add to, by name.
+ *
+ * HOW A PIPELINE WORKS, in simple terms: each line below does the same two things for one game function.
+ *   1. PIPES.NAME = ENGINE.pipes.define('NAME', ...) makes a pipeline whose centre is the original code, NAME__core.
+ *   2. function NAME(...a) { return PIPES.NAME.run(...a) } — so everywhere in the game that calls NAME() now runs the
+ *      whole pipeline instead of just the original.
+ * Other files then add their part with PIPES.NAME.around(id, order, fn) (wraps the call: it can act before, after,
+ * or instead) or .after(id, order, fn) (runs after). Each part has a name (id) and a number (order) that decides the
+ * layering: higher numbers wrap further out. This way a new feature can change, say, firing without editing the
+ * firing code itself, and every addition can be listed, switched off or tested on its own. It maps neatly onto
+ * Unity's systems and events for the port.
+ */
 const PIPES={};
+// One line per pipeline (the same pattern each time):
 PIPES.fireGuns=ENGINE.pipes.define('fireGuns',(...a)=>fireGuns__core(...a));function fireGuns(...a){return PIPES.fireGuns.run(...a)}
 PIPES.damageEnemy=ENGINE.pipes.define('damageEnemy',(...a)=>damageEnemy__core(...a));function damageEnemy(...a){return PIPES.damageEnemy.run(...a)}
 PIPES.killEnemy=ENGINE.pipes.define('killEnemy',(...a)=>killEnemy__core(...a));function killEnemy(...a){return PIPES.killEnemy.run(...a)}
@@ -5658,17 +5673,18 @@ function dailyRecord(score,won){const D=G&&G.daily;if(!D||D.done)return null;D.d
 /** Quitting a scored Daily part-way still uses up the day's run. */
 function dailyAbandon(){if(G&&G.daily&&!G.daily.done)dailyRecord(G.score,false)}
 /**
- * The date written out ("Saturday, December 26").
- * NOTE: file 039 has another function with this same name, and because it comes later it replaces this one
- * everywhere (in one script, the last function with a name wins). So the Daily screen actually uses 039's version.
+ * The Daily's date written out ("Saturday, December 26"). It reads the day at noon UTC, so it's the same calendar day
+ * everywhere in the world (midnight UTC would be the evening before in the Americas).
+ * Named dailyDate, not fmtDay: file 039 has its own fmtDay, and in one script the last function with a name replaces
+ * any earlier one — sharing the name made the Daily screen show the trail map's short date, a day early here.
  */
-function fmtDay(k){const d=new Date(k+'T12:00:00Z');return d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}
+function dailyDate(k){const d=new Date(k+'T12:00:00Z');return d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}
 /** The Daily screen: the date, the mode and stage, the twists, your run today (or Start), and your streak. */
 function drawDaily(g){DAILYV.t+=1/60;const d=DAILYV.d,run=dailyRun(d.key),st=dailyStreak();
  g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1c';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,2);
  rr(g,150,26,660,488,24);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,'Daily Challenge',480,68,34,'#4a2c14');const ms=Date.UTC(...d.key.split('-').map((v,i)=>i===1?v-1:+v))+864e5-Date.now(),hh=Math.max(0,Math.floor(ms/36e5)),mm=Math.max(0,Math.floor(ms%36e5/6e4));
- sans(g,`${fmtDay(d.key)}  ·  new challenge in ${hh}h ${mm}m`,480,100,14,'#7a5a3a','center',700);
+ sans(g,`${dailyDate(d.key)}  ·  new challenge in ${hh}h ${mm}m`,480,100,14,'#7a5a3a','center',700);
  rr(g,200,122,560,74,14);g.fillStyle='#efdcb8';g.fill();
  txt(g,d.mode==='range'?'Shooting Range · 60-second trial':`Stage ${d.stage+1} · ${STAGES[d.stage].name}`,480,150,22,'#4a2c14');sans(g,d.mode==='range'?'Break bottles, juggle the spittoon, dodge the hands':'Clear the stage and beat the boss  ·  Weapons: '+(d.weapons||['six']).map(k=>WDEF[k].short).join(' + '),480,178,13,'#7a5a3a','center',700);
  d.mods.forEach((id,k)=>{const m=DMODS.find(q=>q.id===id),x=200+k*288;rr(g,x,210,272,84,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#c9a46a';g.stroke();
@@ -7698,9 +7714,17 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{startTreasure,trGet:()=>TR,tmMa
    red: 3 hits, the tough guy: walks to your cover (7 s at least), staggers back when shot, waits there and hits you when you pop out
    windows and high spots: green and orange only · blue and red: ground only */
 // smooth scaling for anything that changes size: a crisp 8x copy, scaled down with high-quality smoothing
-const SM8=new Map();function sm8(spr){let c=SM8.get(spr);if(!c){c=document.createElement('canvas');c.width=spr.width*8;c.height=spr.height*8;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(spr,0,0,c.width,c.height);SM8.set(spr,c)}return c}
+const SM8=new Map();
+/**
+ * SMOOTH DEPTH, in simple terms: the tough red outlaw grows smoothly as he walks toward you. Pixel art scaled by odd
+ * amounts looks jagged, so each sprite is first blown up 8× with sharp pixels (sm8, kept in SM8), then drawn with
+ * smoothing on — big pixels that still glide smoothly in size. drawSpr picks smooth or plain drawing.
+ */
+function sm8(spr){let c=SM8.get(spr);if(!c){c=document.createElement('canvas');c.width=spr.width*8;c.height=spr.height*8;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(spr,0,0,c.width,c.height);SM8.set(spr,c)}return c}
 function drawSpr(g,spr,x,y,w,h,smooth){if(!smooth||!fOn('smoothDepth')){g.drawImage(spr,x,y,w,h);return}const o=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(sm8(spr),x,y,w,h);g.imageSmoothingEnabled=o}
+/** Sets an outlaw's colour and what comes with it: health (one more with the Tough Hides twist), bottles (orange), ammo belts (blue / orange 1, red 2). */
 function setTier(e,t){e.tier=t;e.hp=HP[t]+(dmod('tough')?1:0);e.bottle=t==='orange';e.band=(t==='blue'||t==='orange')?1:t==='red'?2:0}
+// When an outlaw is made: give him his role (who may stand where; reds walk toward you).
 PIPES.makeEnemy.around('057_outlaw-roles-approved-dec-13-14#75',5775,function(_mk,sp,tier,opt){const e=_mk(sp,tier,opt);if(!G||G.range||e.jumper)return e;
  const ground=sp.kind==='ground';
  const low=sp.kind==='door'||sp.kind==='pop';// street level, behind a prop or in a doorway: blue may stand there, red only walks the street
@@ -7710,7 +7734,9 @@ PIPES.makeEnemy.around('057_outlaw-roles-approved-dec-13-14#75',5775,function(_m
  if(e.tier==='red'&&ground&&!(opt&&opt.force)&&fOn('redTough')&&!G.chase){e.tough=true;e.patrol=false;e.stand=true;e.rt='walk';e.x0=e.x;e.y0=e.footY;e.stride=0;e.k=1;e.cd=0;
   e.tx=clamp(lerp(e.x,480,0.35),240,720);e.ty=fV('redNear');e.spd=Math.hypot(e.tx-e.x,e.ty-e.footY)/Math.max(7,fV('redWalk'))}
  return e});
+/** A red outlaw's size: normal for his distance, plus extra "loom" as he gets close. */
 function redScale(e){e.k=1+fV('redLoom')*SS01((e.footY-470)/90);e.s=gs(e.footY)*e.k}
+/** A red outlaw each frame: staggers back when shot, walks toward your cover (at least 7 s), waits there, and hits you when you pop out. */
 function redUpd(e,dt){e.smooth=true;
  if(e.stag>0){e.stag-=dt;const f=Math.max(0,e.stag)/fV('redStagT');e.lean=-Math.sin(f*Math.PI)*0.18*(e.x<480?1:-1);if(e.back>0){const m=Math.min(e.back,dt*110),ux=e.tx-e.x,uy=e.ty-e.footY,L=Math.hypot(ux,uy)||1;e.back-=m;e.x-=ux/L*m;e.footY-=uy/L*m;redScale(e)}return}
  e.lean=0;
@@ -7728,16 +7754,21 @@ PIPES.drawEnemyRing.around('057_outlaw-roles-approved-dec-13-14#78',5778,functio
    Shotgun, rifle and full-charge bow kills blow outlaws straight back, away from you. They bounce off the town buildings (which jolt and
    shed dust), break barrels, crates, hay, troughs and sandbags (the wreck stays; some drop a power-up that floats up), and knock into other
    outlaws (1 damage, off their feet). High-up outlaws fall and land with a dust cloud. Hit-stop, shake and a matching sound on every impact. */
+/** KBW.w = which kind of bow shot was last (a full-charge 'bow3' knocks outlaws back; a weaker one doesn't). */
 let KBW={w:null};
 PIPES.bowLoose.around('058_knock-backs-v3-approved-dec-13-14#79',5879,function(_bl){const lv=G&&G.W&&G.W.bw?G.W.bw.lvl:0;_bl();KBW.w=lv===3?'bow3':'bow'});
+/** Knock-back sounds: thump (on the ground / a body), crack (something breaking), bump (a wall). Each can be switched off. */
 const kbSnd={thump(b){if(!fOn('kbSnd'))return;tone(b?70:110,b?0.26:0.16,'sine',b?0.32:0.2,38);noise(b?0.2:0.12,b?380:500,b?0.32:0.2)},
  crack(){if(!fOn('kbSnd'))return;noise(0.2,2600,0.24);tone(240,0.08,'square',0.05,110);setTimeout(()=>noise(0.12,1400,0.12),60)},
  hay(){if(fOn('kbSnd'))noise(0.45,1500,0.14)},splash(){if(!fOn('kbSnd'))return;noise(0.45,900,0.16);tone(520,0.22,'sine',0.05,180)},
  creak(){if(fOn('kbSnd'))tone(76,0.7,'sawtooth',0.05,54)},body(){if(!fOn('kbSnd'))return;tone(95,0.18,'sine',0.26,50);noise(0.1,700,0.18)}};
+/** Props that break when an outlaw is knocked into them. */
 const KB_BREAK={barrel:1,crate:1,crateStack:1,hay:1,trough:1,sandbags:1};
+/** Every impact: a hit-stop and a shake (bigger for big hits). */
 function kbImpact(big){hitStop(fV('kbHS'));G.shake=Math.max(G.shake||0,fV('kbShake')*(big?1:0.6))}
 // ---- the town buildings on their own layer, so they can jolt
 function stageBlds(){if(!G.kbB){G.kbB=(G.st.bld||[]).map(([k,bx,by,s])=>({k,bx,by,s,w:BLD[k].w*s,h:BLD[k].h*s,base:by+BLD[k].h*s,jolt:0,wob:0}))}return G.kbB}
+/** Draws the town background; if a building was just hit, redraws it with that building jolted and wobbling. */
 function drawStageBg__core(g){if(!G.st.bld||!G.st.bld.length||G.st.type==='interior'||!stageBlds().some(b=>b.jolt>0||b.wob>0)){g.drawImage(G.bg,0,0);return}
  if(!G.bgNB)G.bgNB=renderBg(Object.assign({},G.st,{bld:[]}),true);g.drawImage(G.bgNB,0,0);const t=performance.now()/1000;
  for(const b of stageBlds()){g.save();g.translate(b.bx+b.w/2+Math.sin(t*70)*b.jolt*5,b.base);if(b.wob)g.rotate(Math.sin(t*11)*b.wob*0.035);g.drawImage(SP.bld[b.k],-b.w/2,-b.h,b.w,b.h);drawSign(g,BLD[b.k],-b.w/2,-b.h,b.s);g.restore()}}
@@ -7748,7 +7779,9 @@ function kbWreck(g,k,x,y,sc){const s=SP.p[k];if(!s)return;const w=s.width*sc,h=s
  if(k==='sandbags'){g.drawImage(s,0,s.height*0.45,s.width,s.height*0.55,x,y-h*0.55,w,h*0.55);g.fillStyle='#c9b48a';g.beginPath();g.ellipse(x+w*0.55,y,w*0.35,3*sc*0.4,0,0,7);g.fill();return}
  const keep=k==='crateStack'?0.5:0.42,top=y-h*keep;g.save();g.beginPath();g.moveTo(x-2,y+2);g.lineTo(x-2,top);for(let i=0;i<=8;i++)g.lineTo(x+w*i/8,top-((i*5)%3)*sc*0.8);g.lineTo(x+w+2,y+2);g.closePath();g.clip();g.drawImage(s,x,y-h,w,h);g.restore();
  for(let i=0;i<5;i++){const px=x-w*0.3+((i*53)%100)/100*w*1.6,py=y-((i*7)%3)*sc*0.6,pw=Math.max(2,s.width/3)*sc,ph=Math.max(2,s.height/4)*sc;g.save();g.translate(px,py);g.rotate(((i*41)%10)/10*3-1.5);g.drawImage(s,(i*3)%Math.max(1,s.width-2),(i*2)%Math.max(1,s.height-2),Math.max(2,s.width/3),Math.max(2,s.height/4),-pw/2,-ph/2,pw*0.8,ph*0.7);g.restore()}}
+// Props: wrecked ones are drawn as wrecks; ones that were bumped jiggle.
 PIPES.drawProp.around('058_knock-backs-v3-approved-dec-13-14#80',5880,function(_dp,g,p){const j=p.kbJ||0;if(p.broken){kbWreck(g,p[0],p[1]+(p.kbDx||0),p[2],p[3]);return}if(!j&&!p.kbDx)return _dp(g,p);const r=propRect(p),t=performance.now()/1000;g.save();g.translate((p.kbDx||0)+Math.sin(t*80)*j*3,0);if(j){g.translate(r.x+r.w/2,p[2]);g.rotate(Math.sin(t*40)*j*0.08);g.translate(-(r.x+r.w/2),-p[2])}_dp(g,p);g.restore()});
+/** Breaks prop p: a crack, flying pieces, the wreck stays, and some drop a power-up that floats up. */
 function kbBreak(p,o){const s=SP.p[p[0]],r=propRect(p),sc=p[3];p.broken=true;kbSnd.crack();kbImpact(true);G.kbP=G.kbP||[];
  for(let i=0;i<10;i++)G.fx.push({k:'puff',x:r.x+rand(0,r.w),y:p[2]-rand(0,r.h*0.6),t:rand(-0.1,0)});
  if(p[0]==='hay'){kbSnd.hay();for(let i=0;i<46;i++)G.kbP.push({k:'straw',x:r.x+Math.random()*r.w,y:p[2]-Math.random()*r.h,vx:(Math.random()-0.3)*260,vy:-120-Math.random()*240,rot:Math.random()*6,vr:(Math.random()-0.5)*16,floor:p[2]+Math.random()*10-4,l:0})}
@@ -7760,12 +7793,15 @@ function kbBreak(p,o){const s=SP.p[p[0]],r=propRect(p),sc=p[3];p.broken=true;kbS
  if(G.phase==='clear'&&Math.random()<fV('kbDrop'))G.pickups.push({type:pickReward(),x:r.x+r.w/2,y:p[2]-r.h-10,t:0,life:9,float:true})}
 // ---- start a knock-back when the right weapon finishes an outlaw
 function kbWeapon(){if(LASTW==='shotgun')return['shotgun',fV('kbShot')];if(LASTW==='rifle')return['rifle',fV('kbRifle')];if(LASTW==='bow'&&KBW.w==='bow3')return['bow',fV('kbBow')];return null}
+/** Which outlaws can be knocked back: in a normal outdoor stage (not the range, the chase or inside the train). */
 function kbOk(e){return fOn('knock')&&!G.range&&!G.chase&&!e.jumper&&e.sp&&!e.sp.dyn&&G.st&&G.st.type!=='interior'&&G.st.type!=='chase'}
+/** Starts an outlaw's knock-back: he flies straight back from your shot (push = how hard), spinning; outlaws in windows fall into the room or out of high spots. */
 function kbStart(e,push,hitX){const ground=e.sp.kind==='ground'||e.sp.kind==='pop';e.d8=null;e.state='kb';e.t=0;e.smooth=true;e.clip=e.sp.kind==='pop'?null:e.clip;e.occl=null;
  if(e.sp.busy===e)e.sp.busy=null;e.lean=0;
  if(ground)e.kb={vx:clamp((e.x-hitX)*1.5,-60,60)+(Math.random()-0.5)*20,vy:-(330+Math.random()*80)*push,vz:(190+Math.random()*50)*push,z:0,rot:0,vr:(Math.random()<0.5?-1:1)*(1+Math.random())*push,a:1,st:'fly'};
  else if(e.sp.kind==='stand'&&fOn('kbFall')){const gy=e.footY>=340?e.footY:360;e.kb={vx:(e.x<480?-1:1)*(60+Math.random()*60),vy:0,vz:120*push,z:gy-e.footY,rot:0,vr:(e.x<480?-1:1)*2.6,a:1,st:'fly',wall:true,high:true};e.footY=gy}
  else{e.kb={vx:0,vy:0,vz:0,z:0,rot:0,vr:0,a:1,st:'room',shrink:1}}}
+// A shotgun, rifle or full-charge bow knock-out starts a knock-back instead of the normal fall.
 PIPES.killEnemy.around('058_knock-backs-v3-approved-dec-13-14#81',5881,function(_k,e){_k(e);if(e.state!=='dying'||!kbOk(e))return;const w=kbWeapon();if(!w)return;kbStart(e,w[1],mx)});
 // ---- physics
 function kbStepE(e,dt){const k=e.kb;if(k.st==='room'){k.shrink=Math.max(0.7,k.shrink-dt*0.5);k.a=Math.max(0,k.a-dt*1.6);if(k.a<=0)kbDone(e);return}
@@ -7789,6 +7825,7 @@ function kbStepE(e,dt){const k=e.kb;if(k.st==='room'){k.shrink=Math.max(0.7,k.sh
     k.vx*=-0.28;k.vy*=0.3;k.vz=Math.max(k.vz,120)}}
   if(!k.wall&&!k.high&&e.footY<fV('kbFade'))k.a=Math.max(0,k.a-dt*1.8);if(k.a<=0)kbDone(e)}
  else if(k.st==='down'){k.dt+=dt;k.rot+=((k.rot>=0?1.45:-1.45)-k.rot)*Math.min(1,dt*8);if(k.dt>1.4)k.a=Math.max(0,k.a-dt*1.5);if(k.a<=0)kbDone(e)}}
+/** The knock-back is over: the outlaw is gone and his spot is free. */
 function kbDone(e){e.dead=true;e.state='dying';if(e.sp.busy===e)e.sp.busy=null}
 // outlaw override moved to game/systems/OutlawBehaviours.js (OUTLAW_OVERRIDES)
 // building jolts, prop jolts and loose bits
@@ -7803,6 +7840,7 @@ PIPES.drawEnemy.around('058_knock-backs-v3-approved-dec-13-14#84',5884,function(
  if(k.st==='room'){if(e.clip){g.beginPath();g.rect(e.clip.x,e.clip.y,e.clip.w,e.clip.h);g.clip()}const sc=s*k.shrink;drawSpr(g,spr,e.x-6*sc,e.footY-18*sc-(1-k.shrink)*30,12*sc,18*sc,true);g.restore();return}
  g.fillStyle='rgba(60,30,10,0.25)';g.beginPath();g.ellipse(e.x,e.footY,Math.max(0.5,Math.abs(6*s*(1-Math.min(0.6,k.z/300)))),Math.max(0.5,Math.abs(1.6*s)),0,0,7);g.fill();
  g.translate(e.x,e.footY-k.z-9*s);g.rotate(k.rot);drawSpr(g,spr,-6*s,-9*s,12*s,18*s,true);g.restore()});
+// Flying pieces of broken props are drawn over the cover.
 PIPES.drawCover.around('058_knock-backs-v3-approved-dec-13-14#85',5885,function(_dc,g,GG){if(GG===G&&G&&G.kbP&&G.kbP.length){g.save();
  for(const p of G.kbP){if(p.k==='shard'){g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.imageSmoothingEnabled=false;g.drawImage(p.img,p.sx,p.sy,p.sw,p.sh,-p.sw*p.sc/2,-p.sh*p.sc/2,p.sw*p.sc,p.sh*p.sc);g.restore()}
   else if(p.k==='straw'){g.strokeStyle='#e8c860';g.lineWidth=2;g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.beginPath();g.moveTo(-5,0);g.lineTo(5,0);g.stroke();g.restore()}
@@ -7815,24 +7853,31 @@ PIPES.startStage.around('058_knock-backs-v3-approved-dec-13-14#86',5886,function
    Rifle: first click or tap raises the scope there; the view sways; the next click or tap squeezes the trigger at the crosshair.
    Calm for a moment, then the sway grows and you lower it (unless "no time limit" is on). D raises or lowers the scope any time. */
 const RS={on:false,cx:0,cy:0,t:0};
+/** How far the scope has swayed at time t: a gentle sway while calm, then growing (with jitter) as your arms tire, unless "no time limit" is on. */
 function rsSway(t){const calm=fV('rfCalm'),nl=fOn('rfNoLimit');let amp=fV('rfSway');if(!nl&&t>calm)amp+=Math.pow(t-calm,1.3)*fV('rfTire');const j=!nl&&t>calm+0.8?(Math.random()-0.5)*(t-calm-0.8)*6:0;
  const st=t<0.25?(1-t/0.25):0;return{x:Math.sin(t*1.6)*amp+Math.sin(t*3.7+1)*amp*0.3+j+st*fV('rfSettle'),y:Math.sin(t*2.5+0.8)*amp*0.7+j+st*fV('rfSettle')*0.66}}
+/** Where the scope is aimed now (centre + sway). rsReady: can you raise it (a round in, not reloading, out of cover). */
 function rsAim(){const w=rsSway(RS.t);return{x:RS.cx+w.x,y:RS.cy+w.y}}
 function rsReady(){const r=G.W&&G.W.rf;return r&&!r.rel&&r.bolt<=0&&r.n>0&&wReady()&&canShoot()}
+/** Raises the scope at (x, y); rsLower lowers it (with an optional message); rsUnder counts outlaws under a point. */
 function rsRaise(x,y){if(!rsReady())return false;RS.on=true;RS.cx=x;RS.cy=y;RS.t=0;noise(0.08,900,0.08);return true}
 function rsLower(msg){if(!RS.on)return;RS.on=false;if(msg)pop(msg,RS.cx,RS.cy-40,'#ff8a6a',18)}
 function rsUnder(x,y){return G.enemies.filter(e=>hittable(e)&&!e.dead).filter(e=>{const r=enemyRect(e);return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h}).length}
+// Firing the rifle with the scope up: the shot goes where the swaying scope points, not where the mouse is.
 PIPES.wFire.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#87',5987,function(_f){if(!G||!G.W||curW()!=='rifle'||!fOn('rfSteady'))return rifleLine(_f);
  if(!RS.on)return rifleLine(_f);
  const a=rsAim(),ox=mx,oy=my;mx=a.x;my=a.y;try{rifleLine(_f)}finally{mx=ox;my=oy}}); // the scope stays up (Dec 25): it lowers only when your arms tire, you lower it (D) or you reload
 // line 'em up: every extra outlaw one bullet drops pays a bonus and a little gold
 function rifleLine(fire){if(!G||curW()!=='rifle'||!fOn('rfLine'))return fire();const k0=G.kills;fire();const n=G.kills-k0;if(n>=2){const b=(n-1)*fV('rfLineB')*cm();G.score+=b;stat&&stat('collaterals');pop('Collateral ×'+n+'! +$'+b,mx,my-60,'#f2c94c',24);G.pickups.push({type:'gold',x:mx,y:my-20,t:0,life:7,float:true})}}
+// D raises or lowers the scope; each frame the scope's clock runs, and it drops when your arms tire out.
 PIPES.onKey.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#88',5988,function(_k,code){if(code==='KeyD'&&MODE==='play'&&G&&G.W&&curW()==='rifle'&&fOn('rfSteady')&&!PAUSED){if(RS.on)rsLower();else rsRaise(mx,my);return}return _k(code)});
 PIPES.update.after('059_rifle-steady-shot-line-em-up-shotgun-9-p#89',5989,function(rdt){if(!RS.on)return;if(!G||MODE!=='play'||!G.W||curW()!=='rifle'||!canShoot()){RS.on=false;return}const dt=Math.min(0.05,rdt);RS.t+=dt;
  if(!TOUCH){RS.cx+=(mx-RS.cx)*Math.min(1,dt*7);RS.cy+=(my-RS.cy)*Math.min(1,dt*7)}if(!fOn('rfNoLimit')&&RS.t>fV('rfLimit'))rsLower(T('Arms gave out'))});
 // the scope: the world under it is a zoomed copy of this frame; the gun and normal crosshair are hidden while it's up
 const RSC=document.createElement('canvas'),RSG=RSC.getContext('2d');
+// While scoped, the normal first-person rifle isn't drawn.
 PIPES.fpView.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#90',5990,function(_fv,g){if(RS.on)return;return _fv(g)});
+/** Draws the scope view: the screen magnified inside a round lens (copied from what's already drawn), with crosshairs and a dark ring. */
 function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.height){RSC.width=cv.width;RSC.height=cv.height}RSG.setTransform(1,0,0,1,0,0);RSG.drawImage(cv,0,0);
   const m=g.getTransform(),a=rsAim(),R=150,sx=clamp(RS.cx,R+10,W-R-10),sy=clamp(RS.cy,R+10,H-R-10),k=Math.min(1,RS.t/0.2),rr2=R*(0.7+0.3*k),Z=fV('rfZoom');
   g.save();g.fillStyle='rgba(10,6,2,0.62)';g.beginPath();g.rect(0,0,W,H);g.moveTo(sx+rr2,sy);g.arc(sx,sy,rr2,0,Math.PI*2,true);g.fill('evenodd');
@@ -7846,6 +7891,7 @@ function rsScope(g){const cv=g.canvas;if(RSC.width!==cv.width||RSC.height!==cv.h
   {let ly=sy+rr2+42;if(ly>418)ly=sy-rr2-34;if(ly<96)ly=sy+rr2*0.78;outlined(g,T(steady?'Steady…':f>0.45?'Breathing':'Arms tiring!'),sx,ly,15,'#fff8ec')}
   {const r=G.W&&G.W.rf;if(r&&r.bolt>0){g.lineWidth=5;g.strokeStyle='#f2c94c';g.beginPath();g.arc(sx,sy,rr2*0.5,-Math.PI/2,-Math.PI/2+(1-r.bolt)*Math.PI*2);g.stroke();outlined(g,T('Bolt…'),sx,sy+rr2*0.5+24,15,'#f2c94c')}else if(r&&r.n>0&&RS.t>0.3&&r.n<5)outlined(g,T(TOUCH?'Tap to fire':'Click to fire'),sx,sy+rr2*0.5+24,14,'#fff1b0')}
 }
+// Show the scope on the HUD; reloading lowers it.
 PIPES.drawHUD.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#91',5991,function(_h,g){if(RS.on&&MODE==='play'&&G&&G.W){rsScope(g);
   const ox=mx,oy=my;mx=-9999;my=-9999;try{_h(g)}finally{mx=ox;my=oy}return}
  _h(g);
@@ -7966,12 +8012,20 @@ PIPES.testPanelRect.around('060_test-screen-debug-test-screen#105',6005,function
 /* ---------- Down the sights (approved Dec 14) ----------
    Shotgun and rifle: while you aim, you look down the barrel, foreshortened toward the crosshair, front sight under it,
    left hand on the fore-end, right hand on the grip. Reloads (and swaps, and cover) show the side view as before. */
-const ADS={f:0,last:0,M:null};const ADC=document.createElement('canvas');ADC.width=240;ADC.height=135;const ADG=ADC.getContext('2d');
+/** ADS = aiming down the sights: f = how far raised (0–1), last = last frame time. ADC / ADG = the small canvas (240 × 135) the view is drawn on, then scaled up. */
+const ADS={f:0,last:0,M:null};
+const ADC=document.createElement('canvas');
+ADC.width=240;
+ADC.height=135;
+const ADG=ADC.getContext('2d');
+/** Should the sights view show? Not while swapping, scoped, working the rifle's bolt or reloading the shotgun. */
 function adsWanted(k){const W=G.W;if(!fOn('ads')||W.swap>0||RS.on)return false;if(k==='rifle'&&W.rf.bolt>0)return false;if(k==='shotgun'&&W.sg.rel)return false;if(k==='rifle'&&W.rf.rel)return false;return (G.coverT||0)<0.3}
+// Replaces the first-person side view with the down-the-sights view while aiming (raising and lowering smoothly).
 PIPES.fpView.around('061_down-the-sights-approved-dec-14#106',6106,function(_fv,g){const k=curW();if((k!=='shotgun'&&k!=='rifle')||!fOn('ads')||RS.on){ADS.f=0;ADS.M=null;return _fv(g)}
  const now=performance.now(),dt=Math.min(0.05,(now-(ADS.last||now))/1000);ADS.last=now;ADS.f+=((adsWanted(k)?1:0)-ADS.f)*Math.min(1,dt*fV('adsBlend'));const f=ADS.f*ADS.f*(3-2*ADS.f);
  if(f<0.99){g.save();g.translate(0,f*260);_fv(g);g.restore()}
  if(f>0.01)adsDraw(g,k,f,G.W);else ADS.M=null});
+/** Draws the down-the-sights view: the barrel narrowing toward the crosshair (foreshortened), the front sight, both hands; it rises into place and kicks when fired. */
 function adsDraw(g,k,f,Wp){const q=ADG;q.clearRect(0,0,240,135);const kick=Wp.kick||0,rise=(1-f)*60;
  const C={x:mx/4,y:my/4},B={x:C.x*0.5+90+kick*4,y:150+rise+kick*6},M={x:B.x+(C.x-B.x)*0.56,y:B.y+(C.y-B.y)*0.56+kick*3};const dx=M.x-B.x,dy=M.y-B.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
  const P=(t,side,w)=>[B.x+dx*t+nx*side*w/2,B.y+dy*t+ny*side*w/2];
@@ -7993,11 +8047,16 @@ PIPES.wShotFx.around('061_down-the-sights-approved-dec-14#107',6107,function(_fx
 /* ---------- The opening (intro v8, approved Dec 14) ----------
    He walks in out of the haze; the lines; walking toward us, the angry squint; under the DRY GULCH sign he draws, twirls twice, holds;
    then the main menu. Two presses or taps skip it: the first shows "Tap again to skip" / "Click or press again to skip" for 3 seconds; a press after it has gone just shows it again. */
+/** The hero's colours (hat, studs, orange shirt, blue jeans, skin...) for the opening and the endings. */
 const HC={hat:'#6e4420',hatD:'#4a2c14',hatL:'#8a5a2b',band:'#2a1a10',stud:'#c9a046',shade:'#120c0a',eye:'#f6f0e0',eyeG:'rgba(246,240,224,0.35)',
  org:'#e8862a',orgD:'#b8641a',orgL:'#f2a44a',blu:'#2f5fa8',bluD:'#1f4078',bluL:'#4a7cc4',
  red:'#b8261e',redD:'#8a1a14',redL:'#d8442e',yel:'#f2c94c',yelD:'#c9a02a',stitch:'#fff1b0',
  sl:'#36455a',slD:'#283444',slL:'#4a5c74',glove:'#34363c',gloveD:'#1e1f23',gloveL:'#4a4d55',
  shirt:'#2a3a34',pants:'#3e4a44',pantsD:'#2e3833',belt:'#4a2c14',gold:'#c9a046',boot:'#6e4420',bootD:'#4a2c14',spur:'#c9ced4',strap:'#4a2a12',bul:'#e0b33a'};
+/**
+ * Draws the bounty hunter (48 × 70 pixels) in the pose described by o: t = animation time, walking (v = speed),
+ * facing away (back), coat open, eyes narrowed, guns drawn and twirling... Used by the opening, the endings and the credits.
+ */
 function hero2(g,o){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w||1,h||1)};const t=o.t||0,v=o.v||1,open=!!o.open,back=!!o.back,cx=24;
  const wv=(y,amp)=>Math.sin(t*3.1-y*0.28)*amp*((y-24)/34)*(o.windK||1);
  // legs, boots and spurs (mostly hidden by the cape; they show below the hem and through the opening)
@@ -8025,13 +8084,16 @@ function hero2(g,o){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x)
  if(o.noHat&&!back){P(17,8,14,4,'#3a2414');P(19,7,10,1,'#3a2414');P(16,10,1,4,'#3a2414');P(31,10,1,4,'#3a2414');P(20,8,4,1,'#5a3a1c');return}if(o.noHat){P(17,8,14,6,'#3a2414');return}
  P(17,3,14,8,HC.hat);P(18,2,12,1,HC.hat);P(19,1,4,1,HC.hat);P(25,1,4,1,HC.hat);P(23,2,2,1,HC.hatD);P(17,3,2,8,HC.hatL);P(29,3,2,8,HC.hatD);P(17,8,14,2,HC.band);P(19,8,1,1,HC.stud);P(23,8,1,1,HC.stud);P(27,8,1,1,HC.stud);
  P(6,10,36,2,HC.hat);P(4,9,3,1,HC.hat);P(41,9,3,1,HC.hat);P(3,8,2,1,HC.hat);P(43,8,2,1,HC.hat);P(6,12,36,1,HC.hatD);P(8,10,10,1,HC.hatL)}
+/** Easing curves for the opening: smooth (i3ease), fast-then-slow (i3out), and overshoot-then-settle (i3back). */
 const i3ease=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 const i3out=f=>{f=Math.max(0,Math.min(1,f));return 1-Math.pow(1-f,3)};
 const i3back=f=>{f=Math.max(0,Math.min(1,f));const c=1.7;return 1+(c+1)*Math.pow(f-1,3)+c*Math.pow(f-1,2)};
+/** A small canvas the hero is drawn on at full pixel size before being scaled onto the screen; i3hero does that (with a shadow). */
 const I3F=(()=>{const c=document.createElement('canvas');c.width=48;c.height=70;return c})();
 function i3hero(g,o,x,footY,sc,shadow){const f=I3F.getContext('2d');f.clearRect(0,0,48,70);f.save();f.translate(0,2+(o.bob||0));hero2(f,o);f.restore();
  if(shadow!==false){g.fillStyle='rgba(60,30,10,0.28)';g.beginPath();g.ellipse(x,footY,17*sc,3.2*sc,0,0,7);g.fill()}
  g.imageSmoothingEnabled=false;g.drawImage(I3F,x-24*sc,footY-67*sc,48*sc,70*sc)}
+/** Scenery for the opening: the sky, the sun's glow, hill ridges, mesas, the ground, the road to the horizon, scrub, cactus, dust, a tumbleweed. */
 function i3sky(g,h){const s=g.createLinearGradient(0,0,0,h);s.addColorStop(0,'#4f8fca');s.addColorStop(0.65,'#9fcbe8');s.addColorStop(1,'#f0dcb0');g.fillStyle=s;g.fillRect(0,0,960,h+2)}
 function i3sun(g,x,y){const r=g.createRadialGradient(x,y,6,x,y,130);r.addColorStop(0,'rgba(255,250,225,1)');r.addColorStop(0.12,'rgba(255,240,190,0.9)');r.addColorStop(0.4,'rgba(255,230,170,0.25)');r.addColorStop(1,'rgba(255,230,170,0)');g.fillStyle=r;g.fillRect(x-130,y-130,260,260)}
 function i3ridge(g,pts,base,col){g.fillStyle=col;g.beginPath();g.moveTo(0,base);pts.forEach(([x,y])=>g.lineTo(x,y));g.lineTo(960,base);g.closePath();g.fill()}
@@ -8047,6 +8109,7 @@ function i3scrub(g,hz,seed){for(let i=0;i<26;i++){const a=(seed*31+i*97)%960,d=(
 function i3cactus(g,x,y,s){g.fillStyle='#4f7a3a';g.fillRect(x-3*s,y-26*s,6*s,26*s);g.fillRect(x-10*s,y-18*s,4*s,9*s);g.fillRect(x-10*s,y-12*s,8*s,3*s);g.fillRect(x+6*s,y-22*s,4*s,10*s);g.fillRect(x+2*s,y-14*s,8*s,3*s);g.fillStyle='#3e6430';g.fillRect(x+1*s,y-26*s,2*s,26*s)}
 function i3dust(g,P,dt){for(let i=P.length-1;i>=0;i--){const p=P[i];p.l+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.gr*dt;if(p.l>p.L){P.splice(i,1);continue}g.fillStyle=`rgba(${p.c||'205,170,120'},${(1-p.l/p.L)*p.a})`;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill()}}
 function i3tumble(g,x,y,s,rot){g.save();g.translate(x,y);g.rotate(rot);g.strokeStyle='#8a6a3a';g.lineWidth=Math.max(1,s*0.7);for(let k=0;k<9;k++){g.beginPath();g.arc(Math.cos(k*2.3)*s*2,Math.sin(k*1.7)*s*2,s*(5+k%3),k,k+3.5);g.stroke()}g.restore()}
+/** A wanted poster flapping in the wind (its corners lift by different amounts, so it looks like real paper). */
 function i3poster(g,x,y,w,h,rot,seed,t,flut){g.save();g.translate(x,y);g.rotate(rot);g.fillStyle='rgba(40,20,5,0.25)';g.fillRect(-w/2+3,-h/2+4,w,h);
  const pap=['#efe2bc','#e9d8a8','#f2e6c4','#e2cf9c'][seed%4];g.fillStyle=pap;g.fillRect(-w/2,-h/2,w,h);g.strokeStyle='rgba(120,80,30,0.35)';g.lineWidth=1;g.strokeRect(-w/2+3,-h/2+3,w-6,h-6);
  g.fillStyle='#3a2414';g.font=`${Math.round(w*0.19)}px ${RYE}`;g.textAlign='center';g.textBaseline='middle';g.fillText('WANTED',0,-h*0.36);
@@ -8056,6 +8119,7 @@ function i3poster(g,x,y,w,h,rot,seed,t,flut){g.save();g.translate(x,y);g.rotate(
  g.fillStyle='#7a7a80';g.beginPath();g.arc(0,-h/2+5,2.2,0,7);g.fill();
  if(flut){const f=(Math.sin(t*5+seed)*0.5+0.5)*flut;g.fillStyle='rgba(0,0,0,0.12)';g.beginPath();g.moveTo(w/2,h/2);g.lineTo(w/2-14*f-2,h/2);g.lineTo(w/2,h/2-14*f-2);g.fill();g.fillStyle='#fff6dc';g.beginPath();g.moveTo(w/2-14*f-2,h/2);g.lineTo(w/2,h/2-14*f-2);g.lineTo(w/2-12*f-3,h/2-12*f-3);g.closePath();g.fill()}
  g.restore()}
+/** The DRY GULCH sign's wood-grain lines, made once from a fixed seed (so the grain never changes). i3sign draws the sign. */
 const I3SIGN=(()=>{const L=[];let s=1;const R=()=>{s=(s*9301+49297)%233280;return s/233280};
  // posts: covered top to bottom
  for(const px of[0,1])for(let j=0;j<8;j++)L.push({post:px,y:j,dx:(R()-0.5)*8,rot:(R()-0.5)*0.18,w:58+R()*10,h:72+R()*10,seed:L.length});
@@ -8071,16 +8135,20 @@ function i3sign__core(g,cx,baseY,sc,t,front){g.save();g.translate(cx,baseY);g.sc
   for(const p of I3SIGN){if(p.post!=null)i3poster(g,(p.post?230:-230)+p.dx,-262+p.y*36+60,p.w*0.7,p.h*0.7,p.rot,p.seed,t,0.6)}
   for(const p of I3SIGN){if(p.bx!=null)i3poster(g,p.bx,-272+p.by,p.w*0.66,p.h*0.66,p.rot,p.seed,t,p.by>20?1:0.4)}}
  g.restore()}
+/** The town's buildings in a row on the horizon (moving slightly with parallax). */
 function i3town(g,hz,sc,par){const L=[['saloon',-330],['bank',-170],['jail',10],['church',150],['tower',300]];for(const[k,x]of L){const s=SP.bld[k];if(!s)continue;const w=BLD[k].w*sc,h=BLD[k].h*sc;g.imageSmoothingEnabled=false;g.drawImage(s,480+x*sc/1.6-w/2+(par||0),hz-h+4,w,h)}
  g.fillStyle='rgba(240,220,180,0.35)';g.fillRect(0,hz-140,960,140)}
+/** The squint: eyes snap narrower, overshoot a little, settle. i5eyes draws the narrowed eyes; i5hero draws the hero with them. */
 function i5snap(u){if(u<=0)return 0;if(u<0.14){const f=u/0.14;return f*f*1.08}if(u<0.24)return 1.08-0.08*((u-0.14)/0.1);return 1}
 function i5eyes(g,x,footY,sc,bob,nar){const X=c=>x-24*sc+c*sc,Y=r=>footY-67*sc+(r+2+bob)*sc;nar=Math.max(0,nar);
  g.fillStyle=HC.eye;for(const[x0,inner]of[[19,1],[26,-1]]){if(nar<0.02){g.fillRect(X(x0),Y(14),3*sc,sc);g.fillRect(X(x0+(inner>0?1:0)),Y(15),2*sc,sc);continue}
   const h=Math.max(0.32,2*(1-Math.min(1,nar)))*sc,sl=Math.min(1,nar)*0.55*sc,top=Y(14)+(2*sc-h)*0.55,xa=X(x0)-(inner<0?0.3*sc*nar:0),xb=X(x0+3)+(inner>0?0.3*sc*nar:0);
   const yOut=inner>0?top:top+sl,yIn=inner>0?top+sl:top;g.beginPath();g.moveTo(xa,inner>0?yOut:yIn);g.lineTo(xb,inner>0?yIn:yOut);g.lineTo(xb,(inner>0?yIn:yOut)+h);g.lineTo(xa,(inner>0?yOut:yIn)+h);g.closePath();g.fill()}}
 function i5hero(g,o,x,footY,sc,nar){const bob=o.bob||0;i3hero(g,Object.assign({noEyes:!o.back},o),x,footY,sc);if(!o.back)i5eyes(g,x,footY,sc,bob,nar||0)}
+/** Dust drifting across the screen (a back and a front layer). */
 function i5dust(g,t,layer){const F=layer==='front',n=F?4:6;for(let k=0;k<n;k++){const sp=F?150+k*30:50+k*12,span=1500,x=((k*397+t*sp)%span)-270,y=F?430+((k*53)%90):232+((k*37)%40),r=F?120+(k%3)*40:60+(k%3)*24,a=F?0.16:0.2;
  for(let j=0;j<4;j++){const cx=x+j*r*0.55,cy=y+Math.sin(t*0.8+k+j)*6-j*4,rr2=r*(0.7+0.2*((j+k)%3));const gr=g.createRadialGradient(cx,cy,0,cx,cy,rr2);gr.addColorStop(0,`rgba(226,196,150,${a})`);gr.addColorStop(1,'rgba(226,196,150,0)');g.fillStyle=gr;g.fillRect(cx-rr2,cy-rr2,rr2*2,rr2*2)}}}
+/** A cow skull sprite (made once) and drawing it; i5wagon = a wagon in the scenery. */
 const I5SK=(()=>{const c=document.createElement('canvas');c.width=40;c.height=18;const x=c.getContext('2d'),R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};const B='#efe6d2',S='#c9bda4',D='#5a4a3a';
  // ribs and spine
  R(16,12,18,1,S);for(let i=0;i<6;i++){R(17+i*3,6,1,6,B);R(17+i*3,5,2,1,B)}R(16,5,19,1,S);R(34,9,4,1,B);R(37,10,2,1,S);
@@ -8100,6 +8168,7 @@ function i5wagon(g,x,y,s){const t=performance.now()/1000;g.save();g.translate(x,
  // one wheel on, one fallen flat, a broken spoke
  g.strokeStyle='#4a2c14';g.lineWidth=1.6*s;g.beginPath();g.arc(8*s,-4*s,6*s,0,7);g.stroke();for(let i=0;i<6;i++){const a=i/6*Math.PI*2;g.beginPath();g.moveTo(8*s,-4*s);g.lineTo(8*s+Math.cos(a)*6*s,-4*s+Math.sin(a)*6*s);g.stroke()}
  g.beginPath();g.ellipse(58*s,0,7*s,2*s,0,0,7);g.stroke();R(48,-2,7,1,'#6a4428');R(-8,-3,12,1.4,'#6a4428');g.restore()}
+/** Later versions of the eyes and the hero (v6). */
 const SS6=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
 function i6eyes(g,x,footY,sc,bob,nar){const X=c=>x-24*sc+c*sc,Y=r=>footY-67*sc+(r+2+bob)*sc;nar=Math.max(0,Math.min(1.08,nar));g.fillStyle=HC.eye;
  for(const[x0,innerRight]of[[19,true],[26,false]]){if(nar<0.02){g.fillRect(X(x0),Y(14),3*sc,sc);g.fillRect(X(x0+(innerRight?1:0)),Y(15),2*sc,sc);continue}
@@ -8107,10 +8176,12 @@ function i6eyes(g,x,footY,sc,bob,nar){const X=c=>x-24*sc+c*sc,Y=r=>footY-67*sc+(
   g.beginPath();g.moveTo(xo,yb-ho);g.lineTo(xi,yb-hi);g.lineTo(xi,yb);g.lineTo(xo,yb);g.closePath();g.fill()}}
 function i6hero(g,o,x,footY,sc,nar){const bob=o.bob||0,f=I3F.getContext('2d');f.clearRect(0,0,48,70);f.save();f.translate(0,2+bob);hero2(f,Object.assign({noEyes:!o.back},o));if(o.back&&o.gd)i6guns(f,o.gd);f.restore();
  g.fillStyle='rgba(60,30,10,0.28)';g.beginPath();g.ellipse(x,footY,17*sc,3.2*sc,0,0,7);g.fill();g.imageSmoothingEnabled=false;g.drawImage(I3F,x-24*sc,footY-67*sc,48*sc,70*sc);if(!o.back)i6eyes(g,x,footY,sc,bob,nar||0)}
+/** The desert wind: a looping noise sound (I6A holds it) whose volume gusts up and down. */
 const I6A={src:null,gain:null,filt:null};
 function i6windStart(){if(I6A.src||typeof AC==='undefined')return;audio();if(!AC)return;const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=(l+0.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
  const s=AC.createBufferSource();s.buffer=b;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=420;f.Q.value=0.6;const gn=AC.createGain();gn.gain.value=0;s.connect(f);f.connect(gn);gn.connect(busOut('sfx'));s.start();I6A.src=s;I6A.gain=gn;I6A.filt=f}
 function i6wind(t,on,level){if(!on){if(I6A.gain)I6A.gain.gain.setTargetAtTime(0,AC.currentTime,0.2);return}i6windStart();if(!I6A.gain)return;const gust=0.65+0.3*Math.sin(t*0.7)+0.15*Math.sin(t*2.3+1);I6A.gain.gain.setTargetAtTime(level*gust,AC.currentTime,0.15);I6A.filt.frequency.setTargetAtTime(330+260*(0.5+0.5*Math.sin(t*0.45)),AC.currentTime,0.3)}
+/** The revolver sprite for the draw (made once). i7guns: he draws both guns, twirls them twice, and holds them up. */
 const I7REV=(()=>{const c=document.createElement('canvas');c.width=26;c.height=12;const x=c.getContext('2d'),R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
  R(12,3,13,2,'#9aa2aa');R(12,3,13,1,'#c9ced4');R(24,2,1,1,'#5a5f66');R(12,5,9,1,'#5a5f66');
  R(8,2,5,5,'#7a828c');R(8,2,5,1,'#a8b0b8');R(9,3,1,3,'#5a5f66');R(11,3,1,3,'#5a5f66');
@@ -8123,12 +8194,15 @@ function i7guns(g,x,footY,sc,u){const gd=SSX((u-3.7)/0.5);if(gd<=0)return;const 
   g.strokeStyle=HC.sl;g.lineCap='round';g.lineWidth=3.4*sc;g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(X(24+d*(13+8*gd)),Y(40),hx,hy);g.stroke();g.lineWidth=2.6*sc;g.strokeStyle='#1d2b48';g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+(hx-sx)*0.25,sy+(hy-sy)*0.25);g.stroke();
   const base=Math.PI/2-0.55,ang=(Math.PI/2)*(1-gd)+base*gd+spin+sway;g.save();g.translate(hx,hy);g.scale(d,1);g.rotate(ang);g.imageSmoothingEnabled=false;g.drawImage(I7REV,-11*k,-7*k,26*k,12*k);
   g.fillStyle=HC.glove;g.fillRect(-6*k,-1.5*k,5.5*k,5*k);g.fillStyle=HC.gloveL;g.fillRect(-6*k,-1.5*k,5.5*k,1.2*k);g.fillStyle=HC.glove;g.fillRect(-0.5*k,0.5*k,2.4*k,1.6*k);g.restore()}}
+/** Opening sounds: boot steps (with spur jingles), a hawk's cry, a whoosh, and the gun clicks. */
 function i7crunch(spur){noise(0.07,1900,0.05);tone(90,0.06,'sine',0.06,60);if(spur)setTimeout(()=>{tone(2700,0.09,'triangle',0.018);tone(3500,0.07,'triangle',0.012)},40)}
 function i7hawk(){audio();if(!AC)return;const t0=AC.currentTime+0.02,o=AC.createOscillator(),bp=AC.createBiquadFilter(),gn=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(2300,t0);o.frequency.exponentialRampToValueAtTime(2900,t0+0.12);o.frequency.exponentialRampToValueAtTime(1500,t0+0.95);bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=3;gn.gain.setValueAtTime(0.0001,t0);gn.gain.exponentialRampToValueAtTime(0.05,t0+0.06);gn.gain.exponentialRampToValueAtTime(0.0001,t0+1.0);o.connect(bp);bp.connect(gn);gn.connect(busOut('sfx'));o.start(t0);o.stop(t0+1.05)}
 function i7whoosh(){audio();if(!AC)return;const t0=AC.currentTime,n=AC.sampleRate*0.25,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const s=AC.createBufferSource(),bp=AC.createBiquadFilter(),gn=AC.createGain();s.buffer=b;bp.type='bandpass';bp.Q.value=2;bp.frequency.setValueAtTime(500,t0);bp.frequency.exponentialRampToValueAtTime(2200,t0+0.2);gn.gain.setValueAtTime(0.0001,t0);gn.gain.exponentialRampToValueAtTime(0.09,t0+0.08);gn.gain.exponentialRampToValueAtTime(0.0001,t0+0.24);s.connect(bp);bp.connect(gn);gn.connect(busOut('sfx'));s.start(t0)}
 function i7click(){tone(3200,0.02,'square',0.04);setTimeout(()=>tone(1800,0.03,'square',0.035),45)}
+/** The opening lasts 26.8 s. i8tick = a quick run of ticks (the guns spinning). */
 const I8={T:26.8};
 function i8tick(n,dur){for(let i=0;i<n;i++)setTimeout(()=>{tone(2600+Math.random()*500,0.012,'square',0.03);noise(0.01,4000,0.025)},i*dur*1000/n)}
+/** Plays each sound once at its moment (p = last frame's time, t = now: a sound plays when its time falls between them). */
 function i8sounds(p,t){const X=T=>p<T&&t>=T,cnt=(f)=>Math.floor(f(t))!==Math.floor(f(Math.max(0,p)))&&p>=0;
  if(X(1.1)||X(3.9))i7hawk();
  if(t<5.6&&cnt(q=>7.19*q/Math.PI))i7crunch(true);
@@ -8138,6 +8212,11 @@ function i8sounds(p,t){const X=T=>p<T&&t>=T,cnt=(f)=>Math.floor(f(t))!==Math.flo
  for(let k=0;k<4;k++)if(X(14.8+k*1.6))noise(0.3,900,0.05);
  if(X(17.62)){noise(0.25,1200,0.07);setTimeout(i7click,330)}
  if(X(18.32)){i7whoosh();i8tick(12,0.5)}if(X(18.8)){i7whoosh();i8tick(12,0.5)}if(X(19.3))i7click()}
+/**
+ * The opening film, as five shots with a quick dip to black at each cut: he walks in out of the haze; the lines;
+ * walking toward us with the angry squint; under the DRY GULCH sign he draws, twirls twice and holds; then the menu.
+ * Returns a function that draws the film at time t.
+ */
 function introScene8(){const S={dust:[],step:-1,last:-1,homeBg:null,tcan:null};
  // shots: [start,end]; a quick dip to black at every cut
  const SH=[[0,5.6],[5.6,9.8],[9.8,13.9],[13.9,24.4],[24.8,I8.T]],FD=0.32;
@@ -8179,12 +8258,19 @@ function introScene8(){const S={dust:[],step:-1,last:-1,homeBg:null,tcan:null};
   g.restore();
   {const on=!muted&&!!AC&&MODE==='intro';i6wind(t,on,shot===1?0.06:shot===4?0:0.2);const p=S.lastSndT==null||S.lastSndT>t?-1:S.lastSndT;if(on)i8sounds(p,t);S.lastSndT=t}
 }}
+/** The opening's state: playing, time, the film, the skip prompt, and the menu fade-in after. */
 const INTRO={on:false,t:0,last:0,S:null,skip:0,fadeMenu:0};
+/** Starts sound (browsers only allow it after a tap or click). */
 function introUnlock(){try{audio();if(AC&&AC.state!=='running')AC.resume()}catch(e){}}
+/** Starts the opening. If sound isn't allowed yet (no tap so far), it first waits for a tap ("gate") so it can play with sound. */
 function introStart__core(){INTRO.on=true;INTRO.t=0;INTRO.skip=0;INTRO.gate=!(typeof AC!=='undefined'&&AC&&AC.state==='running');INTRO.S=introScene8();INTRO.last=performance.now();MODE='intro';try{musicStop(0)}catch(e){}introBars(true)}
+/** Black page edges during the opening (so it looks like a film on any screen shape). */
 function introBars(on){try{document.documentElement.style.background=document.body.style.background=on?'#000':''}catch(e){}}
+/** Ends the opening: the wind fades, the menu fades in. */
 function introEnd__core(){INTRO.on=false;introBars(false);if(I6A.gain)try{I6A.gain.gain.setTargetAtTime(0,AC.currentTime,0.1)}catch(e){}MODE='menu';INTRO.fadeMenu=0.45}
+/** A press during the opening: the first starts it (if waiting for sound); otherwise the first shows "Tap again to skip" (3 s) and a second skips. */
 function introInput(){if(MODE!=='intro')return false;introUnlock();if(INTRO.gate){INTRO.gate=false;INTRO.t=0;INTRO.last=performance.now();INTRO.S=introScene8();return true}if(INTRO.skip>0){introEnd();SFX.click();return true}INTRO.skip=3.0;return true}
+// While the opening plays it takes over drawing, clicks and keys, and the game itself doesn't update.
 PIPES.render.around('062_the-opening-intro-v8-approved-dec-14#108',6208,function(_r){if(MODE==='intro'){const g=ctx,now=performance.now(),dt=Math.min(0.05,(now-INTRO.last)/1000);INTRO.last=now;INTRO.t+=dt;if(INTRO.skip>0)INTRO.skip=Math.max(0,INTRO.skip-dt);
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,g.canvas.width,g.canvas.height);g.setTransform(K,0,0,K,0,0);g.imageSmoothingEnabled=false;
   if(INTRO.gate){INTRO.t=0;const a=0.55+0.45*Math.sin(now/380);g.save();g.globalAlpha=a;g.textAlign='center';g.textBaseline='middle';g.font=`30px ${RYE}`;g.fillStyle='#f6e7c8';g.fillText(T(TOUCH?'Tap to begin':'Click or press any key to begin'),W/2,H/2);g.restore();return}
@@ -8196,9 +8282,11 @@ PIPES.onKey.around('062_the-opening-intro-v8-approved-dec-14#110',6210,function(
 PIPES.update.around('062_the-opening-intro-v8-approved-dec-14#111',6211,function(_u,rdt){if(MODE==='intro')return;return _u(rdt)});
 // while it plays, every press, click or tap goes to the skip logic first (nothing underneath reacts)
 for(const ty of['touchend','mouseup','pointerup'])document.addEventListener(ty,()=>{if(MODE==='intro')introUnlock()},{capture:true});
+// Press handling for the opening (ignoring held-down key repeats and Tab).
 for(const ty of['mousedown','touchstart','keydown'])document.addEventListener(ty,e=>{if(MODE!=='intro')return;if(ty==='keydown'&&(e.repeat||e.key==='Tab'))return;e.stopPropagation();if(ty!=='keydown')e.preventDefault();introInput()},{capture:true,passive:false});
 // play it when the game starts (not in tests or the Hub's prototype copy)
 if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search)&&!/[?&]nointro/.test(location.search)&&introShouldPlay())introStart();
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{introStart,introEnd,introInput,INTRO,getMODE:()=>MODE});
 
 /* ===== Dec 14 bow fixes =====
@@ -8206,6 +8294,7 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{introStart,introEnd,introInput,
    2. Quick shots: a press while the next arrow is still being nocked is remembered. Still holding: it starts drawing the moment it's ready. Already let go: it fires a quick ×1 arrow then.
    3. Missed arrows that stick are drawn at the right depth: in a wall behind everything in front of it, in a barrel or crate at that object's depth, in the ground at the spot's depth, and far-off landings at their depth. */
 const BOWIN={down:false};
+// Track whether the mouse button / a finger is down (for the bow's "still holding" check).
 cv.addEventListener('mousedown',e=>{if(e.button===0)BOWIN.down=true},true);
 addEventListener('mouseup',e=>{if(e.button===0)BOWIN.down=false},true);
 cv.addEventListener('touchstart',()=>{BOWIN.down=true},{capture:true,passive:true});
@@ -8222,6 +8311,7 @@ bowAim=function(b){const cv0=fOn('coverView')?SS01(G.coverT||0):0,sc=3+(fV('cvSc
 // 2. remember a press made too early
 PIPES.bowStart.around('062_the-opening-intro-v8-approved-dec-14#112',6212,function(_bs){const b=G.W.bw;if(b.st!=='ready'||!wReady()){if(b.st!=='draw'){b.queue=true;b.qT=performance.now()}return}b.queue=false;_bs()});
 PIPES.bowLoose.around('062_the-opening-intro-v8-approved-dec-14#113',6213,function(_bl){const b=G.W.bw;if(b.queue&&b.st!=='draw'){b.qUp=true;return}return _bl()});
+// When the bow is ready again, a remembered press starts drawing (still held) or fires a quick ×1 arrow (already let go).
 PIPES.update.after('062_the-opening-intro-v8-approved-dec-14#114',6214,function(rdt){if(MODE!=='play'||PAUSED||!G||!G.W||curW()!=='bow'){if(G&&G.W)G.W.bw.queue=false;return}const b=G.W.bw;
  if(b.queue&&performance.now()-b.qT>1500)b.queue=b.qUp=false;
  if(b.queue&&b.st==='ready'&&wReady()){const up=b.qUp||!BOWIN.down&&!WT.down;b.queue=false;b.qUp=false;bowStart();if(up&&b.st==='draw'){if(canShoot())bowLoose();else b.held=true}}});
@@ -8231,17 +8321,21 @@ PIPES.arrowFly.around('062_the-opening-intro-v8-approved-dec-14#115',6215,functi
  if(a.far){a.lay=a.far.ly;return}
  let best=null;for(const p of G.props||[]){if(!SP.p[p[0]]||p.broken||p.gone)continue;const r=propRect(p);if(inR(x,y,r)&&(!best||p[2]>best[2]))best=p}
  if(best)a.lay=best[2]+0.01;else if(y>392)a.lay=y;else a.lay='bg'});
+/** Is an arrow stuck (landed and staying)? drawArrowStuck draws it at its landing spot (far-off ones at their depth). */
 function arrowStuck(a){if(a.lay==null||a.pin)return false;if(a.far)return a.t>=0.12+a.far.T&&!a.far.hidden;return a.t>=0.12}
 function drawArrowStuck(g,a){g.save();if(a.far){const F=a.far,dx=F.lx-a.x,dy=F.ly-a.y+F.arc*Math.PI,ang=Math.atan2(dy,dx);g.globalAlpha=Math.max(0,Math.min(1,(0.12+F.T+a.stick-a.t)/0.5));g.translate(F.lx,F.ly);g.rotate(ang);g.fillStyle='rgba(60,40,20,0.35)';g.fillRect(-1,2,4,1);g.scale(0.42,0.42);g.fillStyle='#8a5a2b';g.fillRect(-26,-2,26,4);g.fillStyle='#c0392b';g.fillRect(-26,-5,8,4);g.fillRect(-26,1,8,4);g.restore();return}
  const ang=Math.atan2(a.y-a.y0,a.x-a.x0);g.globalAlpha=Math.max(0,Math.min(1,(0.12+a.stick-a.t)/0.5));g.translate(a.x,a.y);g.rotate(ang);g.fillStyle='#8a5a2b';g.fillRect(-22,-1.5,22,3);g.fillStyle='#c0392b';g.fillRect(-22,-4,7,3);g.fillRect(-22,1,7,3);g.restore()}
+/** Arrows stuck in the background (drawn right after the background, behind everything in front). */
 let ARW_BG=[];
 PIPES.drawStageBg.around('062_the-opening-intro-v8-approved-dec-14#116',6216,function(_d,g){_d(g);for(const a of ARW_BG)drawArrowStuck(g,a)});
+// Arrows stuck in a prop or the ground are slipped into the depth-sorted list as pretend props, so they're drawn at the right depth.
 PIPES.drawProp.around('062_the-opening-intro-v8-approved-dec-14#117',6217,function(_dp,g,p){if(p.__arw){drawArrowStuck(g,p.__arw);return}return _dp(g,p)});
 PIPES.renderPlay.around('062_the-opening-intro-v8-approved-dec-14#5',6201,function(_rp,g){if(!G||G.range||G.chase||!ARROWS.length)return _rp(g);
  const all=ARROWS.slice(),lay=all.filter(arrowStuck),fake=[];ARW_BG=lay.filter(a=>a.lay==='bg');
  for(const a of lay)if(a.lay!=='bg'){const p=['__arw',0,a.lay,1];p.__arw=a;fake.push(p)}
  ARROWS.length=0;for(const a of all)if(!lay.includes(a))ARROWS.push(a);const props=G.props;G.props=props.concat(fake);
  try{_rp(g)}finally{G.props=props;const now=ARROWS.slice();ARROWS.length=0;for(const a of all)if(lay.includes(a)||now.includes(a))ARROWS.push(a);for(const a of now)if(!all.includes(a))ARROWS.push(a);ARW_BG=[]}});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{bowAim,bowStart,bowLoose,arrowFly,BOWIN});
 
 /* ---------- Debug › Animations › New animations ----------
@@ -8463,10 +8557,13 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{rsmSave,rsmRestore,rsmClear,rsm
    Not enough Dead-eye? You still pop out, but the meter shakes and you hear a "not ready" click.
    On the horse (train stages) S still dodges and W still speeds up. */
 const DEP={shake:0};
+/** Pops out with dead-eye on (or, when a boss already has you out in the open, just turns dead-eye on). */
 function deadeyePop(){if(!G||G.phase==='done')return;if(G.forceOut&&G.coverTarget<0.5){deadeyeGo();return}
  G.coverTarget=0;deadeyeGo()}
+/** Turns dead-eye on if you have a charge (and the No Dead-eye twist isn't on); otherwise the meter shakes (DEP.shake) with a "not ready" click. */
 function deadeyeGo(){if(RUN.deadeye>0.02&&!(typeof dmod==='function'&&dmod('nodeadeye'))){if(!(G.deRun>0)){const fr=RUN.deadeye-Math.floor(RUN.deadeye);G.deRun=(fr>0.02?fr:1)*4/Math.max(0.05,tune('deDrain'));G.deT0=performance.now();SFX.click()}}
  else{DEP.shake=0.55;try{tone(140,0.09,'square',0.12);setTimeout(()=>tone(110,0.1,'square',0.1),90)}catch(e){}}}
+// S (your Dead-eye pop-out key) pops out with dead-eye; in the chase it's the dodge.
 PIPES.onKey.around('066_dead-eye-pop-out-approved-dec-15#131',6631,function(_k,code){if(MODE==='play'&&G&&!PAUSED&&!G.chase&&!G.range&&!CTRL&&!TCONF&&(code==='KeyS'||code==='KeyW')){
   if(code==='KeyS'){deadeyePop();return}
   if(G.coverTarget>0.5)G.coverTarget=0;else if(G.forceOut)hint('No hiding. Face him!');else G.coverTarget=1;return}
@@ -8475,6 +8572,7 @@ PIPES.onKey.around('066_dead-eye-pop-out-approved-dec-15#131',6631,function(_k,c
 PIPES.onKey.around('066_dead-eye-pop-out-approved-dec-15#132',6632,function(_k,code){if(MODE==='play'&&G&&G.range&&!PAUSED&&!CTRL&&!TCONF&&(code==='KeyS'||code==='KeyW')){if(code==='KeyS'){deadeyePop();return}G.coverTarget=G.coverTarget>0.5?0:1;return}return _k(code)});
 // mobile button, only while you're in cover
 function depShow(){return TOUCH&&G&&MODE==='play'&&!G.chase&&G.phase!=='done'&&G.coverTarget>0.5&&!isPortrait()}
+// Touch: the Dead-eye button appears above Pop out while you're in cover; pressing it does the same; draw it.
 PIPES.touchBtns.around('066_dead-eye-pop-out-approved-dec-15#133',6633,function(_tb){const L=_tb();if(depShow()){const a=L.find(q=>q.id==='act');if(a)L.push({id:'dep',x:a.x,y:a.y-58,w:a.w,h:50})}return L});
 PIPES.touchBtn.around('066_dead-eye-pop-out-approved-dec-15#134',6634,function(_t,id,ident){if(id==='dep'){if(depShow())deadeyePop();return}return _t(id,ident)});
 PIPES.drawTouchHUD.around('066_dead-eye-pop-out-approved-dec-15#135',6635,function(_d,g){_d(g);if(!depShow())return;const a=touchBtns().find(q=>q.id==='dep');if(!a)return;const ready=RUN.deadeye>0.02;
@@ -8484,7 +8582,9 @@ PIPES.drawTouchHUD.around('066_dead-eye-pop-out-approved-dec-15#135',6635,functi
 // "not ready": the Dead-eye meter shakes with a red edge
 PIPES.render.after('066_dead-eye-pop-out-approved-dec-15#136',6636,function(){if(DEP.shake>0&&MODE==='play'&&G){const g=ctx,k=DEP.shake,dx=Math.sin(performance.now()/22)*6*k/0.55;g.save();rr(g,10+dx,74,262,46,23);g.lineWidth=4;g.strokeStyle=`rgba(214,51,42,${Math.min(1,k*2)})`;g.stroke();
   outlined(g,'Dead-eye not ready',141+dx,134,14,'#d6332a');g.restore()}});
+// The meter shake fades out.
 PIPES.update.after('066_dead-eye-pop-out-approved-dec-15#137',6637,function(rdt){if(DEP.shake>0)DEP.shake=Math.max(0,DEP.shake-rdt)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{deadeyePop,DEP,onKey,setDE:v=>{RUN.deadeye=v}});
 
 /* ---------- Ending credits (approved Dec 15) ----------
@@ -8573,79 +8673,107 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{creditsStart,creditsEnd,CREDITS
    He looks purple whatever he is, so you only find out what he does when he does it. He takes that type's hits,
    wears its belts, and pays that type's bounty plus 100. */
 const PURP={p:0.3};
+/** Which outlaw types a Wildcard could secretly be at a spot (reds only on the ground; doors and pop-ups no red; windows and high spots green or orange). */
 function purpleRoles(sp){const k=sp.kind;if(k==='ground')return['green','blue','orange','red'];if(k==='door'||k==='pop')return['green','blue','orange'];return['green','orange']}
+// When an outlaw is made on stage 7 (not during the Lily fight): sometimes (30%) make him a Wildcard — a hidden type, purple look.
 PIPES.makeEnemy.around('068_purple-outlaw-the-wildcard-dec-18#141',6841,function(_mk,sp,tier,opt){let want=false;
  if(tier==='purple'){want=true;const R=purpleRoles(sp);tier=R[Math.floor(Math.random()*R.length)]}
  else if(G&&!G.range&&!G.test&&G.i===6&&G.phase!=='boss'&&G.phase!=='done'&&!(opt&&opt.force)&&!G.hotel&&tier!=='yellow'&&Math.random()<PURP.p){want=true;const R=purpleRoles(sp);tier=R[Math.floor(Math.random()*R.length)];if(tier==='red'&&!(sp.kind==='ground'))tier='green'}
  const e=_mk(sp,tier,opt);if(want&&!e.jumper){e.look='purple';e.wild=true}return e});
 // draw him purple: the sprite colour comes from the look, the behaviour from his real type
 function withLook(e,f){if(!e||!e.look)return f();const t=e.tier;e.tier=e.look;try{return f()}finally{e.tier=t}}
+// Draw the Wildcard purple whatever he really is (normal and window knock-out drawings).
 PIPES.drawEnemy.around('068_purple-outlaw-the-wildcard-dec-18#142',6842,function(_d,g,e){return withLook(e,()=>_d(g,e))});
 PIPES.drawWinKO.around('068_purple-outlaw-the-wildcard-dec-18#143',6843,function(_w,g,e){return withLook(e,()=>_w(g,e))});
 // +100 for each Wildcard
 PIPES.killEnemy.around('068_purple-outlaw-the-wildcard-dec-18#144',6844,function(_k,e,...a){const was=e&&e.wild&&!e.dead&&e.state!=='dying';const r=_k(e,...a);if(was&&G&&(e.state==='dying'||e.dead)){G.score+=100;try{pop('+100 Wildcard',e.x,(e.footY||300)-120,'#c39bd3',14)}catch(x){}}return r});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{PURP,purpleRoles});
 
 /* ---------- Quality of life (approved Dec 18) ----------
    Settings › More settings: countdown after pause, screen shake, flashes, auto-reload, outlaw badges,
    battery saver, larger text, PC keys, save backup. Plus "Are you sure?" on restart and quit. */
 const QS=()=>SAVE.settings;
+/** Reads quality-of-life setting k (d = its default when never set). */
 function qOn(k,d){const v=QS()[k];return v===undefined?d:v}
 // 1 · countdown when you resume
 const RCD={t:0,last:false};
+// After unpausing: a 1.5-second "3, 2, 1" countdown (beeping each half second) while the game stays frozen, so you're not shot the instant you unpause.
 PIPES.update.around('069_quality-of-life-approved-dec-18#145',6945,function(_u,rdt){const was=RCD.last;RCD.last=PAUSED;
  if(was&&!PAUSED&&MODE==='play'&&G&&!G.test&&qOn('rcd',true))RCD.t=1.5;
  if(RCD.t>0&&!PAUSED&&MODE==='play'&&G){const t0=RCD.t;RCD.t=Math.max(0,RCD.t-rdt);if(Math.ceil(t0/0.5)!==Math.ceil(RCD.t/0.5))try{tone(RCD.t>0?660:990,0.07,'triangle',0.08)}catch(e){}_u(0);return}
  if(RCD.t>0&&MODE!=='play')RCD.t=0;_u(rdt)});
+// Draw the countdown; while it runs, clicks, taps and most keys are ignored.
 PIPES.render.after('069_quality-of-life-approved-dec-18#146',6946,function(){if(RCD.t>0&&MODE==='play'&&!PAUSED){const g=ctx,n=Math.ceil(RCD.t/0.5),f=(RCD.t%0.5)/0.5;g.save();g.fillStyle='rgba(20,12,6,0.35)';g.fillRect(0,0,W,H);g.globalAlpha=Math.min(1,f*2.5);outlined(g,String(n),480,250,110+30*f,'#f2c94c');sans(g,'Get ready',480,330,16,'#fff8ec','center',800);g.restore()}});
 PIPES.onLeft.around('069_quality-of-life-approved-dec-18#147',6947,function(_l){if(RCD.t>0&&MODE==='play'&&!PAUSED)return;return _l()});
 PIPES.fireTouch.around('069_quality-of-life-approved-dec-18#148',6948,function(_f,...a){if(RCD.t>0&&MODE==='play'&&!PAUSED)return;return _f(...a)});
 PIPES.onKey.around('069_quality-of-life-approved-dec-18#149',6949,function(_k,code){if(RCD.t>0&&MODE==='play'&&!PAUSED&&code!=='KeyP'&&code!=='Escape'&&code!=='KeyM')return;return _k(code)});
 // 2 · "Are you sure?" for restart, give up and quit
 let PCONF=null;
+/** Wraps a pause-menu action in "Are you sure?": pressing it shows a confirm page (question, detail, Yes / No) instead of doing it at once. */
 function pconf(q,sub,cb){return()=>{PCONF={q,sub,cb};PAUSEVIEW='confirm'}}
+// Draws the confirm page.
 PIPES.drawPauseMenu.around('069_quality-of-life-approved-dec-18#150',6950,function(_pm,g){if(PAUSEVIEW!=='confirm'||!PCONF)return _pm(g);g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);rr(g,280,170,400,200,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,PCONF.q,480,214,26,'#4a2c14');sans(g,PCONF.sub,480,250,14,'#7a5a3a','center',700);
  button(g,300,296,170,50,'Yes',()=>{const c=PCONF.cb;PCONF=null;PAUSEVIEW='main';c()},{fill:'#e8a090',size:18});button(g,490,296,170,50,'No, go back',()=>{PCONF=null;PAUSEVIEW='main'},{fill:'#f2c94c',size:17})});
 // 4 · rebindable keys (PC)
 const KACT=[['pop','Pop out / duck','KeyW'],['depop','Dead-eye pop out / dodge','KeyS'],['left','Left gun (hold)','KeyA'],['right','Right gun (hold) / rifle scope','KeyD'],['reload','Reload','KeyR'],['deadeye','Dead-eye (hold)','Space'],['swap','Switch weapon','KeyQ'],['pause','Pause','KeyP'],['mute','Mute','KeyM']];
-const KBSYN=new WeakSet();let KWAIT=null;
+/**
+ * KEY REMAPPING, in simple terms: the game was written for W, A, D... Rather than change every place that reads
+ * those keys, the real key press is caught first and a pretend press of the original key is sent instead (KBSYN marks
+ * the pretend ones so they aren't caught again). KWAIT = the action waiting for its new key in the Keys page.
+ */
+const KBSYN=new WeakSet();
+let KWAIT=null;
+/** The key for action a (yours if remapped, else the default); kName = a key's short name for display ("W", "Space"). */
 function kOf(a){const m=QS().keys||{};return m[a]||KACT.find(r=>r[0]===a)[2]}
 function kName(c){return c==='Space'?'Space':c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Arrow/,'↑→↓←'.includes(c)?'':'Arrow ')}
+/** Catches each key press: while choosing a key it records it; otherwise it swaps a remapped key for the key the game expects, and blocks default keys now used for something else. */
 function kRemap(e){if(KBSYN.has(e))return;const m=QS().keys||{};if(!Object.keys(m).length&&!KWAIT)return;
  if(KWAIT&&e.type==='keydown'){e.preventDefault();e.stopImmediatePropagation();if(e.code!=='Escape'){const keys=Object.assign({},m);for(const a in keys)if(keys[a]===e.code)delete keys[a];for(const[a,,d]of KACT)if(a!==KWAIT&&kOf(a)===e.code)keys[a]=d===e.code?'':d;keys[KWAIT]=e.code;QS().keys=keys;persist()}KWAIT=null;return}
  const phys=e.code;let def=null;for(const[a,,d]of KACT)if(kOf(a)===phys)def=d;
  const isDefault=KACT.some(r=>r[2]===phys);
  if(def&&def!==phys){e.preventDefault();e.stopImmediatePropagation();const ev=new KeyboardEvent(e.type,{code:def,key:def,repeat:e.repeat,bubbles:true,cancelable:true});KBSYN.add(ev);document.dispatchEvent(ev);return}
  if(!def&&isDefault){e.preventDefault();e.stopImmediatePropagation()}}
-addEventListener('keydown',kRemap,true);addEventListener('keyup',kRemap,true);
+// Catch key presses before anything else sees them.
+addEventListener('keydown',kRemap,true);
+addEventListener('keyup',kRemap,true);
 // 5 · outlaw badges: a shape per type, so you don't need colour to tell them apart
 const BADGE={green:'circle',blue:'diamond',orange:'triangle',red:'star',yellow:'square',purple:'q'};
+/** Draws an outlaw badge shape (circle, diamond, triangle, star, square, ?) — for players who find the colours hard to tell apart. */
 function drawBadge(g,kind,x,y,r){g.save();g.lineWidth=2.5;g.strokeStyle='#1a120a';g.fillStyle='#fff8ec';g.beginPath();
  if(kind==='circle')g.arc(x,y,r,0,7);else if(kind==='diamond'){g.moveTo(x,y-r*1.2);g.lineTo(x+r,y);g.lineTo(x,y+r*1.2);g.lineTo(x-r,y);g.closePath()}
  else if(kind==='triangle'){g.moveTo(x,y-r*1.1);g.lineTo(x+r*1.1,y+r*0.9);g.lineTo(x-r*1.1,y+r*0.9);g.closePath()}else if(kind==='square')g.rect(x-r*0.85,y-r*0.85,r*1.7,r*1.7);
  else if(kind==='star'){for(let q=0;q<10;q++){const an=q*Math.PI/5-Math.PI/2,rr_=q%2?r*0.5:r*1.2;g.lineTo(x+Math.cos(an)*rr_,y+Math.sin(an)*rr_)}g.closePath()}else g.arc(x,y,r,0,7);
  g.fill();g.stroke();if(kind==='q'){g.font=`900 ${r*1.5}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#5b2c6f';g.fillText('?',x,y+0.5)}g.restore()}
+// Show the badge above each active outlaw when switched on.
 PIPES.drawEnemyRing.around('069_quality-of-life-approved-dec-18#151',6951,function(_dr,g,e){_dr(g,e);if(!qOn('badges',false)||e.state!=='active'&&!(e.state==='appear'&&e.rise>0.6))return;
  let y=eTop(e)-14-(e.hatOn?4.5*e.s:0);if(e.clip&&e.clip.y-14>=24)y=Math.min(y,e.clip.y-14);y=Math.max(24,y);const k=e.look?BADGE[e.look]:e.jumper?'square':BADGE[e.tier];if(k)drawBadge(g,k,e.x-26,y,6)});
+/** The Journal's "Telling them apart" page: each colour with its badge. */
 function jBadgeLegend(g,P){const x=P.x+24,w=P.w-48;let y=P.y+40;txt(g,'Telling them apart',x,y,24,'#4a2c14','left');y+=34;
  para(g,'Turn on Outlaw badges in Settings › More settings and each outlaw shows a shape next to his ring, so you don\'t need colours to tell them apart.',x,y,w,14,'#5a3a1c');y+=86;
  [['circle','Greenhorn','green'],['diamond','Bluecoat','blue'],['triangle','Bottle Slinger','orange'],['star','Redeye','red'],['square','Jumper','yellow'],['q','Wildcard','purple']].forEach(([k,n,t],i)=>{const yy=y+i*44;drawBadge(g,k,x+16,yy,9);g.imageSmoothingEnabled=false;g.drawImage(SP.enemy[t].stand,x+40,yy-20,24,36);sans(g,n,x+76,yy,15,'#4a2c14','left',800)})}
 // 6 · comfort: screen shake and flashes
 function shakeK(){return[1,0.35,0][qOn('shake',0)]}
+/** How strong flashes are (1 or 0.35 with reduced flashes); comfortWrap runs a drawing with shake and flashes scaled down, then puts them back. */
 function FLASHK(){return qOn('flash',0)===1?0.35:1}
 function comfortWrap(f){return function(g){if(!G)return f(g);const s=G.shake,h=G.hurtT;G.shake=s*shakeK();G.hurtT=h*FLASHK();try{return f(g)}finally{G.shake=s;G.hurtT=h}}}
 // screen shake and hit flashes scaled by the comfort settings, around the whole play and range drawing
 function comfortStage(next,g){if(!G)return next(g);const s=G.shake,h=G.hurtT;G.shake=s*shakeK();G.hurtT=h*FLASHK();try{return next(g)}finally{G.shake=s;G.hurtT=h}}
-PIPES.renderPlay.around('069_comfort',6950,comfortStage);PIPES.drawRange.around('069_comfort',6950,comfortStage);
+// Apply the comfort settings to stage and range drawing.
+PIPES.renderPlay.around('069_comfort',6950,comfortStage);
+PIPES.drawRange.around('069_comfort',6950,comfortStage);
 // 7 · auto-reload when a gun runs dry
 PIPES.update.after('069_quality-of-life-approved-dec-18#152',6952,function(rdt){if(!qOn('autorl',false)||MODE!=='play'||PAUSED||!G||G.phase==='done'||G.chase||RCD.t>0)return;
  if(G.W&&typeof curW==='function'&&wLong&&wLong()){const k=curW();if(k==='shotgun'&&!G.W.sg.shells&&!G.W.sg.rel)wReload();else if(k==='rifle'&&!G.W.rf.n&&!G.W.rf.rel&&!(G.W.rf.bolt>0))wReload();return}
  const dry=[G.L,G.R].filter(gun=>gun&&!gun.mag.length&&!gun.reloading&&!gun.jam&&!(gun.empty>0.3));if(dry.length&&!(G.autoT>0)){G.autoT=0.25;startReload(dry)}if(G.autoT>0)G.autoT-=rdt});
 // 9 · battery saver: 30 frames a second and a lighter screen
 let BATT_F=0;
+/** Battery saver: a smaller maximum scale, and the game draws every other frame (half the work). */
 function battApply(){window.__kcap=qOn('batt',false)?1.25:(TOUCH?1.75:2.5);resize()}
+// The frame scheduler is wrapped so battery saver can skip every other frame (not during the opening).
 {const _raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=function(cb){if(!qOn('batt',false)||MODE==='intro')return _raf(cb);return _raf(t=>{BATT_F^=1;if(BATT_F)return _raf(t2=>cb(t2));cb(t)})}}
+// Apply the battery setting once at start-up.
 setTimeout(battApply,0);
 // 10 · larger text for small screens
 PIPES.sans.around('069_quality-of-life-approved-dec-18#153',6953,function(_s,g,s,x,y,size,col,align,weight){if(qOn('big',false)&&size<=16&&MODE!=='journal'&&!(typeof JN!=='undefined'&&JN&&MODE==='journal'))size=Math.round(size*1.18*10)/10;return _s(g,s,x,y,size,col,align,weight)});
@@ -8656,17 +8784,20 @@ function saveExport(){try{const data=JSON.stringify({game:'Too Many Outlaws',v:1
  // inside Claude's page viewer a plain download link is blocked, so ask the viewer to save it instead
  if(window.claude&&typeof window.claude.use==='function'){window.claude.use('downloads').then(dl=>{if(!dl){QMSG={t:'Backups work in the installed game and on the game\'s website',at:performance.now()};return}return dl.save({filename:fn,data}).then(()=>{QMSG={t:'Save backed up',at:performance.now()}})}).catch(()=>{QMSG={t:'Backup cancelled',at:performance.now()}});return}
  viaLink()}catch(e){QMSG={t:'Couldn\'t back up: '+e.message,at:performance.now()}}}
+/** Load a backup file; saveReplace swaps it in for your save (after you confirm) and restarts. QMSG / QIMP = the message shown and the backup waiting to be confirmed. */
 function saveImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||o.game!=='Too Many Outlaws'||!o.save||typeof o.save!=='object')throw new Error('That file isn\'t a Too Many Outlaws save');
   QIMP=o;QMSG={t:'Loaded backup from '+(o.at||'').slice(0,10)+'. Tap Replace to use it.',at:performance.now()}}catch(e){QMSG={t:e.message,at:performance.now()}}};r.readAsText(f)};i.click()}
 function saveReplace(){const o=QIMP;if(!o)return;try{localStorage.setItem(SK,JSON.stringify(o.save));if(o.stats)localStorage.setItem(STATS_KEY,JSON.stringify(o.stats));localStorage.removeItem('tmo_resume')}catch(e){}location.reload()}
 let QMSG=null,QIMP=null;
 // Settings › More settings (page 2) and Keys (page 3)
 let SB=[];
+/** Settings page helpers: a toggle, a labelled row (toggle or choices); SB = this page's buttons. sSet saves a setting. */
 function sTog(g,x,y,on){rr(g,x,y,60,30,15);g.fillStyle=on?'#e08a2b':'#c9b89a';g.fill();g.beginPath();g.arc(on?x+45:x+15,y+15,12,0,7);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke()}
 function sRow(g,x,y,lab,sub,ctl,cb){sans(g,lab,x,y,15,'#4a2c14','left',800);sans(g,sub,x,y+19,12,'#7a5a3a','left',700);if(ctl.t==='tog')sTog(g,x+300-60,y-14,ctl.on);
  else if(ctl.t==='pick'){const n=ctl.opts.length,bw=54;ctl.opts.forEach((o,k)=>{const bx=x+300-n*(bw+4)+4+k*(bw+4);rr(g,bx,y-14,bw,28,12);g.fillStyle=ctl.v===k?'#e08a2b':'#efe2c8';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,o,bx+bw/2,y,11,ctl.v===k?'#fff8ec':'#4a2c14','center',800);SB.push({x:bx,y:y-14,w:bw,h:28,cb:()=>ctl.set(k)})});return}
  SB.push({x:x-10,y:y-18,w:320,h:46,cb})}
 function sSet(k,v){QS()[k]=v;persist();SFX.click()}
+/** The "More settings" page: countdown after pause, screen shake, flashes, auto-reload, outlaw badges, battery saver, larger text, PC keys, save backup. */
 function drawMore(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);rr(g,120,60,720,450,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();txt(g,'More settings',480,96,28,'#4a2c14');g.fillStyle='rgba(122,75,34,0.25)';g.fillRect(479,124,2,290);
  const L=150,R=510;
  sRow(g,L,148,'Countdown after pause','3, 2, 1 before the action starts again',{t:'tog',on:qOn('rcd',true)},()=>sSet('rcd',!qOn('rcd',true)));
@@ -8683,24 +8814,32 @@ function drawMore(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);
  if(QIMP)bb(R,412,150,'Replace my save',saveReplace,'#e8a090');
  if(QMSG&&performance.now()-QMSG.at<6000)sans(g,QMSG.t,480,462,13,'#9a1f18','center',700);
  button(g,380,470,200,34,'Back',()=>{},{fill:'#f2c94c',size:16});SB.push({x:380,y:470,w:200,h:34,cb:()=>{SETT.page=1;SFX.click()}})}
+/** The PC keys page: each action and its key (click one, then press a new key; Escape cancels), and reset. */
 function drawKeys(g){SB=[];g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);rr(g,170,50,620,460,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Keys',480,86,28,'#4a2c14');
  sans(g,'Click a key, then press the one you want. Esc cancels.',480,114,13,'#7a5a3a','center',700);
  KACT.forEach(([a,lab],i)=>{const y=144+i*34;sans(g,lab,210,y,15,'#4a2c14','left',800);const k=kOf(a),wait=KWAIT===a;rr(g,560,y-14,180,28,10);g.fillStyle=wait?'#f2c94c':k!==KACT[i][2]?'#ffe1b8':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,wait?'Press a key…':(k?kName(k):'(none)'),650,y,14,'#4a2c14','center',800);SB.push({x:560,y:y-14,w:180,h:28,cb:()=>{KWAIT=a;SFX.click()}})});
  const y=144+KACT.length*34+8;button(g,250,y,200,38,'Reset keys',()=>{},{size:14});SB.push({x:250,y,w:200,h:38,cb:()=>{QS().keys={};persist();SFX.click()}});button(g,510,y,200,38,'Back',()=>{},{fill:'#f2c94c',size:15});SB.push({x:510,y,w:200,h:38,cb:()=>{KWAIT=null;SETT.page=2;SFX.click()}});
  sans(g,'Esc always pauses. Hints on screen still show the standard keys.',480,y+56,12,'#7a5a3a','center',700)}
+// Settings pages 2 (More) and 3 (Keys): drawing and clicks.
 PIPES.drawSettings.around('069_quality-of-life-approved-dec-18#154',6954,function(_d,g){if(SETT&&SETT.page===2)return drawMore(g);if(SETT&&SETT.page===3)return drawKeys(g);_d(g);button(g,150,430,210,46,'More settings ▸',()=>{},{size:15})});
 PIPES.settingsPress.around('069_quality-of-life-approved-dec-18#155',6955,function(_p,x,y){if(SETT&&(SETT.page===2||SETT.page===3)){for(const b of SB.slice().reverse())if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.cb();return true}return true}
  if(x>=150&&x<=360&&y>=430&&y<=476){SETT.page=2;SFX.click();return true}return _p(x,y)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{openSet:()=>{openSettings()},closeSet:()=>{SETT=null},setPage:p=>{SETT.page=p},pconfOpen:()=>{PAUSEVIEW='main';pconf('Restart this stage?','Everything you\'ve done in it so far is lost.',()=>{})()},RCD,pconf,KACT,kOf,BADGE,saveExport,qOn,drawBadge,setQS:(k,v)=>{QS()[k]=v}});
 
 /* ---------- Rifle: hold to scope (Dec 20, replaces the Scope button) ----------
    A quick tap or click fires straight away. Hold your finger (or the mouse button) down for a moment and the scope
    comes up where you're pointing; drag to correct your aim, let go to fire. If the rifle can't fire when you let go
    (the bolt, the sway giving out), the scope just lowers. PC: D still raises or lowers the scope too. */
-const RH={id:null,x:0,y:0,lx:0,ly:0,t0:0,raised:false,mouse:false,down:0};const RHOLD=0.2;
+const RH={id:null,x:0,y:0,lx:0,ly:0,t0:0,raised:false,mouse:false,down:0};
+/** How long (seconds) you must hold before the scope comes up — shorter is a normal shot. */
+const RHOLD=0.2;
+/** Can the scope come up now? (Rifle in hand, out of cover, not bottled, ready to fire.) rhInBtn: is (x, y) on a touch button (those don't scope). */
 function rhOK(){return G&&MODE==='play'&&!PAUSED&&G.W&&curW()==='rifle'&&G.phase!=='done'&&!(G.coverTarget>=0.5)&&!G.bottled&&fOn('rfSteady')&&!RS.on&&rsReady()}
 function rhInBtn(x,y){return touchBtns().some(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h)||(x>680&&y>420)}
+/** You let go: a short press fires normally; after scoping, it fires at the scope (or the scope just lowers if the rifle can't fire). */
 function rhRelease(fire){const was=RH.raised;RH.id=null;RH.mouse=false;RH.raised=false;if(!was){fire();return}if(RS.on&&MODE==='play'&&!PAUSED&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else rsLower()}}
+// Touch: a finger down starts the hold; moving it moves the aim (and the scope once up); lifting it fires; a cancelled touch lowers the scope.
 cv.addEventListener('touchstart',e=>{if(RH.id!=null||!TOUCH||!rhOK())return;const t=e.changedTouches[0],[x,y]=tPos(t);if(rhInBtn(x,y))return;
  RH.id=t.identifier;RH.x=RH.lx=x;RH.y=RH.ly=y;RH.t0=performance.now();RH.raised=false;mx=x;my=y;e.preventDefault();e.stopImmediatePropagation()},{capture:true,passive:false});
 cv.addEventListener('touchmove',e=>{if(RH.id==null)return;for(const t of e.changedTouches)if(t.identifier===RH.id){const[x,y]=tPos(t);
@@ -8709,8 +8848,10 @@ addEventListener('touchend',e=>{if(RH.id==null)return;for(const t of e.changedTo
 addEventListener('touchcancel',e=>{if(RH.id==null)return;for(const t of e.changedTouches)if(t.identifier===RH.id){RH.id=null;RH.raised=false;rsLower()}},true);
 // mouse: only a real button press starts a hold (code calling onLeft fires at once, as before)
 cv.addEventListener('mousedown',e=>{if(e.button===0)RH.down=performance.now()},true);
+// Mouse: a click is held back for a moment to see if it becomes a hold; letting go fires.
 PIPES.onLeft.around('070_rifle-hold-to-scope-dec-20-replaces-the#156',7056,function(_ol,...a){if(!TOUCH&&performance.now()-RH.down<60&&!RH.mouse&&rhOK()){RH.mouse=true;RH.t0=performance.now();RH.raised=false;RH.fire=()=>_ol.apply(this,a);return}return _ol.apply(this,a)});
 addEventListener('mouseup',e=>{if(e.button!==0||!RH.mouse)return;rhRelease(RH.fire||(()=>{}))},true);
+// Each frame while held: once held long enough, the scope comes up where you're pointing.
 PIPES.update.after('070_rifle-hold-to-scope-dec-20-replaces-the#157',7057,function(rdt){if((RH.id==null&&!RH.mouse)||RH.raised)return;if(!G||MODE!=='play'||PAUSED)return;
  if(performance.now()-RH.t0>=RHOLD*1000){if(rsRaise(RH.mouse?mx:RH.x,RH.mouse?my:RH.y))RH.raised=true;else{RH.id=null;RH.mouse=false}}});
 // while a hold is building, a small ring fills round the finger or cursor
@@ -8720,8 +8861,11 @@ PIPES.drawTouchHUD.around('070_rifle-hold-to-scope-dec-20-replaces-the#158',7058
 /* ---------- Casual Pilgrim: meet each new outlaw on his own (Dec 18) ----------
    On Casual, a stage that brings in a new kind of outlaw opens with just that one. Nobody else shows up
    until he's down, and a hint names him. Uses the same "opener" hold as the Canyon Bridge jumper. */
+/** For each stage that brings a new kind of outlaw: [colour, name, a tip] — e.g. stage 1 the Greenhorn ("1 hit"). */
 const MEET={0:['green','Greenhorn','1 hit'],1:['blue','Bluecoat','2 hits: his belt takes the first'],2:['orange','Bottle Slinger','2 hits; shoot his bottles out of the air'],3:['yellow','Jumper','he rolls away from your first shot'],4:['red','Redeye','3 hits; he walks right up to your cover'],5:['rider','Rider','he rides alongside the train'],6:['purple','Wildcard','he acts like one of the others']};
+/** Should this stage open with the new outlaw alone? (Casual, normal campaign play, at the very start.) */
 function meetOn(){return G&&!G.range&&!G.test&&!G.daily&&!G.hotel&&!G.rush&&typeof curMode==='function'&&curMode()==='ca'&&MEET[G.i]&&G.phase==='clear'&&G.spawned===0}
+// The first spawn on such a stage is that outlaw alone, with a hint naming him; nobody else comes until he's down.
 PIPES.spawnNext.around('071_casual-pilgrim-meet-each-new-outlaw-on-h#159',7159,function(_sn){if(!meetOn())return _sn();const[t,name,tip]=MEET[G.i];const pool=G.spawns.filter(sp=>!sp.busy&&!sp.bossOnly&&(!sp.dyn||onScreen(sp)));if(!pool.length)return _sn();
  let e=null;const gp=pool.filter(sp=>sp.kind==='ground'),hi=pool.filter(sp=>sp.kind==='window'||sp.kind==='stand');
  if(t==='yellow'&&gp.length)e=makeJumper(pick(gp),false);
@@ -8730,9 +8874,12 @@ PIPES.spawnNext.around('071_casual-pilgrim-meet-each-new-outlaw-on-h#159',7159,f
  else if(t==='green')e=makeEnemy(pick(gp.length?gp:pool),'green',{});
  else{const ok=_sn();const last=G.enemies[G.enemies.length-1];if(ok&&last){last.opener=true;G.openHold=true;hint('New outlaw: '+name+'. '+tip[0].toUpperCase()+tip.slice(1)+'.')}return ok}
  if(!e)return _sn();e.opener=true;G.openHold=true;G.enemies.push(e);G.spawned++;hint('New outlaw: '+name+'. '+tip[0].toUpperCase()+tip.slice(1)+'.');return true});
+// Give the automated tests access to this.
 if(window.__TESTMODE)Object.assign(window.__DGX,{MEET});
 /* ---------- Outlaws squeeze their eyes shut for a moment when a shot hits them (Dec 18) ---------- */
+/** Draws the squeezed-shut eyes (two eyelid-coloured lines) on an outlaw. */
 function drawBlink(g,x0,top,s,tier){g.fillStyle='#c98a5a';g.fillRect(x0+3*s,top+4*s,2*s,s);g.fillRect(x0+7*s,top+4*s,2*s,s)} // the eyelid colour, same as the closed eyes on a knockout
+// A hit makes the outlaw squeeze his eyes shut for 0.35 s.
 PIPES.damageEnemy.around('072_outlaws-squeeze-their-eyes-shut-for-a-mo#160',7260,function(_d,e,...a){if(e)e.blinkT=0.35;return _d(e,...a)});
 // the blink timer counts down in ReactionTimerSystem (game/systems/OutlawEntities.js)
 
@@ -8791,6 +8938,7 @@ PIPES.drawTouchHUD.around('073_bottled-dec-20#168',7368,function(_d,g){_d(g);if(
    wind, he breathes, blinks now and then, and his eyes do the narrowing from the opening.
    Riding (horse or donkey), he's drawn from the waist up on the saddle with the cape streaming behind. */
 const EHC=(()=>{const c=document.createElement('canvas');c.width=48;c.height=70;return c})();
+/** He blinks now and then: about every 3.6 s, for 0.13 s. */
 function ehBlink(T){const p=(T+0.7)%3.6;return p<0.13?1.05:0}
 // standing hunter. o: cheer (seconds since he started cheering: little hops), laugh (seconds since he started laughing), lean, wind
 function endHero(g,x,footY,sc,t,o){o=o||{};const T=performance.now()/1000;let bob=Math.sin(T*2.2)*0.6,sx=1,sy=1,hop=0,nar=ehBlink(T);
@@ -8804,6 +8952,7 @@ function endHero(g,x,footY,sc,t,o){o=o||{};const T=performance.now()/1000;let bo
 function heroRider(g,x,seatY,s,noHat,sil){const T=performance.now()/1000,k=s/4,f=EHC.getContext('2d');f.clearRect(0,0,48,70);f.save();f.translate(0,2+Math.sin(T*2.2)*0.4);hero2(f,{t:T*1.6,windK:2.2,noHat,noEyes:true,noHands:true});f.restore();
  if(sil){f.globalCompositeOperation='source-in';f.fillStyle='#2b2422';f.fillRect(0,0,48,70);f.globalCompositeOperation='source-over'}
  g.imageSmoothingEnabled=false;g.drawImage(EHC,0,0,48,48,x-24*k,seatY-47*k,48*k,48*k);if(!sil)i6eyes(g,x,seatY+20*k,k,0,ehBlink(T))}
+// The riders in the endings use the hunter instead of the old sprite.
 PIPES.riderUpper.around('074_the-endings-use-the-bounty-hunter-dec-20#169',7469,function(_ru,g,spr,x,y,s){const P=SP.player,N=SP.playerNoHat;if(!P||!spr)return _ru(g,spr,x,y,s);
  const isP=spr===P||spr===P._b,isN=N&&(spr===N||spr===N._b);if(!isP&&!isN)return _ru(g,spr,x,y,s);heroRider(g,x,y,s,!!isN,spr===P._b||(N&&spr===N._b))});
 // the tiny hat sits on his hair, which is a touch taller than the old sprite's head
@@ -8813,9 +8962,14 @@ PIPES.drawMount.around('074_the-endings-use-the-bounty-hunter-dec-20#170',7470,f
    The posters' top edges stay nailed; the lower part ripples and lifts off the board, catching the light as it turns,
    with gusts that come and go so they don't all move together. The bare wood of the sign has bullet holes. */
 // a poster cached to a canvas, then drawn in thin rows: the top stays nailed, the lower part ripples and lifts off the sign
+/** Poster pictures, made once per size and seed and kept. */
 const I15PC={};
 function i15posterCan(w,h,seed){const k=w+'x'+h+'x'+seed;if(I15PC[k])return I15PC[k];const c=document.createElement('canvas');c.width=Math.ceil(w)+4;c.height=Math.ceil(h)+4;const g=c.getContext('2d');g.translate(c.width/2,c.height/2);
  i3poster(g,0,0,w,h,0,seed,0,0);I15PC[k]=c;return c}
+/**
+ * Draws a poster blowing in the wind, in thin horizontal strips: the top strip stays put (nailed), and each strip
+ * further down is shifted and lifted a little more, following a wave — so the paper ripples. Brighter where it turns to the light.
+ */
 function i15poster(g,x,y,w,h,rot,seed,t,wind){const c=i15posterCan(w,h,seed),rows=Math.max(10,Math.round(h/2)),rh=c.height/rows;g.save();g.translate(x,y);g.rotate(rot);
  const gust=0.55+0.45*Math.sin(t*0.9+seed*1.7),A=wind*gust;
  // shadow on the sign under the lifted part
@@ -8825,9 +8979,11 @@ function i15poster(g,x,y,w,h,rot,seed,t,wind){const c=i15posterCan(w,h,seed),row
   const tilt=Math.cos(t*6.5-v*4+seed)*lift;if(Math.abs(tilt)>0.02){g.fillStyle=tilt>0?`rgba(255,250,230,${Math.min(0.35,tilt*0.5)})`:`rgba(60,35,10,${Math.min(0.3,-tilt*0.45)})`;g.fillRect(-c.width/2*sx+dx+2,yy,c.width*sx-4,sh+0.6)}
   yy+=sh}
  g.fillStyle='#7a7a80';g.beginPath();g.arc(0,-h/2+5,2.2,0,7);g.fill();g.restore()}
+/** Where the bullet holes are on the sign's bare wood; i15hole draws one (splintered rim, dark centre). */
 const I15HOLES=[[-246,-302],[-196,-309],[-92,-304],[18,-310],[96,-301],[188,-306],[244,-296],[-250,-248],[252,-244],[-236,-290],[236,-282],[-226,-14],[234,-28],[-232,-120],[226,-160]];
 function i15hole(g,x,y,r){g.fillStyle='#a8743f';g.beginPath();g.arc(x+0.6,y+0.6,r+1.6,0,7);g.fill();g.fillStyle='#1a0e06';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle='rgba(255,230,180,0.35)';g.fillRect(x-r-1,y-r-1,1.5,1.5);
  g.strokeStyle='rgba(40,20,8,0.55)';g.lineWidth=1;g.beginPath();for(let k=0;k<4;k++){const a=k*1.7+x*0.13;g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r);g.lineTo(x+Math.cos(a)*(r+4),y+Math.sin(a)*(r+4))}g.stroke()}
+// Adds the posters and bullet holes to the front of the DRY GULCH sign.
 PIPES.i3sign.around('075_opening-posters-in-the-wind-bullet-holes#171',7571,function(_s,g,cx,baseY,sc,t,front){if(!front)return _s(g,cx,baseY,sc,t,front);g.save();g.translate(cx,baseY);g.scale(sc,sc);
  const post=(x)=>{g.fillStyle='#5a3418';g.fillRect(x-14,-300,28,300);g.fillStyle='#6e4420';g.fillRect(x-14,-300,8,300);g.fillStyle='#4a2a12';for(let y=-290;y<0;y+=22)g.fillRect(x-6,y,2,12)};
  post(-230);post(230);
@@ -8848,16 +9004,19 @@ const RISEK={green:0.6,red:1.45,yellow:0.85,blue:1,orange:1,purple:1};
 // SLOW IN / SLOW OUT: rising and ducking are eased (a small overshoot on the way up) instead of moving at one speed
 function riseCurve(e){const r=Math.max(0,Math.min(1,e.rise));if(e.state==='hide')return r*r*(3-2*r);
  if(e.tier==='red')return AE.inOut(r);if(e.tier==='green')return AE.out(r);if(e.tier==='yellow')return AE.back(r,2.2);return AE.back(r,1.1)}
+// Outlaws rising and ducking use that eased curve.
 PIPES.eTop.around('076_the-animation-principles-approved-dec-20#172',7672,function(_t,e){if(e.prone||!(e.state==='appear'||e.state==='hide')||!e.hideDist)return _t(e);const r=e.rise;e.rise=riseCurve(e);try{return _t(e)}finally{e.rise=r}});
 // floating score text pops in with a little overshoot, glides up and slows, then fades
 function popDraw(g,p){const t=p.t,a=t<1?1:Math.max(0,1-(t-1)/0.3),sc=t<0.18?AE.back(t/0.18,2.4):1,dy=AE.out(Math.min(1,t/1.3))*46;
  g.globalAlpha=a;g.save();g.translate(p.x,p.y-dy);g.scale(sc,sc);outlined(g,p.txt,0,0,p.size,p.col);g.restore();g.globalAlpha=1}
 // ANTICIPATION: the Bottle Slinger raises the bottle over his head and leans back before he throws, with a glint
 const THSPR=new Map();
+/** ANTICIPATION: a "winding up to throw" sprite (made once per outlaw sprite: arm raised with the bottle). WIND_E = how long the wind-up shows. */
 function throwSpr(base){let c=THSPR.get(base);if(c)return c;c=document.createElement('canvas');c.width=12;c.height=18;const g=c.getContext('2d');g.drawImage(base,0,0);
  const px=(x,y)=>{const d=g.getImageData(x,y,1,1).data;return d[3]?`rgb(${d[0]},${d[1]},${d[2]})`:null};const sl=px(9,7)||'#6e4420',sk=px(9,10)||'#e8b48a';
  g.clearRect(9,6,3,5);g.fillStyle=sl;g.fillRect(9,2,1,4);g.fillStyle=sk;g.fillRect(9,1,1,1);g.fillStyle='#3a8a3a';g.fillRect(10,0,1,3);g.fillStyle='#c9e8c0';g.fillRect(10,0,1,1);THSPR.set(base,c);return c}
 const WIND_E=0.45;
+// Draw the wind-up before a throw (arm raised, leaning back), the lean after it, a bottle glint, and outlaws standing their ground gently breathing.
 PIPES.drawEnemy.around('076_the-animation-principles-approved-dec-20#173',7673,function(_de,g,e){
  if(e.jumper&&(e.prone||e.state==='jump'||e.state==='fall'))return _de(g,e);
  const lean0=e.lean;let swap=null,glint=false;
@@ -8868,17 +9027,21 @@ PIPES.drawEnemy.around('076_the-animation-principles-approved-dec-20#173',7673,f
  const idle=e.state==='active'&&!e.patrol&&!e.walking&&!e.prone,br=idle?Math.sin(performance.now()/1000*2.4+(e.x||0)*0.05)*0.018:0;
  try{if(br){g.save();g.translate(e.x,e.footY);g.scale(1-br*0.4,1+br);g.translate(-e.x,-e.footY);_de(g,e);g.restore()}else _de(g,e)}finally{e.lean=lean0;if(swap)swap[0].aim=swap[1]}
  if(glint){const bx=e.x+(e.dir<0?-4.5:4.5)*e.s,by=eTop(e)+0.5*e.s,k=0.6+0.4*Math.sin(performance.now()/40);g.fillStyle='#fffbe8';g.beginPath();for(let q=0;q<8;q++){const a=q*Math.PI/4,r=(q%2?2:7)*k;g.lineTo(bx+Math.cos(a)*r,by+Math.sin(a)*r)}g.closePath();g.fill()}});
+// Throwing a bottle starts the 0.25 s wind-up.
 PIPES.throwBottle.around('076_the-animation-principles-approved-dec-20#174',7674,function(_tb,e){if(e)e.thrT=0.25;return _tb(e)});
 // bosses wind up too: anything a boss throws is held for a beat (he stretches up, a glint flashes), then let fly
 const BOSSPK=new Set(['lasso','card','danBundle','danDyn','larryDyn','ticket','crate']),BWIND=0.35;
+// Bosses lean back before throwing (anticipation) and their props lag behind (follow-through).
 PIPES.drawBoss.around('076_the-animation-principles-approved-dec-20#175',7675,function(_db,g,b,spr,o){const w=G&&G.bossWind||0,fl=G&&G.bossFollow||0;if(!(w>0||fl>0)||!b)return _db(g,b,spr,o);
  const fy=b.footY+(b.dy||0);let sx=1,sy=1;if(w>0){const f=1-w/BWIND;sy=1+0.07*AE.out(f);sx=1-0.035*AE.out(f)}else{const k=Math.sin((1-fl/0.2)*Math.PI);sy=1-0.07*k;sx=1+0.05*k}
  g.save();g.translate(b.x,fy);g.scale(sx,sy);g.translate(-b.x,-fy);const r=_db(g,b,spr,o);g.restore();
  if(w>0&&w<BWIND*0.6){const hx=b.x+7*b.s,hy=b.footY-21*b.s+(b.dy||0);g.fillStyle='#fffbe8';g.beginPath();for(let q=0;q<8;q++){const a=q*Math.PI/4,rr2=(q%2?2.5:9);g.lineTo(hx+Math.cos(a)*rr2,hy+Math.sin(a)*rr2)}g.closePath();g.fill()}return r});
 // SECONDARY ACTION: townsfolk flinch when you fire
 function civFlinch(){if(!G||!G.civs)return;for(const c of G.civs)if(!c.cow&&(c.state==='walk'||c.state==='free'||c.state==='idle'||c.state==='stand'||!c.state)&&!(c.flinch>0.15))c.flinch=0.4}
+// Every shot makes nearby townsfolk flinch.
 PIPES.fireGuns.around('076_the-animation-principles-approved-dec-20#176',7676,function(_f,guns){const r=_f(guns);civFlinch();return r});
 PIPES.wFire.around('076_the-animation-principles-approved-dec-20#177',7677,function(_w,...a){const r=_w.apply(this,a);civFlinch();return r});
+// Draw a flinching townsperson (a quick squash).
 PIPES.drawCiv.around('076_the-animation-principles-approved-dec-20#178',7678,function(_dc,g,c){if(!(c.flinch>0))return _dc(g,c);const k=Math.sin((0.4-c.flinch)/0.4*Math.PI);g.save();g.translate(c.x,c.footY);g.scale(1+0.06*k,1-0.08*k);g.translate(-c.x,-c.footY-k*3*c.s);_dc(g,c);g.restore();
  if(k>0.3){g.globalAlpha=Math.min(1,k*1.5);outlined(g,'!',c.x,c.footY-20*c.s-k*3*c.s,22,'#d6332a');g.globalAlpha=1}});
 // SQUASH AND STRETCH: the Jumper stretches through his leap and squashes flat when he lands
@@ -8886,6 +9049,7 @@ PIPES.drawJumper.around('076_the-animation-principles-approved-dec-20#179',7679,
  if(e.state==='jump'){const f=Math.min(1,e.jt/e.jd),v=Math.cos(f*Math.PI);sy=1+0.17*v*v;sx=1/Math.sqrt(sy);py=e.footY-5.6*e.s-e.jy}
  else if(e.landT>0){const k=Math.sin((1-e.landT/0.22)*Math.PI);sy=1-0.28*k;sx=1+0.18*k}
  if(sx===1&&sy===1)return _dj(g,e);g.save();g.translate(e.x,py);g.scale(sx,sy);g.translate(-e.x,-py);_dj(g,e);g.restore()});
+// Each frame: start the Jumper's landing squash when he lands, and count down the wind-ups, flinches and squashes.
 PIPES.update.after('076_the-animation-principles-approved-dec-20#180',7680,function(rdt){if(!G||MODE!=='play'||PAUSED)return;const dt=rdt;
  for(const e of G.enemies){if(e.jumper){if(e.state==='jump')e._jmp=1;else if(e._jmp&&e.prone){e._jmp=0;e.landT=0.22}}}
  if(G.civs)for(const c of G.civs)if(c.flinch>0)c.flinch-=dt;
@@ -8896,11 +9060,17 @@ PIPES.update.after('076_the-animation-principles-approved-dec-20#180',7680,funct
    The sun sits high on the right of the sky in the daytime stages, so buildings and outlaws throw shadows down and to
    the left, and the walls darken on their left sides. Baked into the stage background once; outlaws' shadows are drawn
    live from their own sprites, so they move with them. */
+/** The sun's direction: how far shadows lean (skew) and how flat they are (sq). lightOn: only the daytime outdoor stages (town and bridge). */
 const SUNDIR={skew:0.55,sq:0.3};
 function lightOn(st){return st&&(st.type==='town'||st.type==='bridge')}
-const SILC=new Map();function silOf(spr){let c=SILC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#2a1408';g.fillRect(0,0,c.width,c.height);SILC.set(spr,c);return c}
-const SHADEC=new Map();function shadeOf(spr){let c=SHADEC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';
+/** A sprite's dark silhouette (for its shadow), made once and kept. */
+const SILC=new Map();
+function silOf(spr){let c=SILC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#2a1408';g.fillRect(0,0,c.width,c.height);SILC.set(spr,c);return c}
+/** A sprite's left-side shading (walls darker on their left), made once and kept. */
+const SHADEC=new Map();
+function shadeOf(spr){let c=SHADEC.get(spr);if(c)return c;c=document.createElement('canvas');c.width=spr.width;c.height=spr.height;const g=c.getContext('2d');g.drawImage(spr,0,0);g.globalCompositeOperation='source-in';
  const gr=g.createLinearGradient(0,0,c.width,0);gr.addColorStop(0,'rgba(30,14,4,0.34)');gr.addColorStop(0.45,'rgba(30,14,4,0.08)');gr.addColorStop(0.6,'rgba(255,240,200,0)');gr.addColorStop(1,'rgba(255,236,190,0.12)');g.fillStyle=gr;g.fillRect(0,0,c.width,c.height);SHADEC.set(spr,c);return c}
+// When a stage background is made: bake the buildings' shadows and side shading into it once.
 PIPES.renderBg.around('077_light-cast-shadows-and-the-shader-pass-a#181',7781,function(_rb,st,live){const c=_rb(st,live);if(!lightOn(st)||!qOn('light',true)||!st.bld||!st.bld.length)return c;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  // cast shadows on the street in front of each building, then the shaded walls
  for(const[k,bx,by,s]of st.bld){const b=BLD[k];if(!b)continue;const w=b.w*s,h=b.h*s,base=by+h,d=Math.min(70,h*0.2),sk=d*1.1;g.fillStyle='rgba(50,24,8,0.2)';g.beginPath();g.moveTo(bx+6,base);g.lineTo(bx+w-6,base);g.lineTo(bx+w-6-sk,base+d);g.lineTo(bx+6-sk,base+d);g.closePath();g.fill()}
@@ -8908,6 +9078,7 @@ PIPES.renderBg.around('077_light-cast-shadows-and-the-shader-pass-a#181',7781,fu
  return c});
 // outlaws standing on the ground cast a stretched shadow from their own sprite
 function eSpr(e){const pose=(e.patrol||e.walking)&&(e.state==='active'||e.state==='flee')?(e.fr?'walk1':'walk2'):(e.state==='active'&&e.timer<0.6?'aim':'stand');const t=(e.tall?(e.bottle?SP.enemyBNH:SP.enemyNH):(e.bottle?SP.enemyB:SP.enemy))[e.tier];return t&&t[pose]}
+// Outlaws' shadows are drawn live from their current sprite (squashed and leaned to the left), so they move with them.
 PIPES.drawEnemy.around('077_light-cast-shadows-and-the-shader-pass-a#182',7782,function(_de,g,e){if(G&&lightOn(G.st)&&!e.clip&&!e.prone&&!e.jumper&&(e.state==='active'||e.state==='flee'||e.state==='appear'||e.state==='hide')&&!(e.hideDist>0&&e.rise<0.98)&&qOn('light',true)){const spr=eSpr(e);if(spr){
   g.save();g.globalAlpha=0.24;g.translate(e.x,e.footY);g.transform(1,0,SUNDIR.skew,-SUNDIR.sq,0,0);if(e.dir<0)g.scale(-1,1);g.imageSmoothingEnabled=false;g.drawImage(silOf(spr),-6*e.s,-18*e.s,12*e.s,18*e.s);g.restore()}}
  return _de(g,e)});
@@ -8916,7 +9087,13 @@ PIPES.drawEnemy.around('077_light-cast-shadows-and-the-shader-pass-a#182',7782,f
    Warm colour grade, a soft glow round the sun, soft vignette and light film grain; heat haze shimmers above the
    ground only on the sunny desert stages. Off in menus' Settings › More settings › Lighting effects, and with battery saver. */
 const SHD={cv:null,gl:null,ok:null,u:{},tex:null,t0:performance.now()};
+/** Should the shader pass run? (Lighting on, battery saver off, not during the opening.) */
 function shdWanted(){return qOn('light',true)&&!qOn('batt',false)&&MODE!=='intro'}
+/**
+ * THE SHADER PASS, in simple terms: a second, invisible-to-clicks canvas sits exactly on top of the game. Each frame
+ * the finished game picture is handed to the graphics card (WebGL), which runs a tiny program on every pixel at once:
+ * a touch more colour, and slightly darker edges (a vignette). If the device can't do WebGL, it's simply skipped.
+ */
 function shdInit(){if(SHD.ok!==null)return SHD.ok;try{const c=document.createElement('canvas');c.style.cssText='position:fixed;pointer-events:none;image-rendering:pixelated;display:none';(cv.parentNode||document.body).insertBefore(c,cv.nextSibling);
  const gl=c.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false});if(!gl){SHD.ok=false;c.remove();return false}
  const vs='attribute vec2 p;varying vec2 v;void main(){v=p*0.5+0.5;v.y=1.0-v.y;gl_Position=vec4(p,0,1);}';
@@ -8932,13 +9109,16 @@ function shdInit(){if(SHD.ok!==null)return SHD.ok;try{const c=document.createEle
  for(const k of['t','haze','sun','res'])SHD.u[k]=gl.getUniformLocation(pr,k);
  c.addEventListener('webglcontextlost',e=>{e.preventDefault();SHD.ok=false;c.style.display='none'});
  Object.assign(SHD,{cv:c,gl,tex:tx,ok:true});return true}catch(e){SHD.ok=false;return false}}
+/** How much heat haze to use for the stage (outdoor daytime stages only). */
 function shdHaze(){if(!G||MODE!=='play')return 0;const st=G.st;if(!st)return 0;if(st.type==='chase'||st.type==='bridge'||st.type==='town')return 1;return 0}
+/** Each frame: keep the top canvas lined up with the game, send it the frame, and run the shader (hidden when switched off). */
 function shdFrame(){const want=shdWanted();if(!want){if(SHD.cv)SHD.cv.style.display='none';return}if(!shdInit())return;const c=SHD.cv,gl=SHD.gl;
  const r=cv.getBoundingClientRect();if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height;gl.viewport(0,0,c.width,c.height)}
  const st=c.style,L=r.left+'px',T=r.top+'px',Wd=r.width+'px',Hd=r.height+'px';if(st.left!==L)st.left=L;if(st.top!==T)st.top=T;if(st.width!==Wd)st.width=Wd;if(st.height!==Hd)st.height=Hd;
  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,cv)}catch(e){SHD.ok=false;c.style.display='none';return}
  const hz=shdHaze();gl.uniform1f(SHD.u.t,(performance.now()-SHD.t0)/1000);gl.uniform1f(SHD.u.haze,hz);gl.uniform2f(SHD.u.sun,G&&G.st&&G.st.type==='chase'?0.79:0.75,G&&G.st&&G.st.type==='chase'?0.17:0.2);gl.uniform2f(SHD.u.res,c.width,c.height);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(st.display!=='block')st.display='block'}
+// Run it after every draw (any error just skips it).
 PIPES.render.after('077_light-cast-shadows-and-the-shader-pass-a#183',7783,function(){try{shdFrame()}catch(e){}});
 
 
@@ -8994,14 +9174,18 @@ PIPES.render.after('078_dec-20-2#185', 7885, function () {
 
 // heat haze: only the far landscape (sky and mountains) shimmers, near the ground line; buildings, props, outlaws and townsfolk stay sharp
 function hzOn(){return G&&MODE==='play'&&qOn('light',true)&&!qOn('batt',false)&&G.st&&(G.st.type==='town'||G.st.type==='bridge'||G.st.type==='chase')&&!G.range}
+/** Builds the far landscape layer (sky and mesas only) that the heat haze ripples. */
 function hzBuild(){const far=document.createElement('canvas');far.width=W;far.height=H;const f=far.getContext('2d');f.imageSmoothingEnabled=false;f.fillStyle='#f8e4bc';f.fillRect(0,0,W,H);f.drawImage(BACKDROP2(),0,60,960,300);
  const near=document.createElement('canvas');near.width=W;near.height=H;const n=near.getContext('2d');n.drawImage(G.bg,0,0);const yb=362,A=n.getImageData(0,0,W,yb),B=f.getImageData(0,0,W,yb),a=A.data,b=B.data;
  for(let i=0;i<a.length;i+=4){if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])<8)a[i+3]=0}n.putImageData(A,0,0);G.hz={far,near,bg:G.bg}}
+/** Heat haze: redraws a band of the picture in 3-pixel strips, each nudged sideways by a wave — stronger lower down, near the hot ground. */
 function hzStrips(g,src,y0,y1,sy0){const t=performance.now()/1000;for(let y=y0;y<y1;y+=3){const k=Math.min(1,Math.max(0,(y-y0)/(y1-y0))),amp=2.2*k*k,dx=Math.sin(y*0.45+t*5)*amp;if(Math.abs(dx)<0.2)continue;g.drawImage(src,0,(sy0==null?y:y-y0+sy0),src.width===W?W:src.width,3,dx,y,W,3)}}
+// Apply the haze to the far landscape in the town and bridge stages (not while a building is jolting).
 PIPES.drawStageBg.around('078_dec-20-2#186',7886,function(_d,g){if(!hzOn()||G.st.type==='chase'||!G.bg||(G.st.bld&&G.st.bld.length&&stageBlds().some(b=>b.jolt>0||b.wob>0)))return _d(g);
  if(!G.hz||G.hz.bg!==G.bg){try{hzBuild()}catch(e){return _d(g)}}g.drawImage(G.hz.far,0,0);hzStrips(g,G.hz.far,210,362);g.drawImage(G.hz.near,0,0)});
 // train chase: the mountains are drawn fresh each frame, so their band is copied once and redrawn in shimmering strips
 const HZT=document.createElement('canvas');
+// The chase stage gets the haze on its far scenery too.
 PIPES.chaseSky.around('078_dec-20-2#187',7887,function(_cs,g,sc,t){const r=_cs(g,sc,t);if(!hzOn())return r;try{const m=g.getTransform(),y0=250,y1=328,dy0=Math.round(m.d*y0+m.f),dh=Math.round(m.d*(y1-y0));if(HZT.width!==g.canvas.width||HZT.height!==dh){HZT.width=g.canvas.width;HZT.height=dh}
  const h=HZT.getContext('2d');h.clearRect(0,0,HZT.width,dh);h.drawImage(g.canvas,0,dy0,g.canvas.width,dh,0,0,g.canvas.width,dh);g.save();g.setTransform(1,0,0,1,0,0);const tt=performance.now()/1000;
  for(let y=0;y<dh;y+=3){const k=y/dh,dx=Math.sin((y0+y/m.d)*0.45+tt*5)*1.7*k*k*m.a;if(Math.abs(dx)<0.3)continue;g.drawImage(HZT,0,y,HZT.width,3,dx,dy0+y,HZT.width,3)}g.restore()}catch(e){}return r});
@@ -12845,5 +13029,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0504';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0509';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

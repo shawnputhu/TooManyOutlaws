@@ -2,9 +2,14 @@
    The posters' top edges stay nailed; the lower part ripples and lifts off the board, catching the light as it turns,
    with gusts that come and go so they don't all move together. The bare wood of the sign has bullet holes. */
 // a poster cached to a canvas, then drawn in thin rows: the top stays nailed, the lower part ripples and lifts off the sign
+/** Poster pictures, made once per size and seed and kept. */
 const I15PC={};
 function i15posterCan(w,h,seed){const k=w+'x'+h+'x'+seed;if(I15PC[k])return I15PC[k];const c=document.createElement('canvas');c.width=Math.ceil(w)+4;c.height=Math.ceil(h)+4;const g=c.getContext('2d');g.translate(c.width/2,c.height/2);
  i3poster(g,0,0,w,h,0,seed,0,0);I15PC[k]=c;return c}
+/**
+ * Draws a poster blowing in the wind, in thin horizontal strips: the top strip stays put (nailed), and each strip
+ * further down is shifted and lifted a little more, following a wave — so the paper ripples. Brighter where it turns to the light.
+ */
 function i15poster(g,x,y,w,h,rot,seed,t,wind){const c=i15posterCan(w,h,seed),rows=Math.max(10,Math.round(h/2)),rh=c.height/rows;g.save();g.translate(x,y);g.rotate(rot);
  const gust=0.55+0.45*Math.sin(t*0.9+seed*1.7),A=wind*gust;
  // shadow on the sign under the lifted part
@@ -14,9 +19,11 @@ function i15poster(g,x,y,w,h,rot,seed,t,wind){const c=i15posterCan(w,h,seed),row
   const tilt=Math.cos(t*6.5-v*4+seed)*lift;if(Math.abs(tilt)>0.02){g.fillStyle=tilt>0?`rgba(255,250,230,${Math.min(0.35,tilt*0.5)})`:`rgba(60,35,10,${Math.min(0.3,-tilt*0.45)})`;g.fillRect(-c.width/2*sx+dx+2,yy,c.width*sx-4,sh+0.6)}
   yy+=sh}
  g.fillStyle='#7a7a80';g.beginPath();g.arc(0,-h/2+5,2.2,0,7);g.fill();g.restore()}
+/** Where the bullet holes are on the sign's bare wood; i15hole draws one (splintered rim, dark centre). */
 const I15HOLES=[[-246,-302],[-196,-309],[-92,-304],[18,-310],[96,-301],[188,-306],[244,-296],[-250,-248],[252,-244],[-236,-290],[236,-282],[-226,-14],[234,-28],[-232,-120],[226,-160]];
 function i15hole(g,x,y,r){g.fillStyle='#a8743f';g.beginPath();g.arc(x+0.6,y+0.6,r+1.6,0,7);g.fill();g.fillStyle='#1a0e06';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle='rgba(255,230,180,0.35)';g.fillRect(x-r-1,y-r-1,1.5,1.5);
  g.strokeStyle='rgba(40,20,8,0.55)';g.lineWidth=1;g.beginPath();for(let k=0;k<4;k++){const a=k*1.7+x*0.13;g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r);g.lineTo(x+Math.cos(a)*(r+4),y+Math.sin(a)*(r+4))}g.stroke()}
+// Adds the posters and bullet holes to the front of the DRY GULCH sign.
 PIPES.i3sign.around('075_opening-posters-in-the-wind-bullet-holes#171',7571,function(_s,g,cx,baseY,sc,t,front){if(!front)return _s(g,cx,baseY,sc,t,front);g.save();g.translate(cx,baseY);g.scale(sc,sc);
  const post=(x)=>{g.fillStyle='#5a3418';g.fillRect(x-14,-300,28,300);g.fillStyle='#6e4420';g.fillRect(x-14,-300,8,300);g.fillStyle='#4a2a12';for(let y=-290;y<0;y+=22)g.fillRect(x-6,y,2,12)};
  post(-230);post(230);

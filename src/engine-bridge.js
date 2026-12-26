@@ -2,8 +2,23 @@
    The engine core (World, EventBus, Pipeline, Time, InputActions, ScreenStack) is bundled above this file.
    Each game function below runs as a Pipeline: its original body is NAME__core, and every addition is a named
    system with an order (lower = closer to the core). List them in the console with ENGINE.pipes.get('update').list(). */
+/** ENGINE = the shared engine: the world of components and systems, the registry of pipelines, and the clock. */
 const ENGINE={world:new World(),pipes:new PipelineRegistry(),time:new Time()};
+/**
+ * PIPES = every game function that other files are allowed to add to, by name.
+ *
+ * HOW A PIPELINE WORKS, in simple terms: each line below does the same two things for one game function.
+ *   1. PIPES.NAME = ENGINE.pipes.define('NAME', ...) makes a pipeline whose centre is the original code, NAME__core.
+ *   2. function NAME(...a) { return PIPES.NAME.run(...a) } — so everywhere in the game that calls NAME() now runs the
+ *      whole pipeline instead of just the original.
+ * Other files then add their part with PIPES.NAME.around(id, order, fn) (wraps the call: it can act before, after,
+ * or instead) or .after(id, order, fn) (runs after). Each part has a name (id) and a number (order) that decides the
+ * layering: higher numbers wrap further out. This way a new feature can change, say, firing without editing the
+ * firing code itself, and every addition can be listed, switched off or tested on its own. It maps neatly onto
+ * Unity's systems and events for the port.
+ */
 const PIPES={};
+// One line per pipeline (the same pattern each time):
 PIPES.fireGuns=ENGINE.pipes.define('fireGuns',(...a)=>fireGuns__core(...a));function fireGuns(...a){return PIPES.fireGuns.run(...a)}
 PIPES.damageEnemy=ENGINE.pipes.define('damageEnemy',(...a)=>damageEnemy__core(...a));function damageEnemy(...a){return PIPES.damageEnemy.run(...a)}
 PIPES.killEnemy=ENGINE.pipes.define('killEnemy',(...a)=>killEnemy__core(...a));function killEnemy(...a){return PIPES.killEnemy.run(...a)}

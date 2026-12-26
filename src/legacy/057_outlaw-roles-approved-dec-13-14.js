@@ -3,9 +3,17 @@
    red: 3 hits, the tough guy: walks to your cover (7 s at least), staggers back when shot, waits there and hits you when you pop out
    windows and high spots: green and orange only · blue and red: ground only */
 // smooth scaling for anything that changes size: a crisp 8x copy, scaled down with high-quality smoothing
-const SM8=new Map();function sm8(spr){let c=SM8.get(spr);if(!c){c=document.createElement('canvas');c.width=spr.width*8;c.height=spr.height*8;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(spr,0,0,c.width,c.height);SM8.set(spr,c)}return c}
+const SM8=new Map();
+/**
+ * SMOOTH DEPTH, in simple terms: the tough red outlaw grows smoothly as he walks toward you. Pixel art scaled by odd
+ * amounts looks jagged, so each sprite is first blown up 8× with sharp pixels (sm8, kept in SM8), then drawn with
+ * smoothing on — big pixels that still glide smoothly in size. drawSpr picks smooth or plain drawing.
+ */
+function sm8(spr){let c=SM8.get(spr);if(!c){c=document.createElement('canvas');c.width=spr.width*8;c.height=spr.height*8;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(spr,0,0,c.width,c.height);SM8.set(spr,c)}return c}
 function drawSpr(g,spr,x,y,w,h,smooth){if(!smooth||!fOn('smoothDepth')){g.drawImage(spr,x,y,w,h);return}const o=g.imageSmoothingEnabled;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(sm8(spr),x,y,w,h);g.imageSmoothingEnabled=o}
+/** Sets an outlaw's colour and what comes with it: health (one more with the Tough Hides twist), bottles (orange), ammo belts (blue / orange 1, red 2). */
 function setTier(e,t){e.tier=t;e.hp=HP[t]+(dmod('tough')?1:0);e.bottle=t==='orange';e.band=(t==='blue'||t==='orange')?1:t==='red'?2:0}
+// When an outlaw is made: give him his role (who may stand where; reds walk toward you).
 PIPES.makeEnemy.around('057_outlaw-roles-approved-dec-13-14#75',5775,function(_mk,sp,tier,opt){const e=_mk(sp,tier,opt);if(!G||G.range||e.jumper)return e;
  const ground=sp.kind==='ground';
  const low=sp.kind==='door'||sp.kind==='pop';// street level, behind a prop or in a doorway: blue may stand there, red only walks the street
@@ -15,7 +23,9 @@ PIPES.makeEnemy.around('057_outlaw-roles-approved-dec-13-14#75',5775,function(_m
  if(e.tier==='red'&&ground&&!(opt&&opt.force)&&fOn('redTough')&&!G.chase){e.tough=true;e.patrol=false;e.stand=true;e.rt='walk';e.x0=e.x;e.y0=e.footY;e.stride=0;e.k=1;e.cd=0;
   e.tx=clamp(lerp(e.x,480,0.35),240,720);e.ty=fV('redNear');e.spd=Math.hypot(e.tx-e.x,e.ty-e.footY)/Math.max(7,fV('redWalk'))}
  return e});
+/** A red outlaw's size: normal for his distance, plus extra "loom" as he gets close. */
 function redScale(e){e.k=1+fV('redLoom')*SS01((e.footY-470)/90);e.s=gs(e.footY)*e.k}
+/** A red outlaw each frame: staggers back when shot, walks toward your cover (at least 7 s), waits there, and hits you when you pop out. */
 function redUpd(e,dt){e.smooth=true;
  if(e.stag>0){e.stag-=dt;const f=Math.max(0,e.stag)/fV('redStagT');e.lean=-Math.sin(f*Math.PI)*0.18*(e.x<480?1:-1);if(e.back>0){const m=Math.min(e.back,dt*110),ux=e.tx-e.x,uy=e.ty-e.footY,L=Math.hypot(ux,uy)||1;e.back-=m;e.x-=ux/L*m;e.footY-=uy/L*m;redScale(e)}return}
  e.lean=0;
