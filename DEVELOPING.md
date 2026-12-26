@@ -87,3 +87,11 @@ frames drawn in real time made runs differ. Tests step and draw the game themsel
 
 `src/legacy/` is stage 1 of the engine rebuild (see the architecture plan). Later stages move code out of it into
 `engine/`, `shooter/` and `game/`, with each stage checked against these tests and screenshots.
+
+## Comments
+
+Every variable, method, object and structure gets a comment saying what it's for and what it's trying to do, in
+plain language. Anything done for a non-obvious reason (a workaround, a timing trick, a performance choice) says why
+in simple terms. Keep the JSDoc `@param` / `@returns` / `@type` notes: editors read the types from them.
+Done so far: `engine/` and `shooter/` (phase 1). Next: `src/game/` (phase 2), then `src/legacy/` (phase 3).
+Comment-only passes are checked with an AST comparison (the program must be unchanged; only comments and layout differ).

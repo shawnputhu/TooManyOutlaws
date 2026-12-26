@@ -11,20 +11,34 @@
 <script>
 (()=>{
 /**
- * EventBus: systems announce what happened (a typed event object) and others listen, instead of calling or
- * wrapping each other. Listeners run in priority order (higher first), then in the order they subscribed.
+ * EVENT BUS — a message board. One part of the game announces something that happened ("an outlaw died",
+ * "the player was hurt") by posting an event, and any part that cares listens for that kind of event.
+ *
+ * Why: the part that announces doesn't need to know who's listening. Adding a sound, an achievement or a stat
+ * for "outlaw died" means adding a listener, without touching the outlaw code.
+ *
+ * Event kinds are classes (e.g. class OutlawDied { constructor(id) { this.id = id; } }); listeners sign up per class.
+ * Listeners run in priority order (higher first), then in the order they signed up.
  *
  * C# equivalent: Dictionary<Type, List<Listener>>; events are classes or structs.
  */
 class EventBus {
   constructor() {
+    // For each kind of event, its listeners: the function to call, its priority, and a sign-up number.
     /** @type {Map<Function, {fn:Function, priority:number, seq:number}[]>} */
     this.listeners = new Map();
+    // A counter giving each sign-up a number, so equal priorities keep their sign-up order.
     this._seq = 0;
+    // How many announcements are currently running inside each other. A listener can announce another event,
+    // which is fine, but if that loops forever the game would freeze; past 32 deep we stop with an error instead.
     /** @type {number} how deep emit() calls are nested, to catch runaway loops */
     this._depth = 0;
   }
 
+  /**
+   * Signs up to hear one kind of event. Returns a function you call to stop listening.
+   * Example: const stop = bus.on(OutlawDied, e => score += 100);  ...later: stop();
+   */
   /**
    * @template T
    * @param {new (...a:any[]) => T} type event class
@@ -35,41 +49,60 @@ class EventBus {
   on(type, fn, priority = 0) {
     const list = this.listeners.get(type) || [];
     list.push({ fn, priority, seq: this._seq++ });
+    // Highest priority first; for equal priority, whoever signed up first.
     list.sort((a, b) => b.priority - a.priority || a.seq - b.seq);
     this.listeners.set(type, list);
     return () => this.off(type, fn);
   }
 
-  /** Listens for one event only. */
-  once(type, fn, priority = 0) { const stop = this.on(type, e => { stop(); fn(e); }, priority); return stop; }
+  /** Signs up for the next event of this kind only, then stops listening by itself. */
+    once(type, fn, priority = 0) { const stop = this.on(type, e => { stop(); fn(e); }, priority); return stop; }
 
+  /** Stops a listener. */
   /** @param {Function} type @param {Function} fn */
   off(type, fn) { const list = this.listeners.get(type); if (list) this.listeners.set(type, list.filter(l => l.fn !== fn)); }
 
+  /**
+   * Announces an event to every listener of its kind, in order. A listener can set `e.handled = true` to say
+   * "I've dealt with it", and the rest are skipped (useful when, say, a shield should absorb a hit).
+   * Returns the event, so the announcer can read anything listeners wrote into it.
+   */
   /**
    * Sends an event to every listener of its class. A listener can set `e.handled = true` to stop the rest.
    * @template T @param {T} e @returns {T}
    */
   emit(e) {
-    const list = this.listeners.get(/** @type {any} */ (e).constructor);
+    const list = this.listeners.get(/** @type {any} */ (e).constructor); // the event's class picks the listeners
     if (!list || !list.length) return e;
     if (++this._depth > 32) { this._depth = 0; throw new Error(`EventBus: events nested too deep (${e.constructor.name})`); }
+    // list.slice() runs over a copy, so a listener that signs up or stops during the announcement can't upset the loop.
+    // `finally` makes sure the depth count goes back down even if a listener crashes.
     try { for (const l of list.slice()) { l.fn(e); if (/** @type {any} */ (e).handled) break; } }
     finally { this._depth--; }
     return e;
   }
 
+  /** How many listeners a kind of event has (for tests and debugging). */
   /** @param {Function} type @returns {number} */
   count(type) { return (this.listeners.get(type) || []).length; }
 
+  /** Removes every listener of every kind. */
   clear() { this.listeners.clear(); }
 }
 /**
- * Pipeline: one game function (update, render, onKey ...) run as an ordered list of named systems.
+ * PIPELINE — lets many features add their own step to one game function (update, render, onKey...) in a set order.
  *
- * Each system either runs AFTER the inner work (`after`) or AROUND it (`around`, receiving `next`), and its
- * `order` decides where it sits: lower order = closer to the core function. This is the explicit, inspectable
- * replacement for wrapping a function by reassigning it.
+ * The problem it solves, in simple terms: the game has one "update" function that runs every frame, but dozens
+ * of features (the Hotel, Dead-eye, invincibility, lessons...) each need to do something during it. Without
+ * this, each feature would replace update() with its own version that calls the old one, a chain that's hard
+ * to see and easy to break. A pipeline keeps a visible, sorted list of steps instead.
+ *
+ * Two kinds of step:
+ *   after(name, order, fn)  — runs once the inner work is done, with the same inputs. "Do this too."
+ *   around(name, order, fn) — gets `next` (everything inside it) and decides whether, when and how to call it.
+ *                             It can do work before, after, or instead ("in the Hotel, don't run the campaign's").
+ * `order` is the step's position: lower numbers sit closer to the core function, higher numbers wrap outside.
+ * Picture layers of an onion around the core function, the highest order on the outside.
  *
  * C# equivalent: a class holding a sorted List<PipelineStage>; `around` = Func<Next, args, result>.
  */
@@ -79,45 +112,67 @@ class Pipeline {
    * @param {Function} core the innermost function
    */
   constructor(name, core) {
+    // The pipeline's name, for error messages and debugging.
     /** @type {string} */ this.name = name;
+    // The original function at the centre of the onion.
     /** @type {Function} */ this.core = core;
+    // Every step added: its name, position, kind, the function to run, and whether it's switched on.
     /** @type {{name:string, order:number, kind:'after'|'around', fn:Function, enabled:boolean}[]} */
     this.stages = [];
+    // The ready-to-run chain, built from the steps the first time it's needed. Building it once (instead of
+    // sorting the steps every frame) keeps it fast. Set back to null whenever the steps change, to rebuild.
     /** @type {Function|null} */ this._compiled = null;
   }
 
+  /** Adds a step that wraps the inner work: fn(next, ...inputs). */
   /** A system that wraps the inner work: fn(next, ...args). @returns {Pipeline} */
   around(name, order, fn) { return this._add(name, order, 'around', fn); }
 
+  /** Adds a step that runs after the inner work, with the same inputs: fn(...inputs). */
   /** A system that runs after the inner work with the same arguments: fn(...args). @returns {Pipeline} */
   after(name, order, fn) { return this._add(name, order, 'after', fn); }
 
+  /** Switches a step off or back on by name (it stays in the list). Handy for testing one feature at a time. */
   /** @param {string} name @param {boolean} on */
   setEnabled(name, on) { const s = this.stages.find(q => q.name === name); if (s) { s.enabled = on; this._compiled = null; } }
 
+  /** Takes a step out completely. */
   /** @param {string} name */
   remove(name) { this.stages = this.stages.filter(q => q.name !== name); this._compiled = null; }
 
+  /** The steps as readable text, innermost first, e.g. "7801:around:078_invulnerable". For debugging. */
   /** Names in run order, innermost first. @returns {string[]} */
   list() { return this._sorted().map(s => `${s.order}:${s.kind}:${s.name}${s.enabled ? '' : ' (off)'}`); }
 
-  /** Runs the pipeline. */
-  run(...args) { return (this._compiled || this._compile())(...args); }
+  /** Runs the whole chain with these inputs (building it first if the steps changed). */
+    run(...args) { return (this._compiled || this._compile())(...args); }
 
+  /** Shared by around() and after(): checks the step, stores it and marks the chain for rebuilding. */
   _add(name, order, kind, fn) {
     if (typeof fn !== 'function') throw new Error(`Pipeline ${this.name}: stage ${name} has no function`);
+    // Names must be unique, so a feature can't accidentally add itself twice.
     if (this.stages.some(s => s.name === name)) throw new Error(`Pipeline ${this.name}: stage ${name} already exists`);
     this.stages.push({ name, order, kind, fn, enabled: true });
     this._compiled = null;
-    return this;
+    return this; // so calls can be chained: p.after(...).around(...)
   }
 
+  /** A copy of the steps sorted by position (lowest first), leaving the original list alone. */
   _sorted() { return this.stages.slice().sort((a, b) => a.order - b.order); }
 
+  /**
+   * Builds the onion, from the core outwards.
+   * - Start with f = the core function.
+   * - Going up the sorted steps: "after" steps are collected in a small group; when an "around" step comes
+   *   (or at the end) the group is folded in, so the new f = "run the old f, then each collected step".
+   * - An "around" step becomes the new f = "call the step, handing it the old f as `next`".
+   * The result is one function that runs everything in the right order.
+   */
   _compile() {
     const core = this.core;
-    let f = (...a) => core(...a);
-    let posts = [];
+    let f = (...a) => core(...a);   // the chain so far (starts as just the core)
+    let posts = [];                 // "after" steps waiting to be folded in
+    // Fold the waiting "after" steps around the current chain.
     const flush = () => {
       if (!posts.length) return;
       const inner = f, list = posts;
@@ -125,11 +180,11 @@ class Pipeline {
       posts = [];
     };
     for (const s of this._sorted()) {
-      if (!s.enabled) continue;
+      if (!s.enabled) continue;                               // switched-off steps are skipped
       if (s.kind === 'after') { posts.push(s.fn); continue; }
-      flush();
+      flush();                                                // "after" steps below this one go inside it
       const inner = f, fn = s.fn;
-      f = (...a) => fn(inner, ...a);
+      f = (...a) => fn(inner, ...a);                          // wrap: the step gets the inner chain as `next`
     }
     flush();
     this._compiled = f;
@@ -137,109 +192,162 @@ class Pipeline {
   }
 }
 
-/** Every pipeline in the game, by name. */
+/** PIPELINE REGISTRY — the list of every pipeline in the game, looked up by name ("update", "render"...). */
 class PipelineRegistry {
+  // name -> pipeline
   constructor() { /** @type {Map<string, Pipeline>} */ this.map = new Map(); }
+  /** Creates a pipeline around a core function and files it under a name. */
   /** @param {string} name @param {Function} core @returns {Pipeline} */
   define(name, core) { const p = new Pipeline(name, core); this.map.set(name, p); return p; }
+  /** Finds a pipeline by name; a wrong name is an error, so typos show up straight away. */
   /** @param {string} name @returns {Pipeline} */
   get(name) { const p = this.map.get(name); if (!p) throw new Error(`No pipeline named ${name}`); return p; }
+  /** Every pipeline name, for debugging. */
   /** @returns {string[]} */
   names() { return [...this.map.keys()]; }
 }
 
 /**
- * Entity-component-system world.
- *   Entity    = a number.
- *   Component = a plain data object (an instance of a component class); one of each class per entity.
- *   System    = a GameSystem subclass; declares the component classes it needs and runs over those entities.
+ * WORLD — the container that holds every "thing" in the game and runs the rules that act on them.
+ *
+ * The idea in simple terms (called an "entity-component-system", or ECS):
+ *   Entity    = just an ID number, like a name tag. The player is entity 5, an outlaw is entity 12, and so on.
+ *   Component = a small box of data stuck onto an entity: Health {current, max}, Cover {amount, target}, etc.
+ *               An entity can carry one box of each kind. What an entity "is" comes from which boxes it carries.
+ *   System    = a rule that runs every frame over all entities carrying certain boxes. Example: the
+ *               InvulnerabilitySystem counts down the timer on every entity that has an Invulnerable box.
+ *
+ * Why build it this way: data and rules stay separate, so new behaviour is a new box or a new system, without
+ * editing a big "Player" class. It also maps directly onto Unity.
  *
  * C# equivalent: World owns Dictionary<Type, Dictionary<int, IComponent>> stores and a sorted List<GameSystem>.
  * In Unity DOTS: EntityManager + SystemBase; in GameObject style: GameObjects + MonoBehaviours + managers.
  */
 class World {
   constructor() {
+    // The ID the next new entity will get. Starts at 1 because 0 is kept to mean "no entity".
     /** @type {number} next entity id; 0 is never used, so 0 can mean "no entity" */
     this._next = 1;
+    // Every entity ID that currently exists.
     /** @type {Set<number>} */ this.entities = new Set();
+    // The data boxes, filed by kind: for each component class, a list of "entity ID -> its box of that kind".
+    // Filing by kind makes "every entity with Health" a quick lookup.
     /** @type {Map<Function, Map<number, object>>} component class -> (entity -> component) */
     this.stores = new Map();
+    // The rules (systems), kept sorted so they always run in the same order.
     /** @type {GameSystem[]} */ this.systems = [];
+    // A message board: one part of the game posts "outlaw died", others that care can listen. See EventBus.js.
     /** @type {EventBus} */ this.events = new EventBus();
+    // Shared helpers found by name (audio, saving, input...), so systems don't need to import them directly.
     /** @type {Map<string, any>} named services (audio, save, input ...) */ this.services = new Map();
+    // Entities asked to be removed during this frame. They're removed at the end of the frame, because removing
+    // something while a rule is still looping over the list can make the loop skip or crash.
     /** @type {number[]} entities waiting to be destroyed at the end of the frame */ this._doomed = [];
+    // How many seconds of game time this world has run.
     /** @type {number} total time simulated, seconds */ this.time = 0;
   }
 
-  // ---- entities ----
+  // ---- entities: creating and removing things ----
+
+  /** Makes a new, empty entity (a fresh ID with no data boxes yet) and returns its ID. */
   /** @returns {number} a new entity id */
   createEntity() { const id = this._next++; this.entities.add(id); return id; }
 
-  /** Builds an entity from a recipe: { components: { ClassName: {field: value} } } and a class lookup. */
-  spawn(recipe, classes) {
+  /**
+   * Builds an entity from a recipe (a plain description), for example
+   *   { name: 'outlaw', components: { Health: { current: 3, max: 3 }, Transform: { x: 200 } } }
+   * `classes` turns each name in the recipe ("Health") into the real class to create.
+   * Goal: enemies and props can be described as data (even loaded from a file) instead of written as code.
+   */
+    spawn(recipe, classes) {
     const id = this.createEntity();
     for (const [name, values] of Object.entries(recipe.components || {})) {
       const C = classes[name];
+      // A typo in a recipe should fail loudly now, not cause a confusing bug later.
       if (!C) throw new Error(`Recipe ${recipe.name || '?'}: unknown component ${name}`);
+      // Make a box with its default values, then overwrite the ones the recipe gives.
       this.add(id, Object.assign(new C(), values));
     }
     return id;
   }
 
-  /** Marks an entity for removal at the end of the frame (safe while systems are iterating). */
-  destroy(id) { if (this.entities.has(id)) this._doomed.push(id); }
+  /** Asks for an entity to be removed at the end of the frame (the safe way while rules are running). */
+    destroy(id) { if (this.entities.has(id)) this._doomed.push(id); }
 
-  /** Removes an entity and its components now. */
-  destroyNow(id) { for (const s of this.stores.values()) s.delete(id); this.entities.delete(id); }
+  /** Removes an entity and all its data boxes immediately. Only use when no rule is looping over entities. */
+    destroyNow(id) { for (const s of this.stores.values()) s.delete(id); this.entities.delete(id); }
 
+  /** True while the entity still exists (it hasn't been removed). */
   /** @param {number} id @returns {boolean} */
   alive(id) { return this.entities.has(id); }
 
-  // ---- components ----
+  // ---- components: attaching, reading and removing data boxes ----
+
+  /**
+   * Attaches a data box to an entity and returns it. The box's class decides which list it is filed in
+   * (a Health box goes in the Health list). Attaching a second box of the same kind replaces the first.
+   */
   /** @template T @param {number} id @param {T} component @returns {T} */
   add(id, component) {
     if (!this.entities.has(id)) throw new Error(`add: entity ${id} does not exist`);
-    const C = component.constructor;
+    const C = component.constructor; // the box's class, e.g. Health
     let store = this.stores.get(C);
+    // The first box of a new kind creates that kind's list.
     if (!store) { store = new Map(); this.stores.set(C, store); }
     store.set(id, component);
     return component;
   }
 
+  /** Reads an entity's box of one kind, e.g. world.get(player, Health). Gives undefined if it has none. */
   /** @template T @param {number} id @param {new (...a:any[]) => T} C @returns {T|undefined} */
   get(id, C) { const s = this.stores.get(C); return s ? /** @type {T} */ (s.get(id)) : undefined; }
 
+  /** True if the entity carries a box of this kind. */
   /** @param {number} id @param {Function} C @returns {boolean} */
   has(id, C) { const s = this.stores.get(C); return !!s && s.has(id); }
 
+  /** Takes a box of one kind off an entity (the entity itself stays). */
   /** @param {number} id @param {Function} C */
   remove(id, C) { const s = this.stores.get(C); if (s) s.delete(id); }
 
+  /**
+   * Finds every entity that carries ALL the listed kinds of box, e.g. query(Health, Cover).
+   * Speed trick: it starts from the shortest list (the rarest kind), so it checks as few entities as possible.
+   */
   /**
    * Entities that have every listed component, smallest store first.
    * @param {...Function} classes @returns {number[]}
    */
   query(...classes) {
-    if (!classes.length) return [...this.entities];
+    if (!classes.length) return [...this.entities]; // no kinds asked for: everything
     const stores = classes.map(C => this.stores.get(C) || new Map()).sort((a, b) => a.size - b.size);
     const out = [];
+    // Walk the shortest list; keep the entities that also appear in every other list.
     for (const id of stores[0].keys()) if (stores.every(s => s.has(id))) out.push(id);
     return out;
   }
 
-  // ---- systems ----
+  // ---- systems: the rules ----
+
+  /** Adds a rule. Rules are re-sorted by their `order` number so lower numbers always run first. */
   /** @param {GameSystem} system @returns {GameSystem} */
   addSystem(system) {
     this.systems.push(system);
     this.systems.sort((a, b) => a.order - b.order);
-    system.world = this;
-    system.onCreate(this);
+    system.world = this;     // the rule can find its world later
+    system.onCreate(this);   // its one-time setup
     return system;
   }
 
+  /** Finds an added rule by its class, e.g. world.getSystem(InvulnerabilitySystem). */
   /** @template T @param {new (...a:any[]) => T} C @returns {T|undefined} */
   getSystem(C) { return /** @type {any} */ (this.systems.find(s => s instanceof C)); }
 
+  /**
+   * One frame of the world: advance the clock, run every switched-on rule once (each given only the entities
+   * that carry the boxes it asked for), then remove anything that asked to be destroyed this frame.
+   * dt = seconds since the last frame (about 1/60).
+   */
   /** Runs every enabled system once, then removes entities destroyed during the frame. @param {number} dt */
   update(dt) {
     this.time += dt;
@@ -247,56 +355,92 @@ class World {
     this.flush();
   }
 
-  /** Removes entities marked with destroy(). */
-  flush() { if (!this._doomed.length) return; for (const id of this._doomed) this.destroyNow(id); this._doomed.length = 0; }
+  /** Carries out the removals that destroy() queued up. */
+    flush() { if (!this._doomed.length) return; for (const id of this._doomed) this.destroyNow(id); this._doomed.length = 0; }
 
-  // ---- services ----
+  // ---- services: shared helpers looked up by name ----
+
+  /** Registers a helper under a name, e.g. world.provide('audio', mySoundPlayer). */
   /** @param {string} name @param {any} service */
   provide(name, service) { this.services.set(name, service); return service; }
+  /** Gets a helper by name. A missing one is an error, so the mistake shows up straight away. */
   /** @param {string} name */
   service(name) { const s = this.services.get(name); if (!s) throw new Error(`No service named ${name}`); return s; }
 }
 
-/** Base class for systems. Override update(); set static-like fields in the constructor. */
+/**
+ * GAME SYSTEM — the template every rule is built from. A rule says which kinds of box it needs (`query`) and
+ * what to do with them each frame (`update`). Example:
+ *   class Poison extends GameSystem { constructor() { super({ query: [Health] }); }
+ *     update(world, dt, ids) { for (const id of ids) world.get(id, Health).current -= dt; } }
+ */
 class GameSystem {
   /** @param {{name?:string, order?:number, query?:Function[]}} [o] */
   constructor(o = {}) {
+    // A readable name for debugging; defaults to the class name.
     /** @type {string} */ this.name = o.name || this.constructor.name;
+    // When it runs compared with other rules: lower numbers go first.
     /** @type {number} lower runs first */ this.order = o.order ?? 0;
+    // The kinds of box an entity must carry for this rule to act on it.
     /** @type {Function[]} component classes this system needs */ this.query = o.query || [];
+    // Switch to pause just this rule.
     /** @type {boolean} */ this.enabled = true;
+    // The world it was added to (filled in by addSystem).
     /** @type {World|null} */ this.world = null;
   }
+  /** One-time setup when the rule is added to a world. Override if needed. */
   /** Called once when added to a world. @param {World} world */
   onCreate(world) {}
+  /** The rule itself, run every frame. Override this. */
   /** @param {World} world @param {number} dt seconds @param {number[]} entities matching this.query */
   update(world, dt, entities) {}
 }
 /**
- * Time: turns real frame time into simulation steps.
- *   - fixed step (default 1/60 s) with an accumulator, like Unity's FixedUpdate, so physics and timers behave the
- *     same on fast and slow screens; capped so a long stall does not run hundreds of catch-up steps
- *   - timeScale for slow motion, and hitStop() for short freezes on big hits
+ * TIME — turns "how long since the last frame" into a number of equal-sized game steps.
+ *
+ * Why, in simple terms: screens refresh at different speeds (60, 120, 144 times a second), and a busy moment can
+ * make one frame take longer. If the game moved things by "however long the frame took", fast and slow screens
+ * would play slightly differently, and the tests couldn't replay a run exactly. So the game always moves in
+ * steps of exactly 1/60 of a second. Real time is poured into a bucket (the "accumulator"); each full 1/60 s in
+ * the bucket is one step. A 120 Hz screen runs a step every other frame; a stutter runs two steps to catch up.
+ *
+ * It also handles slow motion (timeScale) and hit-stop (a split-second freeze on a big hit, for impact).
  *
  * C# equivalent: a plain class with the same fields; Unity: Time.fixedDeltaTime and Time.timeScale.
  */
 class Time {
   /** @param {{step?:number, maxSteps?:number, snap?:number}} [o] snap: a frame within this many seconds of one step counts as exactly one step (stops 0-or-2-step stutter on 60 Hz screens) */
   constructor(o = {}) {
+    // "Close enough" tolerance. A 60 Hz screen's frames are almost, but not exactly, 1/60 s apart. Without this,
+    // the bucket would sometimes be a hair short (0 steps) and next frame a hair over (2 steps), which looks
+    // like a stutter. A frame within `snap` seconds of one step counts as exactly one step.
     /** @type {number} */ this.snap = o.snap ?? 0;
+    // Length of one game step, in seconds.
     /** @type {number} seconds per fixed step */ this.step = o.step ?? 1 / 60;
+    // The most steps allowed in one frame. After a long pause (switching tabs) we don't try to replay every
+    // missed second at once, which would freeze the game; we just drop the backlog.
     /** @type {number} most steps run in one frame */ this.maxSteps = o.maxSteps ?? 5;
+    // Game speed: 1 = normal, 0.5 = half speed (slow motion).
     /** @type {number} 1 = normal speed, 0.5 = half speed */ this.timeScale = 1;
+    // Seconds of hit-stop left, counted in real time.
     /** @type {number} seconds of hit-stop left (real time) */ this.stopLeft = 0;
+    // Game speed during hit-stop: 0 = fully frozen, 0.05 = nearly frozen.
     /** @type {number} scale used while hit-stopped (0 = frozen) */ this.stopScale = 0;
+    // The bucket of not-yet-used time (always less than one step after advance()).
     /** @type {number} */ this.accumulator = 0;
+    // Total game time run, in seconds.
     /** @type {number} simulated seconds since start */ this.elapsed = 0;
+    // How many frames have been fed in.
     /** @type {number} frames counted */ this.frame = 0;
   }
 
+  /** Starts a short freeze. If one is already running, the longer of the two wins (they don't add up). */
   /** Freezes (or nearly freezes) the game for a moment. @param {number} seconds @param {number} [scale=0] */
   hitStop(seconds, scale = 0) { if (seconds > this.stopLeft) { this.stopLeft = seconds; this.stopScale = scale; } }
 
+  /**
+   * Called once per screen frame with the real seconds since the last one. Returns how many game steps to run.
+   */
   /**
    * Feeds one real frame and returns the fixed steps to simulate this frame.
    * @param {number} realDt seconds since the last frame
@@ -304,53 +448,85 @@ class Time {
    */
   advance(realDt) {
     this.frame++;
+    // Never negative, never more than the most steps we'd allow.
     realDt = Math.max(0, Math.min(realDt, this.step * this.maxSteps));
+    // "Close enough" to one step counts as exactly one step (see `snap`).
     if (this.snap && Math.abs(realDt - this.step) < this.snap) realDt = this.step;
+    // Slow motion, and hit-stop on top of it.
     let scale = this.timeScale;
     if (this.stopLeft > 0) { this.stopLeft = Math.max(0, this.stopLeft - realDt); scale *= this.stopScale; }
+    // Pour the (scaled) time into the bucket, then take out as many whole steps as fit.
     this.accumulator += realDt * scale;
     let n = 0;
     while (this.accumulator >= this.step && n < this.maxSteps) { this.accumulator -= this.step; n++; }
+    // Hit the limit: throw away the leftover backlog rather than carrying it into the next frames.
     if (n === this.maxSteps) this.accumulator = 0;
     this.elapsed += n * this.step;
     return n;
   }
 
+  /**
+   * How far the leftover time is towards the next step, from 0 to 1. Drawing code can use it to place things
+   * part-way between two steps, so motion looks smooth on fast screens.
+   */
   /** 0..1: how far between two steps the current frame is, for smooth drawing. @returns {number} */
   alpha() { return this.accumulator / this.step; }
 }
 /**
- * InputActions: game code asks about actions ("fire", "popOut", "reload"), never about keys.
- * Bindings map physical inputs (key codes, mouse buttons, touch buttons) to actions and can be remapped and saved.
+ * INPUT ACTIONS — the game asks "is the player firing / popping out / reloading?", never "is the W key down?".
+ *
+ * Why: a list of bindings links physical inputs (keys, mouse buttons, touch buttons) to named actions. The game
+ * code only knows the action names, so letting players remap keys, or adding a controller later, means changing
+ * the bindings, not the game code. Bindings can be saved with the player's settings.
  *
  * C# equivalent: Unity's Input System InputActionAsset / InputAction, or a Dictionary<string, List<string>>.
  */
+/** Announced when an action starts (e.g. 'fire' pressed). `source` is the input that did it, e.g. 'Mouse0'.
+ *  A listener can set `handled = true` to say it used the press. */
 class ActionPressed { /** @param {string} action @param {string} source */ constructor(action, source) { this.action = action; this.source = source; this.handled = false; } }
+/** Announced when an action stops (the key or button is let go). */
 class ActionReleased { /** @param {string} action @param {string} source */ constructor(action, source) { this.action = action; this.source = source; this.handled = false; } }
 
 class InputActions {
+  /**
+   * events: the message board the presses are announced on.
+   * defaults: the starting bindings, e.g. { popOut: ['KeyW'], fire: ['Mouse0'] } (one action can have several inputs).
+   */
   /**
    * @param {import('./EventBus.js').EventBus} events
    * @param {Record<string, string[]>} defaults action -> bindings, e.g. { popOut: ['KeyW'], fire: ['Mouse0'] }
    */
   constructor(events, defaults = {}) {
     this.events = events;
+    // JSON.parse(JSON.stringify(...)) makes a full, separate copy. Without the copy, changing a binding would also
+    // change the defaults (they'd be the same object), and "reset to defaults" would stop working.
+    // The original bindings, kept for "reset".
     /** @type {Record<string, string[]>} */ this.defaults = JSON.parse(JSON.stringify(defaults));
+    // The bindings in use now (the player may have changed them).
     /** @type {Record<string, string[]>} */ this.bindings = JSON.parse(JSON.stringify(defaults));
+    // The actions being held right now.
     /** @type {Set<string>} actions held right now */ this.down = new Set();
   }
 
+  /** Which actions an input triggers, e.g. actionsFor('KeyW') -> ['popOut']. */
   /** @param {string} input e.g. 'KeyW' @returns {string[]} actions bound to it */
   actionsFor(input) { const out = []; for (const a in this.bindings) if (this.bindings[a].includes(input)) out.push(a); return out; }
 
+  /** Which inputs trigger an action (a copy, so changing it doesn't change the bindings). Used to show key names. */
   /** @param {string} action @returns {string[]} */
   inputsFor(action) { return (this.bindings[action] || []).slice(); }
 
-  /** Rebinds an action to one input, freeing that input from any other action. */
-  rebind(action, input) { for (const a in this.bindings) this.bindings[a] = this.bindings[a].filter(i => i !== input); this.bindings[action] = [input]; }
+  /** Remaps an action to one input. That input is taken off every other action first, so one key never does two things. */
+    rebind(action, input) { for (const a in this.bindings) this.bindings[a] = this.bindings[a].filter(i => i !== input); this.bindings[action] = [input]; }
 
+  /** Puts every binding back to the defaults. */
   reset() { this.bindings = JSON.parse(JSON.stringify(this.defaults)); }
 
+  /**
+   * Called by the browser layer when a key or button goes down. Each action that input is bound to becomes
+   * "held" and is announced, but only if it wasn't already held (a held key repeats in the browser; we want one
+   * press). Returns true if any listener used it, so the browser layer can stop the page from also reacting.
+   */
   /** Call from the platform layer when a physical input goes down. @returns {boolean} whether any action used it */
   press(input) {
     let used = false;
@@ -358,124 +534,163 @@ class InputActions {
     return used;
   }
 
-  /** Call when a physical input goes up. */
-  release(input) { for (const a of this.actionsFor(input)) if (this.down.delete(a)) this.events.emit(new ActionReleased(a, input)); }
+  /** Called when a key or button goes up: its actions stop being held and that's announced. */
+    release(input) { for (const a of this.actionsFor(input)) if (this.down.delete(a)) this.events.emit(new ActionReleased(a, input)); }
 
+  /** True while an action is held, e.g. isDown('deadEye'). */
   /** @param {string} action @returns {boolean} */
   isDown(action) { return this.down.has(action); }
 
+  /** The bindings as text, to store with the player's settings. */
   /** @returns {string} saved form */ save() { return JSON.stringify(this.bindings); }
+  /**
+   * Loads saved bindings. Only actions that still exist in the defaults are taken (an action removed in an update
+   * is ignored), and damaged save text is ignored, keeping the current bindings rather than crashing.
+   */
   /** @param {string} json */ load(json) { try { const b = JSON.parse(json); for (const a in this.defaults) if (Array.isArray(b[a])) this.bindings[a] = b[a]; } catch (e) { /* keep current */ } }
 }
 /**
- * ScreenStack: which screen is showing (menu, play, journal, pause ...). Screens stack, so a pause menu or a
- * dialog sits on top of play and returns to it. Each screen gets enter/exit/update/draw calls.
+ * SCREEN STACK — keeps track of which screen is showing: the main menu, playing, the journal, the pause menu...
+ *
+ * Screens pile up like plates. Playing is at the bottom; pausing puts the pause menu on top; closing it takes the
+ * top plate off and you're back to playing exactly where you were. The bottom plate is the "base": what the game
+ * is doing right now, whatever overlays sit above it.
+ * Each screen is told when it opens (enter), closes (exit), and each frame to update and draw.
  *
  * C# equivalent: a Stack<IScreen>; Unity: additive scenes or a UI state machine.
  */
+
+/** SCREEN — the template for one screen. A real screen overrides the methods it needs. */
 class Screen {
+  // Its name, e.g. 'menu', 'play', 'pause'.
   /** @param {string} id */ constructor(id) { /** @type {string} */ this.id = id; }
+  // Called when the screen opens; `data` is anything the opener wants to pass in.
   /** @param {any} [data] */ enter(data) {}
+  // Called when the screen closes.
   exit() {}
-  /** The bottom screen (menu, play, journal ...): what the screen "is", with overlays such as pause above it. */
-  get base() { return this.stack.length ? this.stack[0].id : null; }
-
-  /** Swaps the bottom screen and keeps any overlays above it. Setting the same screen again does nothing. */
-  setBase(id, data) {
-    const from = this.base; if (from === id) return;
-    if (this.stack.length) this.stack[0].exit();
-    const s = this._screen(id); if (this.stack.length) this.stack[0] = s; else this.stack.push(s); s.enter(data);
-    this.events.emit(new ScreenChanged(from, id));
-  }
-
-  /** Whether a screen is anywhere on the stack. @param {string} id */
-  has(id) { return this.stack.some(s => s.id === id); }
-
-  /** Takes a screen out wherever it is (closing an overlay that is not on top). @param {string} id */
-  remove(id) { const i = this.stack.findIndex(s => s.id === id); if (i < 0) return; const from = this.id; const [s] = this.stack.splice(i, 1); s.exit(); this.events.emit(new ScreenChanged(from, this.id)); }
-
+  // Called every frame while it's the top screen. dt = seconds since the last frame.
   /** @param {number} dt */ update(dt) {}
+  // Draws the screen. g is the canvas drawing context.
   /** @param {any} g drawing context */ draw(g) {}
+  // "See-through": true for overlays like the pause menu, so the screen underneath is still drawn behind them.
   /** @returns {boolean} true when screens under this one should still draw (overlays) */ get transparent() { return false; }
 }
 
+/** The event announced whenever the showing screen changes, e.g. from 'play' to 'pause' (music listens for it). */
 class ScreenChanged { /** @param {string|null} from @param {string|null} to */ constructor(from, to) { this.from = from; this.to = to; } }
 
+/** SCREEN STACK — the pile itself, plus the list of known screens. */
 class ScreenStack {
+  /**
+   * events: the message board to announce screen changes on.
+   * opts.fallback: makes a basic screen on the spot for a name nobody registered, so older parts of the game
+   * that just set a name still work.
+   */
   /**
    * @param {import('./EventBus.js').EventBus} events
    * @param {{fallback?:(id:string)=>Screen}} [opts] fallback makes a screen for an id nobody registered
    */
-  constructor(events, opts = {}) { this.events = events; /** @type {Screen[]} */ this.stack = []; /** @type {Map<string, Screen>} */ this.screens = new Map(); this.fallback = opts.fallback || null; }
+  constructor(events, opts = {}) {
+    this.events = events;
+    // The pile: index 0 is the bottom (the base), the last one is the top (what has the player's attention).
+    /** @type {Screen[]} */ this.stack = [];
+    // Every known screen by name, created once and reused.
+    /** @type {Map<string, Screen>} */ this.screens = new Map();
+    this.fallback = opts.fallback || null; }
 
+  /** Adds a screen to the known list. */
   /** @param {Screen} s */ register(s) { this.screens.set(s.id, s); return s; }
+  /** The top screen (or null if none). */
   /** @returns {Screen|null} */ get top() { return this.stack[this.stack.length - 1] || null; }
+  /** The top screen's name. */
   /** @returns {string|null} */ get id() { return this.top ? this.top.id : null; }
 
-  /** Replaces the whole stack with one screen. */
-  go(id, data) { const from = this.id; while (this.stack.length) this.stack.pop().exit(); this._push(id, data); this.events.emit(new ScreenChanged(from, id)); }
-  /** Puts a screen on top (pause menu, dialog). */
-  push(id, data) { const from = this.id; this._push(id, data); this.events.emit(new ScreenChanged(from, id)); }
-  /** Removes the top screen. */
-  pop() { const from = this.id; const s = this.stack.pop(); if (s) s.exit(); this.events.emit(new ScreenChanged(from, this.id)); }
+  /** Clears the pile (closing every screen) and opens one screen, e.g. going back to the main menu. */
+    go(id, data) { const from = this.id; while (this.stack.length) this.stack.pop().exit(); this._push(id, data); this.events.emit(new ScreenChanged(from, id)); }
+  /** Puts a screen on top of the pile, e.g. opening the pause menu over play. */
+    push(id, data) { const from = this.id; this._push(id, data); this.events.emit(new ScreenChanged(from, id)); }
+  /** Takes the top screen off, e.g. closing the pause menu. */
+    pop() { const from = this.id; const s = this.stack.pop(); if (s) s.exit(); this.events.emit(new ScreenChanged(from, this.id)); }
 
-  /** The bottom screen (menu, play, journal ...): what the screen "is", with overlays such as pause above it. */
-  get base() { return this.stack.length ? this.stack[0].id : null; }
+  /** The bottom screen's name: what the game is doing (menu, play, hotel...) whatever sits on top. */
+    get base() { return this.stack.length ? this.stack[0].id : null; }
 
-  /** Swaps the bottom screen and keeps any overlays above it. Setting the same screen again does nothing. */
-  setBase(id, data) {
+  /** Swaps the bottom screen but keeps overlays above it, e.g. switching from the menu to play. Same screen again: no change. */
+    setBase(id, data) {
     const from = this.base; if (from === id) return;
     if (this.stack.length) this.stack[0].exit();
     const s = this._screen(id); if (this.stack.length) this.stack[0] = s; else this.stack.push(s); s.enter(data);
     this.events.emit(new ScreenChanged(from, id));
   }
 
+  /** True if a screen is anywhere in the pile. */
   /** Whether a screen is anywhere on the stack. @param {string} id */
   has(id) { return this.stack.some(s => s.id === id); }
 
+  /** Takes one screen out from wherever it is in the pile (not just the top). */
   /** Takes a screen out wherever it is (closing an overlay that is not on top). @param {string} id */
   remove(id) { const i = this.stack.findIndex(s => s.id === id); if (i < 0) return; const from = this.id; const [s] = this.stack.splice(i, 1); s.exit(); this.events.emit(new ScreenChanged(from, this.id)); }
 
+  /** Updates only the top screen: screens underneath are frozen (that's what makes pause pause). */
   /** @param {number} dt */ update(dt) { const t = this.top; if (t) t.update(dt); }
-  /** Draws from the lowest visible screen up. */
-  draw(g) { let i = this.stack.length - 1; while (i > 0 && this.stack[i].transparent) i--; for (; i < this.stack.length; i++) this.stack[i].draw(g); }
+  /**
+   * Draws the pile bottom-up, starting from the lowest screen that can be seen: walk down from the top while
+   * screens are see-through, then draw from there upwards. A solid screen hides everything under it, so those
+   * aren't drawn at all (saves work).
+   */
+    draw(g) { let i = this.stack.length - 1; while (i > 0 && this.stack[i].transparent) i--; for (; i < this.stack.length; i++) this.stack[i].draw(g); }
 
+  /** Shared by go() and push(): finds the screen, puts it on top and tells it it opened. */
   _push(id, data) { const s = this._screen(id); this.stack.push(s); s.enter(data); }
+  /** Finds a screen by name, making a basic one with `fallback` if allowed; otherwise a wrong name is an error. */
   _screen(id) { let s = this.screens.get(id); if (!s && this.fallback) s = this.register(this.fallback(id)); if (!s) throw new Error(`No screen named ${id}`); return s; }
 }
 /**
- * Game modes as recipes. A recipe names the systems and features the mode uses and its boss, so a new mode (or a new
- * game) is mostly a new recipe:
+ * MODES — each game mode (the Campaign Trail, Hotel Highscore, the range, lessons...) is described by a recipe:
+ * which shared features and systems it uses, and which boss it has.
  *
  *   modes.register({ id: 'hotel', uses: ['cover', 'deadEye', 'powerUps', 'weapons'], boss: 'hampton' });
  *
- * When a mode starts, world systems the recipe does not list are switched off and the ones it lists are switched on
- * (systems are matched by name, e.g. 'InvulnerabilitySystem'), and a ModeStarted event goes out. Code that is not a
- * world system asks `modes.uses('deadEye')`.
+ * Why: a new mode is mostly a new recipe rather than new code. When a mode starts, the world's systems are
+ * switched on or off to match its recipe (matched by name, e.g. 'InvulnerabilitySystem'), and a ModeStarted
+ * event is announced. Code that isn't a world system just asks `modes.uses('deadEye')` before doing its thing.
  *
  * C# equivalent: a ModeRecipe ScriptableObject (List<string> systems, string boss) and a ModeDirector that enables
  * the matching systems.
  */
+/** Announced when a mode starts: the new mode's recipe, and the id of the mode before it (or null). */
 class ModeStarted { constructor(recipe, previous) { this.recipe = recipe; this.previous = previous; } }
 
+/** MODE REGISTRY — the list of mode recipes and which one is running. */
 class ModeRegistry {
+  // world: the game world, whose systems get switched on/off. recipes: id -> recipe. current: the running mode's recipe.
   /** @param {import('./World.js').World} world */
   constructor(world) { this.world = world; /** @type {Map<string, object>} */ this.recipes = new Map(); /** @type {object|null} */ this.current = null; }
 
+  /**
+   * Adds a recipe. Missing parts get defaults (no systems, no boss). Object.freeze locks the recipe so nothing can
+   * change it by accident while the game runs: recipes are fixed descriptions, not live state.
+   *   uses: shared features the mode turns on ('cover', 'deadEye'...)
+   *   systems: world systems to run (by class name)
+   *   boss / bossByStage: the mode's boss, or "each stage has its own" (the campaign)
+   */
   /** @param {{id:string, name?:string, uses:string[], systems?:string[], boss?:string|null, bossByStage?:boolean}} recipe @returns {ModeRegistry} */
   register(recipe) {
     if (this.recipes.has(recipe.id)) throw new Error(`ModeRegistry: mode ${recipe.id} already exists`);
     this.recipes.set(recipe.id, Object.freeze({ systems: [], boss: null, bossByStage: false, ...recipe, uses: Object.freeze([...recipe.uses]) })); return this;
   }
 
+  /** A recipe by id (or null). */
   /** @param {string} id */ get(id) { return this.recipes.get(id) || null; }
+  /** The running mode's id (or null). */
   /** @returns {string|null} */ get id() { return this.current ? this.current.id : null; }
 
+  /** True if the running mode uses a feature or system, e.g. uses('deadEye'). */
   /** Whether the current mode uses a feature or system. @param {string} name */
   uses(name) { return !!this.current && (this.current.uses.includes(name) || this.current.systems.includes(name)); }
 
-  /** Starts a mode: switches world systems to match the recipe and announces it. Starting the current mode again does nothing. */
-  start(id) {
+  /** Starts a mode: each world system is switched on only if the recipe lists it, then the change is announced. */
+    start(id) {
     if (this.current && this.current.id === id) return this.current;
     const r = this.recipes.get(id); if (!r) throw new Error(`No mode named ${id}`);
     const prev = this.current; this.current = r;
@@ -484,49 +699,89 @@ class ModeRegistry {
     return r;
   }
 }
-/** Where an entity is: screen x, the y of its feet (or anchor), its scale and facing. C#: Unity's Transform. */
-class Transform { constructor() { /** @type {number} */ this.x = 0; /** @type {number} */ this.y = 0; /** @type {number} */ this.scale = 1; /** @type {number} 1 right, -1 left */ this.dir = 1; } }
 /**
- * Player components for any shooting game: data only, no behaviour.
+ * TRANSFORM — a data box (component) for where an entity is on screen and which way it faces.
+ * Goal: every system that moves or draws something reads its position from the same place.
+ * C#: Unity's Transform.
+ */
+class Transform { constructor() {
+  // Left-right position on the 960-wide screen, in pixels.
+  /** @type {number} */ this.x = 0;
+  // Up-down position: for a character, the y of its feet (so characters line up on the ground).
+  /** @type {number} */ this.y = 0;
+  // Size: 1 = normal, 0.5 = half (far away), 2 = double (close).
+  /** @type {number} */ this.scale = 1;
+  // Facing: 1 = right, -1 = left (the sprite is mirrored).
+  /** @type {number} 1 right, -1 left */ this.dir = 1; } }
+/**
+ * PLAYER COMPONENTS — the data boxes (see World.js) that together make up the player. Data only, no behaviour:
+ * the rules that use them live in shooter/systems. Nothing here is specific to Dry Gulch, so any shooting game
+ * could reuse them.
  * C#/Unity: [Serializable] classes (GameObject style) or IComponentData structs (DOTS).
  */
-/** Marks the entity controlled by the player. */
+/** A label with no data: "this entity is the one the player controls". Lets systems find the player with query(PlayerTag). */
 class PlayerTag {}
-/** Hit points. */
+/** Hearts: how many are left (`current`) and the most you can have (`max`). 12 by default. */
 class Health { constructor() { /** @type {number} */ this.current = 12; /** @type {number} */ this.max = 12; } }
-/** Can't be hurt while time > 0. */
+/** Invincibility after a hit: `time` = seconds left (can't be hurt while above 0); `duration` = seconds each hit gives. */
 class Invulnerable { constructor() { /** @type {number} seconds left */ this.time = 0; /** @type {number} seconds granted per hit */ this.duration = 1; } }
-/** How far into cover the player is (0 = out, 1 = fully in) and where they are heading. */
+/**
+ * Cover: `amount` = how far behind cover you are right now (0 = fully out, 1 = fully hidden); `target` = where
+ * you're heading (0 or 1). Keeping the two apart lets cover slide smoothly instead of snapping.
+ */
 class Cover { constructor() { /** @type {number} */ this.amount = 1; /** @type {number} */ this.target = 1; } }
-/** Dead-eye (slow-motion aim): meter counted in bars, and how long a pop-out Dead-eye run has left. */
+/** Dead-eye (slow-motion aiming): `meter` = how much is stored, in bars; `runTime` = seconds left on a pop-out Dead-eye. */
 class DeadEye { constructor() { /** @type {number} */ this.meter = 1; /** @type {number} */ this.runTime = 0; } }
-/** Money earned this stage. */
+/** Money earned this stage (shown top right). */
 class Wallet { constructor() { /** @type {number} */ this.score = 0; } }
-/** Hit streak. */
+/** The combo: how many hits in a row without a miss. */
 class Combo { constructor() { /** @type {number} */ this.count = 0; } }
-/** Weapons carried and which one is out. */
+/** The weapons carried (`slots`, e.g. ['six', 'shotgun']) and which slot is in your hands (`current`, 0 or 1). */
 class Loadout { constructor() { /** @type {string[]} */ this.slots = ['six']; /** @type {number} */ this.current = 0; } }
-/** Power-ups that stack for the rest of the stage: stars (score bonus) and clocks (faster reloads). */
+/** Power-ups that keep adding up until the stage ends: `stars` (bigger payouts) and `clocks` (faster reloads). */
 class PowerUpStacks { constructor() { /** @type {number} */ this.stars = 0; /** @type {number} */ this.clocks = 0; } }
-/** Something the player can shoot. C#: a Hittable component. */
+/** TARGET COMPONENTS — data boxes for things the player shoots (outlaws, bosses, objects). */
+/** "Can be shot": an entity carrying this can be hit. `enabled = false` makes it ignore shots for now (e.g. while it's hiding). */
 class Hittable { constructor() { /** @type {boolean} */ this.enabled = true; } }
-/** Money paid when this target is knocked out. */
+/** The money the player earns for knocking this target out (`points`, 100 by default). */
 class Bounty { constructor() { /** @type {number} */ this.points = 100; } }
 
-/** Counts down invulnerability after a hit. */
+/**
+ * INVINCIBILITY AFTER A HIT — the rule that counts the timer down, plus two helpers the damage code uses.
+ * The full story of how a hit is blocked is in src/legacy/078_dec-20-2.js.
+ */
+/**
+ * The countdown rule: every frame, each entity with an Invulnerable box loses dt seconds off its timer, stopping
+ * at 0 (never negative). order 100 = runs after most other rules.
+ */
 class InvulnerabilitySystem extends GameSystem {
   constructor() { super({ order: 100, query: [Invulnerable] }); }
   update(world, dt, entities) { for (const id of entities) { const inv = world.get(id, Invulnerable); if (inv.time > 0) inv.time = Math.max(0, inv.time - dt); } }
 }
 
 /**
+ * Can this player be hurt right now? Yes if the timer has run out, or if the player has no Invulnerable box at all.
+ */
+/**
  * Decides whether a hit lands, and starts invulnerability when it does.
  * @param {import('../../engine/core/World.js').World} world @param {number} player
  * @returns {boolean} true when the player can be hurt right now
  */
 function canBeHurt(world, player) { const inv = world.get(player, Invulnerable); return !inv || inv.time <= 0; }
+/** Starts the timer after a hit that took a heart: sets it to the full `duration` (1 second). */
 /** @param {import('../../engine/core/World.js').World} world @param {number} player */
 function startInvulnerable(world, player) { const inv = world.get(player, Invulnerable); if (inv) inv.time = inv.duration; }
+/**
+ * HIT TEST — "what did that shot at (x, y) hit?"
+ *
+ * Looks at every entity that can be shot (has Hittable and a position) and keeps those whose hit box contains
+ * the point. The mode decides the details through two functions it hands in:
+ *   rectOf(id) — the target's hit box right now {x, y, w, h} (a crouching outlaw's box is smaller), or null.
+ *   canHit(id) — any extra rule, e.g. "not while he's behind a crate". Defaults to always yes.
+ * Results come back in creation order (oldest target first), so the same shot always gives the same answer.
+ * That matters for the tests, which replay games and expect identical results.
+ * C#: a static HitTest class over a query, or Physics2D.OverlapPoint in Unity.
+ */
 /**
  * Finds what a shot at (x, y) hits. The mode supplies `rectOf(id)` (its targets' hit boxes) and `canHit(id)`.
  * Returns entity ids in creation order, the same order the targets were spawned.
@@ -539,20 +794,45 @@ function startInvulnerable(world, player) { const inv = world.get(player, Invuln
 function targetsAt(world, x, y, rectOf, canHit = () => true) {
   const out = [];
   for (const id of world.query(Hittable, Transform)) {
-    if (!world.get(id, Hittable).enabled || !canHit(id)) continue;
+    if (!world.get(id, Hittable).enabled || !canHit(id)) continue; // switched off, or the mode says no
+    // Inside the box? (between its left and right edges, and between its top and bottom)
     const r = rectOf(id); if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) out.push(id);
   }
-  return out.sort((a, b) => a - b);
+  return out.sort((a, b) => a - b); // entity IDs count up as they're made, so sorting by ID = creation order
 }
+/**
+ * COVER — slides the player into or out of cover at a steady speed.
+ *
+ * `cover.target` is where the player wants to be (1 = hidden, 0 = out); `cover.amount` is where they are now.
+ * Each frame, `amount` moves towards the target by at most `speed × dt`, so ducking takes a moment (1/6 s at the
+ * default speed) instead of snapping, which is what makes it look like a duck.
+ * forceOut: a boss attack can push the player out of cover; then the target is treated as 0 whatever they press.
+ */
 /**
  * Moves the player into or out of cover at a steady speed. A boss can force the player out (forceOut).
  * Called once a frame at the point in the frame where the mode wants cover to settle.
  * @param {import('../components/PlayerComponents.js').Cover} cover @param {number} dt @param {boolean} forceOut @param {number} [speed=6] cover units per second
  */
 function stepCover(cover, dt, forceOut, speed = 6) {
+  // d = how far there is still to go; max = the most it may move this frame.
   const target = forceOut ? 0 : cover.target, d = target - cover.amount, max = dt * speed;
+  // Move by d, but never more than max in either direction (so it can't overshoot or jump).
   cover.amount += d < -max ? -max : d > max ? max : d;
 }
+/**
+ * DEAD-EYE — the slow-motion aiming rule. Runs once a frame and answers "is Dead-eye on right now?".
+ *
+ * It's on when ALL of these are true:
+ *   - the player is holding the Dead-eye key, or a pop-out Dead-eye run (the button that pops you out in slow
+ *     motion) still has time left;
+ *   - the player is out of cover (it can't be used while hiding);
+ *   - there's something left in the meter;
+ *   - the mode allows it right now (not during intros or the end screen).
+ * While on, the meter drains. The mode itself does the slowing of time and the sounds; this only decides on/off.
+ *
+ * de: the player's DeadEye box. o.dt: seconds since the last frame. o.drain: drain speed; at 1, one full bar
+ * lasts 4 seconds (that's the 0.25 below: a quarter of a bar per second).
+ */
 /**
  * Dead-eye: while the player holds it (or a pop-out Dead-eye run is going) and is out of cover, time slows and the
  * meter drains. Returns whether Dead-eye is on this frame; the mode applies the slow motion and the sounds.
@@ -561,10 +841,24 @@ function stepCover(cover, dt, forceOut, speed = 6) {
  * @returns {boolean}
  */
 function stepDeadEye(de, o) {
+  // A pop-out run's clock only ticks while you're actually out of cover.
   if (de.runTime > 0 && !o.inCover) de.runTime -= o.dt;
+  // 0.001 rather than 0: treats a tiny leftover sliver as empty, so the meter can't flicker on and off at the end.
   if ((o.held || de.runTime > 0) && !o.inCover && de.meter > 0.001 && o.allowed) { de.meter = Math.max(0, de.meter - 0.25 * o.dt * o.drain); return true; }
   return false;
 }
+/**
+ * POWER-UPS — what each pickup does to the player when collected. Every mode uses this one function, so a
+ * heart or a star behaves the same everywhere.
+ *
+ * Effects that need the mode's own state (golden rounds go into that mode's guns; extra time goes on that mode's
+ * clock) are done by functions the mode hands in through `ctx`. The amounts are in ctx too, so a mode can tune them.
+ *   health  — gives back hearts, never past the cap
+ *   gold    — golden rounds (the mode loads them)
+ *   deadeye — +1 bar of Dead-eye, never past the max
+ *   star    — +1 star (bigger payouts for the rest of the stage)
+ *   time    — +1 clock (faster reloads), extra time, and a combo boost
+ */
 /**
  * Applies a power-up to the player entity. Mode-specific effects (golden rounds, extra time) go through ctx.
  * @param {import('../../engine/core/World.js').World} world @param {number} player
@@ -580,43 +874,76 @@ function applyPowerUp(world, player, type, ctx) {
 }
 
 /**
- * Makes a player entity the single source of truth for an existing state object's fields.
- * Each listed field of `state` becomes a property that reads and writes a component field, so older code that
- * says `state.hp -= 1` updates Health.current. Used while a game moves onto components (the "strangler" pattern).
+ * PLAYER BINDING — links a mode's state object (the campaign's G, the Hotel's HT) to a player entity.
+ *
+ * The problem, in simple terms: the older code keeps the player's data as plain fields, like `G.hp`. The newer
+ * code keeps it in data boxes on an entity, like Health.current. Rewriting every line that says `G.hp -= 1` at
+ * once would be risky. So instead, each listed field is quietly replaced by a "pass-through": reading `G.hp`
+ * reads Health.current, and writing `G.hp = 5` writes Health.current. Old and new code then share one copy of
+ * the data, and the old code can be moved over bit by bit. (Programmers call this the "strangler" pattern: the
+ * new system grows around the old one until the old one can be removed.)
  * C#: a thin adapter class with properties that forward to components.
  */
+// The campaign's links. Each entry is [field on G, data box class, field in the box], e.g. G.hp <-> Health.current.
+// Other modes pass their own list (the Hotel's is HOTEL_FIELDS in src/game/080_hotel.js).
 const PLAYER_FIELDS = [['hp', Health, 'current'], ['invT', Invulnerable, 'time'], ['coverT', Cover, 'amount'], ['coverTarget', Cover, 'target'],
   ['score', Wallet, 'score'], ['combo', Combo, 'count'], ['deRun', DeadEye, 'runTime'], ['stars', PowerUpStacks, 'stars'], ['clocks', PowerUpStacks, 'clocks']];
 
 class PlayerBinding {
   /**
+   * world: the game world the player entity lives in.
+   * fields: which state fields link to which box fields (defaults to the campaign's list).
+   */
+  /**
    * @param {import('../../engine/core/World.js').World} world
    * @param {[string, Function, string][]} [fields] which state fields map to which component fields (each mode can have its own)
    */
-  constructor(world, fields = PLAYER_FIELDS) { this.world = world; this.fields = fields; /** @type {number} */ this.player = 0; /** @type {object|null} */ this.state = null; /** @type {object|null} */ this.run = null; }
+  constructor(world, fields = PLAYER_FIELDS) {
+    this.world = world; this.fields = fields;
+    // The player entity's ID (0 = not made yet).
+    /** @type {number} */ this.player = 0;
+    // The state object currently linked (e.g. this stage's G). A new stage makes a new G, which needs linking again.
+    /** @type {object|null} */ this.state = null;
+    // The run object currently linked (the campaign's RUN, which carries Dead-eye between stages).
+    /** @type {object|null} */ this.run = null; }
 
-  /** Binds `state` (once per state object) and `run.deadeye` (once per run object). Call every frame; cheap when nothing changed. */
-  sync(state, run) {
+  /**
+   * Makes sure `state` (and `run`) are linked. Called every frame; it only does work when it's handed a different
+   * object than last time (a new stage or run), so the every-frame call costs almost nothing.
+   */
+    sync(state, run) {
     if (state && state !== this.state) this._bindState(state);
     if (run && run !== this.run && this.player) this._bindRun(run);
   }
 
+  /** The player's box of one kind, e.g. binding.get(DeadEye). */
   /** @template T @param {new () => T} C @returns {T} */
   get(C) { return this.world.get(this.player, C); }
 
+  /**
+   * Links a new state object: removes the old player entity, makes a fresh one with every player box, then turns
+   * each listed field of the state into a pass-through to its box (keeping the value it already had).
+   */
   _bindState(state) {
     if (this.player) this.world.destroyNow(this.player);
     const w = this.world, id = this.player = w.createEntity();
     w.add(id, new PlayerTag());
     for (const C of [Health, Invulnerable, Cover, DeadEye, Wallet, Combo, Loadout, PowerUpStacks]) w.add(id, new C());
     for (const [key, C, field] of this.fields) bindField(state, key, w.get(id, C), field);
-    this.state = state; this.run = null;
+    this.state = state; this.run = null; // a new state means the run must be linked again too
   }
 
+  /** Links the run's Dead-eye meter (RUN.deadeye) to the DeadEye box, so the meter carries over between stages. */
   _bindRun(run) { bindField(run, 'deadeye', this.world.get(this.player, DeadEye), 'meter'); this.run = run; }
 }
 
-/** Replaces obj[key] with a property backed by comp[field], keeping the current value. */
+/**
+ * Turns obj[key] into a pass-through to comp[field].
+ * 1. Copy the value it has now into the box, so nothing is lost. (If the field is already a pass-through, its
+ *    current value is read through it.)
+ * 2. Replace the field with a getter/setter pair: reading it reads the box, writing it writes the box.
+ * "configurable: true" allows linking it again later (the next stage).
+ */
 function bindField(obj, key, comp, field) {
   const d = Object.getOwnPropertyDescriptor(obj, key);
   if (d && d.get) { const v = d.get.call(obj); if (v !== undefined) comp[field] = v; }
@@ -624,8 +951,21 @@ function bindField(obj, key, comp, field) {
   Object.defineProperty(obj, key, { get() { return comp[field]; }, set(v) { comp[field] = v; }, enumerable: true, configurable: true });
 }
 /**
- * Weapon definitions: one place for every weapon's names and numbers. Tuning values live in the game's tuners
- * (the *Tune keys name them). C#/Unity: a WeaponDefinition ScriptableObject per weapon.
+ * WEAPON DEFINITIONS — the one place each weapon's name, description and basic numbers are written down.
+ *
+ * Fields:
+ *   id        — the weapon's code name, used everywhere else to refer to it
+ *   name      — full name (shop, loadout); short — the name on the swap button
+ *   desc      — the line shown in the shop
+ *   capacity  — rounds before a reload
+ *   dual      — two guns at once (the six-shooters)
+ *   ...Tune   — the NAME of a tuning value, not the value itself. The actual numbers (damage, reload time...) live
+ *               in the game's tuning panel so they can be adjusted while playing; this says which one to look up.
+ *               e.g. damageTune: 'sgDmg' means "the shotgun's damage is the tuner value sgDmg".
+ *   pierces / fullDrawPierces — the shot goes through the first target into the next
+ *   scope     — has a scope view (the rifle)
+ *   charge    — damage multiplier at each draw level (the bow: ×1, ×2, ×3)
+ * C#/Unity: a WeaponDefinition ScriptableObject per weapon.
  */
 const WEAPON_DEFS = {
   six: { id: 'six', name: 'Six-shooters', short: 'Six-shooters', desc: 'Two revolvers, 6 shots each. Fire both for double damage.', capacity: 6, dual: true },
@@ -640,8 +980,20 @@ const WEAPON_DEFS = {
   daggers: { id: 'daggers', name: 'Smoke & Daggers', short: 'Daggers', desc: '10 daggers on ropes: throw, then Retract. Smoke bombs freeze time for a volley.', capacity: 10,
     rateTune: 'dgRate', smokeFuseTune: 'smFuse', smokeFreezeTune: 'smFreeze' },
 };
-/** Weapons bought at the Gunsmith (the six-shooters are always carried). */
+/** The weapons sold at the Gunsmith; you carry one alongside the six-shooters, which you always have. */
 const LONG_GUNS = ['shotgun', 'rifle', 'bow', 'gatling', 'daggers'];
+/**
+ * WEAPON — the template every weapon follows, so any mode can carry any weapon.
+ *
+ * How weapons and modes talk, in simple terms: a weapon knows how IT works (ammo, reload time, drawing its
+ * HUD) but not where the targets are or what a hit does, because that's different in the campaign, the Hotel
+ * and the lessons. So each mode hands its weapons a "ShooterContext" (ctx): a bundle of small functions that
+ * answer those questions for that mode. "Where is the player aiming?" -> ctx.aimX(). "Hit everything in a
+ * line" -> ctx.pierce(...). The same shotgun code then works in every mode.
+ *
+ * The list below describes every function a mode can put in its ctx.
+ * C#: an abstract class Weapon : ScriptableObject (data) + a WeaponBehaviour (logic).
+ */
 /**
  * The interface every weapon follows, so any mode can carry any weapon.
  * A mode supplies a ShooterContext: where targets are, how a hit is applied, whether the player can shoot.
@@ -664,110 +1016,360 @@ const LONG_GUNS = ['shotgun', 'rifle', 'bow', 'gatling', 'daggers'];
  * @property {string[]} chargeColors   @property {(name:string) => any} sprite
  */
 class Weapon {
+  // def: this weapon's entry in WEAPON_DEFS (its name, capacity, tuning names).
   /** @param {object} def an entry of WEAPON_DEFS */ constructor(def) { this.def = def; }
+  // Its code name ('shotgun'), taken from the definition.
   get id() { return this.def.id; }
+  // The methods each weapon fills in (the defaults here do nothing):
+  // fire — shoot at the point (x, y).
   /** @param {ShooterContext} ctx @param {number} x @param {number} y */ fire(ctx, x, y) {}
+  // reload — start reloading.
   /** @param {ShooterContext} ctx */ reload(ctx) {}
+  // update — every frame: reload timers, cooldowns, animations. dt = seconds since the last frame.
   /** @param {ShooterContext} ctx @param {number} dt */ update(ctx, dt) {}
+  // drawHud — draw its ammo display. g = the canvas drawing context.
   /** @param {any} g @param {ShooterContext} ctx */ drawHud(g, ctx) {}
+  // drawCrosshair — draw its aiming mark at (x, y).
   /** @param {any} g @param {number} x @param {number} y */ drawCrosshair(g, x, y) {}
+  // ready — can it fire right now (not reloading, cooled down)?
   /** @returns {boolean} */ get ready() { return true; }
 }
 
-/** Every weapon, by id. */
+/** WEAPON REGISTRY — the list of every weapon, looked up by its code name. */
 class WeaponRegistry {
+  // code name -> weapon
   constructor() { /** @type {Map<string, Weapon>} */ this.map = new Map(); }
+  // Adds a weapon to the list.
   /** @param {Weapon} w */ register(w) { this.map.set(w.id, w); return w; }
+  // Finds a weapon; gives undefined if there's no such weapon (for "maybe" lookups).
   /** @param {string} id @returns {Weapon|undefined} */ find(id) { return this.map.get(id); }
+  // Finds a weapon; a wrong name is an error (for lookups that must succeed, so typos show up).
   /** @param {string} id @returns {Weapon} */ get(id) { const w = this.map.get(id); if (!w) throw new Error(`No weapon ${id}`); return w; }
+  // Every weapon's code name.
   /** @returns {string[]} */ ids() { return [...this.map.keys()]; }
 }
+/**
+ * LONG GUNS — the shotgun, rifle and bow. Each is a Weapon (see Weapon.js) and talks to the game only through
+ * `ctx`, the mode's ShooterContext, so the same code runs in the campaign, the Hotel and the lessons.
+ *
+ * Where their state lives: in the "weapon set" W that each mode keeps, one small object per weapon:
+ *   W.sg (shotgun)  W.rf (rifle)  W.bw (bow). `stateKey` tells each weapon which one is its own.
+ * (A later step can turn those into components on the player entity.)
+ *
+ * Every long gun also has `pill`: the colours of the rounded ammo box at the bottom middle of the screen.
+ */
 /**
  * The long guns. Behaviour moved here unchanged from the game's shared weapon functions (engine rebuild, stage 3b).
  * Each weapon's state lives in the weapon set W (W.sg, W.rf, W.bw); a later step makes those components.
  * @typedef {import('./Weapon.js').ShooterContext} ShooterContext
  */
 
-/** shotgun: its firing, reloading, timers, ammo display and crosshair. All game access goes through `ctx`. */
+/**
+ * SHOTGUN — 2 shells; one blast hits everything inside the circle around the aim.
+ * State (W.sg): shells (0–2) · cd: seconds until it can fire again · rel: reloading? · p: reload progress 0..1 ·
+ * need: how many shells this reload is putting in (1 or 2).
+ */
 class ShotgunWeapon extends Weapon {
   constructor() { super(WEAPON_DEFS.shotgun); this.stateKey = 'sg'; this.pill = { fill: '#4a4f56', stroke: '#3a3f46' }; }
+
+  /**
+   * Fires one shell at the aim point. Nothing happens while reloading or between shots (cd).
+   * Empty: click, the RELOAD warning and a hint. Otherwise: use a shell, start the gap between shots, hit
+   * everything in the circle, praise multi-hits ("3 at once!"), muzzle effects, and if that was the last shell,
+   * start reloading by itself 0.35 s later (if the player still has the shotgun out and hasn't reloaded).
+   */
   /** @param {ShooterContext} ctx @param {object} s this weapon's state @param {object} W the whole weapon set */
-  fire(ctx, st, W) { const mx = ctx.aimX(), my = ctx.aimY();
-const s=W.sg;if(s.rel||s.cd>0)return;if(!s.shells){ctx.empty();ctx.flashReload();ctx.hint('Out of shells! Right-click or R to reload');return}s.shells--;s.cd=ctx.tune('sgCd');ctx.sound('shotgun','fire');const n=ctx.shotgunHit(mx,my);if(n>1)ctx.pop(n+' at once!',mx,my-40,'#f2c94c',18);ctx.shotFx(n>0,2.2,3);if(!s.shells)ctx.later(()=>{if(ctx.isCurrent(W)&&!s.shells&&!s.rel)ctx.reload()},350)
+  fire(ctx, st, W) {
+    const mx = ctx.aimX(), my = ctx.aimY();
+    const s = W.sg;
+    if (s.rel || s.cd > 0) return;
+    if (!s.shells) { ctx.empty(); ctx.flashReload(); ctx.hint('Out of shells! Right-click or R to reload'); return; }
+    s.shells--;
+    s.cd = ctx.tune('sgCd');
+    ctx.sound('shotgun', 'fire');
+    const n = ctx.shotgunHit(mx, my);                          // how many things the blast hit
+    if (n > 1) ctx.pop(n + ' at once!', mx, my - 40, '#f2c94c', 18);
+    ctx.shotFx(n > 0, 2.2, 3);                                 // hit or miss, gun kick, screen shake
+    if (!s.shells) ctx.later(() => { if (ctx.isCurrent(W) && !s.shells && !s.rel) ctx.reload(); }, 350);
   }
+
+  /** Starts a reload, unless it's already reloading or full. Remembers how many shells are going in. */
   reload(ctx, s, W) {
-if(s.rel||s.shells>=2)return;s.rel=true;s.p=0;s.need=2-s.shells;ctx.sound('shotgun','reload')
+    if (s.rel || s.shells >= 2) return;
+    s.rel = true; s.p = 0; s.need = 2 - s.shells;
+    ctx.sound('shotgun', 'reload');
   }
+
+  /**
+   * Every frame: counts the gap between shots down, and moves a reload along.
+   * A reload takes 1.8 s at normal speed (faster with the tuner and clock power-ups via reloadMul).
+   * Loading 2 shells: the first goes in halfway, the second at the end. Loading 1: it goes in at the end.
+   * Each shell going in plays a small click; the end plays a louder "clack".
+   */
   update(ctx, s, dt) {
-s.cd=Math.max(0,s.cd-dt);if(s.rel){s.p+=dt*ctx.tune('sgRel')*ctx.reloadMul()/1.8;const want=s.need===2?(s.p>=1?2:s.p>=0.5?1:0):(s.p>=1?1:0);const now=2-s.need+want;if(now>s.shells){s.shells=now;ctx.tone(2600,0.03,'triangle',0.08)}if(s.p>=1){s.rel=false;s.shells=2;ctx.tone(260,0.06,'square',0.2)}}
+    s.cd = Math.max(0, s.cd - dt);
+    if (s.rel) {
+      s.p += dt * ctx.tune('sgRel') * ctx.reloadMul() / 1.8;
+      const want = s.need === 2 ? (s.p >= 1 ? 2 : s.p >= 0.5 ? 1 : 0) : (s.p >= 1 ? 1 : 0); // shells in so far this reload
+      const now = 2 - s.need + want;                                                       // shells in the gun now
+      if (now > s.shells) { s.shells = now; ctx.tone(2600, 0.03, 'triangle', 0.08); }
+      if (s.p >= 1) { s.rel = false; s.shells = 2; ctx.tone(260, 0.06, 'square', 0.2); }
+    }
   }
-  /** Ammo inside the pill at (px, py, pw, ph). */
-  drawAmmo(g, ui, ctx, W, px, py, pw, ph) { const k = this.id, st = W[this.stateKey], s = W.sg, r = W.rf, b = W.bw;
-for(let i=0;i<2;i++){const on=i<s.shells;g.beginPath();g.arc(px+52+i*56,py+26,17,0,7);g.fillStyle=on?'#f2c94c':'#2b2f36';g.fill();if(on){g.fillStyle='#d8a020';g.beginPath();g.arc(px+52+i*56,py+26,7,0,7);g.fill()}}if(s.rel)ui.relBar(g,s.p)
+
+  /** Draws the two shells inside the ammo pill (gold = loaded, dark = spent) and the reload bar while reloading.
+   *  px, py, pw, ph: the pill's left, top, width, height. */
+    drawAmmo(g, ui, ctx, W, px, py, pw, ph) {
+    const k = this.id, st = W[this.stateKey], s = W.sg, r = W.rf, b = W.bw;
+    for (let i = 0; i < 2; i++) {
+      const on = i < s.shells;
+      g.beginPath(); g.arc(px + 52 + i * 56, py + 26, 17, 0, 7); g.fillStyle = on ? '#f2c94c' : '#2b2f36'; g.fill();
+      if (on) { g.fillStyle = '#d8a020'; g.beginPath(); g.arc(px + 52 + i * 56, py + 26, 7, 0, 7); g.fill(); } // the brass cap
+    }
+    if (s.rel) ui.relBar(g, s.p);
   }
+
+  /** The aiming mark: a dashed circle the size of the blast (radius = tuner sgR), dark edge + light line, and a centre dot. */
   drawCrosshair(g, ctx, W, mx, my) {
-const R=ctx.tune('sgR');g.setLineDash([8,6]);for(const[c,w]of[['#2b1d14',4],['#fff8ec',2]]){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(mx,my,R,0,7);g.stroke()}g.setLineDash([]);g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4)
+    const R = ctx.tune('sgR');
+    g.setLineDash([8, 6]);
+    for (const [c, w] of [['#2b1d14', 4], ['#fff8ec', 2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(mx, my, R, 0, 7); g.stroke(); }
+    g.setLineDash([]);
+    g.fillStyle = '#fff8ec'; g.fillRect(mx - 2, my - 2, 4, 4);
   }
 }
 
-/** rifle: its firing, reloading, timers, ammo display and crosshair. All game access goes through `ctx`. */
+/**
+ * RIFLE — 5 rounds; heavy damage that goes through the first target into the next. After each shot you work the
+ * bolt (a short wait) before the next.
+ * State (W.rf): n (rounds left) · bolt: bolt left to work, 1 → 0 · rel: reloading? · p: reload progress 0..1 ·
+ * need: rounds this reload is putting in.
+ */
 class RifleWeapon extends Weapon {
   constructor() { super(WEAPON_DEFS.rifle); this.stateKey = 'rf'; this.pill = { fill: 'rgba(43,47,54,0.88)', stroke: '#2b2f36' }; }
+
+  /**
+   * Fires one round. Nothing while reloading or working the bolt. Empty: click, warning, hint.
+   * Otherwise: use a round, hit everything along the line (pierce), praise "2 in a line!", a hit-stop freeze on a
+   * hit (if that game-feel option is on), an ejected casing (if on), muzzle effects; then either work the bolt (with
+   * its sound 0.18 s later) or, if that was the last round, start reloading by itself 0.4 s later.
+   */
   /** @param {ShooterContext} ctx @param {object} r this weapon's state @param {object} W the whole weapon set */
-  fire(ctx, st, W) { const mx = ctx.aimX(), my = ctx.aimY();
-const r=W.rf;if(r.rel||r.bolt>0)return;if(!r.n){ctx.empty();ctx.flashReload();ctx.hint('Out of rounds! Right-click or R to reload');return}r.n--;ctx.sound('rifle','fire');ctx.lastWeapon('rifle');const hl=ctx.pierce(mx,my,ctx.tune('rfDmg')),hit=hl.n>0;if(hl.list.length>1)ctx.pop(hl.list.length+' in a line!',mx,my-40,'#f2c94c',18);if(hit&&ctx.flag('wStop'))ctx.hitStop(ctx.value('hsRifle'));if(ctx.flag('casings'))ctx.particle({x:700,y:420,vx:ctx.rand(80,160),vy:-ctx.rand(200,300),t:-0.25,life:0.9,kind:'casing',r:0,vr:ctx.rand(10,20)});ctx.shotFx(hit,1.6,2);if(r.n>0){r.bolt=1;ctx.later(()=>ctx.sound('rifle','reload'),180)}else ctx.later(()=>{if(ctx.isCurrent(W)&&!r.n&&!r.rel)ctx.reload()},400)
+  fire(ctx, st, W) {
+    const mx = ctx.aimX(), my = ctx.aimY();
+    const r = W.rf;
+    if (r.rel || r.bolt > 0) return;
+    if (!r.n) { ctx.empty(); ctx.flashReload(); ctx.hint('Out of rounds! Right-click or R to reload'); return; }
+    r.n--;
+    ctx.sound('rifle', 'fire');
+    ctx.lastWeapon('rifle');
+    const hl = ctx.pierce(mx, my, ctx.tune('rfDmg')), hit = hl.n > 0;   // hl.list = everything the round went through
+    if (hl.list.length > 1) ctx.pop(hl.list.length + ' in a line!', mx, my - 40, '#f2c94c', 18);
+    if (hit && ctx.flag('wStop')) ctx.hitStop(ctx.value('hsRifle'));
+    // The spent casing flies up and right from near the gun (random speed and spin so each looks different).
+    if (ctx.flag('casings')) ctx.particle({ x: 700, y: 420, vx: ctx.rand(80, 160), vy: -ctx.rand(200, 300), t: -0.25, life: 0.9, kind: 'casing', r: 0, vr: ctx.rand(10, 20) });
+    ctx.shotFx(hit, 1.6, 2);
+    if (r.n > 0) { r.bolt = 1; ctx.later(() => ctx.sound('rifle', 'reload'), 180); }
+    else ctx.later(() => { if (ctx.isCurrent(W) && !r.n && !r.rel) ctx.reload(); }, 400);
   }
+
+  /** Starts a reload (unless reloading or full). Reloading also finishes any bolt work. */
   reload(ctx, r, W) {
-if(r.rel||r.n>=5)return;r.rel=true;r.p=0;r.need=5-r.n;r.bolt=0;ctx.sound('rifle','reload')
+    if (r.rel || r.n >= 5) return;
+    r.rel = true; r.p = 0; r.need = 5 - r.n; r.bolt = 0;
+    ctx.sound('rifle', 'reload');
   }
+
+  /**
+   * Every frame:
+   *  - Bolt: counts down over 1.5 s at normal speed.
+   *  - Reload: the reload sound has a fixed rhythm (see reloadLength), and each round goes in at the moment its
+   *    click is heard in the sound: round k goes in at 0.8 + 0.38 × (k + 1) seconds. We work out the reload's
+   *    time before and after this frame (`before`, `tau`), and any round whose moment falls between the two goes
+   *    in now, with a click. That keeps the ammo count in step with the sound at any frame rate.
+   */
   update(ctx, r, dt) {
-if(r.bolt>0){r.bolt-=dt*ctx.tune('rfBolt')/1.5;if(r.bolt<0)r.bolt=0}
- if(r.rel){const L=RifleWeapon.reloadLength(r.need);const before=r.p*L;r.p+=dt*ctx.tune('rfRel')*ctx.reloadMul()/L;const tau=r.p*L,ins=k=>0.8+0.38*(k+1);for(let k=0;k<r.need;k++)if(before<ins(k)&&tau>=ins(k)){r.n=Math.min(5,r.n+1);ctx.tone(900,0.03,'square',0.1)}if(r.p>=1){r.rel=false;r.n=5}}
+    if (r.bolt > 0) { r.bolt -= dt * ctx.tune('rfBolt') / 1.5; if (r.bolt < 0) r.bolt = 0; }
+    if (r.rel) {
+      const L = RifleWeapon.reloadLength(r.need);     // seconds this reload takes
+      const before = r.p * L;                          // seconds into the reload at the start of this frame
+      r.p += dt * ctx.tune('rfRel') * ctx.reloadMul() / L;
+      const tau = r.p * L, ins = k => 0.8 + 0.38 * (k + 1); // seconds in now; when round k goes in
+      for (let k = 0; k < r.need; k++) if (before < ins(k) && tau >= ins(k)) { r.n = Math.min(5, r.n + 1); ctx.tone(900, 0.03, 'square', 0.1); }
+      if (r.p >= 1) { r.rel = false; r.n = 5; }
+    }
   }
-  /** Ammo inside the pill at (px, py, pw, ph). */
-  drawAmmo(g, ui, ctx, W, px, py, pw, ph) { const k = this.id, st = W[this.stateKey], s = W.sg, r = W.rf, b = W.bw;
-for(let i=0;i<5;i++){const x=px+22+i*24,on=i<r.n,off='rgba(120,110,100,0.5)';g.fillStyle=on?'#b8862a':off;g.fillRect(x,py+18,12,26);g.fillStyle=on?'#8a9098':off;g.fillRect(x,py+40,12,5);g.fillStyle=on?'#f2c94c':off;g.beginPath();g.moveTo(x,py+18);g.lineTo(x+6,py+6);g.lineTo(x+12,py+18);g.fill();if(on){g.fillStyle='#fff1b0';g.fillRect(x+4,py+10,2,6)}}if(r.rel)ui.relBar(g,r.p);else{ui.outlined(g,`${r.n} / 5`,px+pw/2,py-12,18,r.n?'#fff8ec':'#d6332a');if(r.bolt>0)ui.sans(g,'Bolt…',px+pw-6,py-12,12,'#f2c94c','center',800)}
+
+  /**
+   * Draws five cartridges in the pill (brass with a grey base and gold tip when loaded, faded when spent).
+   * Above the pill: the reload bar while reloading, otherwise "3 / 5" (red at 0) and "Bolt…" while working the bolt.
+   */
+    drawAmmo(g, ui, ctx, W, px, py, pw, ph) {
+    const k = this.id, st = W[this.stateKey], s = W.sg, r = W.rf, b = W.bw;
+    for (let i = 0; i < 5; i++) {
+      const x = px + 22 + i * 24, on = i < r.n, off = 'rgba(120,110,100,0.5)';
+      g.fillStyle = on ? '#b8862a' : off; g.fillRect(x, py + 18, 12, 26);     // the case
+      g.fillStyle = on ? '#8a9098' : off; g.fillRect(x, py + 40, 12, 5);      // the base
+      g.fillStyle = on ? '#f2c94c' : off;                                     // the pointed tip
+      g.beginPath(); g.moveTo(x, py + 18); g.lineTo(x + 6, py + 6); g.lineTo(x + 12, py + 18); g.fill();
+      if (on) { g.fillStyle = '#fff1b0'; g.fillRect(x + 4, py + 10, 2, 6); }  // a shine
+    }
+    if (r.rel) ui.relBar(g, r.p);
+    else {
+      ui.outlined(g, `${r.n} / 5`, px + pw / 2, py - 12, 18, r.n ? '#fff8ec' : '#d6332a');
+      if (r.bolt > 0) ui.sans(g, 'Bolt…', px + pw - 6, py - 12, 12, '#f2c94c', 'center', 800);
+    }
   }
+
+  /**
+   * The aiming mark: four short lines around the aim point with a gap in the middle (so you can see the target),
+   * drawn twice (wide pale, then thin dark) so it shows on light and dark backgrounds. While working the bolt, a
+   * gold arc fills clockwise from the top as the bolt finishes.
+   */
   drawCrosshair(g, ctx, W, mx, my) {
-for(const[c,w]of[['rgba(255,248,236,0.55)',5],['#111',2.5]]){g.strokeStyle=c;g.lineWidth=w;g.lineCap='butt';g.beginPath();g.moveTo(mx-30,my);g.lineTo(mx-12,my);g.moveTo(mx+12,my);g.lineTo(mx+30,my);g.moveTo(mx,my-30);g.lineTo(mx,my-12);g.moveTo(mx,my+12);g.lineTo(mx,my+30);g.stroke()}if(W.rf.bolt>0){g.strokeStyle='#f2c94c';g.lineWidth=4;g.beginPath();g.arc(mx,my,36,-Math.PI/2,-Math.PI/2+(1-W.rf.bolt)*Math.PI*2);g.stroke()}
+    for (const [c, w] of [['rgba(255,248,236,0.55)', 5], ['#111', 2.5]]) {
+      g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'butt'; g.beginPath();
+      g.moveTo(mx - 30, my); g.lineTo(mx - 12, my); g.moveTo(mx + 12, my); g.lineTo(mx + 30, my);
+      g.moveTo(mx, my - 30); g.lineTo(mx, my - 12); g.moveTo(mx, my + 12); g.lineTo(mx, my + 30);
+      g.stroke();
+    }
+    if (W.rf.bolt > 0) { g.strokeStyle = '#f2c94c'; g.lineWidth = 4; g.beginPath(); g.arc(mx, my, 36, -Math.PI / 2, -Math.PI / 2 + (1 - W.rf.bolt) * Math.PI * 2); g.stroke(); }
   }
+
+  /**
+   * How long a reload takes, in seconds, for m missing rounds: 0.8 s to open, 0.38 s per round, 0.35 s to close.
+   * It matches the length of the reload sound clip, which is what keeps sound and ammo in step.
+   */
   /** Seconds of a full reload clip for m missing rounds. @param {number} m */
   static reloadLength(m) { return 0.8 + 0.38 * m + 0.35; }
 }
 
-/** bow: its firing, reloading, timers, ammo display and crosshair. All game access goes through `ctx`. */
+/**
+ * BOW — hold to draw, let go to fire. The longer the draw, the more damage: ×1, then ×2 after a third of the full
+ * draw, then ×3 at full draw (which also pierces). After each arrow it nocks the next one by itself.
+ * State (W.bw):
+ *   st     — what the bow is doing: 'ready', 'draw' (being pulled back), 'loose' (just fired), 'nock' (fitting the next arrow)
+ *   charge — how far drawn, 0..1          lvl  — damage level 1, 2 or 3
+ *   held   — the fire button was let go while drawing; fire as soon as allowed
+ *   pop    — the "×2" text bounce when a level is reached   full — the white flash at full draw
+ *   loose  — seconds since firing          t    — nocking progress 0..1
+ */
 class BowWeapon extends Weapon {
   constructor() { super(WEAPON_DEFS.bow); this.stateKey = 'bw'; this.pill = { fill: 'rgba(43,47,54,0.88)', stroke: '#2b2f36' }; }
+
+  /** Pressing fire starts drawing. The mode handles the drawing and letting go (bowStart / bowLoose). */
   /** @param {ShooterContext} ctx @param {object} b this weapon's state @param {object} W the whole weapon set */
-  fire(ctx, st, W) { const mx = ctx.aimX(), my = ctx.aimY();
+  fire(ctx, st, W) {
+    const mx = ctx.aimX(), my = ctx.aimY();
     ctx.bowStart();
   }
+
+  /** There's no manual reload: pressing reload just explains that. */
   reload(ctx, b, W) {
     ctx.hint('The bow reloads by itself between arrows');
   }
+
+  /**
+   * Every frame:
+   *  - The text bounce and flash fade.
+   *  - Drawing: charge grows (full draw takes bowFullTime seconds). Reaching ×2 or ×3 plays a rising note and
+   *    bounces the text; reaching full draw flashes. If the player let go and is allowed to shoot, fire now.
+   *  - Just fired: after 0.4 s, start nocking the next arrow (with its sound).
+   *  - Nocking: progress grows; at 1 the bow is ready. The speed number is the base speed and its tuning factors
+   *    multiplied together (the 1.75 × 1.75 × 1.75 came from three rounds of "make nocking faster" tuning).
+   */
   update(ctx, b, dt) {
-b.pop=Math.max(0,b.pop-dt*3.2);b.full=Math.max(0,b.full-dt*3);
- if(b.st==='draw'){const was=b.charge;b.charge=Math.min(1,b.charge+dt/ctx.bowFullTime());const nl=b.charge>=1?3:b.charge>=1/3?2:1;if(nl!==b.lvl){b.lvl=nl;b.pop=1;ctx.tone(nl===3?1500:1100,0.06,'triangle',0.1)}if(was<1&&b.charge>=1)b.full=1;if(b.held&&ctx.canShoot())ctx.bowLoose()}
- else if(b.st==='loose'){b.loose+=dt;if(b.loose>0.4){b.st='nock';b.t=0;ctx.sound('bow','reload')}}
- else if(b.st==='nock'){b.t+=dt*ctx.tune('bwNock')*ctx.reloadMul()*1.75*1.75*1.75*Math.max(0.05,1+ctx.tune('bwNockP')/100)/1.15;if(b.t>=1){b.st='ready';b.t=0}}
+    b.pop = Math.max(0, b.pop - dt * 3.2);
+    b.full = Math.max(0, b.full - dt * 3);
+    if (b.st === 'draw') {
+      const was = b.charge;
+      b.charge = Math.min(1, b.charge + dt / ctx.bowFullTime());
+      const nl = b.charge >= 1 ? 3 : b.charge >= 1 / 3 ? 2 : 1;                 // the damage level now
+      if (nl !== b.lvl) { b.lvl = nl; b.pop = 1; ctx.tone(nl === 3 ? 1500 : 1100, 0.06, 'triangle', 0.1); }
+      if (was < 1 && b.charge >= 1) b.full = 1;                                  // just reached full draw
+      if (b.held && ctx.canShoot()) ctx.bowLoose();
+    }
+    else if (b.st === 'loose') { b.loose += dt; if (b.loose > 0.4) { b.st = 'nock'; b.t = 0; ctx.sound('bow', 'reload'); } }
+    else if (b.st === 'nock') {
+      b.t += dt * ctx.tune('bwNock') * ctx.reloadMul() * 1.75 * 1.75 * 1.75 * Math.max(0.05, 1 + ctx.tune('bwNockP') / 100) / 1.15;
+      if (b.t >= 1) { b.st = 'ready'; b.t = 0; }
+    }
   }
-  /** Ammo inside the pill at (px, py, pw, ph). */
-  drawAmmo(g, ui, ctx, W, px, py, pw, ph) { const k = this.id, st = W[this.stateKey], s = W.sg, r = W.rf, b = W.bw;
-ui.sans(g,b.st==='nock'?'Nocking…':b.st==='draw'?(b.lvl===3?'Full draw ×3 · pierces!':'Drawing ×'+b.lvl):'Ready',px+pw/2,py-10,12,b.st==='draw'?ctx.chargeColors[b.lvl-1]:'#fff8ec','center',800);
-  // charge gauge (Dec 18): it fills the ammo pill itself, left to right, so it never covers an outlaw. Ticks mark where ×2 and ×3 start
-  const ch=b.st==='draw'?b.charge:0,col=ctx.chargeColors[b.lvl-1];g.save();ui.rr(g,px+3,py+3,pw-6,ph-6,23);g.clip();
-  if(ch>0){g.globalAlpha=0.85;g.fillStyle=col;g.fillRect(px+3,py+3,(pw-6)*ch,ph-6);g.globalAlpha=1}if(b.full>0){g.fillStyle=`rgba(255,255,255,${b.full*0.6})`;g.fillRect(px,py,pw,ph)}
-  [[2,1/3],[3,1]].forEach(([m,f])=>{const x=px+3+(pw-6)*f;if(f<1){g.fillStyle='#2b1d14';g.fillRect(x-1.5,py,3,ph)}const me=b.lvl===m&&b.st==='draw';ui.sans(g,'×'+m,f<1?x+14:x-16,py+ph-11,me?13:11,me?'#2b1d14':'rgba(255,248,236,0.75)','center',900)});
-  g.restore();g.save();g.translate(px+pw/2,py+22);g.rotate(-0.15);g.globalAlpha=0.95;g.drawImage(ctx.sprite('arrow'),-50,-4,100,8);g.restore()
+
+  /**
+   * Draws the bow's ammo pill:
+   *  - above it, the status: "Nocking…", "Drawing ×2", "Full draw ×3 · pierces!" or "Ready";
+   *  - inside it, the charge gauge: it fills left to right in the level's colour. It's inside the pill (not near
+   *    the aim) so it never hides an outlaw. Tick marks show where ×2 and ×3 start, and the reached level's label
+   *    is drawn bigger;
+   *  - on top, an arrow picture.
+   * g.clip() limits drawing to the pill's rounded shape, so the gauge never spills over its corners.
+   */
+    drawAmmo(g, ui, ctx, W, px, py, pw, ph) {
+    const k = this.id, st = W[this.stateKey], s = W.sg, r = W.rf, b = W.bw;
+    ui.sans(g, b.st === 'nock' ? 'Nocking…' : b.st === 'draw' ? (b.lvl === 3 ? 'Full draw ×3 · pierces!' : 'Drawing ×' + b.lvl) : 'Ready',
+      px + pw / 2, py - 10, 12, b.st === 'draw' ? ctx.chargeColors[b.lvl - 1] : '#fff8ec', 'center', 800);
+    // charge gauge (Dec 18): it fills the ammo pill itself, left to right, so it never covers an outlaw. Ticks mark where ×2 and ×3 start
+    const ch = b.st === 'draw' ? b.charge : 0, col = ctx.chargeColors[b.lvl - 1];
+    g.save(); ui.rr(g, px + 3, py + 3, pw - 6, ph - 6, 23); g.clip();
+    if (ch > 0) { g.globalAlpha = 0.85; g.fillStyle = col; g.fillRect(px + 3, py + 3, (pw - 6) * ch, ph - 6); g.globalAlpha = 1; }
+    if (b.full > 0) { g.fillStyle = `rgba(255,255,255,${b.full * 0.6})`; g.fillRect(px, py, pw, ph); }   // full-draw flash
+    // [level, where it starts along the gauge]: ×2 at a third, ×3 at the end.
+    [[2, 1 / 3], [3, 1]].forEach(([m, f]) => {
+      const x = px + 3 + (pw - 6) * f;
+      if (f < 1) { g.fillStyle = '#2b1d14'; g.fillRect(x - 1.5, py, 3, ph); }
+      const me = b.lvl === m && b.st === 'draw';   // the level just reached
+      ui.sans(g, '×' + m, f < 1 ? x + 14 : x - 16, py + ph - 11, me ? 13 : 11, me ? '#2b1d14' : 'rgba(255,248,236,0.75)', 'center', 900);
+    });
+    g.restore();
+    g.save(); g.translate(px + pw / 2, py + 22); g.rotate(-0.15); g.globalAlpha = 0.95; g.drawImage(ctx.sprite('arrow'), -50, -4, 100, 8); g.restore();
   }
+
+  /**
+   * The aiming mark: a pale ring; while drawing, a coloured arc fills clockwise from the top with the charge.
+   * A small notch marks a third of the way round (where ×2 starts). While drawing, the big "×2"/"×3" sits under
+   * the aim with a bounce when it changes, and at ×3 a "PIERCES" label with an arrow.
+   */
   drawCrosshair(g, ctx, W, mx, my) {
-const b=W.bw,ch=b.st==='draw'?b.charge:0,col=ctx.chargeColors[b.lvl-1];g.strokeStyle='rgba(255,248,236,0.55)';g.lineWidth=6;g.beginPath();g.arc(mx,my,30,0,7);g.stroke();if(ch>0){g.strokeStyle=col;g.beginPath();g.arc(mx,my,30,-Math.PI/2,-Math.PI/2+ch*Math.PI*2);g.stroke()}
-  [1/3].forEach(k2=>{const a=-Math.PI/2+k2*Math.PI*2;g.fillStyle='#3a2414';g.fillRect(mx+Math.cos(a)*30-3,my+Math.sin(a)*30-3,6,6)});g.fillStyle='#fff8ec';g.fillRect(mx-2,my-2,4,4);
-  if(b.st==='draw'){const ps=1+b.pop*0.7;g.translate(mx,my+50);g.scale(ps,ps);g.font='900 26px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#2b1d14';g.strokeText('×'+b.lvl,0,0);g.fillStyle=col;g.fillText('×'+b.lvl,0,0);if(b.lvl===3){g.font='900 14px Inter,system-ui,sans-serif';g.lineWidth=4;g.strokeText('PIERCES',0,22);g.fillStyle='#fff8ec';g.fillText('PIERCES',0,22);g.strokeStyle='#fff8ec';g.lineWidth=2.5;g.beginPath();g.moveTo(-48,22);g.lineTo(-38,22);g.moveTo(38,22);g.lineTo(50,22);g.lineTo(45,18);g.moveTo(50,22);g.lineTo(45,26);g.stroke()}}
+    const b = W.bw, ch = b.st === 'draw' ? b.charge : 0, col = ctx.chargeColors[b.lvl - 1];
+    g.strokeStyle = 'rgba(255,248,236,0.55)'; g.lineWidth = 6; g.beginPath(); g.arc(mx, my, 30, 0, 7); g.stroke();
+    if (ch > 0) { g.strokeStyle = col; g.beginPath(); g.arc(mx, my, 30, -Math.PI / 2, -Math.PI / 2 + ch * Math.PI * 2); g.stroke(); }
+    [1 / 3].forEach(k2 => { const a = -Math.PI / 2 + k2 * Math.PI * 2; g.fillStyle = '#3a2414'; g.fillRect(mx + Math.cos(a) * 30 - 3, my + Math.sin(a) * 30 - 3, 6, 6); });
+    g.fillStyle = '#fff8ec'; g.fillRect(mx - 2, my - 2, 4, 4);
+    if (b.st === 'draw') {
+      const ps = 1 + b.pop * 0.7;                 // the bounce: up to 1.7× size, shrinking back
+      g.translate(mx, my + 50); g.scale(ps, ps);
+      g.font = '900 26px Inter,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 5; g.strokeStyle = '#2b1d14'; g.strokeText('×' + b.lvl, 0, 0); g.fillStyle = col; g.fillText('×' + b.lvl, 0, 0);
+      if (b.lvl === 3) {
+        g.font = '900 14px Inter,system-ui,sans-serif'; g.lineWidth = 4; g.strokeText('PIERCES', 0, 22); g.fillStyle = '#fff8ec'; g.fillText('PIERCES', 0, 22);
+        // A little arrow through the word: a tail on the left, a shaft and head on the right.
+        g.strokeStyle = '#fff8ec'; g.lineWidth = 2.5; g.beginPath();
+        g.moveTo(-48, 22); g.lineTo(-38, 22); g.moveTo(38, 22); g.lineTo(50, 22); g.lineTo(45, 18); g.moveTo(50, 22); g.lineTo(45, 26);
+        g.stroke();
+      }
+    }
   }
-  /** The bow starts drawing even from cover. */
-  get drawsInCover() { return true; }
+
+  /** The bow can start drawing while you're still in cover (you pop out holding the draw). */
+    get drawsInCover() { return true; }
 }
+/**
+ * SIX-SHOOTERS — the two revolvers every mode uses. One object handles both guns' ammo, jams, reloading and the
+ * cylinder display; what a shot actually does (hitting outlaws, combo, stats) is left to the mode.
+ *
+ * Each gun is a small state object (one for the left hand, one for the right):
+ *   mag       — the rounds in the cylinder, e.g. ['silver', 'silver', 'gold']. Fired from the end of the list.
+ *   reloading — true while rounds are being loaded
+ *   rt        — "reload timer": seconds gathered towards the next round going in
+ *   clearing  — true while a jam is being cleared (a faster, different reload)
+ *   jam       — true while the gun is jammed (it can't fire until cleared)
+ *   flash     — seconds left on the gold ring drawn when it fires
+ *   empty     — seconds left on the red outline after clicking it empty
+ *
+ * The extra ctx functions the six-shooters need, on top of the usual ShooterContext (see Weapon.js), are listed
+ * below (onRound for tracers, roundIn for the click sound, and so on).
+ */
 /**
  * Two six-shooters, fired together or one at a time. Each gun is a state object { mag: ['silver'|'gold'...], reloading,
  * rt, clearing, jam, flash, empty }. Ammo, jams, reload timing and the cylinder display live here; what a shot does
@@ -782,104 +1384,291 @@ const b=W.bw,ch=b.st==='draw'?b.charge:0,col=ctx.chargeColors[b.lvl-1];g.strokeS
  */
 class SixShootersWeapon extends Weapon {
   constructor() { super(WEAPON_DEFS.six); }
+
+  /**
+   * Pulls the trigger on each gun in the list (one gun, or both together). For each gun:
+   *   - jammed: click, a hint to clear it, a red outline; no shot.
+   *   - empty:  click, a red outline, and the big RELOAD warning; no shot.
+   *   - else:   one round leaves (gold does 3 damage, silver 1), a muzzle ring, and the mode is told (for tracers).
+   * Returns the total damage and how many rounds actually fired, for the mode to apply to whatever was aimed at.
+   */
   /**
    * Pulls one round from each listed gun. Jammed or empty guns give their feedback and are skipped.
    * @param {SixContext} ctx @param {object[]} guns @returns {{dmg:number, n:number}} total damage and rounds fired
    */
-  pull(ctx, guns) { let dmg = 0, n = 0;
-    for(const gun of guns){if(gun.jam){ctx.empty();ctx.stat('jammedShots');gun.empty=0.6;ctx.hint('That gun is jammed! Click its cylinder to clear it');continue}if(!gun.mag.length){ctx.empty();ctx.stat('emptyShots');gun.empty=0.6;ctx.flashReload();continue}const b=gun.mag.pop();dmg+=b==='gold'?3:1;n++;gun.flash=0.09;ctx.onRound(gun,b==='gold')}
-    return { dmg, n }; }
+  pull(ctx, guns) {
+    let dmg = 0, n = 0;
+    for (const gun of guns) {
+      if (gun.jam) {
+        ctx.empty(); ctx.stat('jammedShots'); gun.empty = 0.6;
+        ctx.hint('That gun is jammed! Click its cylinder to clear it');
+        continue;
+      }
+      if (!gun.mag.length) {
+        ctx.empty(); ctx.stat('emptyShots'); gun.empty = 0.6;
+        ctx.flashReload();
+        continue;
+      }
+      const b = gun.mag.pop();          // take the last round out of the cylinder
+      dmg += b === 'gold' ? 3 : 1;
+      n++;
+      gun.flash = 0.09;                 // a short gold ring around this gun's cylinder
+      ctx.onRound(gun, b === 'gold');
+    }
+    return { dmg, n };
+  }
+
+  /**
+   * Starts reloading the guns in the list (hold A or D and right-click = one gun). A jammed gun gets cleared
+   * instead. Full guns, or guns already reloading, are left alone. Plays the "cylinder opens" sound once if any
+   * gun actually started.
+   */
   /** Starts reloading the listed guns (unjams a jammed one instead). @param {SixContext} ctx @param {object[]} guns */
-  startReload(ctx, guns) { ctx.stat('reloads');let any=false;for(const gun of guns){if(gun.jam){ctx.unjam(gun);continue}if(gun.mag.length>=6||gun.reloading)continue;gun.reloading=true;any=true}if(any)ctx.reloadOpen() }
+  startReload(ctx, guns) {
+    ctx.stat('reloads');
+    let any = false;
+    for (const gun of guns) {
+      if (gun.jam) { ctx.unjam(gun); continue; }
+      if (gun.mag.length >= 6 || gun.reloading) continue;
+      gun.reloading = true; any = true;
+    }
+    if (any) ctx.reloadOpen();
+  }
+
+  /** Reloads both guns (the R key or the Reload button): the same as startReload with both, minus the stat. */
   /** Reload both guns (the R key / reload button). @param {SixContext} ctx @param {object} L @param {object} R */
-  reloadAll(ctx, L, R) { let any=false;for(const gun of[L,R]){if(gun.jam){ctx.unjam(gun);continue}if(gun.reloading||gun.mag.length>=6)continue;gun.reloading=true;any=true}if(any)ctx.reloadOpen() }
+  reloadAll(ctx, L, R) {
+    let any = false;
+    for (const gun of [L, R]) {
+      if (gun.jam) { ctx.unjam(gun); continue; }
+      if (gun.reloading || gun.mag.length >= 6) continue;
+      gun.reloading = true; any = true;
+    }
+    if (any) ctx.reloadOpen();
+  }
+
+  /**
+   * Every frame: loads rounds into reloading guns one at a time, and fades the flash and empty outlines.
+   *
+   * How long each round takes (`per`, in seconds):
+   *   - clearing a jam: 0.4 s, then the whole cylinder is refilled
+   *   - normal: 1.6 s for a full cylinder = 1.6/6 per round; doubled with the "rusty" modifier
+   *   - then made faster by the reload tuner ('reload'; never below 0.05 so it can't divide by zero)
+   *     and by clock power-ups (each one adds clockR percent of reload speed)
+   * The `while` loop lets several rounds go in during one frame if the frame was long, so reload speed doesn't
+   * depend on frame rate.
+   */
   /** Reload timers and flashes. @param {SixContext} ctx @param {object} L @param {object} R @param {number} dt */
   update(ctx, L, R, dt) {
- for(const gun of[L,R]){if(gun.reloading){const per=(gun.clearing?0.4:1.6/6*(ctx.modifier('rusty')?2:1))/Math.max(0.05,ctx.tune('reload'))/(1+ctx.reloadPowerUps()*ctx.tune('clockR')/100);gun.rt+=dt;while(gun.rt>=per&&gun.mag.length<6){gun.rt-=per;gun.mag.push('silver');ctx.roundIn()}if(gun.mag.length>=6){gun.reloading=false;gun.rt=0;if(gun.clearing)ctx.reloadCleared();else ctx.reloadDone();if(gun.clearing){gun.clearing=false;gun.jam=false;ctx.pop('Gun cleared!',ctx.isLeft(gun)?160:800,420,'#f2c94c',18)}}}gun.flash=Math.max(0,gun.flash-dt);gun.empty=Math.max(0,gun.empty-dt)}
+    for (const gun of [L, R]) {
+      if (gun.reloading) {
+        const per = (gun.clearing ? 0.4 : 1.6 / 6 * (ctx.modifier('rusty') ? 2 : 1))
+          / Math.max(0.05, ctx.tune('reload'))
+          / (1 + ctx.reloadPowerUps() * ctx.tune('clockR') / 100);
+        gun.rt += dt;
+        while (gun.rt >= per && gun.mag.length < 6) { gun.rt -= per; gun.mag.push('silver'); ctx.roundIn(); }
+        if (gun.mag.length >= 6) {                       // full: reloading is over
+          gun.reloading = false; gun.rt = 0;
+          if (gun.clearing) ctx.reloadCleared(); else ctx.reloadDone();
+          if (gun.clearing) {
+            gun.clearing = false; gun.jam = false;
+            ctx.pop('Gun cleared!', ctx.isLeft(gun) ? 160 : 800, 420, '#f2c94c', 18); // over that gun's panel
+          }
+        }
+      }
+      gun.flash = Math.max(0, gun.flash - dt);
+      gun.empty = Math.max(0, gun.empty - dt);
+    }
   }
-  /** One gun's cylinder, key badge, status and ammo bar. */
-  drawCylinder(g, ui, ctx, cx, cy, gun, key, held, side) {
- g.beginPath();g.arc(cx,cy,38,0,7);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle=gun.empty>0?'#d6332a':'#7a4b22';g.stroke();
- if(gun.flash>0){g.beginPath();g.arc(cx,cy,44,0,7);g.strokeStyle='rgba(242,201,76,0.8)';g.lineWidth=4;g.stroke()}
- g.beginPath();g.arc(cx,cy,27,0,7);g.fillStyle='#6b727c';g.fill();
- for(let k=0;k<6;k++){const an=-Math.PI/2+k*Math.PI/3,x=cx+Math.cos(an)*15,y=cy+Math.sin(an)*15;g.beginPath();g.arc(x,y,6.5,0,7);const b=gun.mag[k];if(b){g.fillStyle=b==='gold'?'#f2c94c':'#dfe3e8';g.fill();g.lineWidth=1.5;g.strokeStyle=b==='gold'?'#b5871f':'#9aa0a8';g.stroke()}else{g.fillStyle='#2b2b2b';g.fill()}}
- g.beginPath();g.arc(cx,cy,3.5,0,7);g.fillStyle='#3a3f46';g.fill();
- const bx=side<0?100:714,bw=146,by=486,kx=side<0?112:848;
- g.beginPath();g.arc(kx,458,12,0,7);g.fillStyle=held?'#e08a2b':'#4a2c14';g.fill();ui.txt(g,ctx.touch?(side<0?'L':'R'):key,kx,459,15,'#fff8ec');
- const gold=gun.mag.includes('gold'),lab=gun.jam?(gun.reloading?'Clearing':'Jammed!'):gun.reloading?'Reloading':gun.mag.length?(gold?'Golden':'Ready'):'Empty!';if(gun.jam){g.beginPath();g.arc(cx,cy,38,0,7);g.lineWidth=4;g.strokeStyle='#d6332a';g.stroke()}
- ui.txt(g,lab,side<0?132:828,460,16,gun.jam?'#d6332a':gun.mag.length||gun.reloading?'#4a2c14':'#d6332a',side<0?'left':'right');
- ui.rr(g,bx,by,bw,14,7);g.fillStyle='#efdcb8';g.fill();
- const f=ctx.clamp((gun.mag.length+(gun.reloading?gun.rt/(gun.clearing?0.4:1.6/6):0))/6,0,1);if(f>0){ui.rr(g,bx,by,Math.max(14,bw*f),14,7);g.fillStyle=gun.reloading?'#e08a2b':gold?'#f2c94c':'#9aa0a8';g.fill()}
- g.strokeStyle='#fff8ec';g.lineWidth=2;for(let k=1;k<6;k++){const x=bx+bw*k/6;g.beginPath();g.moveTo(x,by);g.lineTo(x,by+14);g.stroke()}
- ui.sans(g,`${gun.mag.length} / 6`,side<0?bx:bx+bw,by+26,12,'#7a5a3a',side<0?'left':'right')
+
+  /**
+   * Draws one gun's panel: the cylinder with its six chambers (silver, gold or empty), the key badge (A or D, or
+   * L / R on touch), the status word, and the ammo bar underneath.
+   *   g: canvas  ui: drawing helpers (text, rounded boxes)  cx, cy: the cylinder's centre
+   *   gun: that gun's state  key: its key letter  held: is its key being held (badge turns orange)
+   *   side: -1 = the left gun's panel, 1 = the right gun's (decides where the text and bar go)
+   */
+    drawCylinder(g, ui, ctx, cx, cy, gun, key, held, side) {
+    // The outer disc: red outline for a moment after clicking it empty, brown otherwise.
+    g.beginPath(); g.arc(cx, cy, 38, 0, 7); g.fillStyle = '#fff8ec'; g.fill();
+    g.lineWidth = 2.5; g.strokeStyle = gun.empty > 0 ? '#d6332a' : '#7a4b22'; g.stroke();
+    // The gold ring when it fires.
+    if (gun.flash > 0) { g.beginPath(); g.arc(cx, cy, 44, 0, 7); g.strokeStyle = 'rgba(242,201,76,0.8)'; g.lineWidth = 4; g.stroke(); }
+    // The grey cylinder.
+    g.beginPath(); g.arc(cx, cy, 27, 0, 7); g.fillStyle = '#6b727c'; g.fill();
+    // The six chambers, spaced evenly round a circle (every 60 degrees = PI/3), starting at the top.
+    for (let k = 0; k < 6; k++) {
+      const an = -Math.PI / 2 + k * Math.PI / 3, x = cx + Math.cos(an) * 15, y = cy + Math.sin(an) * 15;
+      g.beginPath(); g.arc(x, y, 6.5, 0, 7);
+      const b = gun.mag[k];
+      if (b) {   // a round: gold or silver
+        g.fillStyle = b === 'gold' ? '#f2c94c' : '#dfe3e8'; g.fill();
+        g.lineWidth = 1.5; g.strokeStyle = b === 'gold' ? '#b5871f' : '#9aa0a8'; g.stroke();
+      } else {   // an empty chamber
+        g.fillStyle = '#2b2b2b'; g.fill();
+      }
+    }
+    // The centre pin.
+    g.beginPath(); g.arc(cx, cy, 3.5, 0, 7); g.fillStyle = '#3a3f46'; g.fill();
+    // Positions: bx/by/bw = the ammo bar's left, top and width; kx = the key badge's x. Mirrored for the right gun.
+    const bx = side < 0 ? 100 : 714, bw = 146, by = 486, kx = side < 0 ? 112 : 848;
+    // The key badge: orange while its key is held.
+    g.beginPath(); g.arc(kx, 458, 12, 0, 7); g.fillStyle = held ? '#e08a2b' : '#4a2c14'; g.fill();
+    ui.txt(g, ctx.touch ? (side < 0 ? 'L' : 'R') : key, kx, 459, 15, '#fff8ec');
+    // The status word, picked in order of importance: jammed/clearing, reloading, golden/ready, empty.
+    const gold = gun.mag.includes('gold'),
+      lab = gun.jam ? (gun.reloading ? 'Clearing' : 'Jammed!') : gun.reloading ? 'Reloading' : gun.mag.length ? (gold ? 'Golden' : 'Ready') : 'Empty!';
+    if (gun.jam) { g.beginPath(); g.arc(cx, cy, 38, 0, 7); g.lineWidth = 4; g.strokeStyle = '#d6332a'; g.stroke(); } // jammed: thick red outline
+    ui.txt(g, lab, side < 0 ? 132 : 828, 460, 16, gun.jam ? '#d6332a' : gun.mag.length || gun.reloading ? '#4a2c14' : '#d6332a', side < 0 ? 'left' : 'right');
+    // The ammo bar's background.
+    ui.rr(g, bx, by, bw, 14, 7); g.fillStyle = '#efdcb8'; g.fill();
+    // How full: rounds in, plus the part-loaded next round while reloading (so the bar fills smoothly), out of 6.
+    const f = ctx.clamp((gun.mag.length + (gun.reloading ? gun.rt / (gun.clearing ? 0.4 : 1.6 / 6) : 0)) / 6, 0, 1);
+    if (f > 0) { ui.rr(g, bx, by, Math.max(14, bw * f), 14, 7); g.fillStyle = gun.reloading ? '#e08a2b' : gold ? '#f2c94c' : '#9aa0a8'; g.fill(); }
+    // Five dividers, splitting the bar into six round-sized sections.
+    g.strokeStyle = '#fff8ec'; g.lineWidth = 2;
+    for (let k = 1; k < 6; k++) { const x = bx + bw * k / 6; g.beginPath(); g.moveTo(x, by); g.lineTo(x, by + 14); g.stroke(); }
+    // "3 / 6" under the bar.
+    ui.sans(g, `${gun.mag.length} / 6`, side < 0 ? bx : bx + bw, by + 26, 12, '#7a5a3a', side < 0 ? 'left' : 'right');
   }
 }
 /**
- * HUD widgets: each draws one piece of the heads-up display from a plain "view" object, through a UI kit service
- * (panel, text, rounded rectangles), so the same widget works in any mode or game that fills the view.
+ * HUD WIDGETS — the HUD (hearts, timer, money, ammo...) is built from separate pieces called widgets.
+ *
+ * How it works, in simple terms: each widget draws one piece. It doesn't read the game directly; each frame the
+ * mode fills in a plain "view" object (e.g. { hp: 9, time: 83, score: 1200 }) and every widget draws from that.
+ * It draws through a "UI kit" (ui): shared helpers for panels, text and rounded boxes, so every widget looks the
+ * same. Because widgets only see the view, the same widget works in the campaign, the Hotel, or another game.
  * C#/Unity: a UI prefab with a script that reads a view model.
  */
+/** HUD WIDGET — the template each widget is built from. */
 class HudWidget {
+  /**
+   * id: its name, used to find it ('health', 'timer'...).
+   * x, y: where it's drawn (its top-left corner, usually). A mode can move a widget by passing different ones.
+   * enabled: a switch the mode can flip to hide it completely (e.g. Dead-eye in modes without it).
+   */
   /** @param {string} id @param {{x?:number, y?:number}} [o] */
   constructor(id, o = {}) { /** @type {string} */ this.id = id; /** @type {number} */ this.x = o.x ?? 0; /** @type {number} */ this.y = o.y ?? 0; /** @type {boolean} */ this.enabled = true; }
+  /** Should it show this frame? Widgets override this, e.g. the hint banner only shows while a hint is up. */
   /** @param {object} view @returns {boolean} */ visible(view) { return true; }
+  /** Draws it. Each widget overrides this. g = canvas, view = this frame's numbers, ui = the drawing helpers. */
   /** @param {any} g @param {object} view @param {object} ui */ draw(g, view, ui) {}
 }
 
-/** An ordered set of widgets: draws the visible ones, in order. */
+/**
+ * HUD LAYOUT — one mode's whole HUD: its list of widgets, drawn in order (later ones on top).
+ * The campaign's is GAME_HUD, the Hotel's is HOTEL_HUD; they share most widget types.
+ */
 class HudLayout {
+  // The widgets, in drawing order.
   constructor() { /** @type {HudWidget[]} */ this.widgets = []; }
+  // Adds a widget to the end (drawn on top of those before it).
   /** @param {HudWidget} w */ add(w) { this.widgets.push(w); return w; }
+  // Finds a widget by its name, e.g. get('deadeye').
   /** @param {string} id */ get(id) { return this.widgets.find(w => w.id === id); }
+  // Draws every widget that's switched on and wants to show this frame.
   /** @param {any} g @param {object} view @param {object} ui */
   draw(g, view, ui) { for (const w of this.widgets) if (w.enabled && w.visible(view)) w.draw(g, view, ui); }
 }
+/**
+ * THE SHARED HUD WIDGETS — pieces any mode can put in its HUD. Each says which view fields it reads.
+ * (The widgets that are specific to this game, like the gun panels and combo badge, are in src/game/010_shooter-kit.js.)
+ * All positions are on the 960 × 540 game screen.
+ */
 
-/** Heart with the number, and a row of cells. View: { hp }. */
+/**
+ * HEALTH — the top-left panel: a heart with your hearts as a number, and a row of cells (red = left, pale = lost).
+ * View: { hp }. `cells`: how many cells to show (12, the most hearts you can have).
+ */
 class HealthBar extends HudWidget {
   constructor(o = {}) { super('health', { x: 10, y: 10, ...o }); this.cells = o.cells ?? 12; }
-  draw(g, v, ui) { const x = this.x, y = this.y;
-    ui.panel(g, x, y, 262, 58); ui.heartPath(g, x + 32, y + 30, 0.9); g.fillStyle = '#d6332a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#9a1f18'; g.stroke(); ui.sans(g, String(v.hp), x + 32, y + 28, 20, '#ffffff', 'center', 800);
-    for (let k = 0; k < this.cells; k++) { ui.rr(g, x + 68 + k * 15.2, y + 20, 11, 18, 3); g.fillStyle = k < v.hp ? '#d6332a' : '#e7d6bc'; g.fill(); } }
+  draw(g, v, ui) {
+    const x = this.x, y = this.y;
+    ui.panel(g, x, y, 262, 58);
+    // The heart, with the number on it.
+    ui.heartPath(g, x + 32, y + 30, 0.9); g.fillStyle = '#d6332a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#9a1f18'; g.stroke();
+    ui.sans(g, String(v.hp), x + 32, y + 28, 20, '#ffffff', 'center', 800);
+    // The cells, 15.2 px apart.
+    for (let k = 0; k < this.cells; k++) { ui.rr(g, x + 68 + k * 15.2, y + 20, 11, 18, 3); g.fillStyle = k < v.hp ? '#d6332a' : '#e7d6bc'; g.fill(); }
+  }
 }
 
-/** Dead-eye meter. View: { deadEyeBars: [whole bars, fraction], slow, touch }. */
+/**
+ * DEAD-EYE — the blue meter under the hearts: an eye icon, the label, a bar for the part-filled bar, and a badge
+ * with the number of full bars ("×2"). Turns dark blue while Dead-eye is running.
+ * View: { deadEyeBars: [full bars, how full the next one is 0..1], slow: Dead-eye running?, touch: on a touch screen? }
+ * `compact`: draw the narrow version instead (for screens with no room, like the Hotel's right-hand column).
+ */
 class DeadEyeBar extends HudWidget {
   constructor(o = {}) { super('deadeye', { x: 10, y: 74, ...o }); this.compact = !!o.compact; }
-  draw(g, v, ui) { const x = this.x, y = this.y;
+  draw(g, v, ui) {
+    const x = this.x, y = this.y;
     if (this.compact) return this.drawCompact(g, v, ui);
     ui.panel(g, x, y, 262, 46, v.slow ? '#24406e' : '#3f72c0');
-    g.beginPath(); g.arc(x + 26, y + 23, 11, 0, 7); g.lineWidth = 2.5; g.strokeStyle = '#3f72c0'; g.stroke(); g.beginPath(); g.arc(x + 26, y + 23, 4.5, 0, 7); g.fillStyle = '#3f72c0'; g.fill();
+    // The eye: a ring and a dot.
+    g.beginPath(); g.arc(x + 26, y + 23, 11, 0, 7); g.lineWidth = 2.5; g.strokeStyle = '#3f72c0'; g.stroke();
+    g.beginPath(); g.arc(x + 26, y + 23, 4.5, 0, 7); g.fillStyle = '#3f72c0'; g.fill();
     ui.txt(g, v.slow ? 'Dead-eye!' : v.touch ? 'Dead-eye · tap' : 'Dead-eye', x + 46, y + 14, 15, '#2f5a94', 'left');
-    const [n, fr] = v.deadEyeBars;
-    ui.rr(g, x + 46, y + 26, 150, 11, 5.5); g.fillStyle = '#c9d6ea'; g.fill(); if (fr > 0) { g.save(); ui.rr(g, x + 46, y + 26, 150, 11, 5.5); g.clip(); g.fillStyle = '#3f72c0'; g.fillRect(x + 46, y + 26, 150 * fr, 11); g.restore(); }
-    ui.rr(g, x + 204, y + 10, 48, 26, 13); g.fillStyle = n > 0 ? '#3f72c0' : '#9fb8dc'; g.fill(); ui.txt(g, '×' + Math.max(0, n), x + 228, y + 24, 16, '#ffffff'); }
-  /** A narrow version (116 × 64) for screens with no room for the full bar, such as the Hotel's right-hand column. */
-  drawCompact(g, v, ui) { const x = this.x, y = this.y, [n, fr] = v.deadEyeBars;
+    const [n, fr] = v.deadEyeBars;   // n = full bars, fr = the next bar's fill
+    // The bar: pale track, then blue fill clipped to the rounded shape so the fill's end stays inside the corners.
+    ui.rr(g, x + 46, y + 26, 150, 11, 5.5); g.fillStyle = '#c9d6ea'; g.fill();
+    if (fr > 0) { g.save(); ui.rr(g, x + 46, y + 26, 150, 11, 5.5); g.clip(); g.fillStyle = '#3f72c0'; g.fillRect(x + 46, y + 26, 150 * fr, 11); g.restore(); }
+    // The "×n" badge (paler blue at zero).
+    ui.rr(g, x + 204, y + 10, 48, 26, 13); g.fillStyle = n > 0 ? '#3f72c0' : '#9fb8dc'; g.fill();
+    ui.txt(g, '×' + Math.max(0, n), x + 228, y + 24, 16, '#ffffff');
+  }
+  /** The narrow version (116 × 64): label on top, bar in the middle, badge underneath. Same view fields. */
+    drawCompact(g, v, ui) {
+    const x = this.x, y = this.y, [n, fr] = v.deadEyeBars;
     ui.panel(g, x, y, 116, 64, v.slow ? '#24406e' : '#3f72c0'); ui.txt(g, v.slow ? 'Dead-eye!' : 'Dead-eye', x + 58, y + 15, 14, '#2f5a94');
-    ui.rr(g, x + 10, y + 27, 96, 10, 5); g.fillStyle = '#c9d6ea'; g.fill(); if (fr > 0) { g.save(); ui.rr(g, x + 10, y + 27, 96, 10, 5); g.clip(); g.fillStyle = '#3f72c0'; g.fillRect(x + 10, y + 27, 96 * fr, 10); g.restore(); }
-    ui.rr(g, x + 34, y + 42, 48, 17, 8.5); g.fillStyle = n > 0 ? '#3f72c0' : '#9fb8dc'; g.fill(); ui.txt(g, '×' + Math.max(0, n), x + 58, y + 51, 13, '#ffffff'); }
+    ui.rr(g, x + 10, y + 27, 96, 10, 5); g.fillStyle = '#c9d6ea'; g.fill();
+    if (fr > 0) { g.save(); ui.rr(g, x + 10, y + 27, 96, 10, 5); g.clip(); g.fillStyle = '#3f72c0'; g.fillRect(x + 10, y + 27, 96 * fr, 10); g.restore(); }
+    ui.rr(g, x + 34, y + 42, 48, 17, 8.5); g.fillStyle = n > 0 ? '#3f72c0' : '#9fb8dc'; g.fill();
+    ui.txt(g, '×' + Math.max(0, n), x + 58, y + 51, 13, '#ffffff');
+  }
 }
 
-/** Countdown clock; turns red and pulses under `low` seconds. View: { time, t, phase }. */
+/**
+ * TIMER — the clock at the top ("1:23"). Under `low` seconds (20) it turns red and pulses: the text is slightly
+ * bigger every other half-second (v.t × 2 % 2 < 1 flips between true and false twice a second).
+ * Hidden once the stage is over. View: { time: seconds left, t: seconds since the stage began, phase }.
+ */
 class StageTimer extends HudWidget {
   constructor(o = {}) { super('timer', { x: 594, y: 10, ...o }); this.low = o.low ?? 20; }
   visible(v) { return v.phase !== 'done'; }
-  draw(g, v, ui) { const tl = Math.max(0, Math.ceil(v.time)), low = tl <= this.low; ui.panel(g, this.x, this.y, 128, 50, low ? '#d6332a' : '#7a4b22');
-    ui.txt(g, `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`, this.x + 64, this.y + 26, low && (v.t * 2 % 2 < 1) ? 30 : 28, low ? '#d6332a' : '#4a2c14'); }
+  draw(g, v, ui) {
+    const tl = Math.max(0, Math.ceil(v.time)), low = tl <= this.low;   // whole seconds left (rounded up, so it never shows 0:00 early)
+    ui.panel(g, this.x, this.y, 128, 50, low ? '#d6332a' : '#7a4b22');
+    // minutes : seconds, with the seconds always two digits ("1:05", not "1:5").
+    ui.txt(g, `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`, this.x + 64, this.y + 26, low && (v.t * 2 % 2 < 1) ? 30 : 28, low ? '#d6332a' : '#4a2c14');
+  }
 }
 
-/** Money this stage. View: { score }. */
+/**
+ * MONEY — the top-right panel with the money earned. The text shrinks for big amounts so "$100,000" still fits.
+ * View: { score }.
+ */
 class MoneyPanel extends HudWidget {
   constructor(o = {}) { super('money', { x: 732, y: 10, ...o }); }
   draw(g, v, ui) { ui.panel(g, this.x, this.y, 162, 50); ui.txt(g, ui.money(Math.max(0, v.score)), this.x + 81, this.y + 26, v.score >= 100000 ? 14 : v.score >= 10000 ? 16 : 18, '#4a2c14'); }
 }
 
-/** A hint banner that fades out. View: { hint, hintT }. */
+/**
+ * HINT — a dark banner with a tip ("Out of bullets! Press R..."). It shows while hintT (seconds left) is above 0,
+ * and fades out during its last second (the see-through amount follows hintT once it's below 1).
+ * View: { hint: the text, hintT: seconds left }. y is the banner's middle line.
+ */
 class HintBanner extends HudWidget {
   constructor(o = {}) { super('hint', { x: 180, y: 132, ...o }); }
   visible(v) { return v.hintT > 0; }
-  draw(g, v, ui) { g.globalAlpha = Math.min(1, v.hintT); const y = this.y; ui.rr(g, this.x, y - 16, 600, 32, 16); g.fillStyle = 'rgba(58,36,20,0.82)'; g.fill(); ui.sans(g, v.hint, this.x + 300, y, 14, '#fff8ec', 'center', 600); g.globalAlpha = 1; }
+  draw(g, v, ui) {
+    g.globalAlpha = Math.min(1, v.hintT);
+    const y = this.y;
+    ui.rr(g, this.x, y - 16, 600, 32, 16); g.fillStyle = 'rgba(58,36,20,0.82)'; g.fill();
+    ui.sans(g, v.hint, this.x + 300, y, 14, '#fff8ec', 'center', 600);
+    g.globalAlpha = 1;   // back to fully solid for whatever draws next
+  }
 }
 /**
  * Outlaw recipes: every outlaw type's numbers and roles in one place. Colours and sprite art stay in the sprite
@@ -9158,5 +9947,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0342';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0358';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
