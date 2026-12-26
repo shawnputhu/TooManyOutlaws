@@ -49,17 +49,18 @@ function dailyRecord(score,won){const D=G&&G.daily;if(!D||D.done)return null;D.d
 /** Quitting a scored Daily part-way still uses up the day's run. */
 function dailyAbandon(){if(G&&G.daily&&!G.daily.done)dailyRecord(G.score,false)}
 /**
- * The date written out ("Saturday, December 26").
- * NOTE: file 039 has another function with this same name, and because it comes later it replaces this one
- * everywhere (in one script, the last function with a name wins). So the Daily screen actually uses 039's version.
+ * The Daily's date written out ("Saturday, December 26"). It reads the day at noon UTC, so it's the same calendar day
+ * everywhere in the world (midnight UTC would be the evening before in the Americas).
+ * Named dailyDate, not fmtDay: file 039 has its own fmtDay, and in one script the last function with a name replaces
+ * any earlier one — sharing the name made the Daily screen show the trail map's short date, a day early here.
  */
-function fmtDay(k){const d=new Date(k+'T12:00:00Z');return d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}
+function dailyDate(k){const d=new Date(k+'T12:00:00Z');return d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}
 /** The Daily screen: the date, the mode and stage, the twists, your run today (or Start), and your streak. */
 function drawDaily(g){DAILYV.t+=1/60;const d=DAILYV.d,run=dailyRun(d.key),st=dailyStreak();
  g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1c';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,2);
  rr(g,150,26,660,488,24);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,'Daily Challenge',480,68,34,'#4a2c14');const ms=Date.UTC(...d.key.split('-').map((v,i)=>i===1?v-1:+v))+864e5-Date.now(),hh=Math.max(0,Math.floor(ms/36e5)),mm=Math.max(0,Math.floor(ms%36e5/6e4));
- sans(g,`${fmtDay(d.key)}  ·  new challenge in ${hh}h ${mm}m`,480,100,14,'#7a5a3a','center',700);
+ sans(g,`${dailyDate(d.key)}  ·  new challenge in ${hh}h ${mm}m`,480,100,14,'#7a5a3a','center',700);
  rr(g,200,122,560,74,14);g.fillStyle='#efdcb8';g.fill();
  txt(g,d.mode==='range'?'Shooting Range · 60-second trial':`Stage ${d.stage+1} · ${STAGES[d.stage].name}`,480,150,22,'#4a2c14');sans(g,d.mode==='range'?'Break bottles, juggle the spittoon, dodge the hands':'Clear the stage and beat the boss  ·  Weapons: '+(d.weapons||['six']).map(k=>WDEF[k].short).join(' + '),480,178,13,'#7a5a3a','center',700);
  d.mods.forEach((id,k)=>{const m=DMODS.find(q=>q.id===id),x=200+k*288;rr(g,x,210,272,84,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#c9a46a';g.stroke();
