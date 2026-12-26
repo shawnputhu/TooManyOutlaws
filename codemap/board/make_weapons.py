@@ -55,3 +55,13 @@ if PAGE == 1:
     P.arrow('f49', 'f48b', 'left', 'right', 'the Gunsmith sells the weapons')
     P.add(type='text', x=3240, y=0, wrap=560, size='small', text='**Game feel, in simple terms:** small reactions that make a shot feel strong. **Hit-stop** freezes the game for a few hundredths of a second when you hit; **shake** jolts the screen; the outlaw **flashes white**; the crosshair **kicks**. Each one is a switch and a slider on the debug Game feel page, read through **fV()**, so they can be tuned live and players always get the built-in values.')
     P.write(HERE + '/docs16', pages)
+
+if PAGE == 2:
+    P = Page('p17', 10, FIRST, {})
+    P.header('Weapons, animation & feel (2 of 2): roles, knock-backs, sights, the opening, quality of life, light',
+     'Files 057–078 of the older game code. Outlaw **roles** (the tough red outlaw), shotgun and rifle **knock-backs**, the rifle **scope** and **down the sights**, the **opening** film (67 names, over two columns), **Dead-eye pop-out**, the purple **Wildcard**, **quality of life** (key remapping, comfort settings, backups), **hold to scope**, the eye **squeeze**, the endings\' **bounty hunter**, the opening **posters**, the **animation principles** (anticipation, overshoot), **light and shadow** with a shader pass, and **heat haze**. In Unity: the opening becomes a Timeline, light and shadow become 2D lights and a post-processing shader.')
+    columns(P, [[(57, None), (58, None)], [(59, None), (61, None), (66, None)], [(62, 'a')], [(62, 'b')],
+                [(69, None)], [(68, None), (70, None), (71, None), (72, None), (74, None), (75, None)], [(76, None), (77, None), (78, None)]])
+    P.arrow('f61', 'f59', 'top', 'bottom', 'both change how the rifle aims')
+    P.add(type='text', x=3780, y=0, wrap=560, size='small', text='**The animation principles, in simple terms (076):** classic cartoon rules applied to the game. **Anticipation**: an outlaw raises his arm before he throws, so you can react. **Overshoot**: score text pops a little too big, then settles. **Easing**: things speed up and slow down instead of moving at one speed (the AE curves). **Secondary action**: townsfolk flinch at every shot.')
+    P.write(HERE + '/docs17', pages)
