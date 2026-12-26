@@ -1,9 +1,53 @@
 /* ---------- Dec 20 (2) ----------
    1 s of invincibility after a hit · heat haze only on the far landscape · weapons in more modes */
-// a hit gives a second of invincibility; the heart blinks while it lasts
-PIPES.hurt.around('078_invulnerable',7801,function(_h,n,src){if(!G||G.phase==='done'||MODE!=='play')return _h(n,src);const P=ENGINE.player;P.sync(G,RUN);if(!canBeHurt(ENGINE.world,P.player))return;const hp0=G.hp;_h(n,src);if(G&&G.hp<hp0&&G.hp>0)startInvulnerable(ENGINE.world,P.player)});
-PIPES.update.after('078_world_systems',7884,function(rdt){if(G&&MODE==='play'&&!PAUSED)ENGINE.world.update(rdt)}); // the ECS systems (invulnerability for now)
-PIPES.render.after('078_dec-20-2#185',7885,function(){if(MODE!=='play'||!G||!(G.invT>0)||G.chase&&false)return;const g=ctx;g.save();if(typeof K!=='undefined')g.setTransform(K,0,0,K,0,0);if(Math.floor(G.invT*10)%2===0){g.globalAlpha=0.55;g.fillStyle='#fff8ec';g.beginPath();g.arc(42,40,24,0,7);g.fill()}g.restore()});
+/* ---------- Invincibility after a hit (every mode that uses the campaign's damage rules) ----------
+   What it does: after you lose a heart you can't be hurt again for 1 second, and the heart blinks while that lasts.
+   Why: without it, two outlaws firing at the same moment can take two hearts at once, which feels unfair.
+
+   How it works, in simple terms:
+   - Each player is an "entity" (a bundle of data pieces called components). One of those pieces is Invulnerable,
+     which holds `time` = seconds of invincibility left, and `duration` = how many seconds a hit gives (1).
+   - The campaign's player entity is ENGINE.player. Other modes (the Hotel) have their own and hand it over through
+     their stand-in stage object as G.playerBinding.
+   - We wrap the shared hurt() function: before the damage happens we ask canBeHurt(); if the timer is still running
+     the hit is ignored. If the hit did take a heart (and you're still alive) we start the timer with startInvulnerable().
+   - The timer counts down in InvulnerabilitySystem (shooter/systems/InvulnerabilitySystem.js). */
+
+/** The player binding (the link between a mode's state and its player entity) for the mode being played, or null. */
+function damagePlayer() {
+  if (MODE === 'play') { ENGINE.player.sync(G, RUN); return ENGINE.player; } // campaign: make sure it's linked to this stage
+  return (G && G.playerBinding) || null;                                     // another mode's own player, if it has one
+}
+
+// Order 7801: runs outside (before and after) the core damage code, so it can block a hit or react to one.
+PIPES.hurt.around('078_invulnerable', 7801, function (realHurt, n, src) {
+  if (!G || G.phase === 'done') return realHurt(n, src);  // stage over: nothing to protect
+  const P = damagePlayer();
+  if (!P) return realHurt(n, src);                         // a mode without a player entity: plain damage
+  if (!canBeHurt(ENGINE.world, P.player)) return;          // still invincible from the last hit: ignore this one
+  const hpBefore = G.hp;
+  realHurt(n, src);                                        // the normal damage (combo break, warnings, -1 pop...)
+  if (G && G.hp < hpBefore && G.hp > 0) startInvulnerable(ENGINE.world, P.player); // lost a heart: start the 1 s
+});
+
+// Counts the campaign's timers down every frame (the ECS systems: invincibility, outlaw reaction times).
+// The Hotel counts its own player's timer in 080_hotel.js, so it doesn't tick the campaign's outlaws.
+PIPES.update.after('078_world_systems', 7884, function (rdt) { if (G && MODE === 'play' && !PAUSED) ENGINE.world.update(rdt); });
+
+/** The blink: a pale circle flashes over the heart (top left, at 42,40) 5 times a second while invincible.
+ *  @param g the canvas to draw on  @param t seconds of invincibility left */
+function drawInvBlink(g, t) {
+  if (!(t > 0) || Math.floor(t * 10) % 2 !== 0) return;  // off on odd tenths of a second, so it flickers
+  g.save(); if (typeof K !== 'undefined') g.setTransform(K, 0, 0, K, 0, 0); // K = the screen's scale factor
+  g.globalAlpha = 0.55; g.fillStyle = '#fff8ec'; g.beginPath(); g.arc(42, 40, 24, 0, 7); g.fill(); g.restore();
+}
+// Drawn after everything else. Not while paused, so it never shows on top of the pause menu.
+PIPES.render.after('078_dec-20-2#185', 7885, function () {
+  if (PAUSED) return;
+  if (MODE === 'play' && G) drawInvBlink(ctx, G.invT);        // campaign: G.invT is the Invulnerable timer
+  else if (MODE === 'hotel' && HT) drawInvBlink(ctx, HT.invT); // Hotel: same timer on its own player
+});
+
 // heat haze: only the far landscape (sky and mountains) shimmers, near the ground line; buildings, props, outlaws and townsfolk stay sharp
 function hzOn(){return G&&MODE==='play'&&qOn('light',true)&&!qOn('batt',false)&&G.st&&(G.st.type==='town'||G.st.type==='bridge'||G.st.type==='chase')&&!G.range}
 function hzBuild(){const far=document.createElement('canvas');far.width=W;far.height=H;const f=far.getContext('2d');f.imageSmoothingEnabled=false;f.fillStyle='#f8e4bc';f.fillRect(0,0,W,H);f.drawImage(BACKDROP2(),0,60,960,300);

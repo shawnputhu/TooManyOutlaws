@@ -1,5 +1,5 @@
 /* ---------- Hotel Highscore on the shared systems (engine rebuild, stage 5) ----------
-   The Hotel keeps its own rules (rooms, curtains, Hampton's swaps, its six-shooters, no invincibility after a hit) and
+   The Hotel keeps its own rules (rooms, curtains, Hampton's swaps, its six-shooters) and
    now takes these from the shared kit, as its recipe in 060_modes.js lists:
    - the player entity (health, cover, money, Dead-eye, power-up stacks) through its own field map
    - Dead-eye with the campaign's rules: hold Space, S pops out with it, tap the bar on touch; time runs at 0.35
@@ -7,9 +7,13 @@
    - the shotgun, rifle and bow, picked before the run, through a Hotel ShooterContext
    The campaign's weapon code reads the stage object G; while it works for the Hotel it is handed HOTEL_HOST, a stand-in
    whose fields point at the Hotel's state (withHost). */
-const HOTEL_FIELDS = [['hp', Health, 'current'], ['maxHp', Health, 'max'], ['cover', Cover, 'amount'], ['coverTgt', Cover, 'target'], ['score', Wallet, 'score'],
+// Each entry links a field of the Hotel's state (HT) to a field of a component on the Hotel's player entity:
+// [field name on HT, component class, field name on the component]. HT.invT is the invincibility timer (seconds left).
+const HOTEL_FIELDS = [['hp', Health, 'current'], ['maxHp', Health, 'max'], ['invT', Invulnerable, 'time'], ['cover', Cover, 'amount'], ['coverTgt', Cover, 'target'], ['score', Wallet, 'score'],
   ['deadeye', DeadEye, 'meter'], ['deRun', DeadEye, 'runTime'], ['stars', PowerUpStacks, 'stars'], ['clocks', PowerUpStacks, 'clocks']];
 const HOTEL_PLAYER = new PlayerBinding(ENGINE.world, HOTEL_FIELDS);
+/** The campaign's invincibility countdown (an InvulnerabilitySystem), used here for the Hotel's player alone. */
+const HOTEL_INVULN = new InvulnerabilitySystem();
 
 // ---- the stand-in stage object for the campaign weapon code ----
 const HOTEL_HOST = { phase: 'play', fx: [], tracers: [], civs: [], enemies: [], crows: [], proj: [], pickups: [], shots: 0, hits: 0, hint: '', hintT: 0, range: null, boss: null, chase: null, forceOut: false,
@@ -18,10 +22,11 @@ const HOTEL_HOST = { phase: 'play', fx: [], tracers: [], civs: [], enemies: [], 
   get time() { return HT ? HT.time : 0; }, set time(v) { if (HT) HT.time = v; },
   // shared rules that read and write the stage object: damage (hurt), the combo, the RELOAD / DUCK FOR COVER warnings, hints
   isHost: true, st: { cover: 'hotel' }, stat: null, onDown: () => htEnd(false, 'Evicted!'),
+  playerBinding: HOTEL_PLAYER, // the Hotel's player entity, so the shared damage code gives it invincibility after a hit (078)
   get phase() { return HT && HT.over ? 'done' : 'play'; }, set phase(v) {},
   get L() { return HT && HT.gL; }, get R() { return HT && HT.gR; }, get slow() { return !!(HT && HT.slow); } };
 // these fields live on the Hotel's state, so a new run starts them fresh
-for (const k of ['hp', 'maxHp', 'score', 'hurtT', 'shake', 'pops', 'combo', 'comboPop', 'comboBreak', 'comboHitPop', 'cbk', 'flashR', 'flashD', 'hurtLog', 'dmg', 'dmgAcc', 'hint', 'hintT'])
+for (const k of ['hp', 'maxHp', 'invT', 'score', 'hurtT', 'shake', 'pops', 'combo', 'comboPop', 'comboBreak', 'comboHitPop', 'cbk', 'flashR', 'flashD', 'hurtLog', 'dmg', 'dmgAcc', 'hint', 'hintT'])
   Object.defineProperty(HOTEL_HOST, k, { get() { return HT ? HT[k] : undefined; }, set(v) { if (HT) HT[k] = v; }, enumerable: true });
 function withHost(fn) { const G0 = G; G = HOTEL_HOST; try { return fn(); } finally { G = G0; } }
 
@@ -118,6 +123,9 @@ PIPES.drawCrosshair.around('hotel_weapon_crosshair', 5590, function (_c, g) {
 PIPES.update.around('hotel_shared_systems', 5580, function (next, rdt) {
   if (MODE !== 'hotel' || !HT) return next(rdt);
   HOTEL_PLAYER.sync(HT); let k = 1; const dt = Math.min(0.05, rdt || 0.016);
+  // Count the invincibility timer down in real time (not slowed by Dead-eye), with the same system the campaign uses,
+  // run on the Hotel's player only (the shared world also holds the campaign's outlaws, which mustn't tick here).
+  if (!HT.paused) HOTEL_INVULN.update(ENGINE.world, dt, [HOTEL_PLAYER.player]);
   if (GAME_MODES.uses('deadEye') && !HT.paused) {
     const on = stepDeadEye(HOTEL_PLAYER.get(DeadEye), { held: !!keys.Space, inCover: HT.coverTgt > 0.5, allowed: !HT.intro && !HT.over, drain: tune('deDrain'), dt });
     if (on) k = tune('deFrz') ? 0.02 : tune('deSlow'); else if (HT.slow) htDeSnap(); HT.slow = on;
