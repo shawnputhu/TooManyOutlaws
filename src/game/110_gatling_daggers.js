@@ -12,18 +12,27 @@
    to drop up to 10 markers; time resumes and every marked dagger flies at once. Dead-eye works the same way. */
 
 // ---- banked Gatling rounds go through the limited-ammo system ----
+// (Adds the Gatling to the limited-ammo table in 100_ammo.js: its rounds come in belts and are banked between stages.)
 AMMO_K.gatling = { t: 'G', one: 'round', many: 'rounds', box: 'Belt' };
 
 // ---- small pixel helpers (same look as the long guns: canvas pixels at 3x) ----
+/** Fills a rectangle in one colour (g = canvas, x, y, w, h, c = colour). */
 const gpx = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+/** A filled pixel-art circle, drawn row by row so its edge stays stepped and crisp. */
 function gdisk(g, cx, cy, r, c) { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.sqrt(Math.max(0, r * r - (y + 0.5) * (y + 0.5))); g.fillRect(cx - w, cy + y, w * 2, 1); } }
+/** A filled ellipse (never zero-sized, which the canvas would refuse). */
 function gellF(g, cx, cy, rx, ry, c) { g.fillStyle = c; g.beginPath(); g.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, 7); g.fill(); }
+/** Blends two colours ('#rrggbb'): f = 0 gives a, 1 gives b. Used for the barrels glowing red as they heat. */
 const gmix = (a, b, f) => { f = Math.max(0, Math.min(1, f)); const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16); const r = Math.round((A >> 16) * (1 - f) + (B >> 16) * f), gg = Math.round((A >> 8 & 255) * (1 - f) + (B >> 8 & 255) * f), bb = Math.round((A & 255) * (1 - f) + (B & 255) * f); return '#' + ((1 << 24) + (r << 16) + (gg << 8) + bb).toString(16).slice(1); };
+/** The Gatling's gunmetal colours: base, highlight, shadow. */
 const GLC = { b: '#34363c', hi: '#4a4d55', lo: '#1e1f23' };
+/** Easing curves (0 → 1 inputs to smoother 0 → 1 outputs) for animations: in-and-out, fast-then-slow, slow-then-fast. */
 const gEase = f => f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2, gOut = f => 1 - Math.pow(1 - f, 3), gIn = f => f * f * f, gBack = f => { const c = 1.7; return 1 + (c + 1) * Math.pow(f - 1, 3) + c * Math.pow(f - 1, 2); };
+/** A band (like a strap or rope) from one point to another that changes width along its length: w0 at the start, w1 at the end. */
 function gband(g, x0, y0, x1, y1, w0, w1) { const nx = -(y1 - y0), ny = x1 - x0, l = Math.hypot(nx, ny) || 1; g.fillStyle = ARMC.sl; g.beginPath(); g.moveTo(x0 + nx / l * w0, y0 + ny / l * w0); g.lineTo(x1 + nx / l * w1, y1 + ny / l * w1); g.lineTo(x1 - nx / l * w1, y1 - ny / l * w1); g.lineTo(x0 - nx / l * w0, y0 - ny / l * w0); g.fill();
   g.fillStyle = ARMC.slHi; g.beginPath(); g.moveTo(x0 + nx / l * w0, y0 + ny / l * w0); g.lineTo(x1 + nx / l * w1, y1 + ny / l * w1); g.lineTo(x1 + nx / l * (w1 - 1.6), y1 + ny / l * (w1 - 1.6)); g.lineTo(x0 + nx / l * (w0 - 0.7), y0 + ny / l * (w0 - 0.7)); g.fill();
   g.fillStyle = ARMC.slLo; g.beginPath(); g.moveTo(x0 - nx / l * w0, y0 - ny / l * w0); g.lineTo(x1 - nx / l * w1, y1 - ny / l * w1); g.lineTo(x1 - nx / l * (w1 - 1.6), y1 - ny / l * (w1 - 1.6)); g.lineTo(x0 - nx / l * (w0 - 0.7), y0 - ny / l * (w0 - 0.7)); g.fill(); }
+/** A gloved hand gripping the Gatling's handle; side -1 mirrors it for the left hand. */
 function gGlove(g, side) { g.save(); if (side < 0) g.scale(-1, 1);
   gpx(g, -5, 2.5, 10, 3, ARMC.cuff); gpx(g, -5, 2.5, 10, 0.8, ARMC.cuffHi);
   g.fillStyle = GLC.b; g.beginPath(); g.moveTo(-5, 3); g.lineTo(-5.5, -1.5); g.quadraticCurveTo(-5, -4.5, -1, -4.8); g.lineTo(4, -4.6); g.quadraticCurveTo(5.8, -3.5, 5.5, -0.5); g.lineTo(5, 3); g.fill();
@@ -34,10 +43,27 @@ function gGlove(g, side) { g.save(); if (side < 0) g.scale(-1, 1);
 // a Spanish dagger: a shiny grey yucca leaf with the rope hole at its base
 function gBlade(g, len, w) { g.fillStyle = '#7f8892'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-w, -len * 0.45, 0, -len); g.quadraticCurveTo(w, -len * 0.45, 0, 0); g.fill(); g.fillStyle = '#c9d3dd'; g.beginPath(); g.moveTo(-0.2, -1); g.quadraticCurveTo(-w * 0.4, -len * 0.45, 0, -len + 1); g.lineTo(-0.2, -1); g.fill(); g.fillStyle = '#e8eef4'; g.fillRect(-0.6, -len * 0.55, 0.5, len * 0.25); gdisk(g, 0, -1.4, 0.7, '#2a2e33'); }
 
+/** A small 320 × 180 canvas the first-person views (Gatling and daggers) are drawn on, then scaled 3× to the screen. */
 const GBUF = document.createElement('canvas'); GBUF.width = 320; GBUF.height = 180; const GBG = GBUF.getContext('2d');
+/*
+ * While a Gatling round or a dagger is being worked out through the game's normal hit code (hitAt), these flags tell
+ * the damage wrappers below which weapon it was: GAT_FLAG = the Gatling's state, DAG_FLAG = { e: the outlaw hit }.
+ */
 let GAT_FLAG = false, DAG_FLAG = null; // set while a Gatling round / a dagger is resolved through hitAt
 
 /* =================================================================== the Gatling gun */
+/**
+ * THE GATLING GUN (state: W.gt). Fields: held (fire button down), w (spin 0–1; fires at 1), ang (barrel angle),
+ * heat (0–1) and hot (overheated, locked until fully cool), acc (rounds owed this frame), gx/gy (the Gatling cursor,
+ * which chases your aim), rid (the outlaw being riddled), streak/last (hits in a row on one target), brass (flying
+ * casings), pile (casings on the ground), tr (tracer lines), kick (recoil), fireT (seconds since it last fired).
+ *   fire     holding the button starts it spinning      reload  it doesn't: it feeds from the belt
+ *   update   every frame: spin up/down; move the Gatling cursor (fast when far, settling exactly on your aim);
+ *            while firing, rounds go out at the fire rate (acc collects fractions so the rate is exact at any frame
+ *            rate) and heat builds; at full heat it overheats and locks until fully cool; otherwise it cools; a
+ *            riddled outlaw falls when the cursor leaves him or firing stops; casings fly and land; tracers fade.
+ *   drawAmmo the moving belt inside the pill, and its status ("Spinning up…", "OVERHEATED", "Hold to fire").
+ */
 class GatlingWeapon extends Weapon {
   constructor() { super(WEAPON_DEFS.gatling); this.stateKey = 'gt'; this.pill = { fill: 'rgba(43,47,54,0.88)', stroke: '#2b2f36' }; }
   fire(ctx, st) { if (!st) return; st.held = true; st.holdT = performance.now(); }
@@ -78,6 +104,12 @@ class GatlingWeapon extends Weapon {
   drawCrosshair(g, ctx, W, mx, my) { const st = W.gt; drawCrosshair__core.call(null, g); gatCursorDraw(g, st.gx, st.gy, mx, my); }
 }
 
+/**
+ * One Gatling round: uses a banked round, kicks, aims at the Gatling cursor with a little random spread (±4 px), and
+ * hits through the mode's own hit code if it has one (the Hotel) or the campaign's. Adds a tracer, sometimes a
+ * casing, the sound, a little screen shake (rounds hit harder when the fire rate is tuned slower, so it feels the
+ * same), stats, and dust or sparks where a miss lands.
+ */
 function gatShoot(ctx, st) {
   if (typeof ammoSpend === 'function') ammoSpend('gatling', 1);
   st.since = 0; st.kick = tune('gtKick'); const x = st.gx + rand(-4, 4), y = st.gy + rand(-4, 4);
@@ -96,9 +128,21 @@ function gatHitAt(x, y, st) {
   if (bh) B.hit = function (a, b, d, both) { const inv = B.inv || 0; B.inv = 0; const r = bh.call(B, a, b, d * tune('gtBoss'), both); if (r) { B.inv = inv; gatStreak(st, B); } else if (!B.inv) B.inv = inv; return r; };
   try { return hitAt(x, y, 1, false); } finally { GAT_FLAG = false; if (bh) B.hit = bh; }
 }
+/** Counts hits in a row on the same target; every `gtPerCombo` (30) of them is one combo hit. A different target restarts the count. */
 function gatStreak(st, tgt) { if (st.last !== tgt) { st.last = tgt; st.streak = 0; } st.streak++; const n = Math.max(1, Math.round(tune('gtPerCombo'))); if (st.streak % n === 0 && (MODE === 'play' || MODE === 'hotel')) comboHit(); }
+/** Ends the streak (firing stopped, or overheated), and lets go of any riddled outlaw. */
 function gatEndStreak(st) { st.streak = 0; st.last = null; if (st.rid) gatRelease(st); }
+/** Lets go of the riddled outlaw: he finally falls (his health goes to 0 and the normal knock-out plays). */
 function gatRelease(st) { const e = st.rid; st.rid = null; if (!e || e.state === 'dying') return; e.riddled = false; e.hp = 0; LASTW = 'gatling'; damageEnemy(e, 1, e.x, eTop(e) + 8 * e.s); }
+/*
+ * Damage from a Gatling round (other weapons pass straight through, and a dagger hit records which outlaw it hit):
+ *  - Already riddled: no more damage, but a bullet hole, a hit sound now and then, and a little money per round (up
+ *    to gtOverMax rounds), and it counts towards the streak.
+ *  - A Jumper still in mid-air: normal damage.
+ *  - A round that would knock him out: instead he's "riddled" (kept on 0.0001 health, shaking) until the cursor leaves
+ *    him or you stop firing; only one outlaw is riddled at a time.
+ *  - Gatling rounds don't reset an outlaw's red shot timer (other weapons jolt it back).
+ */
 PIPES.damageEnemy.around('110_gatling_daggers#gat', 9100, function (_de, e, dmg, x, y) {
   if (DAG_FLAG && !DAG_FLAG.e) DAG_FLAG.e = e;
   if (!GAT_FLAG) return _de(e, dmg, x, y);
@@ -115,9 +159,15 @@ PIPES.damageEnemy.around('110_gatling_daggers#gat', 9100, function (_de, e, dmg,
   gatStreak(st, e);
 });
 // riddled outlaws shake as the rounds go in
+// Riddled outlaws shake as the rounds go in (drawn jiggled a pixel or two each frame).
 PIPES.drawEnemy.around('110_gatling_daggers#shake', 9100, function (_d, g, e) { if (!e.riddled) return _d(g, e); g.save(); g.translate(rand(-2.5, 2.5), rand(-1.5, 1.5)); try { return _d(g, e); } finally { g.restore(); } });
 
 // ---- Gatling drawing ----
+/**
+ * Draws the Gatling in first person on the small canvas: the barrels turning (ang), glowing red with heat, shaking
+ * slightly when hot (glow), the muzzle flash while firing (fireK), the belt and the hands. Remembers where the muzzle
+ * and the casing ejector are (st.muz, st.ej) so tracers and casings start from the right spot.
+ */
 function gatDrawGun(g, o) { const { ang, heat, glow, t, fireK } = o; g.save(); if (glow > 0) g.translate(Math.sin(t * 47) * 0.5 * glow, Math.cos(t * 39) * 0.3 * glow); g.rotate(o.rot);
   const h2 = Math.min(1, heat * heat), bc = gmix('#5a5f66', '#c8502a', h2), bh = gmix('#8a9098', '#f08a4a', h2), bd = gmix('#3a3f46', '#8a2a14', Math.min(1, heat));
   const pitch = o.pitch, L = Math.max(6, 15 + pitch * 7), top = Math.max(-1, Math.min(6, 2 + (-pitch) * 1.6));
@@ -140,16 +190,25 @@ function gatDrawGun(g, o) { const { ang, heat, glow, t, fireK } = o; g.save(); i
   if (fireK != null && tune('gtFlash') > 0) { g.save(); g.translate(N1.x, N1.y - 2.4); const s = tune('gtFlash'); g.scale(s, s); if (fireK === 0) { gpx(g, -4, -0.5, 8, 1, '#f2c94c'); gpx(g, -0.5, -5, 1, 7, '#f2c94c'); gpx(g, -1.8, -1.8, 3.6, 3.6, '#f2a03a'); gpx(g, -1.2, -2.6, 2.4, 2.4, '#ffd86a'); gpx(g, -0.8, -1.8, 1.6, 1.6, '#fff6c8'); } else { gpx(g, -1.6, -1.6, 3.2, 3.2, '#f2a03a'); gpx(g, -0.8, -0.8, 1.6, 1.6, '#ffd86a'); } g.restore(); }
   g.restore(); return o; }
 // the belt feeds up into the gun from the bottom left; one round per shot; near the end of a belt the last link shows
+/** The ammo belt feeding up into the gun from the bottom left, moving one link per round; near the end of a belt the last link shows. */
 function gatBelt(phase, left) { return (g, ry) => { const pts = t => { const a = { x: -60, y: 46 }, b = { x: -58, y: ry - 34 }, c = { x: -13, y: ry + 3 }; const u = 1 - t; return { x: u * u * a.x + 2 * u * t * b.x + t * t * c.x, y: u * u * a.y + 2 * u * t * b.y + t * t * c.y }; }; const N = 22, sp = 1 / N;
   const vis = left == null ? N + 2 : Math.min(N + 2, left); g.strokeStyle = '#8a7a5a'; g.lineWidth = 3.6; g.beginPath(); for (let i = 0; i <= 24; i++) { const t = i / 24; if (left != null && t < 1 - vis * sp) continue; const p = pts(t); g.lineTo(p.x, p.y); } g.stroke(); g.strokeStyle = '#a8966e'; g.lineWidth = 1; g.stroke();
   for (let i = 0; i < N + 3; i++) { const t = 1 - ((i - phase % 1) * sp); if (t < 0 || t > 1) continue; if (left != null && i >= left) continue; const p = pts(t), q = pts(Math.min(1, t + 0.01)); const a = Math.atan2(q.y - p.y, q.x - p.x) + Math.PI / 2; g.save(); g.translate(p.x, p.y); g.rotate(a); gpx(g, -0.8, -3.2, 1.6, 4.4, '#d8b040'); gpx(g, -0.8, -3.2, 0.6, 4.4, '#f2d070'); gpx(g, -0.55, -4.6, 1.1, 1.4, '#b87a3a'); gpx(g, -0.9, 1, 1.8, 0.6, '#8a6a2a'); g.restore(); }
   if (left != null && left < N + 2) { const p = pts(1 - left * sp); gpx(g, p.x - 1.6, p.y - 1.6, 3.2, 3.2, '#6a5a3a'); } }; }
+/** Wisps of steam rising from the barrels when hot. */
 function gatSteam(g, t, pts) { for (const [ox, oy, dir] of pts) for (let k = 0; k < 6; k++) { const a = ((t * 2.2 + k / 6) % 1), x = ox + dir * a * 18, y = oy - a * 16 - k % 2 * 2, r = 1.2 + a * 5; g.globalAlpha = (1 - a) * 0.85; gdisk(g, x, y, r, '#f4f4ee'); g.globalAlpha = 1; } }
+/** The Gatling cursor (where rounds actually go) with a faint line to your aim when it's catching up. */
 function gatCursorDraw(g, x, y, tx, ty) { const d = Math.hypot(tx - x, ty - y); g.save(); g.translate(x, y); g.strokeStyle = '#3a2414'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke(); g.strokeStyle = '#e8c977'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke(); g.fillStyle = '#e8c977'; g.beginPath(); g.arc(0, 0, 2.5, 0, 7); g.fill();
   if (d > 12) { const a = Math.atan2(ty - y, tx - x), al = Math.min(1, (d - 12) / 14); g.globalAlpha = al; g.rotate(a); g.fillStyle = '#3a2414'; g.beginPath(); g.moveTo(21, 0); g.lineTo(13, -6.5); g.lineTo(13, 6.5); g.closePath(); g.fill(); g.fillStyle = '#f2c94c'; g.beginPath(); g.moveTo(19, 0); g.lineTo(14, -4.5); g.lineTo(14, 4.5); g.closePath(); g.fill(); } g.restore(); }
 // the heat gauge sits just left of the Gatling (its right edge clear of the gun), on every screen; on touch it starts right of the
 // Hide / Pop out button. The round count rides inside the bar so the labels never run together.
+/** Where the heat gauge goes: left of the gun, right edge at x 410 (further right on touch, clear of the Hide button). */
 function gatHeatRect() { const r = 410, x = TOUCH ? 270 : 194; return { x, y: 468, w: r - x, h: 26 }; }
+/**
+ * The heat gauge: a bar filling from cool (blue) to hot (red), "OVERHEATED" while locked, and the banked rounds
+ * shown inside the bar (not in lessons, where ammo is free), and a "No Cover for Gatling" reminder above it
+ * (holding the trigger pulls you out of cover).
+ */
 function gatHeatPanel(g, st, inCover, noAmmo) { if (noAmmo == null) noAmmo = !!(G && G.range && G.range.les); const R = gatHeatRect(), x = R.x, y = R.y, w = R.w, h = R.h, state = st.hot ? 'hot' : st.held && st.w < 1 ? 'spin' : st.held ? 'fire' : st.w > 0 ? 'down' : 'idle';
   outlined(g, state === 'hot' ? 'OVERHEATED' : state === 'spin' ? 'Spinning up…' : state === 'down' ? 'Spinning down' : 'Heat', x + 4, 452, 15, state === 'hot' ? '#ff7a5a' : '#fff8ec', 'left');
   rr(g, x, y, w, h, 13); g.fillStyle = '#3a2414'; g.fill(); g.save(); rr(g, x + 3, y + 3, w - 6, h - 6, 10); g.clip(); const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#f2c94c'); gr.addColorStop(0.55, '#e67e22'); gr.addColorStop(1, '#d6332a'); g.fillStyle = gr; g.fillRect(x + 3, y + 3, (w - 6) * st.heat, h - 6); for (const f of [0.5, 0.8]) { g.fillStyle = 'rgba(255,248,236,0.6)'; g.fillRect(x + w * f, y + 3, 2, h - 6); } g.restore();
@@ -157,6 +216,7 @@ function gatHeatPanel(g, st, inCover, noAmmo) { if (noAmmo == null) noAmmo = !!(
   if (st.hot) { const t = performance.now() / 1000; for (const [ox, dir] of [[x + 4, -1], [x + w - 4, 1]]) for (let k = 0; k < 4; k++) { const a = (t * 1.8 + k / 4) % 1; g.globalAlpha = (1 - a) * 0.7; g.fillStyle = '#f4f4ee'; g.beginPath(); g.arc(ox + dir * a * 26, y - a * 22, 3 + a * 8, 0, 7); g.fill(); } g.globalAlpha = 1; }
   if (!noAmmo) { g.save(); g.font = '800 12px system-ui'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(30,18,8,0.85)'; const t = ammoOf('gatling') + ' rounds'; g.strokeText(t, x + w - 10, y + h / 2 + 1); g.fillStyle = '#fff8ec'; g.fillText(t, x + w - 10, y + h / 2 + 1); g.restore(); }
   if (st.noCoverT > 0) outlined(g, 'No Cover for Gatling', x + 4, 428, 14, '#ff7a5a', 'left'); }
+/** The Gatling's first-person view: lowered as you duck into cover, the gun, belt and steam, casings, tracers, and the cursor. */
 function gatView(g, W) { const st = W.gt, t = performance.now() / 1000, cover = clamp(G.coverT || 0, 0, 1), chase = !!G.chase;
   const piv = chase ? [196, 172] : [160, 170], PX = piv[0] * 3, PY = piv[1] * 3; st.rot = Math.atan2(st.gx - PX, PY - st.gy); const pitch = (Math.hypot(st.gx - PX, PY - st.gy) - 230) / 120;
   GBG.clearRect(0, 0, 320, 180); GBG.imageSmoothingEnabled = false;
@@ -171,13 +231,20 @@ function gatView(g, W) { const st = W.gt, t = performance.now() / 1000, cover = 
   g.drawImage(GBUF, 0, 0, 960, 540); g.restore(); gatHeatPanel(g, st); }
 
 /* =================================================================== Smoke & Daggers */
+/** Where each hand rests (x on the small canvas): left hand (-1) at 70, right (1) at 250. */
 const DSIDE = { [-1]: 70, [1]: 250 };
+/**
+ * The throwing animation, frame by frame (30 frames a second): for a 'cross' swipe (the hand sweeps across the
+ * body) or a 'zen' snap (a quick flick), returns the hand's [x, y, rotation, x-scale, y-scale, spin, how open the
+ * fan is] at frame f. side = which hand; from = where it started.
+ */
 function dThrowPath(kind, from, side, f) { // [x, y, rot, sx, sy, spin, open] in the arms' 320x180 space; f in 30 fps frames
   if (kind === 'cross') { const to = from === DSIDE[-1] ? DSIDE[1] : DSIDE[-1], dir = Math.sign(to - from); const T = 10;
     if (f < 2) { const a = f / 2; return [from - dir * 14 * a, 170 + 6 * a, 0.5 * dir * side * a, 0.85, 1.15, 0, false]; }
     const w = gOut(Math.min(1, (f - 2) / (T - 2))), x = from - dir * 14 + (to - from + dir * 14) * w, y = 176 - Math.sin(w * Math.PI) * 34; return [x, y, (-0.9 + 1.8 * w) * dir * side * 0.6, 1 + 0.45 * Math.sin(w * Math.PI), 1 - 0.25 * Math.sin(w * Math.PI), 0, w > 0.45 && w < 0.7]; }
   const T = 9, cx = from + (160 - from) * 0.55; if (f < 3) { const u = gOut(f / 3); return [from + (cx - from) * u, 170 - 58 * u, -0.3 * side * u, 1 - 0.1 * u, 1 + 0.25 * u, 0, f >= 2]; }
   const u = gEase(Math.min(1, (f - 3) / (T - 3))); return [cx + (from - cx) * u, 112 + 58 * u, -0.3 * side * (1 - u), 0.95, 1.1 - 0.1 * u, 0, u < 0.25]; }
+/** The hands' pose while retracting: they pull back and catch the daggers (frame f), then return to rest. */
 function dRetractPose(side, f, x0) { const cx = side < 0 ? 100 : 220, cy = 110;
   if (f < 4) { const u = gOut(f / 4); return [x0 + side * 10 * u, 170 + 16 * u, 0.4 * side * u, 0.9, 1.15, 0, false]; }
   if (f < 10) { const u = gOut((f - 4) / 6); return [x0 + side * 10 + (cx - x0 - side * 10) * u, 186 + (cy - 186) * u, -0.4 * side * u, 0.9, 1.15, 0, true]; }
@@ -185,16 +252,31 @@ function dRetractPose(side, f, x0) { const cx = side < 0 ? 100 : 220, cy = 110;
   if (f < 21) { const u = gIn((f - 13) / 8); return [cx + side * 60 * u, cy + (260 - cy) * u, 1.2 * side * u, 0.85, 1.3, 0, false]; }
   if (f < 31) { const u = gBack((f - 21) / 10); return [DSIDE[side], 260 + (170 - 260) * u, 0, 1, 1, 0, false]; }
   return [DSIDE[side], 170, 0, 1, 1, 0, false]; }
+/** A fan of n daggers held in one hand, spread by `open`. */
 function dFan(g, x, y, side, n, rot, sx, sy, open) { g.save(); g.translate(x, y); g.rotate(rot * side); g.scale(sx * 2.9, sy * 2.9);
   for (let k = 0; k < n; k++) { g.save(); g.translate(0, -3.5); g.rotate(side * (-0.62 + k * 0.31)); gBlade(g, 15, 2.3); g.restore(); }
   g.save(); gGlove(g, side); if (open) { for (let k = 0; k < 4; k++) gpx(g, -4 + k * 2.4, -8.5, 1.8, 3.5, k % 2 ? GLC.b : '#3c3f46'); } g.restore(); g.restore(); }
 // the forearm runs straight back from the wrist at the hand's own angle and leaves the bottom edge; the sleeve and elbow show only when a throw lifts the hand high
+/** An arm: the forearm runs straight back from the wrist at the hand's angle and off the bottom edge, with the sleeve and cuff. */
 function dArm(g, hx, hy, a, side) { a = Math.max(-1.15, Math.min(1.15, a)); const dx = -Math.sin(a), dy = Math.cos(a), L2 = 135; const r = { hx, hy, ex: hx + dx * L2, ey: hy + dy * L2 }; const sx = side < 0 ? -90 : 410, sy = 360;
   if (r.ey < 200) { gband(g, sx, sy, r.ex, r.ey, 15, 12.5); gdisk(g, r.ex, r.ey, 12, ARMC.sl); gdisk(g, r.ex - 2 * side, r.ey - 2, 5, ARMC.slHi); }
   const fx = r.ex + (r.hx - r.ex) * 0.45, fy = r.ey + (r.hy - r.ey) * 0.45; gband(g, r.ex, r.ey, fx, fy, 12, 10.5);
   const nx = -(r.hy - fy), ny = r.hx - fx, l = Math.hypot(nx, ny) || 1; g.fillStyle = GLC.b; g.beginPath(); g.moveTo(fx + nx / l * 11.5, fy + ny / l * 11.5); g.lineTo(r.hx + nx / l * 7, r.hy + 3 + ny / l * 7); g.lineTo(r.hx - nx / l * 7, r.hy + 3 - ny / l * 7); g.lineTo(fx - nx / l * 11.5, fy - ny / l * 11.5); g.fill();
   g.strokeStyle = GLC.hi; g.lineWidth = 2; g.beginPath(); g.moveTo(fx + nx / l * 11.5, fy + ny / l * 11.5); g.lineTo(fx - nx / l * 11.5, fy - ny / l * 11.5); g.stroke(); g.strokeStyle = '#4a4d55'; g.lineWidth = 1; g.beginPath(); g.moveTo(fx + nx / l * 8, fy + ny / l * 8); g.lineTo(r.hx + nx / l * 5, r.hy + 3 + ny / l * 5); g.stroke(); }
 
+/**
+ * SMOKE & DAGGERS (state: W.dg). Fields: hand[-1] / hand[1] (daggers left in each hand, 5 each), list (daggers out:
+ * flying, stuck or coming back), cd (time until the next throw), next (which hand throws next), seq (counts throws,
+ * to alternate swipe and snap styles), marks (targets marked during frozen time or Dead-eye), ret (the retract in
+ * progress), anim/pos/pose (the hands' animation), clock (its own clock, which keeps running during frozen smoke).
+ *   fire     during frozen time or Dead-eye: place a marker (up to the daggers in hand, max 10); otherwise throw
+ *            from alternating hands (4 swipes, then 4 snaps), with a short gap between throws.
+ *   reload   retract every dagger.
+ *   update   flying daggers stick when they arrive (dResolve); stuck ones ride along with their target (or go slack
+ *            if he's gone); missed ones fall; a retract catches them all back at frame 12; marked daggers fly once
+ *            the freeze or Dead-eye ends.
+ *   drawAmmo the ten daggers in the pill (dark when thrown), and its status ("Markers 3 / 10", "Retract (R)", "Ready").
+ */
 class DaggersWeapon extends Weapon {
   constructor() { super(WEAPON_DEFS.daggers); this.stateKey = 'dg'; this.pill = { fill: 'rgba(43,47,54,0.88)', stroke: '#2b2f36' }; }
   fire(ctx, st) { if (!st) return; const x = ctx.aimX(), y = ctx.aimY();
@@ -220,17 +302,34 @@ class DaggersWeapon extends Weapon {
     const out = 10 - st.hand[-1] - st.hand[1]; ui.sans(g, dMarking() ? 'Markers ' + st.marks.length + ' / ' + Math.min(10, st.hand[-1] + st.hand[1]) : st.ret ? 'Retracting!' : out ? (TOUCH ? 'Retract' : 'Retract (R)') : 'Ready', px + pw / 2, py - 10, 12, dMarking() ? '#cfd6de' : out ? '#f2c94c' : '#fff8ec', 'center', 800); }
   drawCrosshair(g, ctx, W, mx, my) { drawCrosshair__core.call(null, g); }
 }
+/** True while you mark targets instead of throwing: during the smoke bomb's frozen time or Dead-eye. */
 function dMarking() { const H = G; return !!(H && ((H.smoke && H.smoke.ph === 'freeze') || H.slow)); }
 // where a marker or a dagger is aimed: follows the outlaw under it
 function dAnchor(x, y) { if (MODE !== 'play' || !G || !G.enemies) return { x, y }; const e = G.enemies.filter(q => hittable(q) && inR(x, y, enemyRect(q))).sort((a, b) => b.footY - a.footY)[0]; return e ? { x, y, e, u: (x - e.x) / e.s, v: (y - e.footY) / e.s } : { x, y }; }
+/** Where a marker is now: on its outlaw if he's still there (it moves with him), otherwise where it was placed. */
 function dAnchorPos(m) { if (m.e && G.enemies.includes(m.e)) return { x: m.e.x + m.u * m.e.s, y: m.e.footY + m.v * m.e.s }; return { x: m.x, y: m.y }; }
+/** Where a hand is on the screen (the small canvas position × 3). */
 function dHandScreen(st, side) { const p = st.pose && st.pose[side]; return p ? { x: p[0] * 3, y: p[1] * 3 } : { x: DSIDE[side] * 3, y: 510 }; }
+/** Throws a dagger from one hand at (x, y): one fewer in that hand, a new flying dagger (with the outlaw it was aimed at), the hand's throw animation and a whoosh. */
 function dThrow(st, side, x, y, kind) { const h = dHandScreen(st, side); st.hand[side]--; st.list.push({ side, st: 'fly', t: 0, T: Math.max(0.04, tune('dgFly')), x0: h.x, y0: h.y - 40, tx: x, ty: y, x, y, aim: dAnchor(x, y) });
   st.anim[side] = { kind, from: st.pos[side], t0: st.clock || 0 }; try { noise(0.07, 2600, 0.05); tone(900, 0.05, 'triangle', 0.04, 1600); } catch (e) {} }
+/** The marked volley: a dagger flies at each marker, taking turns between hands until they run out, with a big whoosh. */
 function dVolley(st) { const marks = st.marks.slice(); st.marks = []; let side = 1; for (const m of marks) { if (!st.hand[side]) side = -side; if (!st.hand[side]) break; const p = dAnchorPos(m); const h = dHandScreen(st, side); st.hand[side]--; st.list.push({ side, st: 'fly', t: 0, T: Math.max(0.04, tune('dgFly')) * 1.4, x0: h.x, y0: h.y - 40, tx: p.x, ty: p.y, x: p.x, y: p.y, aim: m }); side = -side; }
   for (const s of [-1, 1]) st.anim[s] = { kind: 'cross', from: st.pos[s], t0: st.clock || 0 }; try { noise(0.18, 2200, 0.08); } catch (e) {} }
+/**
+ * Where a stuck dagger is now: on the boss (if it hit him and the fight's on) or on its outlaw. null if he's gone,
+ * hidden, ducked down or off-screen (then its rope goes slack).
+ */
 function dTgtPos(d) { const T = d.tgt; if (T === 'boss') { const B = G.boss; if (!B || B.dead || G.phase !== 'boss') return null; return { x: B.x + d.bx, y: B.footY + d.by + (B.dy || 0) }; }
   if (!G.enemies.includes(T)) return null; if (T.state === 'hidden' || (T.state === 'hide' && T.rise < 0.4)) return null; if (T.x < -20 || T.x > 980) return null; return { x: T.x + d.u * T.s, y: T.footY + d.v * T.s }; }
+/**
+ * A dagger arrives. It goes where it was aimed (following the outlaw if it was aimed at one). Then:
+ *  - a mode with its own hit code (the Hotel) decides; the Shooting Range uses its own too (a miss falls to the ground);
+ *  - an outlaw under it (with a little leeway): it snaps to the closer of his head or body, damages him, and pins him
+ *    (he stops moving but still shoots; a Jumper in mid-air falls), a combo hit and a bullet-hole mark;
+ *  - otherwise the normal hit code (the boss, objects): a boss hit sticks to the boss; a miss breaks the combo, puffs
+ *    dust or sparks on the surface, and the dagger falls like a missed arrow.
+ */
 function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.enemies.includes(d.aim.e) ? dAnchorPos(d.aim) : { x: d.tx, y: d.ty }; d.x = a.x; d.y = a.y;
   if (ctx.dagHit) { const r = ctx.dagHit(a.x, a.y); d.hit = !!r; try { tone(r ? 700 : 300, 0.04, 'square', 0.06); } catch (e) {} return; }
   if (G.range) { d.hit = !!rangeHit(a.x, a.y, tune('dgDmg'), false); if (!d.hit && !(G.range.les)) dFall(d, a.x, a.y); return; }
@@ -245,6 +344,10 @@ function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.ene
   d.hit = hit; if (bossHit) { d.tgt = 'boss'; d.bx = a.x - B.x; d.by = a.y - B.footY - (B.dy || 0); comboHit(); } else if (hit) comboHit(); else { comboBreak(); try { const s = surfaceAt(a.x, a.y); if (s) parts(a.x, a.y, s === 'metal' ? 'spark' : s, 4); } catch (e2) {} dFall(d, a.x, a.y); } }
 // a dagger that hits nothing keeps going like a missed arrow: it arcs down to the ground and its rope goes slack
 function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f || f.hidden) return; /* it would land behind a building: it sticks in the building instead */ d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
+/**
+ * Retract: pulls every dagger back on its rope. With none out, it just tops your hands back up. Not allowed in cover.
+ * Retracting out of outlaws sometimes shakes a power-up loose (dgPU percent). Pinned outlaws are freed.
+ */
 function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
   if (!ctx.canShoot()) { ctx.hint("Can't retract in cover: pop out first"); return; }
   st.ret = { f: 0, caught: false, x0: { [-1]: st.pose ? st.pose[-1][0] : DSIDE[-1], [1]: st.pose ? st.pose[1][0] : DSIDE[1] } }; st.marks = [];
@@ -254,6 +357,10 @@ function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0;
   for (const e of (G.enemies || [])) if (e.pinned) e.pinned = 0;
   try { noise(0.12, 900, 0.06); tone(400, 0.12, 'sawtooth', 0.05, 900); } catch (e) {} }
 // pinned outlaws stop moving and can't hide (they still shoot); riddled ones are held by the Gatling
+/*
+ * Pinned outlaws (a dagger in them): held in place, so no walking, sliding or ducking away, and they can't run off.
+ * They still shoot. When the pin goes, a patroller goes back to patrolling.
+ */
 PIPES.updEnemy.around('110_gatling_daggers#pin', 9100, function (_u, e, dt) {
   if (!e.pinned) { if (e._pinPat != null) { e.patrol = e._pinPat; e._pinPat = null; } return _u(e, dt); }
   // held in place: no walking (feet or legs), no sliding, no ducking away
@@ -263,9 +370,11 @@ PIPES.updEnemy.around('110_gatling_daggers#pin', 9100, function (_u, e, dt) {
   if (was === 'active' && e.state === 'hide') { e.state = 'active'; e.rise = 1; e.tmax = e.timer = tune('ring') * rand(2.6, 3.6) * (TM[e.tier] || 1); }
   return r; });
 // daggers stuck in the boss slow his movement and throws, 8% each up to 40% (red rings are not touched)
+// (Done by changing the 'boss' speed tuning value while daggers are in him.)
 PIPES.tune.around('110_gatling_daggers#bossSlow', 9100, function (_t, k) { const v = _t(k); if (k !== 'boss' || !G || !G.W || !G.W.dg || G.phase !== 'boss') return v; const n = G.W.dg.list.filter(d => d.tgt === 'boss' && d.st === 'stuck').length; return n ? v * (1 - Math.min(_t('dgBossMax'), n * _t('dgBossSlow')) / 100) : v; });
 
 // ---- daggers and ropes on screen, then the arms ----
+/** Draws the daggers out in the world (flying, stuck, falling, coming back) and their elastic ropes back to the hands. */
 function dDrawWorld(g, st) { const W2 = 3;
   for (const d of st.list) { let x = d.x, y = d.y, h = dHandScreen(st, d.side); const hy = h.y - 40;
     if (d.st === 'fly') { const k = Math.min(1, d.t / d.T); x = d.x0 + (d.tx - d.x0) * k; y = d.y0 + (d.ty - d.y0) * k - Math.sin(k * Math.PI) * 24; }
@@ -287,6 +396,7 @@ function dDrawWorld(g, st) { const W2 = 3;
   }
   // markers (Dead-eye or frozen smoke)
   st.marks.forEach((m, k) => { const p = dAnchorPos(m); g.save(); g.translate(p.x, p.y); g.strokeStyle = '#f2c94c'; g.lineWidth = 3; g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.stroke(); outlined(g, String(k + 1), 17, -13, 13, '#fff8ec'); g.restore(); }); }
+/** The daggers' first-person view: the hands and arms with their fans of daggers, animated, lowered in cover. */
 function dView(g, W) { const st = W.dg, now = st.clock || 0, cover = clamp(G.coverT || 0, 0, 1);
   const P = {}; for (const side of [-1, 1]) { let p = [st.pos[side], 170 + Math.sin(now * 2 + side) * 1.5, 0, 1, 1, 0, false]; const a = st.anim[side];
     if (a) { const f = (now - a.t0) * 30, T = a.kind === 'cross' ? 10 : 9; if (f <= T) p = dThrowPath(a.kind, a.from, side, f); else p = [a.kind === 'cross' ? (a.from === DSIDE[-1] ? DSIDE[1] : DSIDE[-1]) : a.from, 170, 0, 1, 1, 0, false]; }
@@ -302,22 +412,35 @@ function dView(g, W) { const st = W.dg, now = st.clock || 0, cover = clamp(G.cov
   if (MODE === 'hotel') { if (G.smoke) { smokeDrawCloud(g, G.smoke); smokeDrawBomb(g, G.smoke); smokeDrawFrozen(g, G.smoke); if (G.smoke.ph === 'freeze') dDrawWorld(g, st); } smokeBtnDraw(g); } }
 
 // ---- the smoke bomb ----
+/** The smoke bomb button, beside the ammo pill. */
 const SMOKE_BTN = { x: 330, y: 446, w: 62, h: 40 };
+/** Smoke bombs you have in this stage. */
 function smokeCount() { return G && G.smokeN != null ? G.smokeN : 0; }
+/**
+ * Where the smoke bomb lands: on the train chase, near the camera; in the Hotel, the middle; otherwise the spot
+ * between 300 and 660 that's furthest from any outlaw or townsperson (checked every 8 px), so the cloud doesn't hide anyone.
+ */
 function smokeSpot() { if (G.chase && typeof trainGeo === 'function') { const T = trainGeo(); return { train: true, tx: T.cam + (rand(-60, 60)) / T.ts }; }
   if (MODE === 'hotel') return { x: 480, y: 300 };
   const interior = G.st && G.st.type === 'interior', y = interior ? 330 : 352; let best = 480, bd = -1; const xs = (G.enemies || []).filter(e => !e.dead).map(e => e.x).concat((G.civs || []).map(c => c.x));
   for (let x = 300; x <= 660; x += 8) { const d = xs.length ? Math.min(...xs.map(q => Math.abs(q - x))) : 999; if (d > bd) { bd = d; best = x; } } return { x: best, y }; }
+/** The bomb's position on screen (on the train it moves with the train). */
 function smokePos(S) { if (S.train) { const T = trainGeo(); return { x: T.sx(S.tx), y: T.base - 35 * T.ts + 2 }; } return { x: S.x, y: S.y }; }
+/** Throws a smoke bomb (D or the button): uses one (from the stage and your saved stock), picks where it lands, and plays the right hand's snap. */
 function throwSmoke() { const H = G; if (!H || !H.W || !H.W.dg) return; if (H.smoke) return; if (smokeCount() <= 0) { pop('No smoke bombs: buy more at the Gunsmith', 480, 300, '#d6332a', 18); SFX.empty(); return; }
   H.smokeN--; SAVE.smoke = Math.max(0, (SAVE.smoke == null ? tune('smStart') : SAVE.smoke) - 1); persist(); const S = smokeSpot(); H.smoke = Object.assign(S, { ph: 'fly', t: 0 }); stat('smokeBombs');
   const st = H.W.dg; st.anim[1] = { kind: 'zen', from: st.pos[1], t0: st.clock || 0 }; try { noise(0.08, 1800, 0.05); } catch (e) {} }
+/**
+ * Moves the smoke bomb through its stages: flying (0.4 s) → fuse burning (smFuse, 2 s) → frozen time behind the smoke
+ * (smFreeze, 3 s; with a boom and a flash) → fading (0.5 s) → gone. Returns true while time is frozen.
+ */
 function smokeTick(rdt) { const H = G, S = H && H.smoke; if (!S) return false; S.t += rdt;
   if (S.ph === 'fly' && S.t >= 0.4) { S.ph = 'fuse'; S.t = 0; }
   else if (S.ph === 'fuse' && S.t >= tune('smFuse')) { S.ph = 'freeze'; S.t = 0; try { noise(0.5, 400, 0.12); tone(80, 0.4, 'sawtooth', 0.1, 50); } catch (e) {} H.smokeFlash = 0.15; }
   else if (S.ph === 'freeze' && S.t >= tune('smFreeze')) { S.ph = 'fade'; S.t = 0; }
   else if (S.ph === 'fade' && S.t >= 0.5) { H.smoke = null; return false; }
   return S.ph === 'freeze'; }
+/** The bomb: arcing through the air, then on the ground with its fuse sparking. */
 function smokeDrawBomb(g, S) { const p = smokePos(S), r = 6; let x = p.x, y = p.y - r, rot = 0;
   if (S.ph === 'fly') { const k = S.t / 0.4, L0x = p.x - 26; x = 700 + (L0x - 700) * k; y = 540 + (p.y - r - 540) * k - Math.sin(k * Math.PI) * 160; }
   else if (S.ph === 'fuse') { const b = S.t * 30, u = Math.min(1, b / 22), e = 1 - Math.pow(1 - u, 2.2); x = p.x - 26 + 26 * e; let h = 0; if (b < 8) h = 18 * Math.sin(Math.PI * b / 8); else if (b < 13) h = 6 * Math.sin(Math.PI * (b - 8) / 5); y = p.y - r - h; rot = (x - p.x + 26) / r;
@@ -326,29 +449,41 @@ function smokeDrawBomb(g, S) { const p = smokePos(S), r = 6; let x = p.x, y = p.
   g.save(); g.translate(x, y); g.rotate(rot); gdisk(g, 0, 0, r, '#3a3530'); gdisk(g, -2, -2, 2, '#6a655e'); g.restore();
   const fx = x + Math.sin(rot) * 9, fy = y - Math.cos(rot) * 9, F = Math.floor(performance.now() / 33); g.fillStyle = (F % 4 < 2) ? '#ffd86a' : '#e08a2a'; g.fillRect(fx - 2 + (F % 3), fy - 4, 4, 4);
   if (S.ph === 'fuse') outlined(g, Math.max(0, tune('smFuse') - S.t).toFixed(1) + ' s', x, y - 28, 16, '#fff1b0'); }
+/** The smoke cloud while frozen and fading. */
 function smokeDrawCloud(g, S) { if (S.ph !== 'freeze' && S.ph !== 'fade') return; const p = smokePos(S), t = performance.now() / 1000, a = S.ph === 'fade' ? Math.max(0, 1 - S.t / 0.5) : Math.min(1, S.t / 0.2);
   for (let k = 0; k < 16; k++) { const an = k * 0.9 + t * 0.15, x = p.x + Math.cos(an) * 380 * (k % 3 / 2 + 0.3), y = p.y - 10 + Math.sin(an) * 100; g.fillStyle = `rgba(205,198,186,${a * 0.93})`; g.beginPath(); g.arc(x, y, 150, 0, 7); g.fill(); }
   g.fillStyle = `rgba(205,198,186,${a * 0.55})`; g.fillRect(0, 0, W, H); }
+/** The "TIME FROZEN · 2.4 s" label and a bar counting the frozen seconds down. */
 function smokeDrawFrozen(g, S) { if (S.ph !== 'freeze') return; const k = S.t / tune('smFreeze'); rr(g, 330, 140, 300, 12, 6); g.fillStyle = 'rgba(20,10,4,0.7)'; g.fill(); g.fillStyle = '#cfd6de'; g.fillRect(332, 142, 296 * (1 - k), 8); outlined(g, 'TIME FROZEN · ' + Math.max(0, tune('smFreeze') * (1 - k)).toFixed(1) + ' s', 480, 130, 22, '#cfd6de'); }
+/** The smoke button: the bomb icon and how many you have (faded when you have none or one is already going). */
 function smokeBtnDraw(g) { const b = SMOKE_BTN, n = smokeCount(), busy = !!G.smoke; g.globalAlpha = n && !busy ? 1 : 0.5; rr(g, b.x, b.y, b.w, b.h, 20); g.fillStyle = 'rgba(43,29,20,0.88)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#7a4b22'; g.stroke();
   gdisk(g, b.x + 18, b.y + 22, 8, '#3a3530'); gdisk(g, b.x + 15, b.y + 19, 3, '#6a655e'); g.fillStyle = '#e08a2a'; g.fillRect(b.x + 17, b.y + 8, 3, 6); sans(g, '×' + n, b.x + 42, b.y + 21, 14, '#fff8ec', 'center', 900);
   if (!TOUCH) { rr(g, b.x + b.w - 14, b.y - 8, 18, 16, 4); g.fillStyle = '#fff8ec'; g.fill(); sans(g, 'D', b.x + b.w - 5, b.y, 11, '#1a1a1a', 'center', 900); } g.globalAlpha = 1; }
+/** True if (x, y) is on the smoke button (with a little extra room above it). */
 function inSmokeBtn(x, y) { const b = SMOKE_BTN; return x >= b.x && x <= b.x + b.w && y >= b.y - 8 && y <= b.y + b.h; }
 
 /* =================================================================== registration and wiring */
 WEAPONS.register(new GatlingWeapon()); WEAPONS.register(new DaggersWeapon());
+/** A fresh Gatling state (see the GatlingWeapon notes for the fields). */
 function gatState() { return { held: false, w: 0, ang: 0, heat: 0, hot: false, acc: 0, gx: 480, gy: 300, since: 9, kick: 0, brass: [], pile: 0, tr: [], rid: null, streak: 0, last: null, noCoverT: 0, fireT: 9 }; }
+/** A fresh daggers state: 5 in each hand, nothing out. */
 function dagState() { return { hand: { [-1]: 5, [1]: 5 }, list: [], cd: 0, next: 1, seq: 0, pos: { [-1]: DSIDE[-1], [1]: DSIDE[1] }, anim: { [-1]: null, [1]: null }, marks: [], ret: null, clock: 0, pose: null }; }
+// Every new weapon set gets a Gatling and a daggers state. wEnsure adds them to an older weapon set that lacks them.
 { const mk0 = makeW; makeW = function (slots) { const W = mk0(slots); W.gt = gatState(); W.dg = dagState(); return W; }; if (window.__TESTMODE && window.__DGX) window.__DGX.makeW = makeW; }
 function wEnsure(W) { if (W && !W.gt) W.gt = gatState(); if (W && !W.dg) W.dg = dagState(); return W; }
 // stage start: smoke bombs come from your bank (at most 10 into a level)
+// (Each stage starts with up to smMax of your saved smoke bombs; the rest stay in your stock. Berserk and any smoke are cleared.)
 PIPES.startStage.around('110_gatling_daggers#start', 9100, function (_ss, ...a) { const r = _ss.apply(this, a); if (G) { if (SAVE.smoke == null) SAVE.smoke = tune('smStart'); G.smokeN = Math.min(tune('smMax'), SAVE.smoke); G.smoke = null; G.berserk = 0; } return r; });
 
 // the first-person view
 // thrown daggers stay in their outlaws after a swap: the ropes run down to the hands below the screen
+/** Daggers still stuck in outlaws after you've swapped weapons: their ropes run down to your hands below the screen. */
 function dDrawAway(g, st) { if (!st || !st.list.length) return; const p0 = st.pose; st.pose = { [-1]: [DSIDE[-1], 215], [1]: [DSIDE[1], 215] }; try { dDrawWorld(g, st); } finally { st.pose = p0; } }
+// The first-person view: the Gatling or the daggers when they're in your hands (and stray dagger ropes otherwise).
 PIPES.fpView.around('110_gatling_daggers#fp', 9100, function (_fp, g) { const k = curW(); if (k !== 'daggers' && G.W && G.W.dg) dDrawAway(g, G.W.dg); if (k === 'gatling') return gatView(g, G.W); if (k === 'daggers') return dView(g, G.W); return _fp(g); });
 // the HUD: heat gauge (Gatling), smoke button (daggers), smoke and frozen-time overlays
+// The HUD extras: the smoke cloud (under the HUD), then the bomb, the frozen-time bar, the daggers during frozen time,
+// the smoke button, and a Dead-eye tip for marking with the daggers.
 PIPES.drawHUD.around('110_gatling_daggers#hud', 9100, function (_h, g) {
   const play = MODE === 'play' && G && G.W; if (play && G.smoke) { smokeDrawCloud(g, G.smoke); }
   _h(g);
@@ -358,23 +493,35 @@ PIPES.drawHUD.around('110_gatling_daggers#hud', 9100, function (_h, g) {
   if (G.slow && k === 'daggers') outlined(g, 'Dead-eye: click to mark, the daggers fly when it ends', 480, 170, 16, '#cfd6de');
 });
 // the input: hold for the Gatling; the smoke bomb button and D key
+// Letting go of the mouse button (or lifting the finger) stops the Gatling. Dragging a finger steers the aim.
 addEventListener('mouseup', e => { if (e.button !== 0) return; const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt) W.gt.held = false; });
 addEventListener('touchend', e => { if (e.touches && e.touches.length) return; const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt) W.gt.held = false; });
 cv.addEventListener('touchmove', e => { const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt && W.gt.held && W.slots[W.cur] === 'gatling') { const [x, y] = tPos(e.changedTouches[0]); mx = x; my = y; } }, { passive: false });
+// A click on the smoke button throws a bomb (instead of firing).
 PIPES.onLeft.around('110_gatling_daggers#left', 9100, function (_ol) { if (MODE === 'play' && G && G.W && !PAUSED && curW() === 'daggers' && !G.range && inSmokeBtn(mx, my)) { throwSmoke(); return; }
   if (MODE === 'hotel' && typeof HT !== 'undefined' && HT && HT.W && !HT.intro && !HT.over && htWeapon() === 'daggers' && inSmokeBtn(mx, my)) { withHost(throwSmoke); return; } return _ol(); });
+// D throws a smoke bomb when the daggers are out.
 PIPES.onKey.around('110_gatling_daggers#key', 9100, function (_ok, code) { if (code === 'KeyD' && MODE === 'play' && G && G.W && !PAUSED && curW() === 'daggers') { throwSmoke(); return; }
   if (code === 'KeyD' && MODE === 'hotel' && typeof HT !== 'undefined' && HT && HT.W && !HT.intro && !HT.over && htWeapon() === 'daggers') { withHost(throwSmoke); return; } return _ok(code); });
 if (typeof startHotelRun === 'function') { const sh0 = startHotelRun; startHotelRun = function (...a) { const r = sh0.apply(this, a); if (SAVE.smoke == null) SAVE.smoke = tune('smStart'); HOTEL_HOST.smokeN = Math.min(tune('smMax'), SAVE.smoke); HOTEL_HOST.smoke = null; return r; }; if (window.__TESTMODE && window.__DGX) window.__DGX.startHotelRun = startHotelRun; }
+// On touch, the smoke button is added to the touch buttons, and pressing it throws a bomb.
 PIPES.touchBtns.around('110_gatling_daggers#tb', 9100, function (_tb) { const r = _tb(); if (MODE === 'play' && G && G.W && curW() === 'daggers' && !G.range) r.push({ id: 'smoke', x: SMOKE_BTN.x, y: SMOKE_BTN.y, w: SMOKE_BTN.w, h: SMOKE_BTN.h }); return r; });
 PIPES.touchBtn.around('110_gatling_daggers#tbn', 9100, function (_tn, id, ident) { if (id === 'smoke') { throwSmoke(); return; } return _tn(id, ident); });
 
 // every frame: smoke freeze (the whole stage stops), the Gatling can't take cover while firing, motor whine
+/** The Gatling's motor whine: a running tone whose pitch follows the spin (null when silent). */
 let GAT_OSC = null;
+/** Starts, tunes or stops the motor whine to match the spin. */
 function gatSound(st, on) { const ac = typeof AC !== 'undefined' ? AC : null; if (!ac || muted) { if (GAT_OSC) { try { GAT_OSC.o.stop(); } catch (e) {} GAT_OSC = null; } return; }
   if (on && st && st.w > 0.02) { if (!GAT_OSC) { try { const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'sawtooth'; gn.gain.value = 0; o.connect(gn); gn.connect(BUS && BUS.sfx || ac.destination); o.start(); GAT_OSC = { o, gn }; } catch (e) { return; } }
     GAT_OSC.o.frequency.value = 55 + st.w * 150 + (st.heat || 0) * 30; GAT_OSC.gn.gain.value = 0.018 * st.w; }
   else if (GAT_OSC) { try { GAT_OSC.o.stop(); } catch (e) {} GAT_OSC = null; } }
+/*
+ * Every frame: holding the Gatling's trigger pulls you out of cover (and keeps you out for 1.2 s, "No Cover"); the
+ * smoke flash fades; the motor whine; Berserk's timer; daggers still out keep updating after a swap; and while the
+ * smoke has time frozen, the rest of the stage gets zero time (it stops) except the daggers' own clock. The Hotel
+ * gets the same Gatling cover rule.
+ */
 PIPES.update.around('110_gatling_daggers#tick', 9990, function (next, rdt) {
   if (MODE === 'play' && G && G.W && !PAUSED) { const k = curW(), W = wEnsure(G.W);
     if (k === 'gatling') { const st = W.gt; st.noCoverT = Math.max(0, st.noCoverT - rdt); if (st.held && !G.chase && G.coverTarget > 0.5) { G.coverTarget = 0; st.noCoverT = 1.2; } } else W.gt.held = false;
@@ -388,18 +535,23 @@ PIPES.update.around('110_gatling_daggers#tick', 9990, function (next, rdt) {
   return next(rdt); });
 
 // ---- power-ups: Berserk (Gatling) and +1 smoke bomb (daggers) replace golden bullets ----
+/** Two new power-up pictures (9 × 9 pixel art): Berserk (a red angry face) and a smoke bomb. */
 const NEW_PU_SPR = {
   berserk: mkS(9, 9, R => { R(1, 0, 7, 1, '#c0392b'); R(0, 1, 9, 6, '#d6332a'); R(1, 7, 7, 1, '#9a1f18'); R(3, 8, 3, 1, '#9a1f18'); R(2, 2, 2, 2, '#fff1b0'); R(5, 2, 2, 2, '#fff1b0'); R(2, 5, 5, 1, '#3a1410'); R(3, 4, 3, 1, '#f2c94c'); R(0, 0, 1, 1, '#f2c94c'); R(8, 0, 1, 1, '#f2c94c'); }),
   smoke: mkS(9, 9, R => { R(2, 3, 5, 6, '#3a3530'); R(1, 4, 7, 4, '#3a3530'); R(3, 4, 2, 2, '#6a655e'); R(4, 1, 1, 2, '#8a5a2b'); R(5, 0, 2, 1, '#e08a2a'); R(6, 0, 1, 1, '#ffd86a'); }) };
 Object.assign(SP.p, NEW_PU_SPR);
+// With the Gatling out, golden bullets (and belt boxes) become Berserk; with the daggers out, they become a smoke bomb.
 { const pr0 = pickReward; pickReward = function () { const r = pr0(); const k = MODE === 'play' && G && G.W ? curW() : null; if (k === 'gatling' && (r === 'amG' || r === 'gold')) return 'berserk'; if (k === 'daggers' && r === 'gold') return 'smoke'; return r; }; }
+// Berserk: the next hit can't hurt you. Smoke: one more smoke bomb (also added to your saved stock).
 { const ap0 = applyPickup; applyPickup = function (type, x, y) {
   if (type === 'berserk') { SFX.coin(); stat('pu_berserk'); G.berserk = 1; pop('Berserk! The next hit can\'t hurt you', x, y, '#ff7a5a', 20); return; }
   if (type === 'smoke') { SFX.coin(); stat('pu_smoke'); G.smokeN = Math.min(tune('smMax'), (G.smokeN || 0) + 1); SAVE.smoke = (SAVE.smoke == null ? tune('smStart') : SAVE.smoke) + 1; persist(); pop('Smoke bomb +1', x, y, '#fff1b0', 22); return; }
   return ap0(type, x, y); }; }
+// With Berserk up, the next hit is blocked ("Berserk! No damage") and Berserk is used up.
 PIPES.hurt.around('110_gatling_daggers#berserk', 9100, function (_h, n, src) { if (MODE === 'play' && G && G.berserk > 0 && G.phase !== 'done') { G.berserk = 0; G.berserkT = 0.8; G.shake = 6; pop('Berserk! No damage', 480, 290, '#ff7a5a', 26); tone(160, 0.2, 'sawtooth', 0.1, 80); return; } return _h(n, src); });
 
 // ---- knock-backs: a riddled outlaw goes down like a shotgun kill ----
+// (The knock-back style is picked by the last weapon: Gatling kills use the shotgun's knock-back.)
 if (typeof kbWeapon === 'function') { const kb0 = kbWeapon; kbWeapon = function () { if (LASTW === 'gatling') return ['shotgun', fV('kbShot')]; return kb0(); }; }
 
 // ---- heat haze: only the sky and the far scenery behind the buildings shimmer ----
@@ -411,6 +563,7 @@ PIPES.drawStageBg.around('110_gatling_daggers#haze', 9100, function (_bg, g) {
   for (const b of bl) { g.save(); g.translate(b.bx + b.w / 2 + Math.sin(t * 70) * (b.jolt || 0) * 5, b.base); if (b.wob) g.rotate(Math.sin(t * 11) * b.wob * 0.035); g.drawImage(SP.bld[b.k], -b.w / 2, -b.h, b.w, b.h); drawSign(g, BLD[b.k], -b.w / 2, -b.h, b.s); g.restore(); } });
 
 // ---- the Hotel: the same weapons through its own context ----
+// In the Hotel, Gatling rounds and daggers hit through the Hotel's own hit code (htHitAt); Gatling hits on anything count as one streak.
 if (typeof HOTEL_CTX !== 'undefined') {
   HOTEL_CTX.gatHit = (x, y, st) => { const h = htHitAt(x, y, 1); if (h) gatStreak(st, 'hotel'); return h; };
   HOTEL_CTX.dagHit = (x, y) => htHitAt(x, y, tune('dgDmg'));
@@ -419,14 +572,19 @@ if (typeof HOTEL_CTX !== 'undefined') {
 // ---- Gunsmith, weapon screens, journal ----
 WSTATS.gatling = ['Damage 1 a round, 10 a second', 'Hold to spin up and fire', 'Overheats in 10 s'];
 WSTATS.daggers = ['Damage 1 per dagger', '5 in each hand, on ropes', 'Smoke bombs freeze time'];
+/** Small Gatling picture for the shop, weapon cards and Journal (S = size). */
 function gatIcon(g, S) { g.save(); g.scale(S * 0.62, S * 0.62); g.translate(-4.5, 0); gatDrawGun(g, { ang: 0.4, heat: 0, glow: 0, t: 0, fireK: null, rot: Math.PI / 2, pitch: 0.6, noArms: true }); g.restore(); }
+/** Small daggers picture: five daggers fanned out. */
 function dagIcon(g, S) { g.save(); g.scale(S * 0.9, S * 0.9); g.translate(0, 8); for (let k = 0; k < 5; k++) { g.save(); g.translate(0, -3.5); g.rotate(-0.62 + k * 0.31); gBlade(g, 15, 2.3); g.restore(); } gGlove(g, 1); g.restore(); }
+// The game's weapon icon function draws these two for the Gatling and the daggers.
 { const wi0 = wIcon; wIcon = function (g, k, cx, cy, S) { if (k !== 'gatling' && k !== 'daggers') return wi0(g, k, cx, cy, S); S = S || 2.6; g.save(); g.translate(cx, cy); g.imageSmoothingEnabled = false; try { if (k === 'gatling') gatIcon(g, S); else dagIcon(g, S); } catch (e) {} g.restore(); }; }
 // the Gunsmith's daggers card sells smoke bombs (as many as you like; at most 10 go into a level)
 { const dg0 = drawGunsmith; drawGunsmith = function (g) { dg0(g); gsSmokeBtn(g); }; }
+/** The "Buy smoke bombs" button on the Gunsmith's daggers card (when you own the daggers): price, and how many you have. */
 function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE.weapons && SAVE.weapons.daggers || DBG.unlocked)) return; const list = ['six', 'shotgun', 'rifle', 'bow', 'daggers', 'gatling'], cw = 146, gap = 8, x0 = 480 - (list.length * cw + (list.length - 1) * gap) / 2, i = 4, x = x0 + i * (cw + gap), y = 110, h = 330, pr = Math.round(tune('smPrice')), n = SAVE.smoke == null ? tune('smStart') : SAVE.smoke;
   rr(g, x + 8, y + h - 92, cw - 16, 34, 10); g.fillStyle = '#f6ecd2'; g.fill(); sans(g, 'Owned ✓ · ' + n + ' bombs', x + cw / 2, y + h - 75, 11, '#3f7a3a', 'center', 800);
   button(g, x + 12, y + h - 54, cw - 24, 42, 'Bomb +1 · ' + money(pr), () => { if (bank() < pr) { GS.msg = { s: `You need ${money(pr - bank())} more for a smoke bomb.`, t: 0 }; SFX.empty(); return; } SAVE.bank = bank() - pr; SAVE.smoke = n + 1; persist(); GS.msg = { s: `Smoke bomb bought: ${n + 1} in your bank (10 go into a level).`, t: 0 }; tone(1200, 0.08, 'triangle', 0.15); }, { size: 13, fill: bank() >= pr ? '#f2c94c' : '#e7c9a0' }); }
+// The Journal's weapon pages: the Gatling's and the daggers' text (how they work, with the tuned numbers filled in, worded for computer or touch).
 { const jt0 = jWText; jWText = function (k) { const tc = TOUCH, t = v => (+v).toFixed(1).replace(/\.0$/, '');
   if (k === 'gatling') return { name: 'Gatling gun', sub: 'Belts of ' + ammoBox('gatling') + ' · Gunsmith $' + tune('wPrice'), lines: [
     ['Ammo', `Feeds from your banked rounds (${tune('amStartG')} to start). Run dry and the Gunsmith sells you a belt on the spot, plus a shootout fee. Never reloads.`],
@@ -441,6 +599,7 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
     ['Bombs', `${tune('smStart')} to start; buy more at the Gunsmith; up to ${tune('smMax')} per level. Smoke power-ups add one.`],
     ['Bosses', `Each dagger in a boss slows him ${tune('dgBossSlow')}%, up to ${tune('dgBossMax')}%.`]] };
   return jt0(k); }; }
+// ...and their pages added to the Journal's weapons section.
 { const js0 = jWeaponSpreads; jWeaponSpreads = function (S) { js0(S); S.push({ p: [(g, P) => jWeapon(g, P.x + 24, P.y + 26, P.w - 48, 420, 'gatling'), (g, P) => jWeapon(g, P.x + 24, P.y + 26, P.w - 48, 420, 'daggers')] }); }; }
 
 if (window.__TESTMODE) { Object.assign(window.__DGX, { throwSmoke, gatState, dagState }); Object.defineProperty(window.__DGX, 'SMOKE', { get: () => G && G.smoke, configurable: true }); }
