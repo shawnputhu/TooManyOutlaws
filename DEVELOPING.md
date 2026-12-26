@@ -10,7 +10,7 @@ The game you play is `index.html`. It is **built** from the source in `src/`; ne
 | `src/game/` | New structured game code (services, input actions); loads after `src/legacy/` |
 | `src/shell.html` | The page around the game: head, styles, canvas, and the marker where the game code goes |
 | `src/legacy/` | The game code, one file per section, loaded in file-name order (000 first) |
-| `build/build.mjs` | Joins `src/` into `index.html` and stamps the version into `index.html` and `sw.js` |
+| `build/build.mjs` | Joins `src/` into `index.html` (comments stripped) and stamps the version into `index.html` and `sw.js` |
 | `tests/run_tests.py` | Automated tests: every stage, every mode, key mechanics, touch, and screenshot comparisons |
 | `tests/baseline/` | The screenshots the tests compare against |
 
@@ -19,6 +19,7 @@ The game you play is `index.html`. It is **built** from the source in `src/`; ne
 ```
 node build/build.mjs            # build index.html + sw.js with a new version stamp
 node build/build.mjs --check    # confirm src/ rebuilds the current index.html exactly
+node build/build.mjs --keep-comments   # same build with comments left in, for reading the built file (don't ship it)
 npm run test:engine             # engine unit tests (Node)
 python3 tests/run_tests.py      # run all tests (needs Python, Playwright and Chrome)
 python3 tests/run_tests.py --update   # accept new screenshots as the baseline after an intended visual change
@@ -100,3 +101,5 @@ files every top-level statement sits on its own line with a comment above it; th
 The three big scene files (`110`, `120`, `150`) have a comment above every function, constant and section, with the
 dense lines themselves left as they were; the rest are laid out readably with comments throughout.
 Comment-only passes are checked with an AST comparison (the program must be unchanged; only comments and layout differ).
+
+The build strips every comment from the code players download (1.48 MB with comments, 1.08 MB without; 533 KB vs 371 KB compressed). Comments are found by the acorn parser, not by text search, and the build re-reads the stripped code and stops with an error if its structure differs from the original in any way. `tests/engine/build.test.mjs` covers the tricky cases (// inside strings, template text, line breaks).
