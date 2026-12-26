@@ -4651,15 +4651,28 @@ function drawPausePanel(g,items){
  items.forEach(([l,cb],k)=>button(g,360,y0+72+k*sp,240,sp-8,l,cb,{fill:k===0?'#f2c94c':'#fff8ec',size:17}))}
 
 /* ---------- touch / mobile controls ---------- */
-let TOUCH=false;try{TOUCH=matchMedia('(pointer:coarse)').matches}catch(e){}
+let TOUCH=false;
+// Start in touch mode if the main pointer is a finger (a "coarse" pointer), not a mouse.
+try{TOUCH=matchMedia('(pointer:coarse)').matches}catch(e){}
+// Remove an old saved touch choice from earlier versions (the game now decides from the device).
 try{localStorage.removeItem('dryGulch_touch')}catch(e){}
 /* ---- 10-second confirm after switching control style ---- */
-let TCONF=null;const TCK={x:300,y:318,w:170,h:48},TCR={x:490,y:318,w:170,h:48};
+let TCONF=null;
+/**
+ * After switching between touch and keyboard + mouse, a box asks to keep the change; with no answer it goes back
+ * after 10 seconds (so a mistaken switch can't leave you stuck with controls you can't use).
+ * TCONF = that box while showing ({ prev: the old style, until: when it reverts }); TCK / TCR = its Keep and Revert buttons.
+ */
+const TCK={x:300,y:318,w:170,h:48},TCR={x:490,y:318,w:170,h:48};
+/** Switches control style and opens the keep-or-revert box. */
 function switchTouch(v){if(v===TOUCH)return;const prev=TOUCH;setTouch(v);GATE0=null;if(needGate())return;TCONF={prev,until:performance.now()/1000+10}}
+/** Keep: closes the box. Revert: switches back (auto = the 10 seconds ran out). tconfTick reverts when time is up. */
 function tconfKeep(){uiShot();TCONF=null}
 function tconfRevert(auto){if(!TCONF)return;const p=TCONF.prev;TCONF=null;setTouch(p);if(!auto)uiShot();pop(p?'Back to touch controls':'Back to keyboard + mouse',480,150,'#fff8ec',20)}
 function tconfTick(){if(TCONF&&performance.now()/1000>=TCONF.until)tconfRevert(true)}
+/** A tap or click on the box: Keep or Revert. */
 function tconfPress(x,y){const In=r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;if(In(TCK))tconfKeep();else if(In(TCR))tconfRevert(false);return true}
+/** Draws the keep-or-revert box with its countdown. */
 function drawTConf(g){tconfTick();if(!TCONF)return;const left=Math.max(0,TCONF.until-performance.now()/1000),n=Math.ceil(left);
  g.fillStyle='rgba(20,10,4,0.6)';g.fillRect(0,0,W,H);rr(g,260,150,440,236,20);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,TOUCH?'Touch controls: On':'Touch controls: Off',480,186,26,'#4a2c14');sans(g,TOUCH?'Tap the scene to shoot, tap a cylinder to reload.':'Keyboard + mouse: hold A or D and click to shoot.',480,218,14,'#7a5a3a');
@@ -4668,48 +4681,90 @@ function drawTConf(g){tconfTick();if(!TCONF)return;const left=Math.max(0,TCONF.u
  txt(g,String(n),cx,cy+1,16,'#2b1d14');sans(g,`Switching back in ${n}s`,cx+28,cy,13,'#7a5a3a','left',700);
  button(g,TCK.x,TCK.y,TCK.w,TCK.h,'Keep',()=>{},{size:20,fill:'#f2c94c'});button(g,TCR.x,TCR.y,TCR.w,TCR.h,'Switch back',()=>{},{size:18});
  if(TOUCH&&performance.now()-MOUSEAT<4000){g.strokeStyle='#2b1d14';g.lineWidth=3;g.beginPath();g.arc(mx,my,10,0,7);g.moveTo(mx-16,my);g.lineTo(mx+16,my);g.moveTo(mx,my-16);g.lineTo(mx,my+16);g.stroke()}}
+/** Sets touch mode on or off. __kcap = the most the game may be scaled up (smaller on touch, leaving room for the controls); then it re-fits to the window. */
 function setTouch(v){TOUCH=v;window.__kcap=v?1.75:2.5;resize()}
-window.__kcap=TOUCH?1.75:2.5;resize();
+window.__kcap=TOUCH?1.75:2.5;
+resize();
+/** The touch controls list for help screens: [what you do, what it does]. */
 const TOUCHROWS=[['Tap the scene','Fire one gun (they take turns)'],['Two-finger tap','Fire both guns, double damage'],['Tap the guns (bottom right)','Reload both guns together'],['Hide / Pop out (bottom left)','Duck into cover or come out'],['Dead-eye (above Pop out)','In cover: pop out in slow motion'],['Left-handed?','Swap them in Settings'],['Kickup Dust / Dodge','Train: hide in dust, tap Dodge'],['Tap Dead-eye','Slow motion for one full bar'],['Pause button','Pause'],['Pause menu','Settings and controls']];
+/**
+ * Swaps keyboard wording for touch wording in hints and tips ("Hold A or D and click" becomes "Tap the scene").
+ * T(s) applies it (only in touch mode) — so every hint is written once, for the keyboard, and still reads right on a phone.
+ */
 const TMAP=[[/^Hold W!$/,'Hold Speed up!'],[/Hold A \(left gun\) or D \(right gun\) while you click to fire/,'Tap the scene to fire'],[/Click its cylinder to clear it/,'Tap its cylinder to clear it'],[/Press R, or hold A or D and right-click/,'Tap a cylinder to reload'],[/Hold A or D and right-click to reload/,'Tap a cylinder to reload'],[/Hold A and\/or D, then right-click to reload that gun/,'Tap a cylinder to reload'],[/Fire both guns \(A\+D\) on DRAW!/,'Two-finger tap on DRAW!'],[/Fire both guns!/,'Two-finger tap!'],[/Hold W to keep up\. Press S to dodge! Don't lose the train!/,'Hold Speed up to keep up. Tap Dodge to dodge!'],[/Ride close with W to hit him\. Hold S to drop back from his shotgun!/,'Hold Speed up to get in range. Let go to dodge his shotgun!'],[/Too far! Ride closer \(W\)/,'Too far! Hold Speed up'],[/Whistle! Hold W to keep up!/,'Whistle! Hold Speed up!'],[/Press W to pop out and shoot, W again to duck\. S pops out in Dead-eye\./,'Tap Pop out to shoot. Tap Hide to duck. Tap Dead-eye to pop out in slow motion.'],[/Press W to pop out of cover and shoot/,'Tap Pop out to shoot'],[/press W to pop out/,'tap Pop out'],[/W to catch up!/,'Speed up!'],[/Duck \(S\)/,'Hide'],[/Duck \(W\)/,'Hide'],[/Duck with S/,'Tap Hide'],[/Feint his shot first! Hide/,'Feint his shot first! Tap Hide'],[/Hold space/i,'Tap Dead-eye'],[/then duck fast!/,'then tap Hide fast!']];
 function T(s){if(!TOUCH||typeof s!=='string')return s;for(const[a,b]of TMAP)s=s.replace(a,b);return s}
+/**
+ * Touch state: speed = holding the chase's Speed up button (speedId = which finger); pend = a single tap waiting a
+ * moment in case a second finger lands (that makes it a two-gun shot); nextL = which gun fires next (they take turns).
+ */
 const TB={speed:false,speedId:null,pend:null,nextL:true};
+/** A finger's position in game coordinates (960 × 540), whatever size the screen is. */
 function tPos(t){const r=cv.getBoundingClientRect();return[(t.clientX-r.left)/r.width*W,(t.clientY-r.top)/r.height*H]}
+/** The on-screen buttons and where they are: pause, debug-back, reload, hide / pop out, dead-eye, and the chase's buttons. Left-handed mode swaps the sides. */
 function touchBtns__core(){const pp=pausePos();if(isPortrait())return[{id:'pause',x:pp.x-30,y:pp.y-28,w:60,h:56},{id:'dbg',x:760,y:100,w:120,h:32}];const lefty=!!(SAVE.settings&&SAVE.settings.lefty),RX=lefty?10:698,CX=lefty?698:10;return[{id:'pause',x:pp.x-30,y:pp.y-28,w:60,h:56},{id:'dbg',x:760,y:100,w:120,h:32},{id:'rel',x:RX,y:434,w:252,h:96},{id:'de',x:10,y:74,w:262,h:46},{id:'act',x:CX,y:434,w:252,h:96},{id:'dodge',x:426,y:476,w:108,h:56,chase:true}]}
+/** Fires at (x, y) from a tap: both guns, or the next gun in turn (skipping one that's empty or jammed). */
 function fireTouch__core(x,y,both){if(MODE!=='play'||PAUSED||!G||G.phase==='done')return;if(G.range&&rangeClick(x,y))return;mx=x;my=y;let guns;if(both)guns=[G.L,G.R];else{const ok=q=>!q.jam&&q.mag.length>0,order=TB.nextL?[G.L,G.R]:[G.R,G.L];const g=ok(order[0])?order[0]:ok(order[1])?order[1]:order[0];TB.nextL=g!==G.L;guns=[g]}fireGuns(guns)}
+/**
+ * A touch button was pressed: pause, back to debug, reload (or unjam), dead-eye on / off, the chase's dodge, or the
+ * action button (hide / pop out, kick up dust or speed up in the chase; "No hiding" when a boss forces you out).
+ */
 function touchBtn__core(id,ident){if(!G)return;if(id==='pause'){PAUSED=true;PAUSEVIEW='main';return}if(id==='dbg'){if(DBG.from&&!PAUSED)debugBack();return}if(G.phase==='done')return;
  if(id==='rel'||id==='relL'||id==='relR'){if(G.L.jam||G.R.jam){if(G.L.jam)unjam(G.L);if(G.R.jam)unjam(G.R)}else reloadBoth()}
  else if(id==='de'){if(G.deRun>0){if(performance.now()-(G.deT0||0)>250){G.deRun=0;deSnap();SFX.click()}}else if(RUN.deadeye>0.02){const fr=RUN.deadeye-Math.floor(RUN.deadeye);G.deRun=(fr>0.02?fr:1)*4/Math.max(0.05,tune('deDrain'));G.deT0=performance.now();SFX.click()}}
  else if(id==='dodge'){chaseDodge()}else if(id==='act'){if(G.chase&&chaseDust())kickDust();else if(G.chase){TB.speed=true;TB.speedId=ident}else if(G.forceOut)hint('No hiding. Face him!');else G.coverTarget=G.coverTarget>0.5?0:1}}
+/**
+ * A finger touches the screen. Settings, the gear and menus come first. In play, each finger is either on a button or
+ * a shot. Two fingers at once fire both guns. One finger waits 120 ms: if a second finger arrives within 140 ms it
+ * becomes a two-gun shot, otherwise it fires one gun. (People never put two fingers down at exactly the same moment.)
+ */
 cv.addEventListener('touchstart',e=>{if(!TOUCH)return;e.preventDefault();audio();{const[sx,sy]=tPos(e.changedTouches[0]);if(SETT){mx=sx;settingsPress(sx,sy);return}if(inGear(sx,sy)){SFX.click();openSettings();return}}if(needGate())return;const list=[...e.changedTouches];if(CTRL){const[x,y]=tPos(list[0]);mx=x;my=y;CTRLS.press(x,y,0,true);return}
  if(MODE!=='play'||PAUSED){const[x,y]=tPos(list[0]);mx=x;my=y;onLeft();return}
  const shots=[];for(const t of list){const[x,y]=tPos(t);const bt=touchBtns().filter(q=>!q.chase||(G&&G.chase)).find(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h);if(bt){touchBtn(bt.id,t.identifier);continue}shots.push([x,y])}
  if(shots.length>=2){if(TB.pend){clearTimeout(TB.pend.h);TB.pend=null}fireTouch(shots[0][0],shots[0][1],true)}
  else if(shots.length===1){const now=performance.now();if(TB.pend&&now-TB.pend.t<140){const p=TB.pend;TB.pend=null;clearTimeout(p.h);fireTouch(p.x,p.y,true)}else{const p={x:shots[0][0],y:shots[0][1],t:now};p.h=setTimeout(()=>{if(TB.pend===p){TB.pend=null;fireTouch(p.x,p.y,false)}},120);TB.pend=p}}},{passive:false});
+/** A finger lifts: finishes a slider drag, the full-screen gate, or lets go of Speed up. */
 const tEnd=e=>{if(!TOUCH)return;e.preventDefault();if(SETT){settingsRelease();return}if(e.type==='touchend'&&needGate()){const[gx,gy]=tPos(e.changedTouches[0]);if(gateSB(gx,gy)){gateRevert();return}GATE0=null;goFullscreen();return}for(const t of e.changedTouches)if(t.identifier===TB.speedId){TB.speed=false;TB.speedId=null}};
-cv.addEventListener('touchend',tEnd,{passive:false});cv.addEventListener('touchcancel',tEnd,{passive:false});
+cv.addEventListener('touchend',tEnd,{passive:false});
+cv.addEventListener('touchcancel',tEnd,{passive:false});
+/** Where the pause button sits (top right), and drawing it. */
 function pausePos(){return{x:W-31,y:31}} // same top-right spot as the settings gear on every screen
 function drawPauseBtn(g){const pp=pausePos(),hov=!TOUCH&&Math.hypot(mx-pp.x,my-pp.y)<23;g.beginPath();g.arc(pp.x,pp.y,21,0,7);g.fillStyle=hov?'#f2c94c':'rgba(255,248,236,0.95)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.fillStyle='#4a2c14';g.fillRect(pp.x-8,pp.y-10,6,20);g.fillRect(pp.x+2,pp.y-10,6,20)}
+/** Draws the touch controls during play (pause, reload panel, hide button, dead-eye...); in portrait the controls are drawn below the game instead. */
 function drawTouchHUD__core(g){drawPauseBtn(g);if(isPortrait())return;
  if(G.phase==='done')return;const a=touchBtns().find(q=>q.id==='act');let lab,on=false;if(G.chase&&chaseDust()){lab=G.dustT>0?'Hidden':G.dustM<1?'Recharging':'Kickup Dust';on=G.dustT>0}else if(G.chase){lab='Speed up';on=TB.speed}else lab=G.coverTarget>0.5?'Pop out':'Hide';
  if(G.chase){const d=touchBtns().find(q=>q.id==='dodge');g.globalAlpha=0.82;rr(g,d.x,d.y,d.w,d.h,d.h/2);g.fillStyle=G.dodgeCD>0?'#e7dcc8':'#9fd0e8';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.globalAlpha=1;txt(g,'Dodge',d.x+d.w/2,d.y+d.h/2+1,19,'#24406e')}
  const cov=!G.chase,sub=G.chase?(chaseDust()?'Freezes their aim':'Hold'):lab==='Hide'?'Duck behind cover':'Shoot from cover';g.globalAlpha=1;rr(g,a.x,a.y,a.w,a.h,22);g.fillStyle=on?'#f2c94c':lab==='Hide'||G.chase?'#fff8ec':'#f2c94c';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();g.globalAlpha=1;txt(g,lab,a.x+a.w/2,a.y+a.h/2-8,26,'#4a2c14');sans(g,sub,a.x+a.w/2,a.y+a.h/2+22,13,'#7a5a3a','center',700);
 }
-const FSOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);let FSBLOCKED=false;
+/**
+ * FULL SCREEN. FSOK = can this browser go full screen; FSBLOCKED = it refused once (stop asking); IOS = an iPhone or
+ * iPad (iPads can pretend to be Macs, hence the touch-points check); IOSTIP = show the iPhone tip about more room.
+ */
+const FSOK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+let FSBLOCKED=false;
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let IOSTIP=false;try{IOSTIP=IOS&&!(navigator.standalone===true)&&!localStorage.getItem('dryGulch_iostip')}catch(e){IOSTIP=IOS}
+let IOSTIP=false;
+try{IOSTIP=IOS&&!(navigator.standalone===true)&&!localStorage.getItem('dryGulch_iostip')}catch(e){IOSTIP=IOS}
+/** Is the game full screen now? INSTALLED = was it opened as an installed app (from the home screen)? */
 function isFull(){return!!(document.fullscreenElement||document.webkitFullscreenElement)}
 const INSTALLED=(()=>{try{return matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 // the game follows however the player arranges their apps: once they've been full screen, or if the window is
 // sharing the screen (split screen, pop-up video), it just keeps playing in its window
-let FSDONE=false;function windowed(){try{const sw=screen.width,sh=screen.height;return innerWidth*innerHeight<0.62*sw*sh}catch(e){return false}}
+/** FSDONE = has it been full screen at least once; windowed = is the window much smaller than the screen (split screen etc.). */
+let FSDONE=false;
+function windowed(){try{const sw=screen.width,sh=screen.height;return innerWidth*innerHeight<0.62*sw*sh}catch(e){return false}}
 function needGate(){return false} // no 'tap to play full screen' screen; the first tap goes full screen quietly (see below)
+// On a phone, the first tap anywhere goes full screen (browsers only allow it after a tap).
 addEventListener('pointerdown',function fs1(){removeEventListener('pointerdown',fs1);try{if(TOUCH&&FSOK&&!FSBLOCKED&&!windowed()&&!isFull())goFullscreen()}catch(e){}},{once:true});
 function needRotate(){return false} // portrait is supported now: the game sits on top with big controls below (17_portrait.js)
+/** Asks for full screen (with the browser bars hidden) and locks to landscape where allowed; remembers if it's refused. */
 function goFullscreen(){try{const d=document.documentElement;const p=d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen?d.webkitRequestFullscreen():null;if(p&&p.then)p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{FSBLOCKED=true});else if(!p)setTimeout(()=>{if(!isFull())FSBLOCKED=true},600)}catch(e){FSBLOCKED=true}}
+// When full screen turns on or off, re-fit the game a moment later (once the window has its new size).
 const onFsChange=()=>{if(isFull())FSDONE=true;setTimeout(resize,100)};
-document.addEventListener('fullscreenchange',onFsChange);document.addEventListener('webkitfullscreenchange',onFsChange);
-let GATE0=null;const GSB={x:370,y:452,w:220,h:44};
+document.addEventListener('fullscreenchange',onFsChange);
+document.addEventListener('webkitfullscreenchange',onFsChange);
+/** The old "tap to play full screen" gate (switched off: needGate returns false). GSB = its "use keyboard + mouse" button. */
+let GATE0=null;
+const GSB={x:370,y:452,w:220,h:44};
 function gateHasMouse(){try{return matchMedia('(any-pointer: fine)').matches||MOUSEAT>0}catch(e){return MOUSEAT>0}}
 function gateRevert(){GATE0=null;setTouch(false);pop('Back to keyboard + mouse',480,150,'#fff8ec',20)}
 function gateSB(x,y){return GATE0!=null&&x>=GSB.x&&x<=GSB.x+GSB.w&&y>=GSB.y&&y<=GSB.y+GSB.h}
@@ -4720,10 +4775,13 @@ function drawGate(g){drawSplash(g,'Tap to play full screen');BTNS.pop();
  sans(g,`Switching back to keyboard + mouse in ${n}s`,cx+20,cy,14,'#f6e7c8','left',700);
  button(g,GSB.x,GSB.y,GSB.w,GSB.h,'Switch back now',()=>{},{size:17});
  g.strokeStyle='#f6e7c8';g.lineWidth=3;g.beginPath();g.arc(mx,my,10,0,7);g.moveTo(mx-16,my);g.lineTo(mx+16,my);g.moveTo(mx,my-16);g.lineTo(mx,my+16);g.stroke()}
+/** The iPhone tip: Safari's aA button can hide the address bar for more room. */
 function drawIosTip(g){g.fillStyle='rgba(30,18,10,0.7)';g.fillRect(0,0,W,H);rr(g,200,140,560,250,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Tip for iPhone',480,182,28,'#4a2c14');sans(g,'For more room, tap the  aA  button in Safari\'s address bar',480,232,16,'#4a2c14');sans(g,'and choose  Hide Toolbar.',480,256,16,'#4a2c14');sans(g,'iPhones don\'t let web games go full screen.',480,290,13,'#7a5a3a');button(g,400,318,160,48,'Got it',()=>{IOSTIP=false;try{localStorage.setItem('dryGulch_iostip','1')}catch(e){}},{fill:'#f2c94c'})}
+// Dragging a Settings slider with a finger.
 cv.addEventListener('touchmove',e=>{if(!TOUCH||!SETT||!SETT.drag)return;e.preventDefault();const[x]=tPos(e.changedTouches[0]);settingsDrag(x)},{passive:false});
 
 // phones, sideways: both cylinders share one Reload panel; the cover button takes the other corner
+/** The Reload panel (phones, sideways): both cylinders (tap to reload or unjam), reload bars, and the bullets left in each gun. */
 function drawTouchGuns(g){const lefty=!!(SAVE.settings&&SAVE.settings.lefty),RX=lefty?10:698,Y=434;panel(g,RX,Y,252,96);
  const cyl=(cx,cy,gun)=>{g.beginPath();g.arc(cx,cy,36,0,7);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle=gun.jam||gun.empty>0?'#d6332a':'#7a4b22';g.stroke();if(gun.flash>0){g.beginPath();g.arc(cx,cy,42,0,7);g.strokeStyle='rgba(242,201,76,0.8)';g.lineWidth=4;g.stroke()}
   g.beginPath();g.arc(cx,cy,26,0,7);g.fillStyle='#6b727c';g.fill();for(let k=0;k<6;k++){const an=-Math.PI/2+k*Math.PI/3,x=cx+Math.cos(an)*14.5,y=cy+Math.sin(an)*14.5;g.beginPath();g.arc(x,y,6.2,0,7);const b=gun.mag[k];if(b){g.fillStyle=b==='gold'?'#f2c94c':'#dfe3e8';g.fill();g.lineWidth=1.5;g.strokeStyle=b==='gold'?'#b5871f':'#9aa0a8';g.stroke()}else{g.fillStyle='#2b2b2b';g.fill()}}g.beginPath();g.arc(cx,cy,3.5,0,7);g.fillStyle='#3a3f46';g.fill()};
@@ -4736,10 +4794,15 @@ function drawTouchGuns(g){const lefty=!!(SAVE.settings&&SAVE.settings.lefty),RX=
 
 /* ---------- debug mode (password: 10GallonHat) ---------- */
 const DBG={unlocked:false,inv:false,ammo:false,de:false,page:'main',confirm:0};
+// Load the saved debug switches (always starting on the main debug page).
 try{const d=JSON.parse(localStorage.getItem('dryGulch_debug')||'null');if(d)Object.assign(DBG,d,{page:'main',confirm:0})}catch(e){}
+/** Saves the debug switches on this device. */
 function dbgSave(){try{localStorage.setItem('dryGulch_debug',JSON.stringify({unlocked:DBG.unlocked,inv:DBG.inv,ammo:DBG.ammo,de:DBG.de}))}catch(e){}}
+/** Is debug switch k on? (Only counts when debug is unlocked.) */
 function dbgOn(k){return DBG.unlocked&&DBG[k]}
+/** The faint "Debug" link in the bottom-left corner of the menu (✓ once unlocked). */
 function drawDebugLink(g){const x=8,y=514,w=70,h=20;g.globalAlpha=0.45;sans(g,DBG.unlocked?'Debug ✓':'Debug',x+4,y+10,11,'#f6e7c8','left',600);g.globalAlpha=1;BTNS.push({x,y,w,h,cb:()=>{if(DBG.unlocked){DBG.page='main';MODE='debug'}else openPw()}})}
+/** The password box (a normal web page form over the game, so phones show their keyboard). PW = the box while open. */
 let PW=null;
 function openPw(){if(PW)return;const c=cv.getBoundingClientRect();PW=document.createElement('div');PW.style.cssText=`position:fixed;left:${c.left+c.width/2-150}px;top:${c.top+c.height*0.3}px;width:300px;padding:16px;background:#fff8ec;border:3px solid #7a4b22;border-radius:16px;font-family:Georgia,serif;color:#4a2c14;z-index:10;text-align:center;box-sizing:border-box`;
  PW.innerHTML='<div style="font-size:20px;margin-bottom:10px">Debug password</div><input type="password" autocomplete="off" style="width:100%;font-size:18px;padding:8px;border:2px solid #7a4b22;border-radius:8px;box-sizing:border-box"><div style="margin-top:12px;display:flex;gap:8px;justify-content:center"><button data-k="ok" style="font-size:16px;padding:8px 18px;border-radius:20px;border:2px solid #7a4b22;background:#f2c94c;cursor:pointer">Enter</button><button data-k="no" style="font-size:16px;padding:8px 18px;border-radius:20px;border:2px solid #7a4b22;background:#fff8ec;cursor:pointer">Cancel</button></div>';
@@ -4747,14 +4810,25 @@ function openPw(){if(PW)return;const c=cv.getBoundingClientRect();PW=document.cr
  const close=()=>{if(PW){PW.remove();PW=null;cv.style.cursor='none'}};
  const tryIt=()=>{if(inp.value==='10GallonHat'){DBG.unlocked=true;dbgSave();close();DBG.page='main';MODE='debug';SFX.coin()}else{inp.value='';PW.animate&&PW.animate([{transform:'translateX(0)'},{transform:'translateX(-10px)'},{transform:'translateX(10px)'},{transform:'translateX(0)'}],{duration:260});SFX.empty()}};
  PW.querySelector('[data-k=ok]').onclick=tryIt;PW.querySelector('[data-k=no]').onclick=close;inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')tryIt();if(e.key==='Escape')close()})}
+/** Starts stage i straight away; with boss = true it skips the outlaws and goes to the boss. */
 function dbgStage(i,boss){RUSH=null;startStage(i,true,true);if(boss){musicStop(0.3);MODE='play';G.kills=G.total;G.spawned=G.total;G.captors=0;G.pickCD=9999;G.coverTarget=0;G.coverT=0;if(G.chase){G.chase.camProg=1;G.chase.gap=0.3}}}
+/** Starts stage i with its boss already out and ready to fight; returns the boss. */
 function dbgBossReady(i){dbgStage(i,true);G.phase='wait';G.waitT=0;MODE='play';beginBoss();const b=G.boss;
  if(i===0){b.x=480;b.state='ready';b.st=9}if(i===1){b.state='open';b.e=1;b.pos='top';b.st=9;b.update(0)}if(i===6){b.x=348;b.copies=[];b.state='aim';b.rise=1;b.footY=b.HI;b.st=9}if(i===8){b.plates.forEach(p=>p.hp=0);b.phase=2;b.offT=0;b.jump=null;b.dy=0;b.x=480}return b}
+/** Shows boss i's knock-out: puts the player out of cover and deals him 999 damage (the stage 4 boss is first placed peeking out so he can be hit). */
 function dbgDeath(i){const b=dbgBossReady(i);G.coverTarget=0;G.coverT=0;b.inv=0;if(i===3){b.side=pick([-1,1]);b.cx=480-b.side*55;b.x=b.cx+b.side*74;b.peek=1}bossDamage(b,999,b.x,b.footY-50)}
+/** Shows boss i's Wanted poster stamped "claimed". */
 function dbgClaimed(i){dbgBossReady(i);G.boss.hp=0;G.phase='done';musicStop(0.3);MODE='claimed';POSTER={i,t:0,claimed:true,thud:false}}
+/** Plays ending tier t (with a made-up bounty total for that tier); full = from the start, otherwise just the ending scene. */
 function dbgEnding(tier,full){endSprites();startStage(8,true,true);startEnding();ENDING.tier=tier;ENDING.sum=[30000,80000,120000,180000][tier];ENDING.unlocked=false;ENDING.debug=true;if(!full){ENDING.scene=2;ENDING.st=0}}
+/** Debug buttons: an on/off switch, and a row of numbered buttons (1, 2, 3... or given labels). */
 function dbgToggle(g,x,y,k,label){const on=DBG[k];button(g,x,y,250,44,`${label}: ${on?'On':'Off'}`,()=>{DBG[k]=!DBG[k];dbgSave()},{fill:on?'#9fd0e8':'#fff8ec',size:16})}
 function dbgNums(g,x,y,cb,n,lab){for(let k=0;k<n;k++)button(g,x+k*58,y,50,40,lab?lab[k]:String(k+1),()=>cb(k),{size:16,r:10})}
+/**
+ * The debug screen. Main page: Invincible, Infinite ammo, Infinite Dead-eye, the Stages and Screens pages, Reset all
+ * saves (tap twice to confirm), Turn debug off, Music, Back to main menu. The Stages page starts any stage or its boss;
+ * the Screens page opens any screen (map, poster, claimed, results, a boss death, each ending).
+ */
 function drawDebug__core(g){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);g.strokeStyle='rgba(159,208,232,0.12)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
  outlined(g,'Debug',480,40,40,'#9fd0e8');const back=()=>{DBG.page='main'};
  if(DBG.page==='main'){dbgToggle(g,60,90,'inv','Invincible');dbgToggle(g,355,90,'ammo','Infinite ammo');dbgToggle(g,650,90,'de','Infinite Dead-eye');
@@ -4779,6 +4853,7 @@ function drawDebug__core(g){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);g.strokeSt
   txt(g,'Ending only',60,190,17,'#f6e7c8','left');['Poor','Okay','Good','Great'].forEach((n,k)=>button(g,300+k*140,170,128,40,n,()=>dbgEnding(k,false),{size:15,r:10}));
   txt(g,'Full ending',60,250,17,'#f6e7c8','left');['Poor','Okay','Good','Great'].forEach((n,k)=>button(g,300+k*140,230,128,40,n,()=>dbgEnding(k,true),{size:15,r:10}));
   sans(g,'Full ending plays the jail, the gold sack, the ending and The End. Continue comes back here.',480,300,13,'#9fd0e8');button(g,380,494,200,40,'Back',back,{size:16})}}
+/** The debug panel beside the pause menu (switches and shortcuts while playing). */
 function drawDebugPause(g){if(!DBG.unlocked||!G||PAUSEVIEW!=='main')return;rr(g,24,130,250,370,20);g.fillStyle='rgba(31,42,54,0.95)';g.fill();g.lineWidth=2.5;g.strokeStyle='#9fd0e8';g.stroke();txt(g,'Debug',149,156,18,'#9fd0e8');
  button(g,44,176,210,42,'Win stage',()=>{PAUSED=false;musicStop(0.5);completeStage()},{size:15});
  button(g,44,226,210,42,'Defeat boss',()=>{PAUSED=false;if(G.boss&&G.phase==='boss'){G.boss.inv=0;bossDamage(G.boss,999,G.boss.x,G.boss.footY-50)}else if(G.phase==='clear'){G.enemies.forEach(e=>{e.dead=true;if(e.sp)e.sp.busy=null});G.enemies=[];G.kills=G.total;G.spawned=G.total;G.captors=0;if(G.chase)G.chase.camProg=1}},{size:15});
@@ -4787,14 +4862,21 @@ function drawDebugPause(g){if(!DBG.unlocked||!G||PAUSEVIEW!=='main')return;rr(g,
  button(g,44,376,210,42,'Stats & test lab',()=>{PAUSEVIEW='overlay'},{size:15,fill:'#9fd0e8'});
  button(g,44,426,210,42,'Debug menu',()=>{PAUSED=false;musicStop(0.5);MODE='debug';DBG.page='main';DBG.level=true},{size:15,fill:'#9fd0e8'})}
 
+/** DBG.from = this game was started from the debug screen (so a "Back to debug" button shows). */
 DBG.from=false;
+/** The "Back to debug" button: where it is, what it does (stops the game and returns), and drawing it. */
 function inDebugBack(x,y){const X=TOUCH?760:830;return x>=X&&x<=X+120&&y>=100&&y<=132}
 function debugBack(){PAUSED=false;musicStop(0.4);if(PW){PW.remove();PW=null}MODE='debug'}
 function drawDebugBack(g){const X=TOUCH?760:830;rr(g,X,100,120,32,16);g.fillStyle='rgba(31,42,54,0.92)';g.fill();g.lineWidth=2;g.strokeStyle='#9fd0e8';g.stroke();txt(g,'◀ Debug',X+60,117,15,'#9fd0e8');BTNS.push({x:X,y:100,w:120,h:32,cb:debugBack})}
 
-const TRK={x:250,y:470,w:520};let SEEKDRAG=false;
+/** The music player's track bar on the debug screen: TRK = its position and width; SEEKDRAG = dragging it. */
+const TRK={x:250,y:470,w:520};
+let SEEKDRAG=false;
+/** Formats seconds as m:ss. */
 function fmtT(v){v=Math.max(0,Math.floor(v||0));return`${Math.floor(v/60)}:${String(v%60).padStart(2,'0')}`}
+/** Jumps the music to the point clicked on the track bar. */
 function seekTo(px){const a=MUS.el;if(!a||!isFinite(a.duration))return;a.currentTime=clamp((px-TRK.x)/TRK.w,0,1)*a.duration}
+/** Draws the track bar: how far the song has played, and the time. */
 function drawTracker(g){const a=MUS.el,dur=a&&isFinite(a.duration)?a.duration:0,cur=a?a.currentTime:0,f=dur?cur/dur:0;
  sans(g,a?(a.paused?'Paused':'Playing'):'Nothing playing',TRK.x-14,TRK.y,12,'#9fd0e8','right',700);
  rr(g,TRK.x,TRK.y-5,TRK.w,10,5);g.fillStyle='#4a3a2c';g.fill();if(f>0){rr(g,TRK.x,TRK.y-5,Math.max(10,TRK.w*f),10,5);g.fillStyle='#f2c94c';g.fill()}
@@ -5579,17 +5661,28 @@ const TROWS=[
  ['dgRate','Daggers: throws per second',1,15,0.5,6,0,'v'],['dgFly','Daggers: flight time',0.04,0.5,0.01,0.12,1,'s'],['dgDmg','Daggers: damage',1,5,1,1,0,'v'],['dgPU','Daggers: power-up chance on retract',0,100,5,10,0,'pc'],['dgBossSlow','Daggers: boss slow per dagger',0,20,1,8,0,'pc'],['dgBossMax','Daggers: boss slow cap',0,80,5,40,0,'pc'],
  ['smFuse','Smoke: fuse',0.5,5,0.1,2,1,'s'],['smFreeze','Smoke: frozen time',1,8,0.5,3,1,'s'],['smStart','Smoke: bombs you start with',0,20,1,5,0,'v'],['smMax','Smoke: most bombs into a level',1,20,1,10,0,'v'],['smPrice','Gunsmith: smoke bomb price',0,300,5,50,0,'$'],
  ['caRing','Casual: aim rings longer by',1,2,0.05,1.3],['caPay','Casual: bounty kept',0,100,5,50,0,'pc']];
-const TDEF={};TROWS.forEach(r=>TDEF[r[0]]=r[5]);
+/** TDEF = each setting's built-in value; TUNE = the values in use now (start equal to the built-in ones). */
+const TDEF={};
+TROWS.forEach(r=>TDEF[r[0]]=r[5]);
 let TUNE=Object.assign({},TDEF);
 // your saved defaults (this device): the reset point and what 'changed' is measured against
-let TUDEF=Object.assign({},TDEF);try{const t=JSON.parse(localStorage.getItem('dryGulch_tdef')||'null');if(t)for(const k in t)if(k in TDEF)TUDEF[k]=t[k]}catch(e){}
+let TUDEF=Object.assign({},TDEF);
+// Load your saved defaults, then your current tuning (ignoring settings that no longer exist).
+try{const t=JSON.parse(localStorage.getItem('dryGulch_tdef')||'null');if(t)for(const k in t)if(k in TDEF)TUDEF[k]=t[k]}catch(e){}
 try{const t=JSON.parse(localStorage.getItem('dryGulch_tune')||'null');if(t)for(const k in t)if(k in TDEF)TUNE[k]=t[k]}catch(e){}
+/** Saves the current tuning on this device. */
 function tuneSave(){try{localStorage.setItem('dryGulch_tune',JSON.stringify(TUNE))}catch(e){}}
+/** Reads a setting: your tuned value when debug is unlocked, otherwise always the built-in value (so players never get tuned numbers). */
 function tune__core(k){return DBG.unlocked?TUNE[k]:TDEF[k]}
+/** Is anything tuned away from the built-in values? (Scores aren't recorded while it is.) */
 function tuned(){return DBG.unlocked&&TROWS.some(r=>Math.abs(TUNE[r[0]]-r[5])>1e-6)}
+/** Resets one setting (or all) to your saved defaults. */
 function tuneReset(k){if(k)TUNE[k]=TUDEF[k];else TUNE=Object.assign({},TUDEF);tuneSave()}
+/** Saves the current values as your new defaults. */
 function tuneSaveDefaults(){TUDEF=Object.assign({},TUNE);try{localStorage.setItem('dryGulch_tdef',JSON.stringify(TUDEF))}catch(e){}}
+/** Is setting k different from your defaults? (Shown highlighted.) */
 function tuneOff(k){return Math.abs(TUNE[k]-TUDEF[k])>1e-6}
+/** The text shown for a slider's value (e.g. "1.5x", "40%", "Freeze"), by its unit; tuneLabelV gives it for any value v. */
 function tuneLabelV(r,v){const o=TUNE[r[0]];TUNE[r[0]]=v;const s=tuneLabel(r);TUNE[r[0]]=o;return s}
 function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v'||r[7]==='')return String(v);if(r[7]==='on')return v?'Freeze':'Slow';if(r[7]==='px')return v+' px';if(r[7]==='set')return'Set '+'ABC'[Math.round(v)-1];if(r[7]==='pc')return v+'%';if(r[7]==='$')return'$'+v;if(r[7]==='+')return(v>0?'+':'')+v;if(r[7]==='n')return v+' hits';if(r[7]==='sec')return'+'+v+'s';if(r[7]==='%')return'+'+v+'%';if(r[7]==='pin')return(v>0?'+':'')+v+'% ✎';if(r[7]==='1in')return v<=0?'Never':'1 in '+(r[6]/v).toFixed(1).replace(/\.0$/,'');if(r[7]==='s')return(r[6]*v).toFixed(2).replace(/0$/,'')+'s';return'×'+v.toFixed(2)}
 // ---- sections: the sidebar on the left; each row belongs to exactly one (rows not listed land in 'Other')
@@ -5608,24 +5701,39 @@ const TSECT=[
  {id:'boss',n:'Bosses',k:'boss ps_crate pa_crate ps_lasso pa_lasso ps_card pa_card ps_larryDyn pa_larryDyn ps_danDyn pa_danDyn ps_danBundle pa_danBundle'},
  {id:'ko',n:'Knock-outs',k:'dthAll dth_blow dth_spin dth_up dth_cr dth_gun dthLie'},
  {id:'modes',n:'Modes',k:'caRing caPay'}];
+// Fill in each section's settings; any setting not in a section goes into an extra "Other" section, so none can go missing.
 (function(){const seen=new Set();TSECT.forEach(s=>{s.keys=s.k.split(' ').filter(k=>TDEF[k]!==undefined);s.keys.forEach(k=>seen.add(k))});const rest=TROWS.filter(r=>!seen.has(r[0])).map(r=>r[0]);if(rest.length)TSECT.push({id:'other',n:'Other',keys:rest})})();
 // short names inside a section (the full name still shows in search results and the type-in box)
 const TSHORT={wStack:'Reload boost per power-up',wPrice:'Gunsmith price per weapon',bankKeep:'Money kept on a loss',amFee:'Shootout fee on auto-buys',
  amStartS:'Starting shells',amStartR:'Starting rounds',amStartA:'Starting arrows',amBoxS:'Shells per box',amBoxR:'Rounds per box',amBoxA:'Arrows per quiver',amPriceS:'Box price',amPriceR:'Box price',amPriceA:'Quiver price',amStartG:'Starting rounds',amBoxG:'Rounds per belt',amPriceG:'Belt price',deFrz:'Dead-eye: freeze or slow',deSlow:'Dead-eye slow speed',ptsK:'Outlaw & hat points ×',gtHeat:'Fire time to overheat',gtCool:'Cool-down near max',gtLock:'Locked after overheat',gtCurMax:'Cursor top speed',gtOverPts:'Points per round past 0',gtOverMax:'Paid rounds past 0',gtPerCombo:'Hits per combo hit',gtBoss:'Damage to bosses',dgPU:'Power-up on retract',dgBossSlow:'Boss slow per dagger',smStart:'Bombs you start with',smMax:'Most bombs per level',smPrice:'Smoke bomb price',
  bwStack:'Charge boost per power-up',bwNock:'Nock anim speed',bwNockP:'Nock speed ± % (tap)',bwDmg:'Damage of a ×1 shot',bwStun2:'×2 shot freeze time',bwStun3:'×3 shot freeze time',
  dthAll:'All knock-outs speed',caRing:'Aim rings longer by',jumpF:'Jumper frequency'};
+/** A setting's name: the short one when it has one, else its label (with "Shotgun:" etc. removed when its section already says so). */
 function tName(r,full){if(!full&&TSHORT[r[0]])return TSHORT[r[0]];return full?r[1].trim():r[1].trim().replace(/^(Shotgun|Rifle|Bow|Weapons|Casual|Ammo|Gunsmith|Gatling|Daggers|Smoke|Score|Dead-eye): /,'').replace(/^./,c=>c.toUpperCase())}
-const TV={sec:'game',q:''};let TPOS={};
-const TL={tx:156,tw:110},TDRAG={k:null};let TPAGE=0;const TPER=20;
+/**
+ * The tuning page: TV = which section is shown and the search text; TPOS = where each slider was drawn (for dragging);
+ * TL = the slider bar's offset and width in a row; TDRAG = the slider being dragged; TPAGE / TPER = page, 20 sliders a page.
+ */
+const TV={sec:'game',q:''};
+let TPOS={};
+const TL={tx:156,tw:110},TDRAG={k:null};
+let TPAGE=0;
+const TPER=20;
+/** Where row i sits on the page (two columns of 10). */
 function tRow(i){i=i%TPER;const col=i<10?0:1;return{x:col?592:226,y:116+(i%10)*36}}
+/** How many settings in a section are changed. */
 function tSecOff(s){return s.keys.filter(k=>tuneOff(k)).length}
+/** The settings to show: matching the search text (name, short name or section), or the current section's. */
 function tVisible(){if(TV.q){const q=TV.q.toLowerCase();return TROWS.filter(r=>r[1].toLowerCase().includes(q)||(TSHORT[r[0]]||'').toLowerCase().includes(q)||(TSECT.find(s=>s.keys.includes(r[0]))||{n:''}).n.toLowerCase().includes(q))}
  const s=TSECT.find(s=>s.id===TV.sec)||TSECT[0];return s.keys.map(k=>TROWS.find(r=>r[0]===k))}
+/** Opens a search box (a web page text field over the game). */
 function tSearch(){let d=document.getElementById('tbox');if(d)d.remove();d=document.createElement('div');d.id='tbox';d.style.cssText='position:fixed;inset:0;z-index:70;background:rgba(20,26,34,0.55);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh';
  d.innerHTML='<div style="background:#1f2a36;border:2px solid #9fd0e8;border-radius:14px;padding:14px 16px;color:#f6e7c8;font:600 14px system-ui;display:flex;gap:8px;min-width:300px"><input id="tboxi" type="search" placeholder="Search tuning (e.g. lily, ammo, reload)" style="flex:1;font:700 17px system-ui;padding:6px 8px;border-radius:8px;border:0"><button id="tboxo" style="font:700 15px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#9fd0e8">Done</button></div>';
  document.body.appendChild(d);const i=d.querySelector('#tboxi');i.value=TV.q;setTimeout(()=>{i.focus();i.select()},30);
  const done=()=>d.remove();i.oninput=()=>{TV.q=i.value.trim();TPAGE=0};d.querySelector('#tboxo').onclick=done;d.onclick=e=>{if(e.target===d)done()};i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')done()}}
+/** Sets slider k from the pointer's x: within its range and rounded to its step; saves. */
 function tuneSet(k,px){const r=TROWS.find(q=>q[0]===k),P=TPOS[k];if(!P)return;const f=clamp((px-(P.x+TL.tx))/TL.tw,0,1);TUNE[k]=Math.round((r[2]+f*(r[3]-r[2]))/r[4])*r[4];TUNE[k]=+TUNE[k].toFixed(3);tuneSave()}
+/** The section list on the left side of the tuning page (with how many are changed in each). */
 function drawTuneSide(g){
  // search box
  const q=TV.q;rr(g,16,58,190,28,14);g.fillStyle=q?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
@@ -5636,6 +5744,7 @@ function drawTuneSide(g){
   sans(g,(s.sub?'› ':'')+s.n,x+9,y+12,s.sub?12:13,sel?'#1f2a36':'#f6e7c8','left',800);
   if(n){rr(g,x+w-30,y+4,24,15,7);g.fillStyle='#e08a2b';g.fill();sans(g,String(n),x+w-18,y+12,10,'#fff8ec','center',900)}
   BTNS.push({x,y,w,h:23,cb:()=>{TV.sec=s.id;TV.q='';TPAGE=0;SFX.click()},quiet:true});y+=s.sub?25:27})}
+/** Draws the tuning page: sections, search, the sliders (name, bar, value; changed ones highlighted), pages, and the buttons at the bottom. */
 function drawTuning__core(g){const vis=tVisible(),pages=Math.max(1,Math.ceil(vis.length/TPER));TPAGE=Math.min(TPAGE,pages-1);TPOS={};
  drawTuneSide(g);
  // section header + reset this section
@@ -5658,18 +5767,24 @@ function drawTuning__core(g){const vis=tVisible(),pages=Math.max(1,Math.ceil(vis
  tunerBar(g,()=>{tuneReset();SFX.click()},()=>{tuneSaveDefaults();toastT('Saved as your defaults');SFX.click()},nOff>0,pages,()=>{TPAGE=(TPAGE+pages-1)%pages},()=>{TPAGE=(TPAGE+1)%pages},TPAGE);button(g,800,494,140,40,PAUSED&&PAUSEVIEW==='tune'?'Back to game':'Back',()=>{if(PAUSED&&PAUSEVIEW==='tune'){PAUSEVIEW='main';PAUSED=false}else DBG.page='main'},{size:15})}
 // shared bottom bar for the Tuning and Game feel pages
 function tunerBar(g,reset,save,changed,pages,prev,next,page){button(g,20,494,140,40,'Reset to defaults',reset,{size:13,fill:changed?'#e08a2b':'#fff8ec'});button(g,170,494,170,40,'Save as defaults',save,{size:14,fill:changed?'#9fd0e8':'#fff8ec'});button(g,350,494,150,40,'Copy for Claude',copyDefaults,{size:14});if(pages>1){button(g,510,494,135,40,'◀ Page',prev,{size:14});button(g,655,494,135,40,'Page '+((page+1)%pages+1)+' of '+pages+' ▶',next,{size:13})}}
-let TTOAST=null;function toastT(s){TTOAST={s,t:performance.now()}}
+/** A short message on the tuning page that fades over 2.2 s. */
+let TTOAST=null;
+function toastT(s){TTOAST={s,t:performance.now()}}
 function drawToastT(g){if(!TTOAST)return;const a=1-(performance.now()-TTOAST.t)/2200;if(a<=0){TTOAST=null;return}g.globalAlpha=Math.min(1,a*3);rr(g,330,436,300,30,15);g.fillStyle='#9fd0e8';g.fill();sans(g,TTOAST.s,480,451,13,'#1f2a36','center',800);g.globalAlpha=1}
 // everything that differs from the built-in values, ready to paste to Claude so players get it too
 function copyDefaults(){const t={},f={on:{},v:{}};TROWS.forEach(r=>{if(Math.abs(TUNE[r[0]]-r[5])>1e-6)t[r[0]]=TUNE[r[0]]});if(typeof FEEL!=='undefined'){for(const k in FDEF.on)if(FEEL.on[k]!==FDEF.on[k])f.on[k]=FEEL.on[k];for(const k in FDEF.v)if(Math.abs(FEEL.v[k]-FDEF.v[k])>1e-6)f.v[k]=FEEL.v[k]}
  const txt='Too Many Outlaws: make these the built-in defaults\n'+JSON.stringify({tuning:t,feel:f});const done=()=>toastT('Copied: paste it to Claude');
  try{navigator.clipboard.writeText(txt).then(done,()=>copyBox(txt))}catch(e){copyBox(txt)}}
+/** Shows text in a box to copy (with a Copy button). */
 function copyBox(txt){let d=document.getElementById('cpbox');if(d)d.remove();d=document.createElement('div');d.id='cpbox';d.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(20,26,34,.85);display:flex;align-items:center;justify-content:center';d.innerHTML='<div style="background:#fff8ec;border-radius:16px;padding:16px;width:min(560px,92vw);font:14px system-ui"><b>Copy this and paste it to Claude</b><textarea style="width:100%;height:160px;margin:10px 0"></textarea><button style="padding:8px 18px;border-radius:10px;border:2px solid #7a4b22;background:#f2c94c;font-weight:700">Close</button></div>';d.querySelector('textarea').value=txt;d.querySelector('button').onclick=()=>d.remove();document.body.appendChild(d);const ta=d.querySelector('textarea');ta.focus();ta.select()}
+/** The orange "TUNING" tag at the bottom of the screen while any setting is tuned. */
 function drawTuneTag(g){if(!tuned())return;rr(g,438,516,84,20,10);g.fillStyle='rgba(224,138,43,0.9)';g.fill();sans(g,'TUNING',480,526,11,'#fff8ec','center',800)}
+// Dragging a slider with the mouse or a finger; letting go stops.
 cv.addEventListener('mousemove',()=>{if(TDRAG.k){if((MODE==='debug'&&DBG.page==='tune')||(PAUSED&&PAUSEVIEW==='tune'))tuneSet(TDRAG.k,mx);else TDRAG.k=null}});
 addEventListener('mouseup',()=>{TDRAG.k=null});
 cv.addEventListener('touchmove',e=>{if(!TDRAG.k||typeof tPos!=='function')return;e.preventDefault();const[x]=tPos(e.changedTouches[0]);tuneSet(TDRAG.k,x)},{passive:false});
 addEventListener('touchend',()=>{TDRAG.k=null});
+// Give the automated tests access to many internal functions and values (only in test mode).
 if(window.__TESTMODE)window.__DGX={chicoStart,get MLIVE(){return MLIVE},openTrail,acctOpen,histFor,get TRAIL(){return TRAIL},renderBg,STAGES,fsDone(){FSDONE=true},openJournal,jGo,get JN(){return JN},makeJumper,jumperDodge,jumperFall,thiefHit,deckEdges,tune,tuned,tuneReset,get TUNE(){return TUNE},get DBG(){return DBG},get G(){return G},get MODE(){return MODE},set MODE(v){MODE=v},get SAVE(){return SAVE}};
 
 // type a value straight in (used by the ± % rows): a small box over the game; Enter or Done applies, the number is clamped to the row's range
@@ -5681,12 +5796,18 @@ if(window.__TESTMODE){window.__DGX.tuneType=tuneType;window.__DGX.TROWS=TROWS;wi
 
 /* ---------- play-test stats: one record per stage part (outlaws) and per boss, with the tuner settings ---------- */
 // Recorded only while debug is unlocked, so ordinary players are never logged.
-const STATS_KEY='dryGulch_stats',STATS_MAX=3000;let STATDB=null,STATV={filter:'all',page:0,clear:0};
+const STATS_KEY='dryGulch_stats',STATS_MAX=3000;
+/** STATDB = the online database when running on claude.ai (null otherwise); STATV = the stats page's filter, page and "clear all" confirm. */
+let STATDB=null,STATV={filter:'all',page:0,clear:0};
+/** Adds n (default 1) to counter k for this part of the stage; statMax keeps the highest value seen instead. */
 function stat(k,n){if(G&&G.stat&&!G.range)G.stat[k]=(G.stat[k]||0)+(n==null?1:n)}
 function statMax(k,v){if(G&&G.stat&&!G.range)G.stat[k]=Math.max(G.stat[k]||0,v)}
+/** Loads / saves all records on this device (keeping the newest 3000). */
 function statLoad(){try{return JSON.parse(localStorage.getItem(STATS_KEY)||'[]')}catch(e){return[]}}
 function statSave(a){try{localStorage.setItem(STATS_KEY,JSON.stringify(a.slice(-STATS_MAX)))}catch(e){}}
+/** Notes the starting numbers (time, score, shots, hits, knock-outs, damage) so the record shows only this part's share. */
 function statBase(){if(!G)return;G.stat={};G.statB={t:G.t||0,score:G.score||0,shots:G.shots||0,hits:G.hits||0,kills:G.kills||0,dmg:Object.assign({},G.dmg||{})}}
+/** Saves one record for a part (outlaws or boss): result, reason, time, score, accuracy, damage taken by cause, counters, and the tuning in use. */
 function statRecord(part,result,reason){if(!DBG.unlocked||!G||G.range)return;if(!G.statB)statBase();const B=G.statB,dmgBy={};let dmg=0;
  for(const k in(G.dmg||{})){const d=(G.dmg[k]||0)-(B.dmg[k]||0);if(d>0){dmgBy[k]=d;dmg+=d}}
  const shots=(G.shots||0)-B.shots,hits=(G.hits||0)-B.hits,tn={};TROWS.forEach(r=>tn[r[0]]=TUNE[r[0]]);
@@ -5699,14 +5820,18 @@ function statRecord(part,result,reason){if(!DBG.unlocked||!G||G.range)return;if(
 // copy records to the artifact's database when the page runs on claude.ai (owner only)
 function statSync(){if(!STATDB)return;const all=statLoad(),todo=all.filter(r=>!r.synced).slice(0,40);if(!todo.length)return;
  (async()=>{for(const r of todo){try{const o=Object.assign({},r);delete o.synced;await STATDB.collection('stats').doc(r.id).set(o);r.synced=true}catch(e){break}}statSave(all)})()}
+// When running on claude.ai, connect to the artifact's database and send any records not yet sent.
 try{if(window.claude&&window.claude.use)window.claude.use('db').then(db=>{STATDB=db;if(db)statSync()}).catch(()=>{})}catch(e){}
+/** All records as a CSV spreadsheet text (one row each, with every counter and tuning setting as columns). */
 function statCSV(){const all=statLoad();if(!all.length)return'';const keys=new Set();all.forEach(r=>Object.keys(r.counts||{}).forEach(k=>keys.add(k)));const ck=[...keys].sort(),tk=TROWS.map(r=>r[0]),dk=['outlaw','boss','dyn','card','bottle'];
  const head=['at','dev','mode','stage','stageName','part','result','reason','secs','timeLeft','score','shots','hits','acc','hp','dmg',...dk.map(k=>'dmg_'+k),'kills','stars','clocks','tuned',...ck,...tk.map(k=>'tune_'+k)];
  const esc=v=>{const s=String(v==null?'':v);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  return[head.join(','),...all.map(r=>[r.at,r.dev,r.mode,r.stage,r.stageName,r.part,r.result,r.reason,r.secs,r.timeLeft,r.score,r.shots,r.hits,r.acc,r.hp,r.dmg,...dk.map(k=>(r.dmgBy||{})[k]||0),r.kills,r.stars,r.clocks,r.tuned?1:0,...ck.map(k=>(r.counts||{})[k]||0),...tk.map(k=>r.tune?r.tune[k]:'')].map(esc).join(','))].join('\n')}
+/** Averages for each stage part: how many tries, how often cleared, average score, damage, time and accuracy. */
 function statSummary(rows){const by={};for(const r of rows){const k=r.stage+'|'+r.part;(by[k]=by[k]||[]).push(r)}
  return Object.keys(by).sort((a,b)=>{const[x,p]=a.split('|'),[y,q]=b.split('|');return x-y||(p<q?1:-1)}).map(k=>{const L=by[k],n=L.length,av=f=>L.reduce((a,r)=>a+f(r),0)/n;
   return{stage:L[0].stage,name:L[0].stageName,part:L[0].part,n,clear:L.filter(r=>r.result==='clear').length/n,score:av(r=>r.score),dmg:av(r=>r.dmg),secs:av(r=>r.secs),acc:av(r=>r.acc)}})}
+/** The stats page: the averages table, filtered to all records, only untuned ones, or only ones with the current tuning; plus export and clear. */
 function drawStats(g){const all=statLoad(),cur=JSON.stringify(TROWS.map(r=>TUNE[r[0]])),F=STATV.filter;
  const rows=all.filter(r=>F==='all'||(F==='default'?!r.tuned:JSON.stringify(TROWS.map(q=>r.tune?r.tune[q[0]]:q[5]))===cur));
  txt(g,'Play-test stats',480,74,28,'#f6e7c8');sans(g,`${all.length} records saved on this device${STATDB?' · synced to your database':''}. Recorded while debug is unlocked.`,480,100,12,'#9fd0e8','center',700);
@@ -5887,7 +6012,13 @@ acctBoot();
 
 /* ---------- portrait mode on phones: the game on top, big controls below ---------- */
 function isPortrait(){try{return TOUCH&&innerHeight>innerWidth*1.1}catch(e){return false}}
+/** PAD = the big button pad below the game in portrait (null until first needed). */
 let PAD=null;
+/**
+ * Builds the pad once, as normal web page buttons under the game (not drawn on the game canvas, so they can be big
+ * and use the space below it): Pop out / Hide, Reload, Dead-eye, Dodge (chase only) and Pause, plus a message area
+ * for when you're not playing. Each button acts on press (Speed up in the chase is held).
+ */
 function padBuild(){if(PAD)return PAD;const css=document.createElement('style');css.textContent=`#pad{position:fixed;left:0;right:0;bottom:0;display:none;flex-direction:column;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box;background:#2b1d14;font-family:system-ui,-apple-system,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 #pad .r{display:flex;gap:10px;flex:1;min-height:0;max-height:150px}#pad button{flex:1;border:3px solid #7a4b22;border-radius:18px;background:#fff8ec;color:#4a2c14;font:400 22px 'Rye',Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;touch-action:none}
 #pad button small{font:700 13px system-ui,sans-serif;color:#7a5a3a}#pad button.act{background:#f2c94c;flex:1.4}#pad button.on{background:#7a4b22;color:#fff8ec}#pad button.on small{color:#f6e7c8}#pad button.de{background:#cfe0f4}#pad button.off{opacity:.45}
@@ -5897,9 +6028,12 @@ function padBuild(){if(PAD)return PAD;const css=document.createElement('style');
  d.querySelectorAll('button').forEach(b=>{const id=b.dataset.id;b.addEventListener('pointerdown',e=>{e.preventDefault();audio();if(!G||MODE!=='play')return;if(id==='act'&&G.chase&&!chaseDust()){TB.speed=true;return}touchBtn(id)});
   const up=e=>{if(id==='act')TB.speed=false};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
  PAD={d,b:id=>d.querySelector(`[data-id=${id}]`),msg:d.querySelector('.msg'),rows:d.querySelectorAll('.r'),last:''};padOrder();return PAD}
+/** Puts the action and reload buttons on the sides that suit left- or right-handed players. */
 function padOrder(){if(!PAD)return;const L=!!(SAVE.settings&&SAVE.settings.lefty);PAD.b('act').style.order=L?2:1;PAD.b('rel').style.order=L?1:2}
+/** In portrait the game moves to the top and the pad fills the space below; otherwise the pad is hidden. */
 function padLayout(){const P=isPortrait();const wrap=document.getElementById('wrap');if(wrap)wrap.style.alignItems=P?'flex-start':'center';if(!P){if(PAD)PAD.d.style.display='none';return}
  const p=padBuild();p.d.style.display='flex';p.d.style.top=(cv.getBoundingClientRect().bottom)+'px'}
+/** Every 0.12 s: updates the pad's button labels (bullets left, jammed, reloading, hide or pop out, dead-eye charges...) and shows the message area when not playing. */
 function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||MODE==='countdown')&&(!G.range||!!G.range.chico);const key=play?'p':'m';
  if(key!==PAD.last){PAD.last=key;PAD.rows.forEach(r=>r.style.display=play?'flex':'none');PAD.msg.style.display=play?'none':'flex'}
  if(!play)return;const set=(id,a,b,cls)=>{const el=PAD.b(id);const h=a+'<small>'+b+'</small>';if(el._h!==h){el.innerHTML=h;el._h=h}el.className=cls||''};
@@ -5908,7 +6042,10 @@ function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||M
  let lab,sub='';if(G.chase&&chaseDust()){lab=G.dustT>0?'Hidden':G.dustM<1?'Recharging':'Kick up dust';sub='Freezes their aim'}else if(G.chase){lab='Speed up';sub='Hold'}else{lab=G.coverTarget>0.5?'Pop out':'Hide';sub=G.coverTarget>0.5?'Shoot from cover':'Duck behind cover'}
  set('act',lab,sub,'act'+(G.chase&&G.dustT>0?' on':''));const n=Math.max(0,Math.ceil(RUN.deadeye-1e-6));set('de','Dead-eye',G.deRun>0?'Tap to stop':`×${n} · slow motion`,'de'+(G.deRun>0?' on':n<=0&&RUN.deadeye<0.02?' off':''));
  const dg=PAD.b('dodge');dg.style.visibility=G.chase?'visible':'hidden'}
-addEventListener('resize',()=>setTimeout(padLayout,50));setTimeout(padLayout,0);setInterval(padTick,120);
+// Re-arrange when the phone turns; set it up at start; keep the labels up to date.
+addEventListener('resize',()=>setTimeout(padLayout,50));
+setTimeout(padLayout,0);
+setInterval(padTick,120);
 
 /* ---------- game feel ("juice"), stats overlay and test lab ---------- */
 // Every feature has an on/off box and sliders on the Game feel page (debug menu, or pause › Debug › Game feel).
@@ -6078,9 +6215,19 @@ PIPES.renderPlay.around('041_game-feel-juice-stats-overlay-and-test-l#2',4102,fu
 PIPES.drawCrosshair.around('041_game-feel-juice-stats-overlay-and-test-l#16',4116,function(_ch,g){if(FX.rec>0.3&&MODE==='play'&&!PAUSED){const ox=mx,oy=my;mx+=FX.recX;my-=FX.rec;try{_ch(g)}finally{mx=ox;my=oy}}else _ch(g)});
 
 /* ---------- stats overlay ---------- */
+/**
+ * Wraps the main draw to measure it: frame times (last 90 frames) and how long drawing took, for the Performance stats.
+ * After the game is drawn, it adds the stats window (when switched on in debug) and the Test Lab panel.
+ */
 PIPES.render.around('042_stats-overlay#17',4217,function(_render){const t0=now_();_render();const dt=t0-(ST.lastR||t0);ST.lastR=t0;ST.fr.push(dt);if(ST.fr.length>90)ST.fr.shift();ST.ren.push(now_()-t0);if(ST.ren.length>90)ST.ren.shift();
  OVB=null;if(DBG.unlocked&&(DBG.ovPerf||DBG.ovDmg||DBG.ovAnim)&&G&&(MODE==='play'||MODE==='countdown'))drawOverlay(ctx);if(DBG.unlocked&&LAB.on&&G&&MODE==='play'&&!PAUSED)drawLab(ctx)});
+/** The average of a list of numbers (0 for an empty list). */
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+/**
+ * The debug stats window (top right, during play). Performance: frames per second, frame time (and the worst),
+ * update and draw times. Damage: shots, hits, accuracy, damage dealt (total and last 10 s), knock-outs, combo,
+ * damage taken by cause. Animation: how many outlaws are in each state, time speed, gun states. It can be hidden to a bar.
+ */
 function drawOverlay(g){const lines=[];
  if(DBG.ovPerf){const fa=avg(ST.fr),fmax=Math.max(0,...ST.fr);lines.push(['PERFORMANCE','#9fd0e8'],[`FPS ${fa?Math.round(1000/fa):0}  ·  frame ${fa.toFixed(1)}ms (worst ${fmax.toFixed(0)})`],[`update ${avg(ST.upd).toFixed(2)}ms  ·  draw ${avg(ST.ren).toFixed(2)}ms`],[`outlaws ${G.enemies.length}  fx ${G.fx.length}  proj ${G.proj.length}  bits ${FX.parts.length}`]);if(performance.memory)lines.push([`memory ${(performance.memory.usedJSHeapSize/1048576).toFixed(0)} MB`])}
  if(DBG.ovDmg){const t=now_(),last10=ST.hitsLog.filter(h=>t-h.t<10000).reduce((s,h)=>s+h.d,0),acc=G.shots?Math.round(G.hits/G.shots*100):0,taken=Object.entries(G.dmg||{}).map(([k,v])=>k+' '+v).join(', ')||'none';
@@ -6092,14 +6239,19 @@ function drawOverlay(g){const lines=[];
  const bt=(bx,lab,cb)=>{rr(g,bx,y0+3,56,22,8);g.fillStyle='rgba(255,248,236,0.92)';g.fill();sans(g,lab,bx+28,y0+14,11,'#1f2a36','center',800);OVB={x:bx,y:y0+3,w:56,h:22,cb}};
  if(!OVOPEN){rr(g,x,y0,282,28,10);g.fillStyle='rgba(20,26,34,0.82)';g.fill();sans(g,'STATS',x+10,y0+14,11,'#9fd0e8','left',800);sans(g,lines.filter(l=>l[1]).map(l=>l[0].toLowerCase()).join(' · '),x+56,y0+14,10,'#c8d4de','left',600);bt(x+282-62,'Show',()=>{OVOPEN=true});g.restore();return}
  const h=lines.length*15+12+24;rr(g,x,y0,282,h,10);g.fillStyle='rgba(20,26,34,0.82)';g.fill();sans(g,'STATS',x+10,y0+14,11,'#9fd0e8','left',800);bt(x+282-62,'Hide',()=>{OVOPEN=false});lines.forEach(([s,c],i)=>sans(g,s,x+10,y0+38+i*15,11,c||'#f6e7c8','left',c?800:600));g.restore()}
+/** OVOPEN = is the stats window open (or collapsed); OVB = its Hide / Show button this frame. */
 let OVOPEN=true,OVB=null;
 
 /* ---------- test lab: spawn outlaws, run bosses, control what they do ---------- */
 const LAB={on:false,open:true,tier:0,spot:0,freeze:false,speed:1,pause:false,step:false,boxes:false,spots:false,bossHP:0,btns:[]};
+/** The choices: outlaw colours, which kind of spot to use, and speeds (normal, half, quarter, double). */
 const LTIERS=['green','blue','red','yellow'],LSPOTS=['any','window','door','pop','ground','stand'],LSPEEDS=[1,0.5,0.25,2];
+/** Spawns an outlaw of the chosen colour at a random free spot of the chosen kind ("No free spot" if there isn't one). */
 function labSpawn(){const kind=LSPOTS[LAB.spot];const pool=G.spawns.filter(sp=>!sp.busy&&!sp.bossOnly&&(kind==='any'||sp.kind===kind)&&(!sp.dyn||onScreen(sp)));if(!pool.length){pop('No free '+kind+' spot',480,300,'#d6332a',18);return}
  const e=makeEnemy(pick(pool),LTIERS[LAB.tier],{fast:true});G.enemies.push(e);G.total++;SFX.click()}
+/** Skips straight to the boss: removes the outlaws and counts the stage's outlaws as done. */
 function labBoss(){if(G.phase==='boss')return;G.enemies.forEach(e=>{e.dead=true;if(e.sp)e.sp.busy=null});G.enemies=[];G.kills=G.total;G.spawned=G.total;G.captors=0;beginBoss()}
+/** The Test Lab panel during play (switch on with the ` key): spawn an outlaw (colour, spot), start the boss, make outlaws shoot now, knock all out, freeze them, game speed, pause / step one frame, hit boxes and spawn spots, boss health, and links to Game feel and Tuning. */
 function drawLab(g){LAB.btns=[];const x=G.boss&&G.phase==='boss'?94:8,w=196;let y=130;
  const B=(bx,by,bw,lab,cb,on)=>{rr(g,bx,by,bw,24,8);g.fillStyle=on?'#9fd0e8':'rgba(255,248,236,0.92)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,bx+bw/2,by+12,11,'#1f2a36','center',800);LAB.btns.push({x:bx,y:by,w:bw,h:24,cb})};
  rr(g,x,y,w,LAB.open?262:30,10);g.fillStyle='rgba(20,26,34,0.85)';g.fill();sans(g,'TEST LAB',x+10,y+15,12,'#9fd0e8','left',800);B(x+w-62,y+3,56,LAB.open?'Hide':'Show',()=>{LAB.open=!LAB.open});if(!LAB.open)return;
@@ -6112,6 +6264,7 @@ function drawLab(g){LAB.btns=[];const x=G.boss&&G.phase==='boss'?94:8,w=196;let 
  B(x+8,r,half,'Hit boxes',()=>{LAB.boxes=!LAB.boxes},LAB.boxes);B(x+16+half,r,half,'Spawn spots',()=>{LAB.spots=!LAB.spots},LAB.spots);r+=28;
  B(x+8,r,half,'Game feel',()=>{PAUSED=true;PAUSEVIEW='feel';FPAGE=0});B(x+16+half,r,half,'Tuning',()=>{PAUSED=true;PAUSEVIEW='tune';TPAGE=0});r+=28;
  sans(g,'Debug cheats and stats: pause › Debug',x+w/2,r+8,10,'#9fd0e8','center',600)}
+/** Draws the debug overlays on the scene: outlaws' hit boxes and the spawn spots. */
 function labOverlays(g){g.save();g.lineWidth=1.5;
  if(LAB.boxes){HITPAD=fOn('pad')?(TOUCH?fV('padTouch'):fV('padPC')):0;for(const e of G.enemies)if(hittable(e)){const r=enemyRect(e);g.strokeStyle='#7cf07c';g.strokeRect(r.x,r.y,r.w,r.h);if(HITPAD){g.strokeStyle='rgba(124,240,124,0.4)';g.strokeRect(r.x-HITPAD,r.y-HITPAD,r.w+2*HITPAD,r.h+2*HITPAD)}}HITPAD=0;if(G.boss&&G.phase==='boss'&&typeof bossRect==='function'){const r=bossRect(G.boss);if(r){g.strokeStyle='#ff8a7a';g.strokeRect(r.x,r.y,r.w,r.h)}}}
  if(LAB.spots)for(const sp of G.spawns){const c={window:'#9fd0e8',door:'#f2c94c',pop:'#e08a2b',ground:'#7cf07c',stand:'#d07cf0'}[sp.kind]||'#fff';g.strokeStyle=c;g.fillStyle=c;
@@ -6120,15 +6273,22 @@ function labOverlays(g){g.save();g.lineWidth=1.5;
  g.restore()}
 // clicks on the lab panel don't fire the guns
 function inLab(x,y){if(OVB&&G&&MODE==='play'&&!PAUSED&&x>=OVB.x&&x<=OVB.x+OVB.w&&y>=OVB.y&&y<=OVB.y+OVB.h)return OVB;return LAB.on&&DBG.unlocked&&G&&MODE==='play'&&!PAUSED&&LAB.btns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
+// Clicks and taps on the Lab panel or the stats Hide / Show button are used there instead of firing a shot; the debug pages of the pause menu take clicks too.
 PIPES.onLeft.around('043_test-lab-spawn-outlaws-run-bosses-contro#18',4318,function(_ol){const b=inLab(mx,my);if(b){b.cb();SFX.click();return}if(MODE==='play'&&PAUSED&&PAUSEVIEW!=='main'&&PAUSEVIEW!=='controls'){clickUI();return}return _ol()});
 PIPES.fireTouch.around('043_test-lab-spawn-outlaws-run-bosses-contro#19',4319,function(_ft,x,y,both){const b=inLab(x,y);if(b){b.cb();SFX.click();return}return _ft(x,y,both)});
 
 /* ---------- Game feel page (debug menu and pause) ---------- */
-let FPAGE=0;const FDRAG={k:null};
+let FPAGE=0;
+/** FPAGE = the page of the Game feel settings; FDRAG = the slider being dragged. */
+const FDRAG={k:null};
+/** The page's rows in order: each effect's on/off heading followed by its sliders (a heading never sits alone at the bottom of a column). */
 function feelItems(){const out=[];FROWS.forEach(r=>{if(r[3].length&&out.length%13===12)out.push({sp:true});out.push({h:r});r[3].forEach(p=>out.push({p,on:r[0]}))});return out}
+/** 26 rows per page, two columns of 13; fPos gives row i's position. */
 const FPER=26;
 function fPos(i){i=i%FPER;const col=i<13?0:1;return{x:col?492:28,y:84+(i%13)*29}}
+/** Sets slider k from the pointer's x (within its range and rounded to its step) and saves. */
 function feelSet(k,px){const it=feelItems().find(q=>q.p&&q.p[0]===k),idx=feelItems().indexOf(it),{x}=fPos(idx),p=it.p,X=x+200,TW=150,f=clamp((px-X)/TW,0,1);FEEL.v[k]=+(Math.round((p[2]+f*(p[3]-p[2]))/p[4])*p[4]).toFixed(3);feelSave()}
+/** Draws the Game feel page (each effect, e.g. hit-stop or screen shake, can be switched on or off and adjusted), from the debug menu or the pause menu. */
 function drawFeel(g,inPause){const items=feelItems(),pages=Math.ceil(items.length/FPER);FPAGE=Math.min(FPAGE,pages-1);
  if(inPause){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H)}outlined(g,'Game feel',480,40,34,'#9fd0e8');
  items.forEach((it,i)=>{if(Math.floor(i/FPER)!==FPAGE)return;const{x,y}=fPos(i);if(it.sp)return;
@@ -6142,15 +6302,19 @@ function drawFeel(g,inPause){const items=feelItems(),pages=Math.ceil(items.lengt
  const nOff=Object.keys(FDEF.on).filter(fOffOn).length+Object.keys(FDEF.v).filter(fOffV).length;sans(g,nOff?nOff+' changed from your defaults (orange).':'Everything at your defaults. Untick a box to switch that effect off.',480,476,12,nOff?'#f2c94c':'#9fd0e8','center',700);
  tunerBar(g,()=>{FEEL=JSON.parse(JSON.stringify(FUDEF));feelSave();SFX.click()},()=>{feelSaveDefaults();toastT('Saved as your defaults');SFX.click()},nOff>0,pages,()=>{FPAGE=(FPAGE+pages-1)%pages},()=>{FPAGE=(FPAGE+1)%pages},FPAGE);
  button(g,800,494,140,40,inPause?'Back to game':'Back',()=>{if(inPause){PAUSEVIEW='main';PAUSED=false}else DBG.page='main'},{size:15});drawToastT(g)}
+// Dragging a slider with the mouse or a finger; letting go stops.
 cv.addEventListener('mousemove',()=>{if(FDRAG.k){if((MODE==='debug'&&DBG.page==='feel')||(PAUSED&&PAUSEVIEW==='feel'))feelSet(FDRAG.k,mx);else FDRAG.k=null}});
 addEventListener('mouseup',()=>{FDRAG.k=null});
 cv.addEventListener('touchmove',e=>{if(!FDRAG.k||typeof tPos!=='function')return;e.preventDefault();const[x]=tPos(e.changedTouches[0]);feelSet(FDRAG.k,x)},{passive:false});
 addEventListener('touchend',()=>{FDRAG.k=null});
 
 // debug menu pages + pause views
+// Adds the Game feel page to the debug screen, and the Game feel, Tuning and Stats overlay pages to the pause menu.
 PIPES.drawDebug.around('044_game-feel-page-debug-menu-and-pause#20',4420,function(_dd,g){if(DBG.page==='feel'){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);drawFeel(g,false);return}if(DBG.page==='lab'){_dd(g);return}_dd(g)});
 PIPES.drawPauseMenu.around('044_game-feel-page-debug-menu-and-pause#21',4421,function(_pm,g){if(PAUSEVIEW==='feel'){drawFeel(g,true);return}if(PAUSEVIEW==='tune'){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H);outlined(g,'Tuning',480,40,34,'#9fd0e8');drawTuning(g);return}if(PAUSEVIEW==='overlay'){drawOvPick(g);return}_pm(g)});
+/** Switches for the three stats windows (Performance, Damage, Animation). */
 function ovToggles(g,x,y){[['ovPerf','Performance'],['ovDmg','Damage'],['ovAnim','Animation']].forEach(([k,l],i)=>{const on=!!DBG[k];button(g,x+i*210,y,196,42,`${l}: ${on?'On':'Off'}`,()=>{DBG[k]=!DBG[k];dbgSave()},{fill:on?'#9fd0e8':'#fff8ec',size:15})})}
+/** The Stats overlay page in the pause menu: the three switches, the Test lab switch, and Back to game. */
 function drawOvPick(g){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H);outlined(g,'Stats overlay',480,90,34,'#9fd0e8');sans(g,'Shows at the top right while you play.',480,130,14,'#9fd0e8');ovToggles(g,170,170);
  button(g,170,240,300,44,LAB.on?'Test lab: On':'Test lab: Off',()=>{LAB.on=!LAB.on;dbgSave()},{fill:LAB.on?'#9fd0e8':'#fff8ec',size:16});button(g,490,240,300,44,'Back to game',()=>{PAUSEVIEW='main';PAUSED=false},{size:16,fill:'#f2c94c'})}
 // remember overlay + lab switches with the other debug settings
@@ -6158,8 +6322,10 @@ function drawOvPick(g){g.fillStyle='rgba(20,26,34,0.94)';g.fillRect(0,0,W,H);out
  try{const d=JSON.parse(localStorage.getItem('tmo_dbg2')||'null');if(d){DBG.ovPerf=d.ovPerf;DBG.ovDmg=d.ovDmg;DBG.ovAnim=d.ovAnim;LAB.on=!!d.lab}}catch(e){}}
 // backtick opens the lab panel / pauses into Game feel
 PIPES.onKey.around('044_game-feel-page-debug-menu-and-pause#22',4422,function(_ok,code){if(code==='Backquote'&&DBG.unlocked&&MODE==='play'&&G){LAB.on=!LAB.on;LAB.open=true;dbgSave();return}if(code==='Period'&&LAB.on&&DBG.unlocked&&MODE==='play'){LAB.pause=true;LAB.step=true;return}return _ok(code)});
+// Let the automated tests read and set the pause state and page.
 if(window.__TESTMODE){Object.defineProperty(window.__DGX,'PAUSED',{get:()=>PAUSED,set:v=>{PAUSED=v}});Object.defineProperty(window.__DGX,'PV',{get:()=>PAUSEVIEW,set:v=>{PAUSEVIEW=v}});Object.defineProperty(window.__DGX,'SETT',{get:()=>SETT});Object.assign(window.__DGX,{openSettings,FEEL,FX,LAB,ST,fOn,fV,feelItems,arCheck,drawFeel,labSpawn,labBoss,cylPos})}
 
+// Show the tuning page's short messages.
 PIPES.drawTuning.around('044_game-feel-page-debug-menu-and-pause#23',4423,function(_dt,g){_dt(g);drawToastT(g)});
 
 /* ---------- knock-out animations (ported from the Review Hub: Dec 5 parts, Dec 8 poses + deaths, Dec 9 fixes) ---------- */
@@ -7363,12 +7529,17 @@ PIPES.wHUD.around('059_rifle-steady-shot-line-em-up-shotgun-9-p#94',5994,functio
    Switch weapons in one tap, grab any power-up, and tune whatever is being tested (Knock-backs, Outlaws, Rifle, Shotgun) right there.
    Leave with ◀ Debug and come back to the same stage, with everything where you left it. */
 const TEST={on:false,G:null,place:false,spot:'auto',tier:'green',pu:false,tune:true,group:0,noShoot:true,respawn:false,last:null,btns:[],drag:null};
+/** The choices on the test screen: kinds of spot, outlaw colours, tuning groups, and power-ups. */
 const TSPOTS=[['ground','Ground'],['window','Window'],['door','Door'],['pop','Behind object'],['stand','Up high']],TTIERS=['green','blue','red','yellow','orange','purple'];
-const TGROUPS=['Knock-backs','Outlaws','Rifle','Shotgun'];const TPU=[['health','Heart'],['gold','Gold bullets'],['deadeye','Dead-eye'],['star','Star'],['time','Clock']];
+const TGROUPS=['Knock-backs','Outlaws','Rifle','Shotgun'];
+const TPU=[['health','Heart'],['gold','Gold bullets'],['deadeye','Dead-eye'],['star','Star'],['time','Clock']];
+/** Starts the test screen on stage i: no outlaws, no timer, no waves, shotgun and rifle ready. Kept in TEST.G so you can leave and come back. */
 function testStart(i){RUSH=null;DBG.unlocked=true;startStage(i,true,true);MODE='play';CTRL=null;G.test=true;G.enemies.length=0;G.spawnCD=9e9;G.total=9999;G.spawned=0;G.captors=0;G.pickCD=9e9;G.time=999;G.coverTarget=0;G.coverT=0;
  G.W=makeW(['shotgun','rifle']);TEST.on=true;TEST.G=G;LAB.on=false;try{musicStop(0.3)}catch(e){}}
+/** Return to / leave the test screen (the stage is kept as it is). */
 function testResume(){if(!TEST.G)return;G=TEST.G;MODE='play';TEST.on=true;PAUSED=false}
 function testLeave(){TEST.G=G;TEST.on=false;MODE='debug';DBG.page='test';try{musicStop(0.3)}catch(e){}}
+/** Switch weapon: six-shooters, or a long gun (paired with the other long gun). */
 function testWeapon(k){if(k==='six'){G.W=null;hint('Six-shooters ready');return}G.W=makeW([k,k==='rifle'?'shotgun':'rifle']);G.W.cur=0;hint(WDEF[k].short+' ready')}
 // placing an outlaw: snap to the nearest spot of the chosen kind (on the ground, wherever you click along the street)
 function testSpotAt(x,y){const sps=G.spawns.filter(sp=>!sp.bossOnly&&!sp.gone);
@@ -7376,6 +7547,7 @@ function testSpotAt(x,y){const sps=G.spawns.filter(sp=>!sp.bossOnly&&!sp.gone);
  {let best=null,bd=1e9;for(const sp of sps){if(sp.kind!=='pop')continue;const s=sp.s||4;if(Math.abs(x-sp.x)<=11*s&&y>=sp.footY-30*s&&y<=sp.footY+4){const d=Math.hypot(x-sp.x,y-sp.footY);if(d<bd){bd=d;best=sp}}}if(best)return best}
  {const gr=sps.filter(sp=>sp.kind==='ground');if(gr.length){const best=gr.slice().sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];if(Math.abs(best.y-y)<=60&&x>=best.path[0]-24&&x<=best.path[1]+24)return best}}
  return null}
+/** "Can't do that here": a red message, a flash and a buzz at (x, y). */
 function testNo(x,y,msg){pop(msg,clamp(x,250,710),Math.max(170,y-28),'#d6332a',15);G.fx.push({k:'flash',x,y,t:0});try{tone(150,0.12,'square',0.12)}catch(e){}}
 function testPlace(x,y){if(TEST.spot==='auto'||!TEST.spot){const sp=testSpotAt(x,y);if(!sp){testNo(x,y,'Can\'t put an outlaw there: try the street, a window, a door or behind cover');return}
   if(TEST.tier==='yellow'&&sp.kind!=='ground'){testNo(x,y,'Yellows only go on the street');return}
@@ -7389,6 +7561,7 @@ function testPlace(x,y){if(TEST.spot==='auto'||!TEST.spot){const sp=testSpotAt(x
 // outlaws hold their fire while that box is ticked; respawn the same one after a KO if asked
 PIPES.enemyFire.around('060_test-screen-debug-test-screen#95',6095,function(_ef,e){if(G&&G.test&&TEST.noShoot){e.timer=e.tmax=2;return}return _ef(e)});
 PIPES.killEnemy.around('060_test-screen-debug-test-screen#96',6096,function(_k,e){_k(e);if(G&&G.test&&TEST.respawn&&TEST.last){const L=TEST.last;setTimeout(()=>{if(G&&G.test&&MODE==='play'){const s=TEST.spot,t=TEST.tier;TEST.spot=L.kind;TEST.tier=L.tier;testPlace(L.x,L.y);TEST.spot=s;TEST.tier=t}},1400)}});
+// Each frame on the test screen: keep the clock full, no new waves or hints, and never let the stage end.
 PIPES.update.after('060_test-screen-debug-test-screen#97',6097,function(rdt){if(G&&G.test&&MODE==='play'){G.time=999;G.spawnCD=9e9;G.hint=null;G.hintT=0;if(G.phase!=='clear'&&G.phase!=='boss')G.phase='clear'}});
 // two panels, clear of the HUD: tools on the left (under the Dead-eye bar), tuners on the right (under the money panel)
 function testPanel__core(g){TEST.btns=[];const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,x,y,w,h,8);g.fillStyle=on?(col||'#9fd0e8'):'rgba(255,248,236,0.94)';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,lab,x+w/2,y+h/2,11,'#1f2a36','center',800);TEST.btns.push({x,y,w,h,cb})};
@@ -7418,12 +7591,18 @@ function testPanel__core(g){TEST.btns=[];const B=(x,y,w,h,lab,cb,on,col)=>{rr(g,
   rr(g,sx,y+11,sw,6,3);g.fillStyle='#3a4a5a';g.fill();rr(g,sx,y+11,sw*f,6,3);g.fillStyle='#9fd0e8';g.fill();g.fillStyle='#fff8ec';g.beginPath();g.arc(sx+sw*f,y+14,6,0,7);g.fill();
   TEST.btns.push({x:sx-6,y:y+4,w:sw+12,h:20,slider:{k,p,sx,sw},cb:()=>{}});y+=26}
  B(X+8,92+336-28,96,22,'Save as defaults',()=>{feelSaveDefaults();pop('Saved',X+60,380,'#9fd0e8',16)});B(X+108,92+336-28,94,22,'Reset group',()=>{for(const r of rows){FEEL.on[r[0]]=FUDEF.on[r[0]];for(const p of r[3])FEEL.v[p[0]]=FUDEF.v[p[0]]}feelSave()})}
+/** Dragging a slider in the test panel sets that Game feel value. */
 function testSlide(b,x){const{k,p,sx,sw}=b.slider,f=clamp((x-sx)/sw,0,1);FEEL.v[k]=+(Math.round((p[2]+f*(p[3]-p[2]))/p[4])*p[4]).toFixed(3);feelSave()}
+/** Which test-panel button is at (x, y), if any; testPanelRect: is (x, y) over any test panel (so it isn't a shot). */
 function testHit(x,y){return TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED?TEST.btns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h):null}
 function testPanelRect__core(x,y){return TEST.on&&G&&G.test&&((x>=10&&x<=220&&y>=128&&y<=428)||(TEST.tune&&x>=742&&x<=952&&y>=92&&y<=428)||(TEST.pu&&x>=226&&x<=322&&y>=220&&y<=390))}
+// Clicks and taps on the panel press its buttons instead of firing (or place an outlaw when placing).
 PIPES.onLeft.around('060_test-screen-debug-test-screen#98',6098,function(_ol){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(mx,my);if(b){if(b.slider){TEST.drag=b;testSlide(b,mx)}else{b.cb();SFX.click()}return}if(testPanelRect(mx,my))return;if(TEST.place){testPlace(mx,my);return}}return _ol()});
 PIPES.fireTouch.around('060_test-screen-debug-test-screen#99',6099,function(_ft,x,y,both){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){const b=testHit(x,y);if(b){if(b.slider)testSlide(b,x);else{b.cb();SFX.click()}return}if(testPanelRect(x,y))return;if(TEST.place){testPlace(x,y);return}}return _ft(x,y,both)});
-addEventListener('mousemove',()=>{if(TEST.drag)testSlide(TEST.drag,mx)});addEventListener('mouseup',()=>{TEST.drag=null});
+// Slider dragging with the mouse.
+addEventListener('mousemove',()=>{if(TEST.drag)testSlide(TEST.drag,mx)});
+addEventListener('mouseup',()=>{TEST.drag=null});
+// Draw the test panel over the game (and "click to place" while placing).
 PIPES.render.after('060_test-screen-debug-test-screen#100',6000,function(){if(TEST.on&&G&&G.test&&MODE==='play'&&!PAUSED){testPanel(ctx);if(TEST.place){outlined(ctx,(TOUCH?'Tap':'Click')+' where you want a '+TEST.tier+' outlaw',480,100,14,'#f2c94c')}}if(G&&G.test&&MODE==='play'&&LAB.boxes&&!LAB.on)labOverlays(ctx)});
 // slow motion in the test screen uses the lab's speed
 PIPES.update.around('060_test-screen-debug-test-screen#101',6098,function(_up,rdt){if(G&&G.test&&MODE==='play'&&LAB.speed!==1)rdt*=LAB.speed;return _up(rdt)});
@@ -7436,6 +7615,7 @@ PIPES.drawDebug.around('060_test-screen-debug-test-screen#102',6002,function(_dd
  button(g,380,494,200,40,'Back',()=>{DBG.page='main'},{size:16})});
 // makeEnemy: in the test screen, put him exactly where asked (no window/ground colour swaps)
 PIPES.makeEnemy.around('060_test-screen-debug-test-screen#103',6003,function(_mk,sp,tier,opt){const e=_mk(sp,tier,opt);if(opt&&opt.test&&G&&G.test&&tier!=='yellow'&&e.tier!==tier){setTier(e,tier);if(tier==='red'&&sp.kind==='ground'&&fOn('redTough')){e.tough=true;e.patrol=false;e.stand=true;e.rt='walk';e.stride=0;e.k=1;e.cd=0;e.tx=clamp(lerp(e.x,480,0.35),240,720);e.ty=fV('redNear');e.spd=Math.hypot(e.tx-e.x,e.ty-e.footY)/Math.max(7,fV('redWalk'))}}return e});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{TEST,testStart,testPlace,testWeapon,testLeave,testResume,testPanel});
 // while spawning is on, the panels fold into one thin bar in the sky strip at the top, so every building, window and door can be clicked
 PIPES.testPanel.around('060_test-screen-debug-test-screen#104',6004,function(_tp,g){if(!TEST.place||(typeof DEMO!=='undefined'&&DEMO.cur))return _tp(g);TEST.btns=[];
@@ -7444,6 +7624,7 @@ PIPES.testPanel.around('060_test-screen-debug-test-screen#104',6004,function(_tp
  B(X+5,y+5,76,36,TOUCH?'Tap: ON':'Spawn: ON',()=>{TEST.place=false},true,'#f2c94c');
  TTIERS.forEach((t,k)=>{const bx=X+86+k*26,by=y+8;rr(g,bx,by,23,30,6);g.fillStyle=TIERS[t].shirt;g.fill();g.lineWidth=TEST.tier===t?3:1;g.strokeStyle=TEST.tier===t?'#fff8ec':'#14100c';g.stroke();TEST.btns.push({x:bx,y:by,w:23,h:30,cb:()=>{TEST.tier=t}})});
  B(X+246,y+5,44,36,'Clear',()=>{for(const e of G.enemies){e.dead=true;if(e.sp&&e.sp.busy===e)e.sp.busy=null}G.enemies=G.enemies.filter(e=>!e.dead)});B(X+294,y+5,37,36,'◀',testLeave)});
+// While placing, the whole scene counts as the panel (so clicks place instead of shoot).
 PIPES.testPanelRect.around('060_test-screen-debug-test-screen#105',6005,function(_pr,x,y){if(TEST.place&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&TEST.on&&G&&G.test)return x>=270&&x<=606&&y>=10&&y<=56;return _pr(x,y)});
 
 /* ---------- Down the sights (approved Dec 14) ----------
@@ -7731,6 +7912,10 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{bowAim,bowStart,bowLoose,arrowF
    Every new animation, played for real in a stage: pick one and it sets the scene and plays it on a loop.
    You're invincible and the guns don't run dry. ◀ Animations goes back to the list; Replay starts it again. */
 const DEMO={cur:null,t:0,i:0,ev:0,btns:[]};
+/**
+ * Little helpers the demos use: dLane = the ground spot nearest height y; dPut = place an outlaw; dHit = hit an outlaw;
+ * dFireAt = fire at (x, y) out of cover; dClear = remove everyone; dWeapon = switch weapon.
+ */
 function dLane(y){const gp=G.spawns.filter(s=>s.kind==='ground');return gp.slice().sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0]}
 function dPut(tier,x,y,kind){const k0=TEST.spot,t0=TEST.tier;TEST.spot=kind||'ground';TEST.tier=tier;const n=G.enemies.length;try{testPlace(x,y)}finally{TEST.spot=k0;TEST.tier=t0}return G.enemies.length>n?G.enemies[G.enemies.length-1]:null}
 function dHit(e,dmg){if(!e||e.dead||e.hp<=0)return;const r=enemyRect(e);damageEnemy(e,dmg||1,e.x,r.y+r.h*0.35)}
@@ -7754,13 +7939,17 @@ const DEMOS=[
  {n:'Missed arrows: in front or behind',st:0,len:8,cap:'Misses stick in the wall, the barrel or the ground, at the right depth',s:[[0.2,()=>{dWeapon('bow');DEMO.e=dPut('green',620,470)}],[0.5,()=>{arrowFly(240,250,false);arrowFly(625,440,false);arrowFly(380,420,false);arrowFly(700,300,false)}]]},
  {n:'Purple Wildcard',st:6,len:9,cap:'Purple, but secretly a Greenhorn, Bluecoat, Bottle Slinger or Redeye',s:[[0.3,()=>{dWeapon('six');DEMO.e=dPut('purple',360,470);DEMO.f=dPut('purple',600,470)}],[6,()=>{dHit(DEMO.e,9);dHit(DEMO.f,9)}]]},
  {n:'Chico\'s bindle swing (B)',chico:true,len:8,cap:'Chico swings the sack on its rope; green shirt, poncho flowing'}];
+/** Starts demo k: the opening, Chico, or a stage on the test screen with you invincible and unlimited ammo, then plays its steps. */
 function demoStart(k){const d=DEMOS[k];DEMO.cur=d;DEMO.k=k;DEMO.t=0;DEMO.i=0;DEMO.sweep=false;
  if(d.intro){DEMO.back=true;introStart();return}
  if(d.chico){if(typeof chicoDemo==='function'){chicoDemo();DEMO.k=k;return}}
  testStart(d.st);TEST.place=false;TEST.noShoot=false;DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;DBG.inv=true;DBG.ammo=true;dClear()}
+/** Leaves the demo (restoring your Invincible and ammo switches); demoReplay starts it again with the stage reset. */
 function demoLeave(){if(DEMO.cur&&!DEMO.cur.intro){DBG.inv=DEMO.inv;DBG.ammo=DEMO.ammo;FEEL.on.rfSteady=FDEF.on.rfSteady}DEMO.cur=null;TEST.on=false;TEST.G=null;if(G&&G.range)G.range=null;MODE='debug';DBG.page='newanim';RS.on=false;try{musicStop(0.3)}catch(e){}}
 function demoReplay(){const k=DEMO.k;if(DEMOS[k].chico){demoStart(k);return}dClear();for(const p of G.props)p.broken=false;G.props=(G.st.props||[]).map(p=>p.slice());G.kbP=[];DEMO.t=0;DEMO.i=0;G.coverTarget=0;G.coverT=0}
+// After the opening demo, go back to the animations list.
 PIPES.introEnd.around('063_debug-animations-new-animations#118',6318,function(_ie){_ie();if(DEMO.back){DEMO.back=false;DEMO.cur=null;MODE='debug';DBG.page='newanim'}});
+// Each frame: move the demo's clock (following the Lab speed) and run its next scripted steps when their time comes.
 PIPES.update.after('063_debug-animations-new-animations#119',6319,function(rdt){const d=DEMO.cur;if(!d||d.intro||d.chico||MODE!=='play'||!G||!G.test||PAUSED)return;DEMO.t+=Math.min(0.05,rdt)*(LAB.speed||1);
  while(DEMO.i<d.s.length&&DEMO.t>=d.s[DEMO.i][0]){try{d.s[DEMO.i][1]()}catch(e){console.warn(e)}DEMO.i++}
  if(DEMO.sweep){const u=DEMO.t*0.9;mx=480+Math.sin(u)*450;my=220+Math.cos(u*1.3)*150}
@@ -7770,6 +7959,7 @@ PIPES.testPanel.around('063_debug-animations-new-animations#120',6320,function(_
  rr(g,240,92,480,62,12);g.fillStyle='rgba(20,26,34,0.88)';g.fill();sans(g,DEMO.cur.n,480,108,14,'#f2c94c','center',800);sans(g,DEMO.cur.cap,480,128,11,'#f6e7c8','center',600);
 
  B(14,128,120,26,'◀ Animations',demoLeave,'#9fd0e8');B(14,160,120,26,'Replay',demoReplay);B(14,192,120,26,LAB.speed!==1?'Slow-mo: on':'Slow-mo: off',()=>{LAB.speed=LAB.speed===1?0.35:1},LAB.speed!==1?'#9fd0e8':null)});
+// The demo's small panel counts as panel, not a shot.
 PIPES.testPanelRect.around('063_debug-animations-new-animations#121',6321,function(_pr,x,y){if(DEMO.cur&&G&&G.test)return x>=14&&x<=134&&y>=128&&y<=218;return _pr(x,y)});
 // the list
 PIPES.drawDebug.around('063_debug-animations-new-animations#122',6322,function(_dd,g){if(DBG.page==='anims'){_dd(g);button(g,300,370,360,48,'New animations ▶',()=>{DBG.page='newanim'},{size:18,fill:'#f2c94c'});return}
@@ -7777,6 +7967,7 @@ PIPES.drawDebug.around('063_debug-animations-new-animations#122',6322,function(_
  sans(g,'Each one plays for real in a stage, on a loop. You can\'t be hurt and the guns don\'t run dry.',480,76,13,'#9fd0e8');
  DEMOS.forEach((d,k)=>{const c=k%2,r=Math.floor(k/2),x=90+c*400,y=96+r*54;button(g,x,y,380,44,d.n,()=>demoStart(k),{size:15,fill:d.intro||d.chico?'#f6d68a':'#fff8ec',r:10})});
  button(g,380,494,200,40,'Back',()=>{DBG.page='anims'},{size:16})});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{DEMOS,DEMO,demoStart,demoLeave,demoReplay});
 
 /* ---------- Chico, approved look (bindle swing B, revised again) ----------
@@ -12301,5 +12492,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0451';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0455';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

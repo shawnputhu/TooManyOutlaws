@@ -1,6 +1,12 @@
 /* ---------- portrait mode on phones: the game on top, big controls below ---------- */
 function isPortrait(){try{return TOUCH&&innerHeight>innerWidth*1.1}catch(e){return false}}
+/** PAD = the big button pad below the game in portrait (null until first needed). */
 let PAD=null;
+/**
+ * Builds the pad once, as normal web page buttons under the game (not drawn on the game canvas, so they can be big
+ * and use the space below it): Pop out / Hide, Reload, Dead-eye, Dodge (chase only) and Pause, plus a message area
+ * for when you're not playing. Each button acts on press (Speed up in the chase is held).
+ */
 function padBuild(){if(PAD)return PAD;const css=document.createElement('style');css.textContent=`#pad{position:fixed;left:0;right:0;bottom:0;display:none;flex-direction:column;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box;background:#2b1d14;font-family:system-ui,-apple-system,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 #pad .r{display:flex;gap:10px;flex:1;min-height:0;max-height:150px}#pad button{flex:1;border:3px solid #7a4b22;border-radius:18px;background:#fff8ec;color:#4a2c14;font:400 22px 'Rye',Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;touch-action:none}
 #pad button small{font:700 13px system-ui,sans-serif;color:#7a5a3a}#pad button.act{background:#f2c94c;flex:1.4}#pad button.on{background:#7a4b22;color:#fff8ec}#pad button.on small{color:#f6e7c8}#pad button.de{background:#cfe0f4}#pad button.off{opacity:.45}
@@ -10,9 +16,12 @@ function padBuild(){if(PAD)return PAD;const css=document.createElement('style');
  d.querySelectorAll('button').forEach(b=>{const id=b.dataset.id;b.addEventListener('pointerdown',e=>{e.preventDefault();audio();if(!G||MODE!=='play')return;if(id==='act'&&G.chase&&!chaseDust()){TB.speed=true;return}touchBtn(id)});
   const up=e=>{if(id==='act')TB.speed=false};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
  PAD={d,b:id=>d.querySelector(`[data-id=${id}]`),msg:d.querySelector('.msg'),rows:d.querySelectorAll('.r'),last:''};padOrder();return PAD}
+/** Puts the action and reload buttons on the sides that suit left- or right-handed players. */
 function padOrder(){if(!PAD)return;const L=!!(SAVE.settings&&SAVE.settings.lefty);PAD.b('act').style.order=L?2:1;PAD.b('rel').style.order=L?1:2}
+/** In portrait the game moves to the top and the pad fills the space below; otherwise the pad is hidden. */
 function padLayout(){const P=isPortrait();const wrap=document.getElementById('wrap');if(wrap)wrap.style.alignItems=P?'flex-start':'center';if(!P){if(PAD)PAD.d.style.display='none';return}
  const p=padBuild();p.d.style.display='flex';p.d.style.top=(cv.getBoundingClientRect().bottom)+'px'}
+/** Every 0.12 s: updates the pad's button labels (bullets left, jammed, reloading, hide or pop out, dead-eye charges...) and shows the message area when not playing. */
 function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||MODE==='countdown')&&(!G.range||!!G.range.chico);const key=play?'p':'m';
  if(key!==PAD.last){PAD.last=key;PAD.rows.forEach(r=>r.style.display=play?'flex':'none');PAD.msg.style.display=play?'none':'flex'}
  if(!play)return;const set=(id,a,b,cls)=>{const el=PAD.b(id);const h=a+'<small>'+b+'</small>';if(el._h!==h){el.innerHTML=h;el._h=h}el.className=cls||''};
@@ -21,5 +30,8 @@ function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||M
  let lab,sub='';if(G.chase&&chaseDust()){lab=G.dustT>0?'Hidden':G.dustM<1?'Recharging':'Kick up dust';sub='Freezes their aim'}else if(G.chase){lab='Speed up';sub='Hold'}else{lab=G.coverTarget>0.5?'Pop out':'Hide';sub=G.coverTarget>0.5?'Shoot from cover':'Duck behind cover'}
  set('act',lab,sub,'act'+(G.chase&&G.dustT>0?' on':''));const n=Math.max(0,Math.ceil(RUN.deadeye-1e-6));set('de','Dead-eye',G.deRun>0?'Tap to stop':`×${n} · slow motion`,'de'+(G.deRun>0?' on':n<=0&&RUN.deadeye<0.02?' off':''));
  const dg=PAD.b('dodge');dg.style.visibility=G.chase?'visible':'hidden'}
-addEventListener('resize',()=>setTimeout(padLayout,50));setTimeout(padLayout,0);setInterval(padTick,120);
+// Re-arrange when the phone turns; set it up at start; keep the labels up to date.
+addEventListener('resize',()=>setTimeout(padLayout,50));
+setTimeout(padLayout,0);
+setInterval(padTick,120);
 

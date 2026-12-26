@@ -1,9 +1,14 @@
 /* ---------- debug mode (password: 10GallonHat) ---------- */
 const DBG={unlocked:false,inv:false,ammo:false,de:false,page:'main',confirm:0};
+// Load the saved debug switches (always starting on the main debug page).
 try{const d=JSON.parse(localStorage.getItem('dryGulch_debug')||'null');if(d)Object.assign(DBG,d,{page:'main',confirm:0})}catch(e){}
+/** Saves the debug switches on this device. */
 function dbgSave(){try{localStorage.setItem('dryGulch_debug',JSON.stringify({unlocked:DBG.unlocked,inv:DBG.inv,ammo:DBG.ammo,de:DBG.de}))}catch(e){}}
+/** Is debug switch k on? (Only counts when debug is unlocked.) */
 function dbgOn(k){return DBG.unlocked&&DBG[k]}
+/** The faint "Debug" link in the bottom-left corner of the menu (✓ once unlocked). */
 function drawDebugLink(g){const x=8,y=514,w=70,h=20;g.globalAlpha=0.45;sans(g,DBG.unlocked?'Debug ✓':'Debug',x+4,y+10,11,'#f6e7c8','left',600);g.globalAlpha=1;BTNS.push({x,y,w,h,cb:()=>{if(DBG.unlocked){DBG.page='main';MODE='debug'}else openPw()}})}
+/** The password box (a normal web page form over the game, so phones show their keyboard). PW = the box while open. */
 let PW=null;
 function openPw(){if(PW)return;const c=cv.getBoundingClientRect();PW=document.createElement('div');PW.style.cssText=`position:fixed;left:${c.left+c.width/2-150}px;top:${c.top+c.height*0.3}px;width:300px;padding:16px;background:#fff8ec;border:3px solid #7a4b22;border-radius:16px;font-family:Georgia,serif;color:#4a2c14;z-index:10;text-align:center;box-sizing:border-box`;
  PW.innerHTML='<div style="font-size:20px;margin-bottom:10px">Debug password</div><input type="password" autocomplete="off" style="width:100%;font-size:18px;padding:8px;border:2px solid #7a4b22;border-radius:8px;box-sizing:border-box"><div style="margin-top:12px;display:flex;gap:8px;justify-content:center"><button data-k="ok" style="font-size:16px;padding:8px 18px;border-radius:20px;border:2px solid #7a4b22;background:#f2c94c;cursor:pointer">Enter</button><button data-k="no" style="font-size:16px;padding:8px 18px;border-radius:20px;border:2px solid #7a4b22;background:#fff8ec;cursor:pointer">Cancel</button></div>';
@@ -11,14 +16,25 @@ function openPw(){if(PW)return;const c=cv.getBoundingClientRect();PW=document.cr
  const close=()=>{if(PW){PW.remove();PW=null;cv.style.cursor='none'}};
  const tryIt=()=>{if(inp.value==='10GallonHat'){DBG.unlocked=true;dbgSave();close();DBG.page='main';MODE='debug';SFX.coin()}else{inp.value='';PW.animate&&PW.animate([{transform:'translateX(0)'},{transform:'translateX(-10px)'},{transform:'translateX(10px)'},{transform:'translateX(0)'}],{duration:260});SFX.empty()}};
  PW.querySelector('[data-k=ok]').onclick=tryIt;PW.querySelector('[data-k=no]').onclick=close;inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')tryIt();if(e.key==='Escape')close()})}
+/** Starts stage i straight away; with boss = true it skips the outlaws and goes to the boss. */
 function dbgStage(i,boss){RUSH=null;startStage(i,true,true);if(boss){musicStop(0.3);MODE='play';G.kills=G.total;G.spawned=G.total;G.captors=0;G.pickCD=9999;G.coverTarget=0;G.coverT=0;if(G.chase){G.chase.camProg=1;G.chase.gap=0.3}}}
+/** Starts stage i with its boss already out and ready to fight; returns the boss. */
 function dbgBossReady(i){dbgStage(i,true);G.phase='wait';G.waitT=0;MODE='play';beginBoss();const b=G.boss;
  if(i===0){b.x=480;b.state='ready';b.st=9}if(i===1){b.state='open';b.e=1;b.pos='top';b.st=9;b.update(0)}if(i===6){b.x=348;b.copies=[];b.state='aim';b.rise=1;b.footY=b.HI;b.st=9}if(i===8){b.plates.forEach(p=>p.hp=0);b.phase=2;b.offT=0;b.jump=null;b.dy=0;b.x=480}return b}
+/** Shows boss i's knock-out: puts the player out of cover and deals him 999 damage (the stage 4 boss is first placed peeking out so he can be hit). */
 function dbgDeath(i){const b=dbgBossReady(i);G.coverTarget=0;G.coverT=0;b.inv=0;if(i===3){b.side=pick([-1,1]);b.cx=480-b.side*55;b.x=b.cx+b.side*74;b.peek=1}bossDamage(b,999,b.x,b.footY-50)}
+/** Shows boss i's Wanted poster stamped "claimed". */
 function dbgClaimed(i){dbgBossReady(i);G.boss.hp=0;G.phase='done';musicStop(0.3);MODE='claimed';POSTER={i,t:0,claimed:true,thud:false}}
+/** Plays ending tier t (with a made-up bounty total for that tier); full = from the start, otherwise just the ending scene. */
 function dbgEnding(tier,full){endSprites();startStage(8,true,true);startEnding();ENDING.tier=tier;ENDING.sum=[30000,80000,120000,180000][tier];ENDING.unlocked=false;ENDING.debug=true;if(!full){ENDING.scene=2;ENDING.st=0}}
+/** Debug buttons: an on/off switch, and a row of numbered buttons (1, 2, 3... or given labels). */
 function dbgToggle(g,x,y,k,label){const on=DBG[k];button(g,x,y,250,44,`${label}: ${on?'On':'Off'}`,()=>{DBG[k]=!DBG[k];dbgSave()},{fill:on?'#9fd0e8':'#fff8ec',size:16})}
 function dbgNums(g,x,y,cb,n,lab){for(let k=0;k<n;k++)button(g,x+k*58,y,50,40,lab?lab[k]:String(k+1),()=>cb(k),{size:16,r:10})}
+/**
+ * The debug screen. Main page: Invincible, Infinite ammo, Infinite Dead-eye, the Stages and Screens pages, Reset all
+ * saves (tap twice to confirm), Turn debug off, Music, Back to main menu. The Stages page starts any stage or its boss;
+ * the Screens page opens any screen (map, poster, claimed, results, a boss death, each ending).
+ */
 function drawDebug__core(g){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);g.strokeStyle='rgba(159,208,232,0.12)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
  outlined(g,'Debug',480,40,40,'#9fd0e8');const back=()=>{DBG.page='main'};
  if(DBG.page==='main'){dbgToggle(g,60,90,'inv','Invincible');dbgToggle(g,355,90,'ammo','Infinite ammo');dbgToggle(g,650,90,'de','Infinite Dead-eye');
@@ -43,6 +59,7 @@ function drawDebug__core(g){g.fillStyle='#1f2a36';g.fillRect(0,0,W,H);g.strokeSt
   txt(g,'Ending only',60,190,17,'#f6e7c8','left');['Poor','Okay','Good','Great'].forEach((n,k)=>button(g,300+k*140,170,128,40,n,()=>dbgEnding(k,false),{size:15,r:10}));
   txt(g,'Full ending',60,250,17,'#f6e7c8','left');['Poor','Okay','Good','Great'].forEach((n,k)=>button(g,300+k*140,230,128,40,n,()=>dbgEnding(k,true),{size:15,r:10}));
   sans(g,'Full ending plays the jail, the gold sack, the ending and The End. Continue comes back here.',480,300,13,'#9fd0e8');button(g,380,494,200,40,'Back',back,{size:16})}}
+/** The debug panel beside the pause menu (switches and shortcuts while playing). */
 function drawDebugPause(g){if(!DBG.unlocked||!G||PAUSEVIEW!=='main')return;rr(g,24,130,250,370,20);g.fillStyle='rgba(31,42,54,0.95)';g.fill();g.lineWidth=2.5;g.strokeStyle='#9fd0e8';g.stroke();txt(g,'Debug',149,156,18,'#9fd0e8');
  button(g,44,176,210,42,'Win stage',()=>{PAUSED=false;musicStop(0.5);completeStage()},{size:15});
  button(g,44,226,210,42,'Defeat boss',()=>{PAUSED=false;if(G.boss&&G.phase==='boss'){G.boss.inv=0;bossDamage(G.boss,999,G.boss.x,G.boss.footY-50)}else if(G.phase==='clear'){G.enemies.forEach(e=>{e.dead=true;if(e.sp)e.sp.busy=null});G.enemies=[];G.kills=G.total;G.spawned=G.total;G.captors=0;if(G.chase)G.chase.camProg=1}},{size:15});
@@ -51,14 +68,21 @@ function drawDebugPause(g){if(!DBG.unlocked||!G||PAUSEVIEW!=='main')return;rr(g,
  button(g,44,376,210,42,'Stats & test lab',()=>{PAUSEVIEW='overlay'},{size:15,fill:'#9fd0e8'});
  button(g,44,426,210,42,'Debug menu',()=>{PAUSED=false;musicStop(0.5);MODE='debug';DBG.page='main';DBG.level=true},{size:15,fill:'#9fd0e8'})}
 
+/** DBG.from = this game was started from the debug screen (so a "Back to debug" button shows). */
 DBG.from=false;
+/** The "Back to debug" button: where it is, what it does (stops the game and returns), and drawing it. */
 function inDebugBack(x,y){const X=TOUCH?760:830;return x>=X&&x<=X+120&&y>=100&&y<=132}
 function debugBack(){PAUSED=false;musicStop(0.4);if(PW){PW.remove();PW=null}MODE='debug'}
 function drawDebugBack(g){const X=TOUCH?760:830;rr(g,X,100,120,32,16);g.fillStyle='rgba(31,42,54,0.92)';g.fill();g.lineWidth=2;g.strokeStyle='#9fd0e8';g.stroke();txt(g,'◀ Debug',X+60,117,15,'#9fd0e8');BTNS.push({x:X,y:100,w:120,h:32,cb:debugBack})}
 
-const TRK={x:250,y:470,w:520};let SEEKDRAG=false;
+/** The music player's track bar on the debug screen: TRK = its position and width; SEEKDRAG = dragging it. */
+const TRK={x:250,y:470,w:520};
+let SEEKDRAG=false;
+/** Formats seconds as m:ss. */
 function fmtT(v){v=Math.max(0,Math.floor(v||0));return`${Math.floor(v/60)}:${String(v%60).padStart(2,'0')}`}
+/** Jumps the music to the point clicked on the track bar. */
 function seekTo(px){const a=MUS.el;if(!a||!isFinite(a.duration))return;a.currentTime=clamp((px-TRK.x)/TRK.w,0,1)*a.duration}
+/** Draws the track bar: how far the song has played, and the time. */
 function drawTracker(g){const a=MUS.el,dur=a&&isFinite(a.duration)?a.duration:0,cur=a?a.currentTime:0,f=dur?cur/dur:0;
  sans(g,a?(a.paused?'Paused':'Playing'):'Nothing playing',TRK.x-14,TRK.y,12,'#9fd0e8','right',700);
  rr(g,TRK.x,TRK.y-5,TRK.w,10,5);g.fillStyle='#4a3a2c';g.fill();if(f>0){rr(g,TRK.x,TRK.y-5,Math.max(10,TRK.w*f),10,5);g.fillStyle='#f2c94c';g.fill()}

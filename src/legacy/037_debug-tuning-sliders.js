@@ -56,17 +56,28 @@ const TROWS=[
  ['dgRate','Daggers: throws per second',1,15,0.5,6,0,'v'],['dgFly','Daggers: flight time',0.04,0.5,0.01,0.12,1,'s'],['dgDmg','Daggers: damage',1,5,1,1,0,'v'],['dgPU','Daggers: power-up chance on retract',0,100,5,10,0,'pc'],['dgBossSlow','Daggers: boss slow per dagger',0,20,1,8,0,'pc'],['dgBossMax','Daggers: boss slow cap',0,80,5,40,0,'pc'],
  ['smFuse','Smoke: fuse',0.5,5,0.1,2,1,'s'],['smFreeze','Smoke: frozen time',1,8,0.5,3,1,'s'],['smStart','Smoke: bombs you start with',0,20,1,5,0,'v'],['smMax','Smoke: most bombs into a level',1,20,1,10,0,'v'],['smPrice','Gunsmith: smoke bomb price',0,300,5,50,0,'$'],
  ['caRing','Casual: aim rings longer by',1,2,0.05,1.3],['caPay','Casual: bounty kept',0,100,5,50,0,'pc']];
-const TDEF={};TROWS.forEach(r=>TDEF[r[0]]=r[5]);
+/** TDEF = each setting's built-in value; TUNE = the values in use now (start equal to the built-in ones). */
+const TDEF={};
+TROWS.forEach(r=>TDEF[r[0]]=r[5]);
 let TUNE=Object.assign({},TDEF);
 // your saved defaults (this device): the reset point and what 'changed' is measured against
-let TUDEF=Object.assign({},TDEF);try{const t=JSON.parse(localStorage.getItem('dryGulch_tdef')||'null');if(t)for(const k in t)if(k in TDEF)TUDEF[k]=t[k]}catch(e){}
+let TUDEF=Object.assign({},TDEF);
+// Load your saved defaults, then your current tuning (ignoring settings that no longer exist).
+try{const t=JSON.parse(localStorage.getItem('dryGulch_tdef')||'null');if(t)for(const k in t)if(k in TDEF)TUDEF[k]=t[k]}catch(e){}
 try{const t=JSON.parse(localStorage.getItem('dryGulch_tune')||'null');if(t)for(const k in t)if(k in TDEF)TUNE[k]=t[k]}catch(e){}
+/** Saves the current tuning on this device. */
 function tuneSave(){try{localStorage.setItem('dryGulch_tune',JSON.stringify(TUNE))}catch(e){}}
+/** Reads a setting: your tuned value when debug is unlocked, otherwise always the built-in value (so players never get tuned numbers). */
 function tune__core(k){return DBG.unlocked?TUNE[k]:TDEF[k]}
+/** Is anything tuned away from the built-in values? (Scores aren't recorded while it is.) */
 function tuned(){return DBG.unlocked&&TROWS.some(r=>Math.abs(TUNE[r[0]]-r[5])>1e-6)}
+/** Resets one setting (or all) to your saved defaults. */
 function tuneReset(k){if(k)TUNE[k]=TUDEF[k];else TUNE=Object.assign({},TUDEF);tuneSave()}
+/** Saves the current values as your new defaults. */
 function tuneSaveDefaults(){TUDEF=Object.assign({},TUNE);try{localStorage.setItem('dryGulch_tdef',JSON.stringify(TUDEF))}catch(e){}}
+/** Is setting k different from your defaults? (Shown highlighted.) */
 function tuneOff(k){return Math.abs(TUNE[k]-TUDEF[k])>1e-6}
+/** The text shown for a slider's value (e.g. "1.5x", "40%", "Freeze"), by its unit; tuneLabelV gives it for any value v. */
 function tuneLabelV(r,v){const o=TUNE[r[0]];TUNE[r[0]]=v;const s=tuneLabel(r);TUNE[r[0]]=o;return s}
 function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v'||r[7]==='')return String(v);if(r[7]==='on')return v?'Freeze':'Slow';if(r[7]==='px')return v+' px';if(r[7]==='set')return'Set '+'ABC'[Math.round(v)-1];if(r[7]==='pc')return v+'%';if(r[7]==='$')return'$'+v;if(r[7]==='+')return(v>0?'+':'')+v;if(r[7]==='n')return v+' hits';if(r[7]==='sec')return'+'+v+'s';if(r[7]==='%')return'+'+v+'%';if(r[7]==='pin')return(v>0?'+':'')+v+'% ✎';if(r[7]==='1in')return v<=0?'Never':'1 in '+(r[6]/v).toFixed(1).replace(/\.0$/,'');if(r[7]==='s')return(r[6]*v).toFixed(2).replace(/0$/,'')+'s';return'×'+v.toFixed(2)}
 // ---- sections: the sidebar on the left; each row belongs to exactly one (rows not listed land in 'Other')
@@ -85,24 +96,39 @@ const TSECT=[
  {id:'boss',n:'Bosses',k:'boss ps_crate pa_crate ps_lasso pa_lasso ps_card pa_card ps_larryDyn pa_larryDyn ps_danDyn pa_danDyn ps_danBundle pa_danBundle'},
  {id:'ko',n:'Knock-outs',k:'dthAll dth_blow dth_spin dth_up dth_cr dth_gun dthLie'},
  {id:'modes',n:'Modes',k:'caRing caPay'}];
+// Fill in each section's settings; any setting not in a section goes into an extra "Other" section, so none can go missing.
 (function(){const seen=new Set();TSECT.forEach(s=>{s.keys=s.k.split(' ').filter(k=>TDEF[k]!==undefined);s.keys.forEach(k=>seen.add(k))});const rest=TROWS.filter(r=>!seen.has(r[0])).map(r=>r[0]);if(rest.length)TSECT.push({id:'other',n:'Other',keys:rest})})();
 // short names inside a section (the full name still shows in search results and the type-in box)
 const TSHORT={wStack:'Reload boost per power-up',wPrice:'Gunsmith price per weapon',bankKeep:'Money kept on a loss',amFee:'Shootout fee on auto-buys',
  amStartS:'Starting shells',amStartR:'Starting rounds',amStartA:'Starting arrows',amBoxS:'Shells per box',amBoxR:'Rounds per box',amBoxA:'Arrows per quiver',amPriceS:'Box price',amPriceR:'Box price',amPriceA:'Quiver price',amStartG:'Starting rounds',amBoxG:'Rounds per belt',amPriceG:'Belt price',deFrz:'Dead-eye: freeze or slow',deSlow:'Dead-eye slow speed',ptsK:'Outlaw & hat points ×',gtHeat:'Fire time to overheat',gtCool:'Cool-down near max',gtLock:'Locked after overheat',gtCurMax:'Cursor top speed',gtOverPts:'Points per round past 0',gtOverMax:'Paid rounds past 0',gtPerCombo:'Hits per combo hit',gtBoss:'Damage to bosses',dgPU:'Power-up on retract',dgBossSlow:'Boss slow per dagger',smStart:'Bombs you start with',smMax:'Most bombs per level',smPrice:'Smoke bomb price',
  bwStack:'Charge boost per power-up',bwNock:'Nock anim speed',bwNockP:'Nock speed ± % (tap)',bwDmg:'Damage of a ×1 shot',bwStun2:'×2 shot freeze time',bwStun3:'×3 shot freeze time',
  dthAll:'All knock-outs speed',caRing:'Aim rings longer by',jumpF:'Jumper frequency'};
+/** A setting's name: the short one when it has one, else its label (with "Shotgun:" etc. removed when its section already says so). */
 function tName(r,full){if(!full&&TSHORT[r[0]])return TSHORT[r[0]];return full?r[1].trim():r[1].trim().replace(/^(Shotgun|Rifle|Bow|Weapons|Casual|Ammo|Gunsmith|Gatling|Daggers|Smoke|Score|Dead-eye): /,'').replace(/^./,c=>c.toUpperCase())}
-const TV={sec:'game',q:''};let TPOS={};
-const TL={tx:156,tw:110},TDRAG={k:null};let TPAGE=0;const TPER=20;
+/**
+ * The tuning page: TV = which section is shown and the search text; TPOS = where each slider was drawn (for dragging);
+ * TL = the slider bar's offset and width in a row; TDRAG = the slider being dragged; TPAGE / TPER = page, 20 sliders a page.
+ */
+const TV={sec:'game',q:''};
+let TPOS={};
+const TL={tx:156,tw:110},TDRAG={k:null};
+let TPAGE=0;
+const TPER=20;
+/** Where row i sits on the page (two columns of 10). */
 function tRow(i){i=i%TPER;const col=i<10?0:1;return{x:col?592:226,y:116+(i%10)*36}}
+/** How many settings in a section are changed. */
 function tSecOff(s){return s.keys.filter(k=>tuneOff(k)).length}
+/** The settings to show: matching the search text (name, short name or section), or the current section's. */
 function tVisible(){if(TV.q){const q=TV.q.toLowerCase();return TROWS.filter(r=>r[1].toLowerCase().includes(q)||(TSHORT[r[0]]||'').toLowerCase().includes(q)||(TSECT.find(s=>s.keys.includes(r[0]))||{n:''}).n.toLowerCase().includes(q))}
  const s=TSECT.find(s=>s.id===TV.sec)||TSECT[0];return s.keys.map(k=>TROWS.find(r=>r[0]===k))}
+/** Opens a search box (a web page text field over the game). */
 function tSearch(){let d=document.getElementById('tbox');if(d)d.remove();d=document.createElement('div');d.id='tbox';d.style.cssText='position:fixed;inset:0;z-index:70;background:rgba(20,26,34,0.55);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh';
  d.innerHTML='<div style="background:#1f2a36;border:2px solid #9fd0e8;border-radius:14px;padding:14px 16px;color:#f6e7c8;font:600 14px system-ui;display:flex;gap:8px;min-width:300px"><input id="tboxi" type="search" placeholder="Search tuning (e.g. lily, ammo, reload)" style="flex:1;font:700 17px system-ui;padding:6px 8px;border-radius:8px;border:0"><button id="tboxo" style="font:700 15px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#9fd0e8">Done</button></div>';
  document.body.appendChild(d);const i=d.querySelector('#tboxi');i.value=TV.q;setTimeout(()=>{i.focus();i.select()},30);
  const done=()=>d.remove();i.oninput=()=>{TV.q=i.value.trim();TPAGE=0};d.querySelector('#tboxo').onclick=done;d.onclick=e=>{if(e.target===d)done()};i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')done()}}
+/** Sets slider k from the pointer's x: within its range and rounded to its step; saves. */
 function tuneSet(k,px){const r=TROWS.find(q=>q[0]===k),P=TPOS[k];if(!P)return;const f=clamp((px-(P.x+TL.tx))/TL.tw,0,1);TUNE[k]=Math.round((r[2]+f*(r[3]-r[2]))/r[4])*r[4];TUNE[k]=+TUNE[k].toFixed(3);tuneSave()}
+/** The section list on the left side of the tuning page (with how many are changed in each). */
 function drawTuneSide(g){
  // search box
  const q=TV.q;rr(g,16,58,190,28,14);g.fillStyle=q?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
@@ -113,6 +139,7 @@ function drawTuneSide(g){
   sans(g,(s.sub?'› ':'')+s.n,x+9,y+12,s.sub?12:13,sel?'#1f2a36':'#f6e7c8','left',800);
   if(n){rr(g,x+w-30,y+4,24,15,7);g.fillStyle='#e08a2b';g.fill();sans(g,String(n),x+w-18,y+12,10,'#fff8ec','center',900)}
   BTNS.push({x,y,w,h:23,cb:()=>{TV.sec=s.id;TV.q='';TPAGE=0;SFX.click()},quiet:true});y+=s.sub?25:27})}
+/** Draws the tuning page: sections, search, the sliders (name, bar, value; changed ones highlighted), pages, and the buttons at the bottom. */
 function drawTuning__core(g){const vis=tVisible(),pages=Math.max(1,Math.ceil(vis.length/TPER));TPAGE=Math.min(TPAGE,pages-1);TPOS={};
  drawTuneSide(g);
  // section header + reset this section
@@ -135,18 +162,24 @@ function drawTuning__core(g){const vis=tVisible(),pages=Math.max(1,Math.ceil(vis
  tunerBar(g,()=>{tuneReset();SFX.click()},()=>{tuneSaveDefaults();toastT('Saved as your defaults');SFX.click()},nOff>0,pages,()=>{TPAGE=(TPAGE+pages-1)%pages},()=>{TPAGE=(TPAGE+1)%pages},TPAGE);button(g,800,494,140,40,PAUSED&&PAUSEVIEW==='tune'?'Back to game':'Back',()=>{if(PAUSED&&PAUSEVIEW==='tune'){PAUSEVIEW='main';PAUSED=false}else DBG.page='main'},{size:15})}
 // shared bottom bar for the Tuning and Game feel pages
 function tunerBar(g,reset,save,changed,pages,prev,next,page){button(g,20,494,140,40,'Reset to defaults',reset,{size:13,fill:changed?'#e08a2b':'#fff8ec'});button(g,170,494,170,40,'Save as defaults',save,{size:14,fill:changed?'#9fd0e8':'#fff8ec'});button(g,350,494,150,40,'Copy for Claude',copyDefaults,{size:14});if(pages>1){button(g,510,494,135,40,'◀ Page',prev,{size:14});button(g,655,494,135,40,'Page '+((page+1)%pages+1)+' of '+pages+' ▶',next,{size:13})}}
-let TTOAST=null;function toastT(s){TTOAST={s,t:performance.now()}}
+/** A short message on the tuning page that fades over 2.2 s. */
+let TTOAST=null;
+function toastT(s){TTOAST={s,t:performance.now()}}
 function drawToastT(g){if(!TTOAST)return;const a=1-(performance.now()-TTOAST.t)/2200;if(a<=0){TTOAST=null;return}g.globalAlpha=Math.min(1,a*3);rr(g,330,436,300,30,15);g.fillStyle='#9fd0e8';g.fill();sans(g,TTOAST.s,480,451,13,'#1f2a36','center',800);g.globalAlpha=1}
 // everything that differs from the built-in values, ready to paste to Claude so players get it too
 function copyDefaults(){const t={},f={on:{},v:{}};TROWS.forEach(r=>{if(Math.abs(TUNE[r[0]]-r[5])>1e-6)t[r[0]]=TUNE[r[0]]});if(typeof FEEL!=='undefined'){for(const k in FDEF.on)if(FEEL.on[k]!==FDEF.on[k])f.on[k]=FEEL.on[k];for(const k in FDEF.v)if(Math.abs(FEEL.v[k]-FDEF.v[k])>1e-6)f.v[k]=FEEL.v[k]}
  const txt='Too Many Outlaws: make these the built-in defaults\n'+JSON.stringify({tuning:t,feel:f});const done=()=>toastT('Copied: paste it to Claude');
  try{navigator.clipboard.writeText(txt).then(done,()=>copyBox(txt))}catch(e){copyBox(txt)}}
+/** Shows text in a box to copy (with a Copy button). */
 function copyBox(txt){let d=document.getElementById('cpbox');if(d)d.remove();d=document.createElement('div');d.id='cpbox';d.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(20,26,34,.85);display:flex;align-items:center;justify-content:center';d.innerHTML='<div style="background:#fff8ec;border-radius:16px;padding:16px;width:min(560px,92vw);font:14px system-ui"><b>Copy this and paste it to Claude</b><textarea style="width:100%;height:160px;margin:10px 0"></textarea><button style="padding:8px 18px;border-radius:10px;border:2px solid #7a4b22;background:#f2c94c;font-weight:700">Close</button></div>';d.querySelector('textarea').value=txt;d.querySelector('button').onclick=()=>d.remove();document.body.appendChild(d);const ta=d.querySelector('textarea');ta.focus();ta.select()}
+/** The orange "TUNING" tag at the bottom of the screen while any setting is tuned. */
 function drawTuneTag(g){if(!tuned())return;rr(g,438,516,84,20,10);g.fillStyle='rgba(224,138,43,0.9)';g.fill();sans(g,'TUNING',480,526,11,'#fff8ec','center',800)}
+// Dragging a slider with the mouse or a finger; letting go stops.
 cv.addEventListener('mousemove',()=>{if(TDRAG.k){if((MODE==='debug'&&DBG.page==='tune')||(PAUSED&&PAUSEVIEW==='tune'))tuneSet(TDRAG.k,mx);else TDRAG.k=null}});
 addEventListener('mouseup',()=>{TDRAG.k=null});
 cv.addEventListener('touchmove',e=>{if(!TDRAG.k||typeof tPos!=='function')return;e.preventDefault();const[x]=tPos(e.changedTouches[0]);tuneSet(TDRAG.k,x)},{passive:false});
 addEventListener('touchend',()=>{TDRAG.k=null});
+// Give the automated tests access to many internal functions and values (only in test mode).
 if(window.__TESTMODE)window.__DGX={chicoStart,get MLIVE(){return MLIVE},openTrail,acctOpen,histFor,get TRAIL(){return TRAIL},renderBg,STAGES,fsDone(){FSDONE=true},openJournal,jGo,get JN(){return JN},makeJumper,jumperDodge,jumperFall,thiefHit,deckEdges,tune,tuned,tuneReset,get TUNE(){return TUNE},get DBG(){return DBG},get G(){return G},get MODE(){return MODE},set MODE(v){MODE=v},get SAVE(){return SAVE}};
 
 // type a value straight in (used by the ± % rows): a small box over the game; Enter or Done applies, the number is clamped to the row's range
