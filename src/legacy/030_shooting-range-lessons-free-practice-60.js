@@ -1,5 +1,6 @@
 /* ---------- shooting range: lessons, free practice, 60-second trial ---------- */
 const RFT=318,RSLOTS=[210,300,390,480,570,660,750],RPOST={x:872,top:292},RPOST2={x:88,top:292},RSPIT={x:330,y:490},RGROUND=478;
+/** The range's lessons, in order: k = id, d = the instruction for keyboard + mouse, t = for touch. */
 const RLESSONS=[
  {k:'ls1',d:'Hold A and click to fire your LEFT gun. Shoot a bottle!',t:'Tap the scene to fire. Shoot a bottle!'},
  {k:'ls2',d:'Now hold D and click to fire your RIGHT gun. Break another!',t:'Each tap fires your other gun. Break another bottle!'},
@@ -11,6 +12,7 @@ const RLESSONS=[
  {k:'ls8',d:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!',t:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!'},
  {k:'ls9',d:'Careful! Don\'t shoot the hand that sets up new bottles.',t:'Careful! Don\'t shoot the hand that sets up new bottles.'},
  {k:'ls10',d:'Shoot the spittoon to start a 60-second trial. Hit it with both guns to restart.',t:'Shoot the spittoon to start a 60-second trial. Two-finger tap it to restart.'}];
+/** Builds the range's sprites once (bottles, fence, cans, the spittoon, the popping-up hands...), plus the tramp's. */
 function rangeSprites(){trampSprites();if(SP.rBottle)return;
  SP.rBottle=mkS(6,14,R=>{R(2,0,2,1,'#8a5a2b');R(2,1,2,3,'#3a8a3a');R(1,4,4,1,'#3a8a3a');R(0,5,6,9,'#3a8a3a');R(1,6,1,6,'#9fd89a');R(0,9,6,3,'#e8dcc0');R(1,10,4,1,'#b83a30');R(0,13,6,1,'#2a6a2a')});
  SP.rCan=mkS(7,9,R=>{R(0,0,7,1,'#d0d4d8');R(0,1,7,8,'#9aa2aa');R(0,3,7,4,'#c0392b');R(2,4,3,2,'#f2c94c');R(1,1,1,8,'#e2e6ea');R(0,8,7,1,'#6b727c')});
@@ -23,7 +25,11 @@ function rangeSprites(){trampSprites();if(SP.rBottle)return;
   g.fillStyle='#6a8a3a';[[90,262],[330,266],[700,264],[930,268]].forEach(p=>{g.fillRect(p[0],p[1]-26,8,26);g.fillRect(p[0]-8,p[1]-18,8,4);g.fillRect(p[0]-8,p[1]-26,4,8);g.fillRect(p[0]+8,p[1]-14,8,4);g.fillRect(p[0]+12,p[1]-22,4,8)});
   rr(g,24,214,150,40,8);g.fillStyle='#8a5a2b';g.fill();g.fillStyle='#6e4420';g.fillRect(44,254,8,30);g.fillRect(146,254,8,30);txt(g,'Shooting Range',99,234,15,'#fff1b0');
   return c})()}
-const RPU=['deadeye','gold','star','time'];function newRangeBottle(){return{}}
+/** Power-ups that can appear at the range. */
+const RPU=['deadeye','gold','star','time'];
+/** A new bottle on the fence. It holds no data: only whether a slot has a bottle matters (null = empty). */
+function newRangeBottle(){return{}}
+/** Opens the range: the fence with bottles, two cans on posts, practice mode, and the lessons the first time. */
 function startRange__core(){rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:[]};RUN.deadeye=Math.max(RUN.deadeye||0,1);musicStop(0.8);
  const first=!SAVE.rangeSeen;
  G={i:-1,st:{name:'Shooting Range',type:'range'},range:null,enemies:[],civs:[],cows:[],pickups:[],proj:[],crows:[],fx:[],pops:[],tracers:[],props:[],
@@ -31,22 +37,29 @@ function startRange__core(){rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:
  G.range={mode:'practice',bottles:RSLOTS.map(()=>newRangeBottle(false)),empty:RSLOTS.map(()=>0),hands:[],cans:newCans(),mult:0,
   shards:[],lesson:first?0:-1,lt:0,deT:0,lives:3,time:60,cd:0,cdn:0,over:null,spitT:0,best:SAVE.rangeBest||0};
  MODE='play';PAUSED=false;if(!first)hint('Shoot the spittoon to start a 60-second trial');openControls('range')}
+/** Starts the 60-second trial: a 3-2-1 countdown, 3 lives, score and combo reset; hands start popping up. */
 function rangeTrial(){const R=G.range;G.goT=0;R.mode='count';R.cd=3;R.cdn=0;R.broke=0;R.puN=0;R.lives=3;R.time=60;G.combo=0;R.over=null;G.score=0;G.shots=0;G.hits=0;R.mult=0;R.hands=[];
  R.bottles=RSLOTS.map(()=>newRangeBottle(true));R.empty=RSLOTS.map(()=>0);R.cans=newCans();G.pickups=[];RUN.deadeye=3;
  [G.L,G.R].forEach(q=>{q.mag=['silver','silver','silver','silver','silver','silver'];q.jam=false;q.clearing=false;q.reloading=false;q.rt=0});
  if(R.lesson>=0)rangeLessonDone(true);musicStop(0.4)}
+/** Ends the trial: records the Daily score if it's the Daily, saves a new best for this weapon set (not tuned), and shows the result. */
 function rangeEnd(why){const R=G.range;R.mode='over';G.goT=0;G.slow=false;const dr=G.daily?dailyRecord(G.score,R.lives>0):null;const wk=wCombo(),RB=SAVE.rangeBestW=SAVE.rangeBestW||{};if(!RB.six&&SAVE.rangeBest)RB.six=SAVE.rangeBest;const nb=!G.daily&&!tuned()&&G.score>(RB[wk]||0);if(nb){RB[wk]=G.score;if(G.score>(SAVE.rangeBest||0))SAVE.rangeBest=G.score;persist()}R.best=RB[wk]||0;
  R.over={why,score:dr?dr.final:G.score,acc:G.shots?Math.round(G.hits/G.shots*100):0,nb,t:0,daily:dr};G.pickups=[];musicStop(1.5);SFX.whistle&&SFX.whistle();if(nb)setTimeout(yeeHaw,400)}
+/** Moves to the next lesson (or finishes them all, remembered so they don't show again). */
 function rangeLessonDone(all){const R=G.range;if(all||R.lesson>=RLESSONS.length-1){R.lesson=-1;SAVE.rangeSeen=true;persist();return}R.lesson++;R.lt=0;R.deT=0;R.sawRel=false;
  tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90);
  if(R.lesson===4)RUN.deadeye=Math.max(RUN.deadeye,1)}
+/** Checks whether something you did (ev) completes the current lesson. */
 function rangeLesson(ev){const R=G.range;if(!R||R.lesson<0)return;const L=R.lesson;
  if(L===0&&ev==='bottle'&&(TOUCH||G.lastGuns==='L'))rangeLessonDone();
  else if(L===1&&ev==='bottle'&&(TOUCH||G.lastGuns==='R'))rangeLessonDone();
  else if(L===2&&ev==='fire'&&G.lastGuns==='both')rangeLessonDone();
  else if(L===7&&ev==='combo')rangeLessonDone()}
+/** Breaks a bottle: a glass sound and 9 flying shards. */
 function shatter(x,y,col){noise(0.22,4200,0.28);tone(2600,0.07,'triangle',0.05,1800);for(let k=0;k<9;k++)G.range.shards.push({x:x+rand(-8,8),y:y+rand(-20,10),vx:rand(-200,200),vy:rand(-340,-80),r:rand(0,6),vr:rand(-12,12),t:0,c:k%3?(col||'#3a8a3a'):'#9fd89a'})}
+/** The range's top buttons (Lessons, Weapons, Exit): x positions and size. */
 const RBTN={les:284,wpn:386,exit:488,y:20,w:96,h:32};
+/** A click on the range's buttons; returns true if one was hit (so it isn't a shot). */
 function rangeClick__core(x,y){const R=G.range;if(!R)return false;
  if(R.over&&R.over.t>0.8&&G.daily){openDaily();return true}
  if(R.over&&R.over.t>0.8){R.over=null;R.mode='practice';G.score=0;return true}
@@ -54,7 +67,13 @@ function rangeClick__core(x,y){const R=G.range;if(!R)return false;
  if(!R.chico&&x>=RBTN.les&&x<=RBTN.les+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){R.lesson=0;R.lt=0;R.deT=0;R.sawRel=false;SFX.click();return true}
  if(!R.chico&&x>=RBTN.exit&&x<=RBTN.exit+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){musicStop(0.5);if(G.daily){dailyAbandon();openDaily();return true}MODE='menu';G=null;return true}
  return false}
+/** The hit box of a hand popping up from behind the fence (it grows as the hand rises). */
 function handRect(h){const x=RSLOTS[h.slot],top=RFT+44-h.up*62;return{x:x-17,y:top,w:34,h:Math.max(0,RFT-top)}}
+/**
+ * A shot at the range lands on: a power-up (the clock adds 5 seconds), a can (knocks it up; hitting it again in the
+ * air, or switching between the two cans, raises the multiplier — "Juggle!"), a hand (DON'T: it breaks your combo and
+ * costs a life in the trial), a bottle (+10), the spittoon (a two-gun "ding"), or the fence (a bullet hole).
+ */
 function rangeHit(x,y,dmg,both){const R=G.range;if(!R||R.over)return false;if(R.chico)return chicoHit(x,y,dmg);
  for(let k=G.pickups.length-1;k>=0;k--){const p=G.pickups[k];if(Math.hypot(x-p.x,y-p.y)<30+HITPAD){if(p.type==='time'){R.time+=5;comboUp();SFX.coin();pop('+5 seconds',p.x,p.y-20,'#fff1b0',22)}else applyPickup(p.type,p.x,p.y-20);G.pickups.splice(k,1);return true}}
  for(const c of R.cans){if((c.state==='post'||c.state==='air')&&inR(x,y,canBox(c))){const flying=R.cans.some(q=>q!==c&&q.state==='air'),sw=R.lastCan&&R.lastCan!==c&&(flying||c.state==='air');
@@ -65,6 +84,10 @@ function rangeHit(x,y,dmg,both){const R=G.range;if(!R||R.over)return false;if(R.
  if(inR(x,y,{x:RSPIT.x-30,y:RSPIT.y-46,w:60,h:48})){R.spitT=0.3;tone(520,0.35,'triangle',0.16,330);tone(260,0.3,'square',0.06,200);if((R.mode==='trial'||R.mode==='count')&&!both){pop('Fire both guns to restart',RSPIT.x,RSPIT.y-70,'#fff8ec',18);return true}if(R.mode==='practice'||R.mode==='over'){pop('Trial starting!',RSPIT.x,RSPIT.y-70,'#f2c94c',22)}else pop('Restart!',RSPIT.x,RSPIT.y-70,'#f2c94c',22);rangeTrial();return true}
  if(fenceHit(x,y))return false
  return false}
+/**
+ * Each frame at the range: effects, shards and power-ups age; the fence's break-up; Chico; the trial's timer, lives
+ * and hands; cans falling (a can that lands goes back on its post); bottles refilling; dead-eye recharging in practice.
+ */
 function updRange(dt,rdt){const R=G.range;updFenceBreak(dt);updChico(dt);
  for(const f of G.fx)f.t+=rdt;G.fx=G.fx.filter(f=>f.t<(f.k==='boom'?0.6:0.35));for(const p of G.pops)p.t+=rdt;G.pops=G.pops.filter(p=>p.t<1.3);for(const t of G.tracers)t.t+=rdt;G.tracers=G.tracers.filter(t=>t.t<0.09);
  G.shake*=Math.pow(0.02,rdt);G.hurtT=Math.max(0,G.hurtT-rdt);G.hintT=Math.max(0,G.hintT-rdt);R.spitT=Math.max(0,R.spitT-rdt);
@@ -92,6 +115,7 @@ function updRange(dt,rdt){const R=G.range;updFenceBreak(dt);updChico(dt);
  for(const c of R.cans){if(c.state==='air'){c.vy+=880*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;c.r+=dt*(c.vx>0?9:-9);if(c.x<40){c.x=40;c.vx=Math.abs(c.vx)}if(c.x>920){c.x=920;c.vx=-Math.abs(c.vx)}if(c.y<70){c.y=70;c.vy=Math.abs(c.vy)*0.3}
   if(c.y>=RGROUND&&c.vy>0){c.y=RGROUND;c.state='ground';c.t=0;tone(300,0.12,'square',0.08,200);if(!R.cans.some(q=>q.state==='air')){if(R.mult>=2)pop(`Combo ×${R.mult} ended`,c.x,c.y-50,'#fff8ec',18);R.mult=0;R.lastCan=null}}}
  else if(c.state==='ground'){c.t+=dt;if(c.t>1.2){G.fx.push({k:'puff',x:c.post.x,y:c.post.top-14,t:0,big:1});Object.assign(c,{state:'post',x:c.post.x,y:c.post.top,vx:0,vy:0,r:0})}}}}
+/** Draws the range: backdrop, fence (with its holes), bottles, posts and cans, hands, the spittoon, effects, and Chico. */
 function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
  const cpM=coverPar(G.coverT,'mid',300,'room');g.translate(0,-cpM);g.drawImage(SP.rangeBg,0,0);if(cpM)g.drawImage(SP.rangeBg,0,H-3,W,3,0,H-1,W,cpM+2); // cover parallax
  // can post (behind the can)
@@ -122,6 +146,7 @@ function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
  if(G.hurtT>0){const gr=g.createRadialGradient(480,270,160,480,270,560);gr.addColorStop(0,'rgba(214,51,42,0)');gr.addColorStop(1,`rgba(214,51,42,${G.hurtT*1.2})`);g.fillStyle=gr;g.fillRect(0,0,W,H)}
  drawChicoFront(g);drawRangeHUD(g)}
+/** The range's HUD: score, time and lives in the trial, the multiplier, the lesson box, buttons, and the result. */
 function drawRangeHUD__core(g){const R=G.range,trial=R.mode==='trial'||R.mode==='count';
  panel(g,10,10,262,58);if(trial)healthBar(g,R.lives,3);else if(R.chico)healthBar(g,R.chico.php,CH_HEARTS);else{txt(g,'Practice',141,32,20,'#4a2c14');sans(g,'Take your time',141,52,12,'#7a5a3a','center',600)}
  panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
@@ -143,7 +168,9 @@ function drawRangeHUD__core(g){const R=G.range,trial=R.mode==='trial'||R.mode===
   if(o.t>0.8)sans(g,TOUCH?'Tap to keep practicing':'Click to keep practicing',480,370,14,'#7a4b22','center',700)}
  if(muted)sans(g,'Muted (M)',942,110,12,'#fff8ec','right');if(TOUCH)drawTouchHUD(g);else drawPauseBtn(g)}
 
+/** A can's hit box (bigger while flying, scaled by the can-size tuning). */
 function canBox(c){const r=c.state==='air'?{x:c.x-42,y:c.y-66,w:84,h:96}:{x:c.x-16,y:c.y-38,w:32,h:40},k=tune('can');if(k===1)return r;const cx=r.x+r.w/2,cy=r.y+r.h/2;return{x:cx-r.w*k/2,y:cy-r.h*k/2,w:r.w*k,h:r.h*k}}
 
+/** Two fresh cans, one on each post. */
 function newCans(){return[RPOST,RPOST2].map(P=>({state:'post',x:P.x,y:P.top,vx:0,vy:0,r:0,t:0,post:P}))}
 

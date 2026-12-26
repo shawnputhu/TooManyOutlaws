@@ -4886,6 +4886,7 @@ function drawTracker(g){const a=MUS.el,dur=a&&isFinite(a.duration)?a.duration:0,
 
 /* ---------- shooting range: lessons, free practice, 60-second trial ---------- */
 const RFT=318,RSLOTS=[210,300,390,480,570,660,750],RPOST={x:872,top:292},RPOST2={x:88,top:292},RSPIT={x:330,y:490},RGROUND=478;
+/** The range's lessons, in order: k = id, d = the instruction for keyboard + mouse, t = for touch. */
 const RLESSONS=[
  {k:'ls1',d:'Hold A and click to fire your LEFT gun. Shoot a bottle!',t:'Tap the scene to fire. Shoot a bottle!'},
  {k:'ls2',d:'Now hold D and click to fire your RIGHT gun. Break another!',t:'Each tap fires your other gun. Break another bottle!'},
@@ -4897,6 +4898,7 @@ const RLESSONS=[
  {k:'ls8',d:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!',t:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!'},
  {k:'ls9',d:'Careful! Don\'t shoot the hand that sets up new bottles.',t:'Careful! Don\'t shoot the hand that sets up new bottles.'},
  {k:'ls10',d:'Shoot the spittoon to start a 60-second trial. Hit it with both guns to restart.',t:'Shoot the spittoon to start a 60-second trial. Two-finger tap it to restart.'}];
+/** Builds the range's sprites once (bottles, fence, cans, the spittoon, the popping-up hands...), plus the tramp's. */
 function rangeSprites(){trampSprites();if(SP.rBottle)return;
  SP.rBottle=mkS(6,14,R=>{R(2,0,2,1,'#8a5a2b');R(2,1,2,3,'#3a8a3a');R(1,4,4,1,'#3a8a3a');R(0,5,6,9,'#3a8a3a');R(1,6,1,6,'#9fd89a');R(0,9,6,3,'#e8dcc0');R(1,10,4,1,'#b83a30');R(0,13,6,1,'#2a6a2a')});
  SP.rCan=mkS(7,9,R=>{R(0,0,7,1,'#d0d4d8');R(0,1,7,8,'#9aa2aa');R(0,3,7,4,'#c0392b');R(2,4,3,2,'#f2c94c');R(1,1,1,8,'#e2e6ea');R(0,8,7,1,'#6b727c')});
@@ -4909,7 +4911,11 @@ function rangeSprites(){trampSprites();if(SP.rBottle)return;
   g.fillStyle='#6a8a3a';[[90,262],[330,266],[700,264],[930,268]].forEach(p=>{g.fillRect(p[0],p[1]-26,8,26);g.fillRect(p[0]-8,p[1]-18,8,4);g.fillRect(p[0]-8,p[1]-26,4,8);g.fillRect(p[0]+8,p[1]-14,8,4);g.fillRect(p[0]+12,p[1]-22,4,8)});
   rr(g,24,214,150,40,8);g.fillStyle='#8a5a2b';g.fill();g.fillStyle='#6e4420';g.fillRect(44,254,8,30);g.fillRect(146,254,8,30);txt(g,'Shooting Range',99,234,15,'#fff1b0');
   return c})()}
-const RPU=['deadeye','gold','star','time'];function newRangeBottle(){return{}}
+/** Power-ups that can appear at the range. */
+const RPU=['deadeye','gold','star','time'];
+/** A new bottle on the fence. It holds no data: only whether a slot has a bottle matters (null = empty). */
+function newRangeBottle(){return{}}
+/** Opens the range: the fence with bottles, two cans on posts, practice mode, and the lessons the first time. */
 function startRange__core(){rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:[]};RUN.deadeye=Math.max(RUN.deadeye||0,1);musicStop(0.8);
  const first=!SAVE.rangeSeen;
  G={i:-1,st:{name:'Shooting Range',type:'range'},range:null,enemies:[],civs:[],cows:[],pickups:[],proj:[],crows:[],fx:[],pops:[],tracers:[],props:[],
@@ -4917,22 +4923,29 @@ function startRange__core(){rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:
  G.range={mode:'practice',bottles:RSLOTS.map(()=>newRangeBottle(false)),empty:RSLOTS.map(()=>0),hands:[],cans:newCans(),mult:0,
   shards:[],lesson:first?0:-1,lt:0,deT:0,lives:3,time:60,cd:0,cdn:0,over:null,spitT:0,best:SAVE.rangeBest||0};
  MODE='play';PAUSED=false;if(!first)hint('Shoot the spittoon to start a 60-second trial');openControls('range')}
+/** Starts the 60-second trial: a 3-2-1 countdown, 3 lives, score and combo reset; hands start popping up. */
 function rangeTrial(){const R=G.range;G.goT=0;R.mode='count';R.cd=3;R.cdn=0;R.broke=0;R.puN=0;R.lives=3;R.time=60;G.combo=0;R.over=null;G.score=0;G.shots=0;G.hits=0;R.mult=0;R.hands=[];
  R.bottles=RSLOTS.map(()=>newRangeBottle(true));R.empty=RSLOTS.map(()=>0);R.cans=newCans();G.pickups=[];RUN.deadeye=3;
  [G.L,G.R].forEach(q=>{q.mag=['silver','silver','silver','silver','silver','silver'];q.jam=false;q.clearing=false;q.reloading=false;q.rt=0});
  if(R.lesson>=0)rangeLessonDone(true);musicStop(0.4)}
+/** Ends the trial: records the Daily score if it's the Daily, saves a new best for this weapon set (not tuned), and shows the result. */
 function rangeEnd(why){const R=G.range;R.mode='over';G.goT=0;G.slow=false;const dr=G.daily?dailyRecord(G.score,R.lives>0):null;const wk=wCombo(),RB=SAVE.rangeBestW=SAVE.rangeBestW||{};if(!RB.six&&SAVE.rangeBest)RB.six=SAVE.rangeBest;const nb=!G.daily&&!tuned()&&G.score>(RB[wk]||0);if(nb){RB[wk]=G.score;if(G.score>(SAVE.rangeBest||0))SAVE.rangeBest=G.score;persist()}R.best=RB[wk]||0;
  R.over={why,score:dr?dr.final:G.score,acc:G.shots?Math.round(G.hits/G.shots*100):0,nb,t:0,daily:dr};G.pickups=[];musicStop(1.5);SFX.whistle&&SFX.whistle();if(nb)setTimeout(yeeHaw,400)}
+/** Moves to the next lesson (or finishes them all, remembered so they don't show again). */
 function rangeLessonDone(all){const R=G.range;if(all||R.lesson>=RLESSONS.length-1){R.lesson=-1;SAVE.rangeSeen=true;persist();return}R.lesson++;R.lt=0;R.deT=0;R.sawRel=false;
  tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90);
  if(R.lesson===4)RUN.deadeye=Math.max(RUN.deadeye,1)}
+/** Checks whether something you did (ev) completes the current lesson. */
 function rangeLesson(ev){const R=G.range;if(!R||R.lesson<0)return;const L=R.lesson;
  if(L===0&&ev==='bottle'&&(TOUCH||G.lastGuns==='L'))rangeLessonDone();
  else if(L===1&&ev==='bottle'&&(TOUCH||G.lastGuns==='R'))rangeLessonDone();
  else if(L===2&&ev==='fire'&&G.lastGuns==='both')rangeLessonDone();
  else if(L===7&&ev==='combo')rangeLessonDone()}
+/** Breaks a bottle: a glass sound and 9 flying shards. */
 function shatter(x,y,col){noise(0.22,4200,0.28);tone(2600,0.07,'triangle',0.05,1800);for(let k=0;k<9;k++)G.range.shards.push({x:x+rand(-8,8),y:y+rand(-20,10),vx:rand(-200,200),vy:rand(-340,-80),r:rand(0,6),vr:rand(-12,12),t:0,c:k%3?(col||'#3a8a3a'):'#9fd89a'})}
+/** The range's top buttons (Lessons, Weapons, Exit): x positions and size. */
 const RBTN={les:284,wpn:386,exit:488,y:20,w:96,h:32};
+/** A click on the range's buttons; returns true if one was hit (so it isn't a shot). */
 function rangeClick__core(x,y){const R=G.range;if(!R)return false;
  if(R.over&&R.over.t>0.8&&G.daily){openDaily();return true}
  if(R.over&&R.over.t>0.8){R.over=null;R.mode='practice';G.score=0;return true}
@@ -4940,7 +4953,13 @@ function rangeClick__core(x,y){const R=G.range;if(!R)return false;
  if(!R.chico&&x>=RBTN.les&&x<=RBTN.les+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){R.lesson=0;R.lt=0;R.deT=0;R.sawRel=false;SFX.click();return true}
  if(!R.chico&&x>=RBTN.exit&&x<=RBTN.exit+RBTN.w&&y>=RBTN.y&&y<=RBTN.y+RBTN.h){musicStop(0.5);if(G.daily){dailyAbandon();openDaily();return true}MODE='menu';G=null;return true}
  return false}
+/** The hit box of a hand popping up from behind the fence (it grows as the hand rises). */
 function handRect(h){const x=RSLOTS[h.slot],top=RFT+44-h.up*62;return{x:x-17,y:top,w:34,h:Math.max(0,RFT-top)}}
+/**
+ * A shot at the range lands on: a power-up (the clock adds 5 seconds), a can (knocks it up; hitting it again in the
+ * air, or switching between the two cans, raises the multiplier — "Juggle!"), a hand (DON'T: it breaks your combo and
+ * costs a life in the trial), a bottle (+10), the spittoon (a two-gun "ding"), or the fence (a bullet hole).
+ */
 function rangeHit(x,y,dmg,both){const R=G.range;if(!R||R.over)return false;if(R.chico)return chicoHit(x,y,dmg);
  for(let k=G.pickups.length-1;k>=0;k--){const p=G.pickups[k];if(Math.hypot(x-p.x,y-p.y)<30+HITPAD){if(p.type==='time'){R.time+=5;comboUp();SFX.coin();pop('+5 seconds',p.x,p.y-20,'#fff1b0',22)}else applyPickup(p.type,p.x,p.y-20);G.pickups.splice(k,1);return true}}
  for(const c of R.cans){if((c.state==='post'||c.state==='air')&&inR(x,y,canBox(c))){const flying=R.cans.some(q=>q!==c&&q.state==='air'),sw=R.lastCan&&R.lastCan!==c&&(flying||c.state==='air');
@@ -4951,6 +4970,10 @@ function rangeHit(x,y,dmg,both){const R=G.range;if(!R||R.over)return false;if(R.
  if(inR(x,y,{x:RSPIT.x-30,y:RSPIT.y-46,w:60,h:48})){R.spitT=0.3;tone(520,0.35,'triangle',0.16,330);tone(260,0.3,'square',0.06,200);if((R.mode==='trial'||R.mode==='count')&&!both){pop('Fire both guns to restart',RSPIT.x,RSPIT.y-70,'#fff8ec',18);return true}if(R.mode==='practice'||R.mode==='over'){pop('Trial starting!',RSPIT.x,RSPIT.y-70,'#f2c94c',22)}else pop('Restart!',RSPIT.x,RSPIT.y-70,'#f2c94c',22);rangeTrial();return true}
  if(fenceHit(x,y))return false
  return false}
+/**
+ * Each frame at the range: effects, shards and power-ups age; the fence's break-up; Chico; the trial's timer, lives
+ * and hands; cans falling (a can that lands goes back on its post); bottles refilling; dead-eye recharging in practice.
+ */
 function updRange(dt,rdt){const R=G.range;updFenceBreak(dt);updChico(dt);
  for(const f of G.fx)f.t+=rdt;G.fx=G.fx.filter(f=>f.t<(f.k==='boom'?0.6:0.35));for(const p of G.pops)p.t+=rdt;G.pops=G.pops.filter(p=>p.t<1.3);for(const t of G.tracers)t.t+=rdt;G.tracers=G.tracers.filter(t=>t.t<0.09);
  G.shake*=Math.pow(0.02,rdt);G.hurtT=Math.max(0,G.hurtT-rdt);G.hintT=Math.max(0,G.hintT-rdt);R.spitT=Math.max(0,R.spitT-rdt);
@@ -4978,6 +5001,7 @@ function updRange(dt,rdt){const R=G.range;updFenceBreak(dt);updChico(dt);
  for(const c of R.cans){if(c.state==='air'){c.vy+=880*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;c.r+=dt*(c.vx>0?9:-9);if(c.x<40){c.x=40;c.vx=Math.abs(c.vx)}if(c.x>920){c.x=920;c.vx=-Math.abs(c.vx)}if(c.y<70){c.y=70;c.vy=Math.abs(c.vy)*0.3}
   if(c.y>=RGROUND&&c.vy>0){c.y=RGROUND;c.state='ground';c.t=0;tone(300,0.12,'square',0.08,200);if(!R.cans.some(q=>q.state==='air')){if(R.mult>=2)pop(`Combo ×${R.mult} ended`,c.x,c.y-50,'#fff8ec',18);R.mult=0;R.lastCan=null}}}
  else if(c.state==='ground'){c.t+=dt;if(c.t>1.2){G.fx.push({k:'puff',x:c.post.x,y:c.post.top-14,t:0,big:1});Object.assign(c,{state:'post',x:c.post.x,y:c.post.top,vx:0,vy:0,r:0})}}}}
+/** Draws the range: backdrop, fence (with its holes), bottles, posts and cans, hands, the spittoon, effects, and Chico. */
 function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
  const cpM=coverPar(G.coverT,'mid',300,'room');g.translate(0,-cpM);g.drawImage(SP.rangeBg,0,0);if(cpM)g.drawImage(SP.rangeBg,0,H-3,W,3,0,H-1,W,cpM+2); // cover parallax
  // can post (behind the can)
@@ -5008,6 +5032,7 @@ function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
  if(G.hurtT>0){const gr=g.createRadialGradient(480,270,160,480,270,560);gr.addColorStop(0,'rgba(214,51,42,0)');gr.addColorStop(1,`rgba(214,51,42,${G.hurtT*1.2})`);g.fillStyle=gr;g.fillRect(0,0,W,H)}
  drawChicoFront(g);drawRangeHUD(g)}
+/** The range's HUD: score, time and lives in the trial, the multiplier, the lesson box, buttons, and the result. */
 function drawRangeHUD__core(g){const R=G.range,trial=R.mode==='trial'||R.mode==='count';
  panel(g,10,10,262,58);if(trial)healthBar(g,R.lives,3);else if(R.chico)healthBar(g,R.chico.php,CH_HEARTS);else{txt(g,'Practice',141,32,20,'#4a2c14');sans(g,'Take your time',141,52,12,'#7a5a3a','center',600)}
  panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
@@ -5029,37 +5054,51 @@ function drawRangeHUD__core(g){const R=G.range,trial=R.mode==='trial'||R.mode===
   if(o.t>0.8)sans(g,TOUCH?'Tap to keep practicing':'Click to keep practicing',480,370,14,'#7a4b22','center',700)}
  if(muted)sans(g,'Muted (M)',942,110,12,'#fff8ec','right');if(TOUCH)drawTouchHUD(g);else drawPauseBtn(g)}
 
+/** A can's hit box (bigger while flying, scaled by the can-size tuning). */
 function canBox(c){const r=c.state==='air'?{x:c.x-42,y:c.y-66,w:84,h:96}:{x:c.x-16,y:c.y-38,w:32,h:40},k=tune('can');if(k===1)return r;const cx=r.x+r.w/2,cy=r.y+r.h/2;return{x:cx-r.w*k/2,y:cy-r.h*k/2,w:r.w*k,h:r.h*k}}
 
+/** Two fresh cans, one on each post. */
 function newCans(){return[RPOST,RPOST2].map(P=>({state:'post',x:P.x,y:P.top,vx:0,vy:0,r:0,t:0,post:P}))}
 
 /* ---------- solid fence: bullet holes you can draw with; too many and it falls apart ---------- */
 const FENCE={x:140,w:680,top:RFT,bot:RGROUND-16},FENCE_MAX=400;
+/**
+ * The fence's picture, holes included. Each new hole is painted onto this picture once, instead of redrawing every
+ * hole every frame — so hundreds of holes cost nothing extra.
+ */
 function fenceLayer(R){if(R.fenceC)return R.fenceC;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
  for(let x=FENCE.x,k=0;x<FENCE.x+FENCE.w;x+=20,k++){g.fillStyle=k%3===0?'#94612f':k%3===1?'#8a5a2b':'#9a6834';g.fillRect(x,FENCE.top+4,20,FENCE.bot-FENCE.top-4);g.fillStyle='#6e4420';g.fillRect(x+19,FENCE.top+4,1,FENCE.bot-FENCE.top-4);g.fillStyle='rgba(255,230,180,0.12)';g.fillRect(x+3,FENCE.top+10,2,FENCE.bot-FENCE.top-20)}
  g.fillStyle='#a06a35';g.fillRect(130,RFT,700,14);g.fillRect(130,RFT+70,700,12);g.fillStyle='#7a4b22';g.fillRect(130,RFT+11,700,3);g.fillRect(130,RFT+79,700,3);
  g.fillStyle='#6e4420';for(let x=150;x<=810;x+=110)g.fillRect(x-1,FENCE.top+20,3,3);
  for(const h of R.fholes)fenceHole(g,h[0],h[1]);return R.fenceC=c}
+/** Paints one bullet hole (splintered edge, dark middle). */
 function fenceHole(g,x,y){g.fillStyle='#d9a46a';g.beginPath();g.arc(x,y,3.6,0,7);g.fill();g.fillStyle='#1e120a';g.beginPath();g.arc(x,y,2.4,0,7);g.fill()}
+/** Draws the fence (or its break-up), warning when it's nearly shot to pieces. */
 function drawFence(g,R){R.fholes=R.fholes||[];if(R.fbreak){drawFenceBreak(g,R);return}g.drawImage(fenceLayer(R),0,0);if(R.fholes.length>FENCE_MAX*0.8)outlined(g,'The fence is falling apart!',480,RFT+120,14,'#f2c94c')}
+/** A shot hits the fence: adds a hole (painted onto the picture); at 400 holes the fence falls apart. */
 function fenceHit(x,y){const R=G.range;R.fholes=R.fholes||[];if(R.fbreak||x<FENCE.x||x>FENCE.x+FENCE.w||y<FENCE.top+4||y>FENCE.bot)return false;
  R.fholes.push([x,y]);if(R.fenceC)fenceHole(R.fenceC.getContext('2d'),x,y);tone(220+Math.random()*60,0.04,'square',0.04);
  if(R.fholes.length>=FENCE_MAX)fenceBreak(R);return true}
+/** The fence falls apart: planks fly, and a tramp who was hiding behind it with his root beer is revealed. */
 function fenceBreak(R){R.fbreak={t:0,bits:[],tr:{x:rand(300,660),state:'hide',t:0,dir:Math.random()<0.5?-1:1}};for(let x=FENCE.x;x<FENCE.x+FENCE.w;x+=20)R.fbreak.bits.push({x:x+10,y:rand(FENCE.top+40,FENCE.bot-30),vx:rand(-160,160),vy:rand(-420,-160),r:0,vr:rand(-8,8)});
  for(let i=0;i<RSLOTS.length;i++)if(R.bottles[i]){shatter(RSLOTS[i],RFT-24);R.bottles[i]=null}R.hands=[];SFX.boom();G.shake=12;noise(0.6,900,0.3);pop('The fence gave out!',480,RFT-90,'#f2c94c',26)}
+/** The break-up, each frame: planks fall; the tramp startles ("Hey! My root beer!") and runs off; then the fence is rebuilt with new bottles. */
 function updFenceBreak(dt){const R=G.range,F=R&&R.fbreak;if(!F)return;F.t+=dt;for(const b of F.bits){b.vy+=900*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.r+=b.vr*dt}
  const T=F.tr;T.t+=dt;if(T.state==='hide'&&F.t>0.9){T.state='startle';T.t=0;voice({f0:120,fm:1.2,dur:0.25,curve:[1.4,1.6],v:'e',vol:0.45,rasp:0.5});pop('Hey! My root beer!',T.x,RGROUND-150,'#fff8ec',18)}
  else if(T.state==='startle'&&T.t>0.8){T.state='run';T.t=0;voice({f0:110,fm:1.1,dur:0.4,curve:[1.3,0.9],v:'ah',vol:0.4,rasp:0.5})}
  else if(T.state==='run'){T.x+=T.dir*300*dt;if(T.x<-80||T.x>W+80)T.state='gone'}
  if(T.state==='gone'&&F.t>4){G.fx.push({k:'puff',x:480,y:RFT+60,t:0,big:1});R.fbreak=null;R.fholes=[];R.fenceC=null;R.bottles=RSLOTS.map(()=>newRangeBottle(true));pop('Fence rebuilt',480,RFT-40,'#fff1b0',18)}}
+/** Draws the tramp (hiding, startled or running) and the flying planks. */
 function drawFenceBreak(g,R){const F=R.fbreak,T=F.tr,s=5;
  if(T.state!=='gone'){const run=T.state==='run',spr=run?SP.tramp[(T.t*8|0)%2+1]:SP.tramp[0];g.save();if(T.dir<0&&run){g.translate(T.x*2,0);g.scale(-1,1)}const bob=T.state==='startle'?-Math.min(1,T.t*6)*18:0;
   g.drawImage(spr,T.x-6*s,RGROUND-18*s+bob+(T.state==='hide'?30:0),12*s,18*s);if(!run)g.drawImage(SP.rootBeer,T.x+5*s,RGROUND-9*s+bob+(T.state==='hide'?30:0),5*s,7*s);g.restore()}
  for(const b of F.bits){if(b.y>H+40)continue;g.save();g.translate(b.x,b.y);g.rotate(b.r);g.fillStyle='#8a5a2b';g.fillRect(-10,-30,20,60);g.fillStyle='#6e4420';g.fillRect(9,-30,1,60);g.restore()}}
+/** The tramp's sprites (standing and two running frames) and his root beer bottle. */
 function trampSprites(){if(SP.tramp)return;const o={hat:'#4a3e34',band:'#6a5a48',shirt:'#9a8a6a',coat:'#5e5040',pants:'#4a4a58',boots:'#2e241c',mask:'#a89a88',skin:'#d9a27a',gun:false,brow:1};
  SP.tramp=['stand','walk1','walk2'].map(p=>mkS(12,18,R=>{ch(R,o,p,0,0);R(3,5,6,1,'#a89a88');R(4,6,4,1,'#a89a88');R(6,14,2,1,'#7a6a40');R(3,7,1,1,'#7a6a40')}));
  SP.rootBeer=mkS(5,7,R=>{R(2,0,1,1,'#c9a06a');R(1,1,3,1,'#6a3a1c');R(0,2,5,5,'#7a4b22');R(1,3,3,2,'#f6e7c8');R(2,3,1,2,'#b83a30');R(0,6,5,1,'#5a3418')})}
 
+/** Your best trial score with the weapons you have now. */
 function rangeBestNow(){const RB=SAVE.rangeBestW||{},k=wCombo();return RB[k]||(k==='six'?SAVE.rangeBest||0:0)}
 
 /* ---------- Secret Shooting Range boss: Chico the Tin Can ----------
@@ -5067,18 +5106,30 @@ function rangeBestNow(){const RB=SAVE.rangeBestW||{},k=wCombo();return RB[k]||(k
    He pops up behind the fence, throws range bottles (shoot them down) and swings his bindle full of
    tin cans of beans (duck behind cover or get hit). Look: hub option 1 until a look is picked. */
 const CHICO_LOOK={hat:'#e2c27a',hatD:'#b8964a',band:'#c0392b',pon:['#c0392b','#f2c94c','#2a6a8a'],ponB:'#8a2a20',skin:'#c98a5a',stache:'#3a2414'};
+/** Chico's lines: when he appears, while sipping, when you shoot his hand, when he loses, when he wins... */
 const CHICO_LINES={start:'You keep breaking my bottles!',sip:['I can\'t drink that much and that fast!','I was keeping a collection!'],hit1:'Shot the hand that trains you!',win:'Okay, okay! The range is yours, amigo.',lose:'Ha! Learn to duck, amigo.'};
+/**
+ * CHX = the three places he pops up; CH_S = his pixel scale; CH_UP / CH_DOWN = his feet's height when up / hidden;
+ * CH_HP = his health (12); CH_HEARTS = your hearts in this fight (5).
+ */
 const CHX=[300,480,660],CH_S=7,CH_UP=372,CH_DOWN=600,CH_HP=12,CH_HEARTS=5;
+/** Starts the fight: breaks the bottles still on the fence, clears the hands, and Chico pops up with his first line. */
 function chicoStart(){const R=G.range;R.hands=[];for(let i=0;i<RSLOTS.length;i++)if(R.bottles[i]){shatter(RSLOTS[i],RFT-24);R.bottles[i]=null}
  R.chico={x:480,footY:CH_DOWN,state:'rise',t:0,thr:0.9,bindleT:rand(4,6),hp:CH_HP,php:CH_HEARTS,inv:0,ring:0,ringMax:1,atk:'throw',bots:[],cans:[],say:null,hitOnce:false,wind:0,sip:0,n:0};R.chico.update=chicoBrain(R.chico);
  SAVE.chicoMet=true;try{persist()}catch(e){}G.combo=0;G.shake=8;SFX.boom();pop('Chico the Tin Can!',480,RFT-120,'#f2c94c',30);chicoSay(CHICO_LINES.start);stat('chicoFights');hint('Shoot his bottles out of the air! Duck (W) when the red ring runs out: that\'s his bindle.')}
+/** Chico says a line: a speech bubble and babble syllables in his voice. */
 function chicoSay(s){const C=G.range.chico;if(!C)return;C.say={s,t:0};const n=Math.min(6,Math.ceil(s.length/7));let at=0;for(let k=0;k<n;k++){const v=pick(['ah','o','e','u']);setTimeout(()=>voice({f0:118,fm:1.05,dur:0.12,curve:[1,1.15,0.9],v,vol:0.3,rasp:0.35}),at*1000);at+=0.13}}
+/** The top of his head, and his hit box (only the part above the fence). */
 function chicoTop(){const C=G.range.chico;return C.footY-26*CH_S}
 function chicoRect(){const C=G.range.chico,t=chicoTop();return{x:C.x-9*CH_S,y:t-2*CH_S,w:18*CH_S,h:Math.max(0,RFT+6-(t-2*CH_S))}}
+/** Chico hurts you ("Beans to the face!" from the bindle, "Bottled!" from a bottle): a heart lost, combo broken; at 0 hearts he gloats and you lose. */
 function chicoHurtPlayer(src){const C=G.range.chico;C.php--;G.hurtT=0.45;G.shake=10;grunt(120,1);comboBreak();pop(src==='bindle'?'Beans to the face!':'Bottled!',480,300,'#d6332a',26);if(C.php<=0){C.state='gloat';C.t=0;C.ring=0;chicoSay(CHICO_LINES.lose)}}
+/** After an attack he takes a sip (and sometimes grumbles). */
 function chicoAttackEnd(){const C=G.range.chico;C.state='sip';C.t=0;C.sipT=rand(1.1,1.6);if(Math.random()<0.45)chicoSay(pick(CHICO_LINES.sip))}
+/** Throws a bottle (two sometimes, below half health) in an arc toward you — shoot it before it lands. */
 function chicoThrow(){const C=G.range.chico,n=C.hp<=CH_HP/2&&Math.random()<0.4?2:1;C.throwT=0.25;for(let k=0;k<n;k++){const x0=C.x+8*CH_S,y0=chicoTop()+4*CH_S,tx=rand(300,660),ty=rand(380,450);
   C.bots.push({x0,y0,tx,ty,t:-k*0.18,dur:1.35,rot:rand(5,9)})}tone(300,0.12,'triangle',0.08,200)}
+/** Swings his bindle: if you're out of cover it hits and cans of beans fly; if you're hidden, "Whiff!". */
 function chicoSwing(){const C=G.range.chico;if(playerExposed()){chicoHurtPlayer('bindle');for(let k=0;k<6;k++)C.cans.push({x:480+rand(-60,60),y:330,vx:rand(-380,380),vy:rand(-520,-260),r:0,vr:rand(-12,12),t:0})}else{pop('Whiff!',C.x,chicoTop()-30,'#fff8ec',22);noise(0.25,500,0.18)}G.shake=Math.max(G.shake,6)}
 function updChico(dt){const C=G.range.chico;if(C)C.update(dt)} // Chico runs on the shared boss parts: chicoBrain below
 // Chico as a boss: before (timers, bottles in flight, cans), his bottle throwing as an attack that runs before his
@@ -5098,6 +5149,7 @@ function chicoBrain(C){const R=G.range;return BOSS_AI.brain(C,{attacksFirst:true
   move:()=>{if(C.t>C.mvT){C.state='rise';C.thr=Math.min(C.thr,0.5)}},
   beaten:dt=>{C.footY=Math.min(CH_DOWN,C.footY+(C.t>2.2?500:0)*dt);if(C.t>4){R.chico=null;R.empty=R.empty.map(()=>9)}},
   gloat:dt=>{if(C.t>1.2)C.footY=Math.min(CH_DOWN,C.footY+500*dt);if(C.t>3.4){R.chico=null;R.handHits=0;R.empty=R.empty.map(()=>9)}}}})}
+/** A shot at Chico: his flying bottles first (+50 each), then Chico himself while he's up (+100; right after a hit he's briefly safe and the shot just pings). Hit, he ducks and pops up elsewhere; at 0 health he's beaten (+2000). */
 function chicoHit(x,y,dmg){const C=G.range.chico;if(!C)return false;
  for(const b of C.bots){if(b.t<0)continue;const p=chicoBotPos(b);if(Math.hypot(x-p.x,y-p.y)<p.sz*0.6+HITPAD){b.shot=true;shatter(p.x,p.y,'#3a8a3a');const pts=50*cm();G.score+=pts;comboUp();pop('Bottle! +$'+pts,p.x,p.y-20,'#7fe09a',18);return true}}
  if(['up','aim','swing','rise'].includes(C.state)&&C.footY<RFT+120&&inR(x,y,chicoRect())){if(C.inv>0){SFX.ping();return true}C.inv=1.0;C.hp=Math.max(0,C.hp-(dmg||1));SFX.hit();grunt(110,1);const pts=100*cm();G.score+=pts;comboUp();pop('+$'+pts,x,y-20,'#ffffff',20);
@@ -5105,9 +5157,11 @@ function chicoHit(x,y,dmg){const C=G.range.chico;if(!C)return false;
   if(!C.hitOnce){C.hitOnce=true;chicoSay(CICO_HIT1())}
   if(C.hp<=0){C.state='beaten';C.t=0;C.bots=[];C.ring=0;const b=2000*cm();G.score+=b;SAVE.chicoBeat=true;stat('chicoBeaten');persist();chicoSay(CHICO_LINES.win);pop('Chico beaten! +'+b,480,RFT-130,'#f2c94c',30);SFX.coin()}return true}
  return false}
+/** His line the first time you hit him. */
 function CICO_HIT1(){return CHICO_LINES.hit1}
 // he speeds up as he gets hurt: up to 1.7x faster throws, ducking, popping up and bindle swings (ring stays 2 seconds)
 function chicoSpeed(){const C=G.range.chico;return C?Math.min(1.7,1+0.7*(1-C.hp/CH_HP)):1}
+/** Where a thrown bottle is now: an arc (up and down, 150 px at the top) that grows as it comes toward you. */
 function chicoBotPos(b){const f=clamp(b.t/b.dur,0,1);return{x:lerp(b.x0,b.tx,f),y:lerp(b.y0,b.ty,f)-Math.sin(f*Math.PI)*150,sz:18+f*62,f}}
 // his figure, on a 20 x 26 grid: hat with upturned brim, serape poncho flapping, a bottle or his bindle
 function drawChicoFig(g,C){const L=CHICO_LOOK,S=CH_S,ox=C.x-10*S,oy=C.footY-26*S,P=(x,y,c,w=1,h=1)=>{g.fillStyle=c;g.fillRect(ox+x*S,oy+y*S,w*S,h*S)};const wind=[0,1,2,1][Math.floor(C.wind*6)%4];
@@ -5121,12 +5175,14 @@ function drawChicoFig(g,C){const L=CHICO_LOOK,S=CH_S,ox=C.x-10*S,oy=C.footY-26*S
   const a=C.state==='swing'?Math.min(1,C.t/0.3):0;g.save();g.translate(ox+15*S,oy+11*S);g.rotate(-2.2+a*2.6);g.fillStyle='#8a5a2b';g.fillRect(0,-S*0.6,S*13,S*1.2);g.translate(S*13,0);g.fillStyle='#c0392b';g.beginPath();g.arc(0,0,S*3.4,0,7);g.fill();g.fillStyle='#fff8ec';[[-1.5,-1],[1,-2],[1.5,1],[-1,1.8]].forEach(([u,v])=>g.fillRect(u*S,v*S,S*0.8,S*0.8));g.fillStyle='#b8c0c8';g.fillRect(-S,-S*4.2,S*2,S*1.4);g.restore();P(14,11,L.pon[0],2,3)}
  else if(C.throwT>0){const r=1-C.throwT/0.25;P(15,Math.round(10-r*5),L.pon[0],2,4);P(16,Math.round(8-r*5),L.skin,2,2);P(16,Math.round(4-r*5),'#3a8a3a',2,4);P(16,Math.round(3-r*5),'#2a6a2a',1,1)}
  else{const sip=C.sip||0,hx=Math.round(16-sip*3),hy=Math.round(16-sip*8);P(14,12,L.pon[0],2,2);if(sip>0.2)P(Math.min(15,hx+1),Math.round((12+hy)/2),L.pon[0],2,2);P(hx,hy,L.skin,2,2);if(sip<0.5){P(hx+1,hy-1,'#3a8a3a',2,5);P(hx+1,hy-2,'#2a6a2a')}else{P(hx-1,hy-3,'#3a8a3a',3,2);P(hx-2,hy-3,'#2a6a2a')}}}
+/** Draws Chico behind the fence (blinking while just hit). */
 function drawChicoBack(g){const C=G.range.chico;if(!C)return;if(C.inv>0&&C.state!=='beaten'&&Math.floor(C.inv*14)%2===0)return;g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();drawChicoFig(g,C);g.restore()}
 // thrown bottles and bean cans are drawn before the cover crates, so ducking puts the crates in front of them
 function drawChicoMid(g){const C=G.range.chico;if(!C)return;
  for(const b of C.bots){if(b.t<0)continue;const p=chicoBotPos(b);g.save();g.translate(p.x,p.y);g.rotate(b.t*b.rot);g.drawImage(SP.rBottle,-p.sz*0.22,-p.sz*0.5,p.sz*0.44,p.sz);g.restore()}
  for(const c of C.cans){g.save();g.translate(c.x,c.y);g.rotate(c.r);g.drawImage(SP.rCan,-16,-20,32,40);g.restore()}
 }
+/** Draws what's in front: his flying bottles and cans, and his speech bubble. */
 function drawChicoFront__core(g){const C=G.range.chico;if(!C)return;
  if(C.state==='aim')ring(g,C.x,chicoTop()-40,15,C.ring/C.ringMax,Math.ceil(C.ring),false);
  if(C.state==='aim'&&C.atk==='bindle')outlined(g,'DUCK!',C.x,chicoTop()-78,24,'#e0342a');
@@ -5134,8 +5190,13 @@ function drawChicoFront__core(g){const C=G.range.chico;if(!C)return;
  if(C.say){const a=Math.min(1,C.say.t*6,(2.4-C.say.t)*3),y=Math.max(104,chicoTop()-120);g.save();g.globalAlpha=Math.max(0,a);g.font='16px '+RYE;const w=Math.min(420,g.measureText(C.say.s).width+30),x=clamp(C.x,w/2+10,W-w/2-10);rr(g,x-w/2,y-22,w,44,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#5a3518';g.stroke();txt(g,C.say.s,x,y+1,16,'#3a2414');g.restore()}
  // boss bar and your hearts for the fight
  panel(g,290,10,290,50,'#9a1f18');txt(g,'Chico the Tin Can',435,26,15,'#4a2c14');rr(g,306,40,258,11,5.5);g.fillStyle='#ecd5c8';g.fill();if(C.hp>0){rr(g,306,40,Math.max(11,258*C.hp/CH_HP),11,5.5);g.fillStyle='#d6332a';g.fill()}}
+/** Your hearts in the Chico fight (top left). */
 function drawChicoHearts(g){const C=G.range.chico;txt(g,'Chico!',58,39,17,'#4a2c14');for(let k=0;k<CH_HEARTS;k++){heartPath(g,112+k*32,40,0.55);g.fillStyle=k<C.php?'#d6332a':'#e7d6bc';g.fill();g.lineWidth=2;g.strokeStyle=k<C.php?'#9a1f18':'#c9b89c';g.stroke()}}
 
+/**
+ * THE JOURNAL'S TEXT for every entry, by chapter: each item has an id and fields [name, label, text]
+ * (the Journal turns it into JT[id][name] = text). It lives here for historical reasons; file 033 uses it.
+ */
 const JDATA=[
 {sec:'Contents & map',items:[
  {id:'toc',title:'Contents page note',f:[['text','Note',"Property of the Fastest Gun in the West. If found, return to the Dry Gulch Saloon. Reward: one (1) sarsaparilla.",140]]},
@@ -5548,11 +5609,19 @@ function settingsRelease(){if(!SETT||!SETT.drag)return;const k=SETT.drag;SETT.dr
 
 /* ---------- daily challenge: same for everyone each day, built from the date (no server) ---------- */
 function dayKey(d){return(d||new Date()).toISOString().slice(0,10)} // UTC day so every player shares it
+/** The day before day key k (to check streaks). */
 function prevKey(k){const d=new Date(k+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);return dayKey(d)}
+/**
+ * HOW THE DAILY CHALLENGE IS THE SAME FOR EVERYONE WITHOUT A SERVER, in simple terms: the date is turned into a number
+ * (hashStr, a standard text-to-number formula called FNV-1a), and that number starts a "seeded" random-number maker
+ * (seeded, a small formula called mulberry32). The same seed always gives the same "random" numbers in the same order,
+ * so every player's game picks the same mode, stage and twists on the same day.
+ */
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function seeded(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // add new modes and modifiers here: the generator picks from whatever is listed
 const DMODES=[{id:'stage',name:'Stage run',w:4},{id:'range',name:'Range time trial',w:1}];
+/** The twists (modifiers) a Daily can have, and which modes each suits: Quick Draw, Glass Jaw, gold bullets, bonus bounty... */
 const DMODS=[
  {id:'quick',name:'Quick Draw',desc:'Outlaw aim rings are 25% shorter.',on:['stage']},
  {id:'glass',name:'Glass Jaw',desc:'You start with half your hearts.',on:['stage']},
@@ -5563,14 +5632,20 @@ const DMODS=[
  {id:'rusty',name:'Rusty Cylinders',desc:'Reloading takes twice as long.',on:['stage','range']},
  {id:'tick',name:'Ticking Clock',desc:'Every miss costs 1 second.',on:['stage','range']},
  {id:'tough',name:'Tough Hides',desc:'Outlaws take one extra hit.',on:['stage']}];
+/** Works out the day's challenge from its key: the mode (stage run 4 times as likely as the range), the stage, and 2 twists (shuffled with the same seeded numbers). */
 function dailyFor__core(key){const r=seeded(hashStr('drygulch-'+key)),tot=DMODES.reduce((a,m)=>a+m.w,0);let x=r()*tot,mode=DMODES[0];for(const m of DMODES){if((x-=m.w)<0){mode=m;break}}
  const stage=Math.floor(r()*9),pool=DMODS.filter(m=>m.on.includes(mode.id));for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
  return{key,mode:mode.id,stage,mods:pool.slice(0,2).map(m=>m.id)}}
+/** Is twist id on in this Daily? */
 function dmod(id){return !!(G&&G.daily&&G.daily.mods.includes(id))}
+/** Your scored run for a day (if any); your current streak (counts only if you played today or yesterday). */
 function dailyRun(key){return SAVE.daily.runs[key||dayKey()]}
 function dailyStreak(){const d=SAVE.daily,k=dayKey();return d.last===k||d.last===prevKey(k)?d.streak:0}
+/** DAILYV = the Daily screen while open; DAILYPREV = your campaign run, put aside while the Daily is played and given back after. */
 let DAILYV=null,DAILYPREV=null;
+/** Opens the Daily screen (giving back your campaign run if you were in a Daily). */
 function openDaily(){if(G&&G.daily&&DAILYPREV!==undefined){RUN=DAILYPREV;DAILYPREV=undefined}G=null;MODE='daily';DAILYV={t:0,d:dailyFor(dayKey())}}
+/** Starts today's Daily with its twists. Only your first run each day counts (and not with tuned settings); later runs are practice. */
 function startDaily__core(){const d=dailyFor(dayKey()),scored=!dailyRun(d.key)&&!tuned();if(DAILYPREV===undefined||DAILYPREV===null)DAILYPREV=RUN;
  if(d.mode==='range'){startRange();G.range.lesson=-1;rangeTrial()}else startStage(d.stage,true,true);
  G.daily={key:d.key,mode:d.mode,mods:d.mods,scored,done:false};
@@ -5580,8 +5655,15 @@ function startDaily__core(){const d=dailyFor(dayKey()),scored=!dailyRun(d.key)&&
 function dailyRecord(score,won){const D=G&&G.daily;if(!D||D.done)return null;D.done=true;const final=Math.round(Math.max(0,score)*(dmod('bounty')?1.5:1));
  if(!D.scored)return{final,practice:true};const S=SAVE.daily;S.runs[D.key]={score:final,won,at:Date.now()};
  S.streak=S.last===prevKey(D.key)?S.streak+1:S.last===D.key?S.streak:1;S.last=D.key;persist();Plat.submitScore('daily-'+D.key,final);return{final,practice:false,streak:S.streak}}
+/** Quitting a scored Daily part-way still uses up the day's run. */
 function dailyAbandon(){if(G&&G.daily&&!G.daily.done)dailyRecord(G.score,false)}
+/**
+ * The date written out ("Saturday, December 26").
+ * NOTE: file 039 has another function with this same name, and because it comes later it replaces this one
+ * everywhere (in one script, the last function with a name wins). So the Daily screen actually uses 039's version.
+ */
 function fmtDay(k){const d=new Date(k+'T12:00:00Z');return d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}
+/** The Daily screen: the date, the mode and stage, the twists, your run today (or Start), and your streak. */
 function drawDaily(g){DAILYV.t+=1/60;const d=DAILYV.d,run=dailyRun(d.key),st=dailyStreak();
  g.fillStyle='#3b2416';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1c';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,2);
  rr(g,150,26,660,488,24);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
@@ -5596,6 +5678,7 @@ function drawDaily(g){DAILYV.t+=1/60;const d=DAILYV.d,run=dailyRun(d.key),st=dai
  rr(g,380,374,200,34,17);g.fillStyle=st?'#f2c94c':'#efdcb8';g.fill();sans(g,st?`Streak: ${st} day${st>1?'s':''}`:'No streak yet',480,391,14,'#4a2c14','center',800);
  button(g,270,430,200,52,run?'Practice':'Ride!',()=>{musicStop(0.5);startDaily()},{fill:'#f2c94c',size:20,sub:run?'Not scored':'Scored run'});
  button(g,490,430,200,52,'Back',()=>{MODE='menu';DAILYV=null},{size:18})}
+/** The small line under the Daily button: today's score and streak, or "New challenge today!". */
 function dailyMenuSub(){const r=dailyRun(),st=dailyStreak();return r?`Today ${money(r.score)}${st?' · '+st+'-day streak':''}`:(st?`New! · ${st}-day streak`:'New challenge today!')}
 
 /* ---------- dead-eye helpers ---------- */
@@ -7049,7 +7132,9 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{tr,LANGS,I18N,get LANGPICK(){re
    (in an empty window for a hostage), shoots after 2 s, says "Swap rooms!", and every room still behind a closed curtain is shuffled.
    He also pops out of open empty rooms on his own, quicker as his tenants fall. Defeat every outlaw, then beat him. 90 seconds. */
 const HTL={W:6,F:4,X0:168,DX:108,Y0:96,DY:96,WW:78,WH:66};
+/** The hotel's colours: wall, trim, sign, curtains, and the gold of a room's value. */
 const HTST={wall:['#b0703c','#a0643a'],trim:'#6e4420',sign:'#3a2414',signTxt:'#f2c94c',cur:'#9a1f18',curD:'#6e1410',val:'#c9a04a'};
+/** HT = the Hotel game while playing (rooms, the Landlord, guns, score, time...); null otherwise. */
 let HT=null;
 // Hampton Foster, full body (14 x 30 grid): black top hat with a red band, monocle on a gold chain, curly mustache,
 // black frock coat, red cravat, grey waistcoat, striped trousers, and a pistol held up and pointed at you (muzzle toward the viewer)
@@ -7067,9 +7152,14 @@ function hamptonFull(g,x,y,S,o){o=o||{};const P=(a,b,c,w=1,h=1)=>{g.fillStyle=c;
  P(1,12,'#1e1a24',2,7);P(1,18,'#e0b48a',2,2);
  const up=o.aim?1:0;P(11,12-up*2,'#1e1a24',2,5);P(11,10-up*2,'#e0b48a',2,2);P(11,8-up*2,'#5a5f66',3,3);P(12,9-up*2,'#14100c',1,1);P(11,11-up*2,'#6e4420',1,2);
  if(o.flash){g.fillStyle='#f2c94c';g.beginPath();g.arc(x+12.5*S,y+(9.5-up*2)*S,S*2.4,0,7);g.fill()}}
+/** The window box of room i (rooms are numbered left to right, top floor first). */
 function htRect(i){const c=i%HTL.W,f=Math.floor(i/HTL.W);return{x:HTL.X0+c*HTL.DX,y:HTL.Y0+f*HTL.DY,w:HTL.WW,h:HTL.WH}}
 // the weapon picker first (as Jailbreak and the Range), then the run
 function startHotel(){if(GAME_MODES.get('hotel').uses.includes('weapons')){openLoadout(()=>startHotelRun(wLoadout()));if(LO)LO.from='hotel'}else startHotelRun(['six'])}
+/**
+ * Starts a Hotel run with the chosen weapons: fills the 24 rooms with outlaws (mixed colours, some with big hats or
+ * power-ups), a few hostages, empties, and the Landlord's room — all behind closed curtains — and starts the intro.
+ */
 function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','green','blue','orange','yellow'];let oid=0;
  // 14 outlaws, 4 hostages, the rest empty; Hampton goes behind one empty closed room
  const kinds=[];for(let k=0;k<14;k++)kinds.push('outlaw');for(let k=0;k<4;k++)kinds.push('hostage');while(kinds.length<N)kinds.push('empty');
@@ -7083,14 +7173,19 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
  HT={t:0,time:90,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:1,coverTgt:1,wasCover:true,outs:0,
   next:0,rel:0,openCD:1,popCD:4,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};htSixGuns(HT);HT.boss.update=hamptonBrain(HT.boss);htWantedStart();PAUSED=false;if(typeof FX!=='undefined')FX.stop=0;Object.defineProperty(HT,'paused',{get:()=>PAUSED}); // the campaign's pause overlay
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
+/** How many outlaws are still standing. */
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
+/** Draws a room's curtain open (by your shot or by an outlaw): what's inside is revealed; a hostage or the Landlord's room makes him pop out. */
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
  if(r.who==='outlaw'&&!r.dead){r.rmax=r.ring=byPlayer?rand(6,7.8):rand(6,6.9)} // 50% longer at the window (Dec 25)
  if(r.i===HT.boss.room&&HT.boss.state==='hidden')htBossPop(r,0.3);
  else if(r.who==='hostage'&&byPlayer){htPop(HT.rooms[r.i].i,'Help! The Landlord!',r);const e=HT.rooms.filter(q=>q.tgt&&q.i!==r.i&&(q.who==='empty'||q.dead)&&q.i!==HT.boss.room);
   const pick=e.length?e[Math.floor(Math.random()*e.length)]:HT.rooms.filter(q=>!q.tgt&&q.who==='empty'&&q.i!==HT.boss.room)[0];if(pick){if(!pick.tgt){pick.tgt=1;noise(0.25,1800,0.08)}htBossPop(pick,0.4)}}}
+/** A floating message above a room. */
 function htPop(i,txt,r,col){const R=htRect(r?r.i:i);HT.pops.push({txt,x:R.x+R.w/2,y:R.y-8,t:0,col:col||'#fff8ec'})}
+/** The Landlord pops out in room r (after a delay) with his red ring (shorter in the final fight). */
 function htBossPop(r,delay){const B=HT.boss;B.room=r.i;B.state='pop';B.t=-delay;B.ring=B.rmax=HT.final?1.6:2;B.hitT=0}
+/** "Swap rooms!": every room still behind a closed curtain is shuffled, so what you remembered is no longer true. */
 function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  // his curtain closes (unless an outlaw or a guest is still standing there), then every closed room is shuffled
  if(R.who==='empty'||R.dead){R.tgt=0;R.dead=false;R.who='empty';R.deadT=null}
@@ -7099,7 +7194,9 @@ function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  closed.forEach((q,k)=>Object.assign(q,contents[k],{ring:0,holes:[],leaving:0,stay:0,extra:false}));
  const hide=closed.filter(q=>q.who==='empty');B.room=(hide.length?hide:closed.length?closed:HT.rooms)[Math.floor(Math.random()*(hide.length||closed.length||HT.rooms.length))].i;B.state='hidden';B.t=0;
  HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
+/** You're hit: runs the shared hurt rules (with the Hotel standing in as the game, see withHost). */
 function htHurt(){if(!HT||HT.over)return;withHost(()=>hurt(1,'hotel'))}
+/** Ends the run: a win adds 100 per heart left and the stars bonus; saves a new best (not in debug); shows the result. */
 function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=HT.hp*100;if(HT.stars>0){const b=Math.round(HT.score*HT.stars*tune('starP')/100);HT.score+=b;htPopXY('Stars +'+b,480,300,'#f2c94c')}SFX.bell()}const best=SAVE.hotelBest||0;HT.best=HT.score>best;if(HT.best&&!DBG.unlocked){SAVE.hotelBest=HT.score;persist()}}
 // Hampton Foster as a boss: popped out (ring, shot, "Swap rooms!") or lurking (pops out of open empty rooms, quicker as
 // his tenants fall; 'gone' after the last call). His rules stay the Hotel's own.
@@ -7111,6 +7208,10 @@ function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
   if(H_.popCD<=0){H_.popCD=gap;if(H_.final||B.state==='hidden'){let e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));let d=0.3;
    if(!e.length){e=H_.rooms.filter(q=>!q.tgt&&q.who==='empty');d=0.6;if(e.length){const q=e[Math.floor(Math.random()*e.length)];q.tgt=1;noise(0.25,1800,0.08);e=[q]}} // no open empty room: he throws one open
    if(e.length)htBossPop(e[Math.floor(Math.random()*e.length)],d)}}}}})}
+/**
+ * Each frame of the Hotel: the 90-second clock, curtains opening, outlaws' red rings (they shoot when one closes),
+ * outlaws opening their own curtains (at most 5 open at once), the Landlord's brain, power-ups, combo and effects.
+ */
 function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.over)H_.over.t+=dt;return}
  H_.t+=dt;H_.time-=dt;if(H_.time<=0){H_.time=0;htEnd(false,'Checkout time!');return}
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.hintT>0)H_.hintT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
@@ -7153,6 +7254,7 @@ function htHitAt(x,y,dmg){const H_=HT;if(!H_||H_.over)return false;
   if(r.who==='hostage'){const cx=R.x+R.w/2;if(x>cx-20&&x<cx+20&&y>R.y+14){H_.score=Math.max(0,H_.score-300);htPopXY('-300 Not the guests!',cx,R.y,'#ff8a7a');SFX.hurt();H_.cbk=true;H_.cneut=true;withHost(()=>comboBreak());return false}}
   r.holes.push([x-R.x,y-R.y]);return false}
  H_.fx.push({k:'dust',x:x,y:y,t:0});return false}
+/** A floating message at any point. */
 function htPopXY(txt,x,y,col){HT.pops.push({txt,x,y,t:0,col:col||'#fff8ec'})}
 // reloading works like the Campaign Trail: R (or the Reload button) reloads both guns; hold A or D and right-click for that gun; tap a cylinder on touch. In cover too.
 function htReload(held){const H_=HT;if(H_.over||H_.intro)return;if(htLong()){htReloadLong();return}const g=[];if(held){if(keys.KeyA)g.push(H_.gL);if(keys.KeyD)g.push(H_.gR)}if(g.length)SIX.startReload(HT_SIX,g);else SIX.reloadAll(HT_SIX,H_.gL,H_.gR)}
@@ -7161,6 +7263,7 @@ function htCurtain(g,x,y,o,seed){const w=HTL.WW,h=HTL.WH,pw=(w/2)*(1-o*0.82),swa
  for(const side of[0,1]){const px=side?x+w-pw:x;for(let k=0;k<pw;k+=6){const fold=Math.floor((k+(side?3:0))/6)%2;g.fillStyle=fold?HTST.curD:HTST.cur;g.fillRect(px+k+(side?-sway:sway)*(k/pw),y,Math.min(6,pw-k),h)}
   if(o>0.4){g.fillStyle=HTST.val;g.fillRect(side?x+w-pw:x+pw-6,y+h*0.5,6,4)}}
  g.fillStyle=HTST.val;g.fillRect(x-4,y-6,w+8,8);for(let k=0;k<w+8;k+=10){g.beginPath();g.arc(x-4+k+5,y+2,5,0,Math.PI);g.fill()}}
+/** Draws the hotel: sky, street, the building and its sign, each room (inside, its occupant, the curtain), the Landlord, and the effects. */
 function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470);sk.addColorStop(0,'#8fc6e8');sk.addColorStop(1,'#f3d9a8');g.fillStyle=sk;g.fillRect(0,0,W,H);g.fillStyle='#d9a868';g.fillRect(0,470,W,70);g.fillStyle='#c8975a';for(let k=0;k<20;k++)g.fillRect((k*97)%W,484+(k*31)%50,8,2);
  const BX=132,BW=696,BY=58,BH=420;for(let y=BY;y<BY+BH;y+=8){g.fillStyle=HTST.wall[(y/8)%2|0];g.fillRect(BX,y,BW,8)}
  g.fillStyle=HTST.trim;g.fillRect(BX-14,BY-12,BW+28,14);g.fillRect(BX,BY+BH-6,BW,6);for(let f=1;f<HTL.F;f++)g.fillRect(BX,HTL.Y0+f*HTL.DY-16,BW,5);
@@ -7183,6 +7286,7 @@ function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470
  for(const p of H_.pickups){const bob=Math.sin(p.t*4)*6,type=({heart:'health',clock:'time'})[p.k]||p.k;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sp=type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[type],z=sp.width>10?3:5;g.imageSmoothingEnabled=false;g.drawImage(sp,p.x-sp.width*z/2,p.y+bob-sp.height*z/2,sp.width*z,sp.height*z)}
  if(H_.swapFx>0){g.fillStyle=`rgba(255,248,236,${H_.swapFx*0.5})`;g.fillRect(BX,BY,BW,BH)}
  for(const f of H_.fx){const a=1-f.t/0.6;if(f.k==='flash'){g.fillStyle=`rgba(255,230,140,${a})`;g.beginPath();g.arc(f.x,f.y,10*a+3,0,7);g.fill()}if(f.k==='dust'){g.fillStyle=`rgba(200,160,110,${a})`;g.beginPath();g.arc(f.x,f.y-f.t*20,6+f.t*16,0,7);g.fill()}if(f.k==='hat'){g.fillStyle=f.c;g.fillRect(f.x-16+f.t*60,f.y-f.t*120+f.t*f.t*300,32,10)}if(f.k==='ding')sans(g,'Missed you!',f.x,f.y-f.t*30,16,`rgba(255,248,236,${a})`,'center',800)}}
+/** Draws the whole Hotel screen: the scene (shaking when hit, shifting when you duck), cover, the HUD, the intro and the result. */
 function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shake>0)g.translate(rand(-1,1)*H_.shake,rand(-1,1)*H_.shake);{const cpM=coverPar(H_.cover,'mid',290,'street');g.save();g.translate(0,-cpM);drawHotelScene(g);if(cpM){g.fillStyle='#d9a868';g.fillRect(0,H,W,cpM+2)}g.restore()} // cover parallax
  // cover: a stack of luggage trunks and crates rises in front of you
  if(H_.cover>0.01){const top=H-H_.cover*290;g.fillStyle='#6e4420';g.fillRect(40,top,880,H-top);g.fillStyle='#8a5a2b';for(let y=top;y<H;y+=26){g.fillRect(40,y,880,3)}g.fillStyle='#4a2c14';for(const x of[120,360,600,840]){g.fillRect(x,top,8,H-top)}g.fillStyle='#c9a046';for(const x of[200,480,760])g.fillRect(x-14,top+30,28,12);
@@ -7212,9 +7316,11 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
   button(g,290,350,180,48,'Play again',startHotel,{size:18,fill:'#f2c94c'});button(g,490,350,180,48,'Menu',()=>{HT=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}},{size:18})}}
 // hooks into the game loop and input
 PIPES.update.around('055_hotel-highscore-preview#69',5569,function(_u,rdt){if(MODE==='hotel'){if(PAUSED||SETT)return;let dt=Math.min(0.05,rdt||0.016);if(typeof FX!=='undefined'&&FX.stop>0){FX.stop-=dt;dt*=0.04}hotelUpdate(dt);return}return _u(rdt)});
+// Hotel input: click to shoot (or press pause / pause-menu buttons), right-click to reload, and keys (P / Escape pause, M mute...).
 PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(PAUSED){if(clickUI())return;PAUSED=false;return}if(!TOUCH&&Math.hypot(mx-pausePos().x,my-pausePos().y)<24){PAUSED=true;PAUSEVIEW='main';return}if(HT.W&&HT.W.slots.length>1&&mx>=SWAPR.x&&mx<=SWAPR.x+SWAPR.w&&my>=SWAPR.y&&my<=SWAPR.y+SWAPR.h){htSwitch();return}if(TOUCH){const bt=htTouchAt(mx,my);if(bt){if(bt.id==='pause'){PAUSED=true;PAUSEVIEW='main'}else if(bt.id==='act')HT.coverTgt=HT.coverTgt>0.5?0:1;else if(bt.id==='rel')htReload();else if(bt.id==='de'&&GAME_MODES.uses('deadEye'))htDeadEyeGo();return}}htShoot(false);return}return _l()});
 PIPES.onRight.around('055_hotel-highscore-preview#71',5571,function(_r){if(MODE==='hotel'&&HT){if(!PAUSED)htReload(true);return}return _r()});
 PIPES.onKey.around('055_hotel-highscore-preview#72',5572,function(_k,code){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over){if(SETT){if(code==='Escape'||code==='Enter')closeSettings();return}if(code==='KeyP'||code==='Escape'){PAUSED=!PAUSED;PAUSEVIEW='main';return}if(code==='KeyM'){muted=!muted;return}if(PAUSED)return;if(code==='KeyR')htReload();if(code==='KeyW'){HT.coverTgt=HT.coverTgt?0:1}if(code==='KeyS')htDeadEyePop();if(code==='KeyQ')htSwitch();if(code==='Digit1')htSwitch(0);if(code==='Digit2')htSwitch(1);return}return _k(code)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{startHotel,htGet:()=>HT,htShoot,htHurt,hotelUpdate,update,onLeft,onKey});
 
 // the Campaign trail HUD, reused: hearts panel, timer, money, boss bar for Hampton, the two revolver cylinders, the pause button
@@ -7227,6 +7333,7 @@ function hotelHUD(g,H_){if(H_.slow)htSlowTint(g);if(H_.reveal)htRevealHUD(g);
    the grasslands, the cactus forest, the mountains). Seven clues, one from each boss, combine landmarks and narrow the treasure
    down to exactly one cell. Mark cells with X (likely), grey (ruled out) or ? (maybe). The first dig is free; each wrong dig after costs more. */
 const TM_={C:10,R:7,X0:40,Y0:72,CW:64,CH:60,cols:'ABCDEFGHIJ'};
+/** The map's areas that span many cells: mountains, the river, the canyon, the railroad, desert, grasslands, cactus forest ([column, row] lists). */
 const TMAP_={
  mount:[[0,0],[1,0],[2,0],[0,1],[1,1],[6,0],[7,0],[8,0]],
  river:[[2,1],[2,2],[3,2],[3,3],[4,3],[4,4],[4,5],[5,5],[5,6]],
@@ -7235,17 +7342,27 @@ const TMAP_={
  desert:[[6,5],[7,5],[8,5],[9,5],[6,6],[7,6],[8,6],[9,6],[7,4],[8,4],[9,4]],
  grass:[[4,1],[5,1],[4,2],[5,2],[6,2],[5,3],[6,3],[7,3]],
  cactus:[[0,5],[1,5],[0,6],[1,6],[2,6]]};
+/** Point landmarks (one cell each): the waterfall, the mines, the oasis, the cave, the forts, the bridges, the hanging tree, the windmill... */
 const TMLM=[ // point landmarks: [id, name, col, row, kind]
  ['falls','the waterfall',2,1,'falls'],['coal','the coal mine',0,2,'mine'],['gold','the gold mine',7,0,'mine'],['silver','the silver mine',1,0,'mine'],['copper','the copper mine',9,0,'mine'],
  ['oasis','the oasis',8,6,'oasis'],['cave','the cave',0,1,'cave'],['potter','the potter\'s field',3,6,'potter'],['fortA','the old fort',6,1,'fort'],['fortB','the ruined fort',9,5,'fort'],
  ['bridgeR','the railroad bridge',4,4,'bridge'],['bridgeC','the canyon footbridge',8,2,'bridge'],['store','the Inconvenience Store',3,5,'store'],
  ['tree','the hanging tree',3,1,'tree'],['wagon','the wagon wreck',7,2,'wagon'],['mill','the windmill',1,3,'mill']];
+/** The regions' names as the clues write them. */
 const TMREG={desert:'the Painted Desert',grass:'the grasslands',cactus:'the cactus forest',mount:'the mountains'};
+/**
+ * Grid helpers: tmIn = is cell (c, r) in list L; tmTouch = is it right next to L (including diagonally) but not in it;
+ * tmMd = steps apart going only across and down ("Manhattan distance"); tmCd = steps apart when diagonal steps count ("king's moves").
+ */
 const tmIn=(L,c,r)=>L.some(p=>p[0]===c&&p[1]===r);
 const tmTouch=(L,c,r)=>L.some(([a,b])=>Math.max(Math.abs(a-c),Math.abs(b-r))===1)&&!tmIn(L,c,r);
 const tmMd=(a,b,c,d)=>Math.abs(a-c)+Math.abs(b-d),tmCd=(a,b,c,d)=>Math.max(Math.abs(a-c),Math.abs(b-d));
+/** You can dig anywhere except in the river or the canyon. */
 function tmDiggable(c,r){return!tmIn(TMAP_.river,c,r)&&!tmIn(TMAP_.canyon,c,r)}
-const TMCELLS=[];for(let r=0;r<TM_.R;r++)for(let c=0;c<TM_.C;c++)if(tmDiggable(c,r))TMCELLS.push([c,r]);
+/** Every diggable cell (made once at start-up). */
+const TMCELLS=[];
+for(let r=0;r<TM_.R;r++)for(let c=0;c<TM_.C;c++)if(tmDiggable(c,r))TMCELLS.push([c,r]);
+/** The leftmost and rightmost river cells in row r (for "east / west of the river" clues). */
 function tmRiverCol(r){const xs=TMAP_.river.filter(p=>p[1]===r).map(p=>p[0]);return xs.length?[Math.min(...xs),Math.max(...xs)]:null}
 // every clue: [type, sentence, test(c,r)]; all are true for the treasure cell
 function tmClues(tc,tr){const out=[],LM=TMLM,lm=id=>LM.find(l=>l[0]===id);
@@ -7269,11 +7386,17 @@ function tmMake(){for(let tries=0;tries<500;tries++){const T=TMCELLS[Math.floor(
    if(!opts.length)break;opts.sort((a,b)=>b.left.length-a.left.length);const o=k<6?opts[Math.floor(Math.random()*Math.min(opts.length,Math.max(3,Math.floor(opts.length*0.5))))]:opts[0];chosen.push(o.p);types[o.p[0]]=(types[o.p[0]]||0)+1;cand=o.left}
   if(cand.length===1&&chosen.length===7&&cand[0][0]===T[0]&&cand[0][1]===T[1])return{T,clues:chosen.map(p=>p[1])}}
  return null}
+/** Which boss gives each of the seven clues (their places). */
 const TMBOSS=['Cactus Farm','Morgue','Cemetery','Courthouse','Post Office','Gold Mine','Bank'];
+/** TR = the treasure hunt while playing: the puzzle, your marks, dug cells, the tool, digs and money spent. */
 let TR=null;
+/** Starts a hunt with a fresh puzzle. */
 function startTreasure(){const M=tmMake();if(!M){hint('Try again');return}TR={M,marks:{},dug:{},tool:'x',digs:0,spent:0,found:false,t:0,intro:true,msg:null};MODE='treasure';try{musicPlay('screen-map')}catch(e){}}
+/** The cost of the next dig: free the first time, then $50 × the digs made so far. */
 function tmDigCost(){return TR.digs===0?0:50*TR.digs}
+/** Which grid cell (column, row) is at screen point (x, y), if any. */
 function tmCell(x,y){const c=Math.floor((x-TM_.X0)/TM_.CW),r=Math.floor((y-TM_.Y0)/TM_.CH);return c>=0&&c<TM_.C&&r>=0&&r<TM_.R?[c,r]:null}
+/** A click on the map: dig (finds the treasure or "Nothing but dirt"), or put / remove a mark (X, grey, ?). */
 function tmClick(){if(!TR||TR.intro||TR.found)return false;const cell=tmCell(mx,my);if(!cell)return false;const[c,r]=cell,key=c+','+r;
  if(TR.tool==='dig'){if(TR.dug[key])return true;if(!tmDiggable(c,r)){TR.msg={t:0,txt:'You can\'t dig in the '+(tmIn(TMAP_.river,c,r)?'river':'canyon')+'.'};return true}
   const cost=tmDigCost();TR.spent+=cost;TR.digs++;TR.dug[key]=true;SFX.thud();
@@ -7281,6 +7404,7 @@ function tmClick(){if(!TR||TR.intro||TR.found)return false;const cell=tmCell(mx,
  const cur=TR.marks[key];TR.marks[key]=cur===TR.tool?null:TR.tool;SFX.click();return true}
 // map drawing: parchment, burnt edges, ink
 function tmInk(a){return`rgba(70,40,18,${a})`}
+/** Map drawings in ink: a mountain, a cactus, and the landmark icons. */
 function tmMountain(g,x,y,s){g.fillStyle='#c9a46a';g.beginPath();g.moveTo(x-14*s,y+10*s);g.lineTo(x,y-12*s);g.lineTo(x+14*s,y+10*s);g.fill();g.strokeStyle=tmInk(0.85);g.lineWidth=1.6;g.beginPath();g.moveTo(x-14*s,y+10*s);g.lineTo(x,y-12*s);g.lineTo(x+14*s,y+10*s);g.stroke();g.beginPath();g.moveTo(x,y-12*s);g.lineTo(x+4*s,y+10*s);g.stroke();g.fillStyle='#fff8ec';g.beginPath();g.moveTo(x-4*s,y-6*s);g.lineTo(x,y-12*s);g.lineTo(x+4*s,y-6*s);g.fill()}
 function tmCactus(g,x,y,s){g.strokeStyle='#4a6a2a';g.lineWidth=2.4*s;g.lineCap='round';g.beginPath();g.moveTo(x,y+8*s);g.lineTo(x,y-8*s);g.moveTo(x,y);g.lineTo(x-5*s,y);g.lineTo(x-5*s,y-5*s);g.moveTo(x,y-2*s);g.lineTo(x+5*s,y-2*s);g.lineTo(x+5*s,y-7*s);g.stroke();g.lineCap='butt'}
 function tmIcon(g,k,x,y){g.lineWidth=1.6;g.strokeStyle=tmInk(0.9);const I=tmInk(0.9);
@@ -7295,6 +7419,7 @@ function tmIcon(g,k,x,y){g.lineWidth=1.6;g.strokeStyle=tmInk(0.9);const I=tmInk(
  if(k==='tree'){g.strokeStyle='#5a3a1c';g.lineWidth=3;g.beginPath();g.moveTo(x,y+8);g.lineTo(x,y-8);g.lineTo(x+10,y-8);g.stroke();g.lineWidth=1;g.beginPath();g.moveTo(x+8,y-8);g.lineTo(x+8,y-1);g.stroke();g.beginPath();g.arc(x+8,y+1,2,0,7);g.stroke()}
  if(k==='wagon'){g.strokeStyle=tmInk(0.9);g.lineWidth=2;g.beginPath();g.arc(x-6,y+4,5,0,7);g.stroke();g.beginPath();g.arc(x+7,y+6,4,0,Math.PI);g.stroke();g.fillStyle='#e8dcc4';g.beginPath();g.moveTo(x-10,y);g.quadraticCurveTo(x,y-14,x+12,y+2);g.fill();g.stroke()}
  if(k==='mill'){g.strokeStyle=tmInk(0.9);g.lineWidth=2;g.beginPath();g.moveTo(x-5,y+9);g.lineTo(x,y-4);g.lineTo(x+5,y+9);g.stroke();for(let a=0;a<4;a++){const an=a*Math.PI/2+0.3;g.beginPath();g.moveTo(x,y-4);g.lineTo(x+Math.cos(an)*10,y-4+Math.sin(an)*10);g.stroke()}}}
+/** Draws the old map: paper, the grid with letters and numbers, the regions, the river and canyon, the landmarks, your marks and holes. */
 function drawTreasureMap(g){const{X0,Y0,CW,CH,C,R}=TM_,MW=C*CW,MH=R*CH;
  g.fillStyle='#3b2516';g.fillRect(0,0,W,H);
  // parchment with burnt, torn edges
@@ -7336,6 +7461,7 @@ function drawTreasureMap(g){const{X0,Y0,CW,CH,C,R}=TM_,MW=C*CW,MH=R*CH;
  g.restore();
  for(let c=0;c<C;c++)txt(g,TM_.cols[c],X0+c*CW+CW/2,Y0-14,14,'#f6e7c8');for(let r=0;r<R;r++)txt(g,String(r+1),X0-16,Y0+r*CH+CH/2,14,'#f6e7c8');
  txt(g,'Treasure Hunt',X0+MW/2,22,24,'#f2c94c');sans(g,'PREVIEW',X0+MW/2+122,24,11,'#e0a090','left',800)}
+/** The treasure hunt screen: the map, the clue panel, tool buttons, money spent, and the found-it celebration. */
 function drawTreasure(g){if(!TR){MODE='menu';return}drawTreasureMap(g);
  if(window.PROTO_HUD)protoTreasureHUD(g);else{
  // clue panel and tools
@@ -7353,8 +7479,10 @@ function drawTreasure(g){if(!TR){MODE='menu';return}drawTreasureMap(g);
  if(TR.intro){g.fillStyle='rgba(20,10,4,0.72)';g.fillRect(0,0,W,H);rr(g,150,70,660,400,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Treasure Hunt',480,112,30,'#4a2c14');
   let yy=140;for(const l of['Each boss you beat gives up one clue. Together the seven clues point to exactly one square on the map.','Mark squares as you work it out: X where you think it is, Rule out to grey a square, ? for maybe. Tap a mark again to clear it.','Then pick Dig and tap a square. The first dig is free; every wrong dig after that costs more ($50, $100, $150…).','"Steps" count squares, and diagonals count unless a clue says walking. The river and the canyon can\'t be dug.','In this preview you get all seven clues at once.'])yy=para(g,l,190,yy,580,15,'#3a2414')+10;
   button(g,380,400,200,48,'Start',()=>{TR.intro=false},{size:20,fill:'#f2c94c'});button(g,600,408,120,34,'Back',()=>{TR=null;MODE='menu'},{size:14})}}
+// Input: clicks on the map; keys D (dig), X, G (grey), Q (?) pick the tool, Escape leaves.
 PIPES.onLeft.around('056_treasure-hunt-preview#73',5673,function(_l){if(MODE==='treasure'&&TR&&!SETT){if(tmClick())return}return _l()});
 PIPES.onKey.around('056_treasure-hunt-preview#74',5674,function(_k,code){if(MODE==='treasure'&&TR){const m={KeyD:'dig',KeyX:'x',KeyG:'grey',KeyQ:'q'}[code];if(m)TR.tool=m;if(code==='Escape'){TR=null;MODE='menu'}return}return _k(code)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{startTreasure,trGet:()=>TR,tmMake,tmClick,onLeft,onKey});
 
 /* ---------- Outlaw roles (approved Dec 13/14) ----------
@@ -7974,6 +8102,7 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{DEMOS,DEMO,demoStart,demoLeave,
    Green patterned shirt; the poncho flows off both shoulders in the wind; the bindle is a stick with a real sack
    hanging on a short rope that trails, swings and settles (a little pendulum). His other moves (throwing, sipping) keep working. */
 const CH2={SH:'#3f7a3a',SH2:'#6aa850',SH3:'#24502a'};
+/** Draws Chico's body (legs, shirt, poncho blowing in the wind, face, hat); returns the pixel-drawing helper P for the arms. */
 function chico2Body(g,C,wind){const L=CHICO_LOOK,S=CH_S,ox=C.x-10*S,oy=C.footY-26*S,P=(x,y,c,w=1,h=1)=>{g.fillStyle=c;g.fillRect(ox+x*S,oy+y*S,w*S,h*S)};
  P(7,20,'#5a4a3a',2,4);P(11,20,'#5a4a3a',2,4);P(6,24,'#3a2414',3,2);P(11,24,'#3a2414',3,2);
  // poncho: a flap off each shoulder, waving out and down
@@ -7986,8 +8115,10 @@ function chico2Body(g,C,wind){const L=CHICO_LOOK,S=CH_S,ox=C.x-10*S,oy=C.footY-2
  P(1,4,L.hatD,18,1);P(0,3,L.hatD,2,1);P(18,3,L.hatD,2,1);P(2,3,L.hat,16,1);P(7,0,L.hat,6,3);P(8,-1,L.hat,4,1);P(7,2,L.band,6,1);return P}
 // the bindle angle: held back during the red ring, a fast sweep toward you in the swing
 function chico2Ang(C){if(C.state==='aim')return{ang:Math.PI+0.5+Math.sin(C.t*2.5)*0.12,sc:1};const f=clamp(C.t/0.6,0,1);if(f<1)return{ang:Math.PI+0.5-SS01(f)*(Math.PI+1.0),sc:1+Math.sin(f*Math.PI)*2.6};return{ang:-0.5,sc:1}}
+/** Draws his arm holding the bindle at angle ang; returns where the hand is. */
 function chico2Hands(g,C,ang){const S=CH_S,x=C.x,fy=C.footY,hx=x+Math.cos(ang)*3*S,hy=fy-15*S+Math.sin(ang)*3*S;g.strokeStyle=CH2.SH;g.lineWidth=2*S;g.beginPath();g.moveTo(x-3*S,fy-15*S);g.lineTo(hx,hy);g.moveTo(x+3*S,fy-15*S);g.lineTo(hx+Math.cos(ang)*2*S,hy+Math.sin(ang)*2*S);g.stroke();
  g.fillStyle=CHICO_LOOK.skin;g.fillRect(hx-S,hy-S,2*S,2*S);g.fillRect(hx+Math.cos(ang)*2*S-S,hy+Math.sin(ang)*2*S-S,2*S,2*S);return[hx,hy]}
+/** Draws the sack hanging on its rope from the stick's tip (tx, ty) to the sack (sx, sy), tilted along the rope. */
 function chico2Sack(g,tx,ty,sx,sy,S){const dx=sx-tx,dy=sy-ty,a=Math.atan2(dy,dx)-Math.PI/2;g.strokeStyle='#6e4420';g.lineWidth=Math.max(2,S*0.6);g.beginPath();g.moveTo(tx,ty);g.lineTo(sx,sy);g.stroke();
  g.save();g.translate(sx,sy);g.rotate(a);const P=(x,y,c,w=1,h=1)=>{g.fillStyle=c;g.fillRect(x*S,y*S,w*S,h*S)};const r=4;
  for(let yy=-1;yy<=r*2;yy++){const w=Math.round(yy<0?1:Math.sqrt(r*r-(yy-r)*(yy-r))+(yy>r?0.5:0));P(-w,yy,'#c0392b',w*2,1)}P(-1,-1,'#9a2a20',2,2);[[-2,2],[1,4],[-1,6],[2,1],[-3,5]].forEach(([x,y])=>P(x,y,'#fff8ec'));P(1,2,'#b8c0c8',2,2);g.restore()}
@@ -8000,10 +8131,15 @@ function chico2Bindle(g,C,hx,hy,ang,sc){const S=CH_S,SL=13*S*0.8,tx=hx+Math.cos(
  const stx=hx+(tx-hx)*sc,sty=hy+(ty-hy)*sc,ssx=hx+(k.px-hx)*sc,ssy=hy+(k.py-hy)*sc;
  g.strokeStyle='#6e4420';g.lineWidth=S*0.8*sc;g.beginPath();g.moveTo(hx,hy);g.lineTo(stx,sty);g.stroke();g.strokeStyle='#8a5a2b';g.lineWidth=S*0.4*sc;g.beginPath();g.moveTo(hx,hy);g.lineTo(stx,sty);g.stroke();
  chico2Sack(g,stx,sty,ssx,ssy,S*0.8*sc)}
+/**
+ * Replaces the original Chico drawings (from file 032) with the approved look. Arms change with what he's doing:
+ * throwing, sipping, or (during a bindle attack) left off here and drawn in front of the fence instead.
+ */
 drawChicoFig=function(g,C){const P=chico2Body(g,C,C.wind||0),L=CHICO_LOOK,SH=CH2.SH;
  if(C.state==='aim'&&C.atk==='bindle'||C.state==='swing')return; // arms and bindle are drawn unclipped, in front of the fence (drawChicoBack)
  if(C.throwT>0){const r=1-C.throwT/0.25;P(15,Math.round(10-r*5),SH,2,4);P(16,Math.round(8-r*5),L.skin,2,2);P(16,Math.round(4-r*5),'#3a8a3a',2,4);P(16,Math.round(3-r*5),'#2a6a2a',1,1);P(4,12,SH,2,4);P(4,16,L.skin,2,2)}
  else{const sip=C.sip||0,hx=Math.round(16-sip*3),hy=Math.round(16-sip*8);P(14,12,SH,2,2);if(sip>0.2)P(Math.min(15,hx+1),Math.round((12+hy)/2),SH,2,2);P(hx,hy,L.skin,2,2);if(sip<0.5){P(hx+1,hy-1,'#3a8a3a',2,5);P(hx+1,hy-2,'#2a6a2a')}else{P(hx-1,hy-3,'#3a8a3a',3,2);P(hx-2,hy-3,'#2a6a2a')}P(4,12,SH,2,4);P(4,16,L.skin,2,2)}};
+// Behind the fence: his figure, kept from showing below the fence top; blinks right after a hit.
 drawChicoBack=function(g){const C=G.range.chico;if(!C)return;if(C.inv>0&&C.state!=='beaten'&&Math.floor(C.inv*14)%2===0)return;
  g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();drawChicoFig(g,C);g.restore();
  if(C.state==='aim'&&C.atk==='bindle'||C.state==='swing'){if(C.state==='aim'&&C.t<0.05&&C.sk)C.sk.reset=true;const{ang,sc}=chico2Ang(C);g.save();g.beginPath();g.rect(0,0,W,RFT+10);g.clip();const[hx,hy]=chico2Hands(g,C,ang);g.restore();chico2Bindle(g,C,hx,hy,ang,sc)}};
@@ -8011,6 +8147,7 @@ drawChicoBack=function(g){const C=G.range.chico;if(!C)return;if(C.inv>0&&C.state
 PIPES.drawChicoFront.around('064_chico-approved-look-bindle-swing-b-revis#123',6423,function(_f,g){const C=G.range&&G.range.chico;if(!C||C.state!=='swing')return _f(g);const st=C.state;C.state='swing0';try{_f(g)}finally{C.state=st}});
 // Debug › New animations: Chico in the range, swinging on a loop
 function chicoDemo(){DEMO.inv=DBG.inv;DEMO.ammo=DBG.ammo;startRange();MODE='play';G.test=false;TEST.on=false;DEMO.cur=DEMOS.find(d=>d.chico);DEMO.t=0;DBG.inv=true;chicoStart();const C=G.range.chico;C.footY=CH_UP;C.state='up';C.bindleT=0.8;C.say=null;G.range.lesson=-1}
+// The Chico demo each frame: keep him swinging on a loop and you at full hearts; draw its back button; clicks on it leave.
 PIPES.update.after('064_chico-approved-look-bindle-swing-b-revis#124',6424,function(rdt){if(!DEMO.cur||!DEMO.cur.chico||!G||!G.range)return;const C=G.range.chico;if(!C){chicoStart();return}C.php=CH_HEARTS;C.hp=CH_HP;if(C.state==='up'&&C.bindleT>1.6)C.bindleT=1.2;C.thr=9;G.range.lesson=-1;G.hint=null;G.hintT=0});
 PIPES.render.after('064_chico-approved-look-bindle-swing-b-revis#125',6425,function(){if(DEMO.cur&&DEMO.cur.chico&&MODE==='play'&&G&&G.range){const g=ctx;TEST.btns=[];rr(g,14,128,120,26,8);g.fillStyle='#9fd0e8';g.fill();g.lineWidth=1.5;g.strokeStyle='#24406e';g.stroke();sans(g,'◀ Animations',74,141,12,'#1f2a36','center',800);TEST.btns.push({x:14,y:128,w:120,h:26,cb:demoLeave});
   outlined(g,DEMO.cur.n,144,141,14,'#f2c94c','left')}});
@@ -8396,19 +8533,27 @@ PIPES.damageEnemy.around('072_outlaws-squeeze-their-eyes-shut-for-a-mo#160',7260
    no shooting, no popping out, stars round your head and the screen sways. Tap Pop out (mobile) or your pop-out
    key (PC, W unless remapped) enough times to shake it off; the last tap pops you straight back out.
    If a boss has you out in the open ("No hiding"), you stay out there, stunned, until you shake it off. */
+/** How many taps shake off being bottled: 4 in Casual, 6 in Gunslinger. */
 function bottledNeed(){return curMode()==='ca'?4:6}
+/**
+ * You're bottled: stunned and knocked into cover (unless a boss is keeping you out in the open), the screen shakes,
+ * "Bottled!", and the bottle breaks low on the screen where it hit (tx), throwing 9 green shards.
+ */
 function bottled(tx){if(!G||G.phase==='done')return;const was=!!G.bottled;
  G.bottled={n:0,need:bottledNeed(),t:0,wob:0,tap:0,fresh:was?G.bottled.fresh:1};if(!G.forceOut)G.coverTarget=1;
  G.shake=Math.max(G.shake||0,12);G.hurtT=0.4;stat('bottled');try{grunt(120,1)}catch(e){}noise(0.3,4200,0.34);tone(2600,0.08,'triangle',0.05,1600);
  // the bottle breaks low on the screen where it struck: a few small shards, no overlay
  const cx=Math.max(60,Math.min(900,tx||480));G.glass={t:0,sh:Array.from({length:9},(_,k)=>({x:cx+rand(-14,14),y:525,vx:rand(-220,220),vy:rand(-420,-160),r:rand(0,6),vr:rand(-12,12),c:k%3?'#3a8a3a':'#c9e8c0'}))};
  pop('Bottled!',480,250,'#d6332a',30)}
+/** One shake-off tap: the count goes up with a rising beep; enough taps and you pop straight back out ("Shook it off!"), with 0.4 s where the pop-out key is ignored so an extra tap doesn't duck you again. */
 function bottledTap(){const B=G.bottled;if(!B)return false;B.n++;B.tap=0.18;B.wob+=0.6;tone(300+B.n*90,0.06,'square',0.05);noise(0.05,1800,0.06);
  if(B.n>=B.need){G.bottled=null;G.coverTarget=0;G.stunGrace=0.4;pop('Shook it off!',480,300,'#3a8a3a',24);tone(880,0.08,'triangle',0.06);setTimeout(()=>tone(1320,0.1,'triangle',0.05),70)}return true}
+// While stunned you can't shoot (trying shows how to shake it off), and the pop-out key / button counts taps instead.
 PIPES.canShoot.around('073_bottled-dec-20#162',7362,function(_c){if(G&&G.bottled)return false;return _c()});
 PIPES.fireGuns.around('073_bottled-dec-20#163',7363,function(_f,guns){if(G&&G.bottled){hint(TOUCH?'Stunned! Tap Pop out to shake it off':'Stunned! Press '+kName(kOf('pop'))+' to shake it off');G.bottled.wob+=0.15;return}return _f(guns)});
 PIPES.onKey.around('073_bottled-dec-20#164',7364,function(_k,code){if(MODE==='play'&&G&&G.stunGrace>0&&code==='KeyW')return;if(MODE==='play'&&G&&G.bottled&&!PAUSED&&!G.range){if(code==='KeyW'){bottledTap();return}if(code==='KeyS'){hint('Stunned! Press '+kName(kOf('pop'))+' to shake it off');return}}return _k(code)});
 PIPES.touchBtn.around('073_bottled-dec-20#165',7365,function(_t,id,ident){if(G&&G.stunGrace>0&&id==='act')return;if(G&&G.bottled&&MODE==='play'&&!PAUSED){if(id==='act'){bottledTap();return}if(id==='dep'||id==='scope')return}return _t(id,ident)});
+// Each frame: the stun's wobble settles and you stay in cover; it ends with the stage or in the chase; the shards fall and fade.
 PIPES.update.after('073_bottled-dec-20#166',7366,function(rdt){if(!G||MODE!=='play'||PAUSED)return;const B=G.bottled;if(G.stunGrace>0)G.stunGrace-=rdt;
  if(B){B.t+=rdt;B.tap=Math.max(0,B.tap-rdt);B.wob=Math.max(0,B.wob-rdt*1.5);if(!G.forceOut)G.coverTarget=1;if(G.phase==='done'||G.chase)G.bottled=null}
  const L=G.glass;if(L){L.t+=rdt;for(const s of L.sh){s.x+=s.vx*rdt;s.y+=s.vy*rdt;s.vy+=900*rdt;s.r+=s.vr*rdt}if(L.t>1.1)G.glass=null}});
@@ -12492,5 +12637,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0455';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0500';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

@@ -6,7 +6,9 @@
    (in an empty window for a hostage), shoots after 2 s, says "Swap rooms!", and every room still behind a closed curtain is shuffled.
    He also pops out of open empty rooms on his own, quicker as his tenants fall. Defeat every outlaw, then beat him. 90 seconds. */
 const HTL={W:6,F:4,X0:168,DX:108,Y0:96,DY:96,WW:78,WH:66};
+/** The hotel's colours: wall, trim, sign, curtains, and the gold of a room's value. */
 const HTST={wall:['#b0703c','#a0643a'],trim:'#6e4420',sign:'#3a2414',signTxt:'#f2c94c',cur:'#9a1f18',curD:'#6e1410',val:'#c9a04a'};
+/** HT = the Hotel game while playing (rooms, the Landlord, guns, score, time...); null otherwise. */
 let HT=null;
 // Hampton Foster, full body (14 x 30 grid): black top hat with a red band, monocle on a gold chain, curly mustache,
 // black frock coat, red cravat, grey waistcoat, striped trousers, and a pistol held up and pointed at you (muzzle toward the viewer)
@@ -24,9 +26,14 @@ function hamptonFull(g,x,y,S,o){o=o||{};const P=(a,b,c,w=1,h=1)=>{g.fillStyle=c;
  P(1,12,'#1e1a24',2,7);P(1,18,'#e0b48a',2,2);
  const up=o.aim?1:0;P(11,12-up*2,'#1e1a24',2,5);P(11,10-up*2,'#e0b48a',2,2);P(11,8-up*2,'#5a5f66',3,3);P(12,9-up*2,'#14100c',1,1);P(11,11-up*2,'#6e4420',1,2);
  if(o.flash){g.fillStyle='#f2c94c';g.beginPath();g.arc(x+12.5*S,y+(9.5-up*2)*S,S*2.4,0,7);g.fill()}}
+/** The window box of room i (rooms are numbered left to right, top floor first). */
 function htRect(i){const c=i%HTL.W,f=Math.floor(i/HTL.W);return{x:HTL.X0+c*HTL.DX,y:HTL.Y0+f*HTL.DY,w:HTL.WW,h:HTL.WH}}
 // the weapon picker first (as Jailbreak and the Range), then the run
 function startHotel(){if(GAME_MODES.get('hotel').uses.includes('weapons')){openLoadout(()=>startHotelRun(wLoadout()));if(LO)LO.from='hotel'}else startHotelRun(['six'])}
+/**
+ * Starts a Hotel run with the chosen weapons: fills the 24 rooms with outlaws (mixed colours, some with big hats or
+ * power-ups), a few hostages, empties, and the Landlord's room — all behind closed curtains — and starts the intro.
+ */
 function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','green','blue','orange','yellow'];let oid=0;
  // 14 outlaws, 4 hostages, the rest empty; Hampton goes behind one empty closed room
  const kinds=[];for(let k=0;k<14;k++)kinds.push('outlaw');for(let k=0;k<4;k++)kinds.push('hostage');while(kinds.length<N)kinds.push('empty');
@@ -40,14 +47,19 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
  HT={t:0,time:90,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:1,coverTgt:1,wasCover:true,outs:0,
   next:0,rel:0,openCD:1,popCD:4,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};htSixGuns(HT);HT.boss.update=hamptonBrain(HT.boss);htWantedStart();PAUSED=false;if(typeof FX!=='undefined')FX.stop=0;Object.defineProperty(HT,'paused',{get:()=>PAUSED}); // the campaign's pause overlay
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
+/** How many outlaws are still standing. */
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
+/** Draws a room's curtain open (by your shot or by an outlaw): what's inside is revealed; a hostage or the Landlord's room makes him pop out. */
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
  if(r.who==='outlaw'&&!r.dead){r.rmax=r.ring=byPlayer?rand(6,7.8):rand(6,6.9)} // 50% longer at the window (Dec 25)
  if(r.i===HT.boss.room&&HT.boss.state==='hidden')htBossPop(r,0.3);
  else if(r.who==='hostage'&&byPlayer){htPop(HT.rooms[r.i].i,'Help! The Landlord!',r);const e=HT.rooms.filter(q=>q.tgt&&q.i!==r.i&&(q.who==='empty'||q.dead)&&q.i!==HT.boss.room);
   const pick=e.length?e[Math.floor(Math.random()*e.length)]:HT.rooms.filter(q=>!q.tgt&&q.who==='empty'&&q.i!==HT.boss.room)[0];if(pick){if(!pick.tgt){pick.tgt=1;noise(0.25,1800,0.08)}htBossPop(pick,0.4)}}}
+/** A floating message above a room. */
 function htPop(i,txt,r,col){const R=htRect(r?r.i:i);HT.pops.push({txt,x:R.x+R.w/2,y:R.y-8,t:0,col:col||'#fff8ec'})}
+/** The Landlord pops out in room r (after a delay) with his red ring (shorter in the final fight). */
 function htBossPop(r,delay){const B=HT.boss;B.room=r.i;B.state='pop';B.t=-delay;B.ring=B.rmax=HT.final?1.6:2;B.hitT=0}
+/** "Swap rooms!": every room still behind a closed curtain is shuffled, so what you remembered is no longer true. */
 function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  // his curtain closes (unless an outlaw or a guest is still standing there), then every closed room is shuffled
  if(R.who==='empty'||R.dead){R.tgt=0;R.dead=false;R.who='empty';R.deadT=null}
@@ -56,7 +68,9 @@ function htSwap(){const B=HT.boss;const R=HT.rooms[B.room];
  closed.forEach((q,k)=>Object.assign(q,contents[k],{ring:0,holes:[],leaving:0,stay:0,extra:false}));
  const hide=closed.filter(q=>q.who==='empty');B.room=(hide.length?hide:closed.length?closed:HT.rooms)[Math.floor(Math.random()*(hide.length||closed.length||HT.rooms.length))].i;B.state='hidden';B.t=0;
  HT.say={txt:'"Swap rooms!"',t:0};HT.swapFx=0.7;SFX.bell()}
+/** You're hit: runs the shared hurt rules (with the Hotel standing in as the game, see withHost). */
 function htHurt(){if(!HT||HT.over)return;withHost(()=>hurt(1,'hotel'))}
+/** Ends the run: a win adds 100 per heart left and the stars bonus; saves a new best (not in debug); shows the result. */
 function htEnd(win,why){HT.over={win,why,t:0};if(win){HT.score+=HT.hp*100;if(HT.stars>0){const b=Math.round(HT.score*HT.stars*tune('starP')/100);HT.score+=b;htPopXY('Stars +'+b,480,300,'#f2c94c')}SFX.bell()}const best=SAVE.hotelBest||0;HT.best=HT.score>best;if(HT.best&&!DBG.unlocked){SAVE.hotelBest=HT.score;persist()}}
 // Hampton Foster as a boss: popped out (ring, shot, "Swap rooms!") or lurking (pops out of open empty rooms, quicker as
 // his tenants fall; 'gone' after the last call). His rules stay the Hotel's own.
@@ -68,6 +82,10 @@ function hamptonBrain(B){const H_=HT;return BOSS_AI.brain(B,{phases:{
   if(H_.popCD<=0){H_.popCD=gap;if(H_.final||B.state==='hidden'){let e=H_.rooms.filter(q=>q.tgt&&q.open>0.8&&(q.who==='empty'||q.dead));let d=0.3;
    if(!e.length){e=H_.rooms.filter(q=>!q.tgt&&q.who==='empty');d=0.6;if(e.length){const q=e[Math.floor(Math.random()*e.length)];q.tgt=1;noise(0.25,1800,0.08);e=[q]}} // no open empty room: he throws one open
    if(e.length)htBossPop(e[Math.floor(Math.random()*e.length)],d)}}}}})}
+/**
+ * Each frame of the Hotel: the 90-second clock, curtains opening, outlaws' red rings (they shoot when one closes),
+ * outlaws opening their own curtains (at most 5 open at once), the Landlord's brain, power-ups, combo and effects.
+ */
 function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.over)H_.over.t+=dt;return}
  H_.t+=dt;H_.time-=dt;if(H_.time<=0){H_.time=0;htEnd(false,'Checkout time!');return}
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.hintT>0)H_.hintT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
@@ -110,6 +128,7 @@ function htHitAt(x,y,dmg){const H_=HT;if(!H_||H_.over)return false;
   if(r.who==='hostage'){const cx=R.x+R.w/2;if(x>cx-20&&x<cx+20&&y>R.y+14){H_.score=Math.max(0,H_.score-300);htPopXY('-300 Not the guests!',cx,R.y,'#ff8a7a');SFX.hurt();H_.cbk=true;H_.cneut=true;withHost(()=>comboBreak());return false}}
   r.holes.push([x-R.x,y-R.y]);return false}
  H_.fx.push({k:'dust',x:x,y:y,t:0});return false}
+/** A floating message at any point. */
 function htPopXY(txt,x,y,col){HT.pops.push({txt,x,y,t:0,col:col||'#fff8ec'})}
 // reloading works like the Campaign Trail: R (or the Reload button) reloads both guns; hold A or D and right-click for that gun; tap a cylinder on touch. In cover too.
 function htReload(held){const H_=HT;if(H_.over||H_.intro)return;if(htLong()){htReloadLong();return}const g=[];if(held){if(keys.KeyA)g.push(H_.gL);if(keys.KeyD)g.push(H_.gR)}if(g.length)SIX.startReload(HT_SIX,g);else SIX.reloadAll(HT_SIX,H_.gL,H_.gR)}
@@ -118,6 +137,7 @@ function htCurtain(g,x,y,o,seed){const w=HTL.WW,h=HTL.WH,pw=(w/2)*(1-o*0.82),swa
  for(const side of[0,1]){const px=side?x+w-pw:x;for(let k=0;k<pw;k+=6){const fold=Math.floor((k+(side?3:0))/6)%2;g.fillStyle=fold?HTST.curD:HTST.cur;g.fillRect(px+k+(side?-sway:sway)*(k/pw),y,Math.min(6,pw-k),h)}
   if(o>0.4){g.fillStyle=HTST.val;g.fillRect(side?x+w-pw:x+pw-6,y+h*0.5,6,4)}}
  g.fillStyle=HTST.val;g.fillRect(x-4,y-6,w+8,8);for(let k=0;k<w+8;k+=10){g.beginPath();g.arc(x-4+k+5,y+2,5,0,Math.PI);g.fill()}}
+/** Draws the hotel: sky, street, the building and its sign, each room (inside, its occupant, the curtain), the Landlord, and the effects. */
 function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470);sk.addColorStop(0,'#8fc6e8');sk.addColorStop(1,'#f3d9a8');g.fillStyle=sk;g.fillRect(0,0,W,H);g.fillStyle='#d9a868';g.fillRect(0,470,W,70);g.fillStyle='#c8975a';for(let k=0;k<20;k++)g.fillRect((k*97)%W,484+(k*31)%50,8,2);
  const BX=132,BW=696,BY=58,BH=420;for(let y=BY;y<BY+BH;y+=8){g.fillStyle=HTST.wall[(y/8)%2|0];g.fillRect(BX,y,BW,8)}
  g.fillStyle=HTST.trim;g.fillRect(BX-14,BY-12,BW+28,14);g.fillRect(BX,BY+BH-6,BW,6);for(let f=1;f<HTL.F;f++)g.fillRect(BX,HTL.Y0+f*HTL.DY-16,BW,5);
@@ -140,6 +160,7 @@ function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470
  for(const p of H_.pickups){const bob=Math.sin(p.t*4)*6,type=({heart:'health',clock:'time'})[p.k]||p.k;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const sp=type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[type],z=sp.width>10?3:5;g.imageSmoothingEnabled=false;g.drawImage(sp,p.x-sp.width*z/2,p.y+bob-sp.height*z/2,sp.width*z,sp.height*z)}
  if(H_.swapFx>0){g.fillStyle=`rgba(255,248,236,${H_.swapFx*0.5})`;g.fillRect(BX,BY,BW,BH)}
  for(const f of H_.fx){const a=1-f.t/0.6;if(f.k==='flash'){g.fillStyle=`rgba(255,230,140,${a})`;g.beginPath();g.arc(f.x,f.y,10*a+3,0,7);g.fill()}if(f.k==='dust'){g.fillStyle=`rgba(200,160,110,${a})`;g.beginPath();g.arc(f.x,f.y-f.t*20,6+f.t*16,0,7);g.fill()}if(f.k==='hat'){g.fillStyle=f.c;g.fillRect(f.x-16+f.t*60,f.y-f.t*120+f.t*f.t*300,32,10)}if(f.k==='ding')sans(g,'Missed you!',f.x,f.y-f.t*30,16,`rgba(255,248,236,${a})`,'center',800)}}
+/** Draws the whole Hotel screen: the scene (shaking when hit, shifting when you duck), cover, the HUD, the intro and the result. */
 function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shake>0)g.translate(rand(-1,1)*H_.shake,rand(-1,1)*H_.shake);{const cpM=coverPar(H_.cover,'mid',290,'street');g.save();g.translate(0,-cpM);drawHotelScene(g);if(cpM){g.fillStyle='#d9a868';g.fillRect(0,H,W,cpM+2)}g.restore()} // cover parallax
  // cover: a stack of luggage trunks and crates rises in front of you
  if(H_.cover>0.01){const top=H-H_.cover*290;g.fillStyle='#6e4420';g.fillRect(40,top,880,H-top);g.fillStyle='#8a5a2b';for(let y=top;y<H;y+=26){g.fillRect(40,y,880,3)}g.fillStyle='#4a2c14';for(const x of[120,360,600,840]){g.fillRect(x,top,8,H-top)}g.fillStyle='#c9a046';for(const x of[200,480,760])g.fillRect(x-14,top+30,28,12);
@@ -169,9 +190,11 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
   button(g,290,350,180,48,'Play again',startHotel,{size:18,fill:'#f2c94c'});button(g,490,350,180,48,'Menu',()=>{HT=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}},{size:18})}}
 // hooks into the game loop and input
 PIPES.update.around('055_hotel-highscore-preview#69',5569,function(_u,rdt){if(MODE==='hotel'){if(PAUSED||SETT)return;let dt=Math.min(0.05,rdt||0.016);if(typeof FX!=='undefined'&&FX.stop>0){FX.stop-=dt;dt*=0.04}hotelUpdate(dt);return}return _u(rdt)});
+// Hotel input: click to shoot (or press pause / pause-menu buttons), right-click to reload, and keys (P / Escape pause, M mute...).
 PIPES.onLeft.around('055_hotel-highscore-preview#70',5570,function(_l){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over&&!SETT){if(PAUSED){if(clickUI())return;PAUSED=false;return}if(!TOUCH&&Math.hypot(mx-pausePos().x,my-pausePos().y)<24){PAUSED=true;PAUSEVIEW='main';return}if(HT.W&&HT.W.slots.length>1&&mx>=SWAPR.x&&mx<=SWAPR.x+SWAPR.w&&my>=SWAPR.y&&my<=SWAPR.y+SWAPR.h){htSwitch();return}if(TOUCH){const bt=htTouchAt(mx,my);if(bt){if(bt.id==='pause'){PAUSED=true;PAUSEVIEW='main'}else if(bt.id==='act')HT.coverTgt=HT.coverTgt>0.5?0:1;else if(bt.id==='rel')htReload();else if(bt.id==='de'&&GAME_MODES.uses('deadEye'))htDeadEyeGo();return}}htShoot(false);return}return _l()});
 PIPES.onRight.around('055_hotel-highscore-preview#71',5571,function(_r){if(MODE==='hotel'&&HT){if(!PAUSED)htReload(true);return}return _r()});
 PIPES.onKey.around('055_hotel-highscore-preview#72',5572,function(_k,code){if(MODE==='hotel'&&HT&&!HT.intro&&!HT.over){if(SETT){if(code==='Escape'||code==='Enter')closeSettings();return}if(code==='KeyP'||code==='Escape'){PAUSED=!PAUSED;PAUSEVIEW='main';return}if(code==='KeyM'){muted=!muted;return}if(PAUSED)return;if(code==='KeyR')htReload();if(code==='KeyW'){HT.coverTgt=HT.coverTgt?0:1}if(code==='KeyS')htDeadEyePop();if(code==='KeyQ')htSwitch();if(code==='Digit1')htSwitch(0);if(code==='Digit2')htSwitch(1);return}return _k(code)});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{startHotel,htGet:()=>HT,htShoot,htHurt,hotelUpdate,update,onLeft,onKey});
 
 // the Campaign trail HUD, reused: hearts panel, timer, money, boss bar for Hampton, the two revolver cylinders, the pause button
