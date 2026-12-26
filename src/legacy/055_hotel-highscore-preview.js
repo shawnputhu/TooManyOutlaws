@@ -4,7 +4,7 @@
    Each revealed outlaw gets a red ring of at least 4 s. Defeated outlaws' curtains stay open.
    Hampton Foster, the Landlord, hides behind one closed curtain. Open his room, or open a room with a hostage, and he pops out
    (in an empty window for a hostage), shoots after 2 s, says "Swap rooms!", and every room still behind a closed curtain is shuffled.
-   He also pops out of open empty rooms on his own, quicker as his tenants fall. Defeat every outlaw, then beat him. 100 seconds. */
+   He also pops out of open empty rooms on his own, quicker as his tenants fall. Defeat every outlaw, then beat him. 90 seconds. */
 const HTL={W:6,F:4,X0:168,DX:108,Y0:96,DY:96,WW:78,WH:66};
 const HTST={wall:['#b0703c','#a0643a'],trim:'#6e4420',sign:'#3a2414',signTxt:'#f2c94c',cur:'#9a1f18',curD:'#6e1410',val:'#c9a04a'};
 let HT=null;
@@ -37,12 +37,12 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
   if(who==='hostage'){r.pal=['#c0392b','#3f72c0','#e8862a','#f2c94c'][i%4];r.civ=i%SP.civ.length}
   rooms.push(r)}
  const empties=rooms.filter(r=>r.who==='empty');
- HT={t:0,time:100,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:1,coverTgt:1,wasCover:true,outs:0,
+ HT={t:0,time:90,rooms,boss:{room:empties[Math.floor(Math.random()*empties.length)].i,hp:12,max:12,state:'hidden',t:0,ring:0},hp:12,maxHp:12,score:0,cover:1,coverTgt:1,wasCover:true,outs:0,
   L:6,R:6,next:0,rel:0,gold:0,openCD:1,popCD:4,pickups:[],pops:[],fx:[],shake:0,hurtT:0,over:null,intro:true,total:14,say:null,lastShot:0,W:makeW(slots&&slots.length?slots:['six']),deadeye:1,deRun:0,stars:0,clocks:0,slow:false};HT.boss.update=hamptonBrain(HT.boss);htWantedStart();
  MODE='hotel';try{musicPlay('stage1-main-street')}catch(e){}}
 function htOutlawsLeft(){return HT.rooms.filter(r=>r.who==='outlaw'&&!r.dead).length}
 function htOpen(r,byPlayer){if(r.tgt)return;r.tgt=1;noise(0.25,1800,0.08);
- if(r.who==='outlaw'&&!r.dead){r.rmax=r.ring=byPlayer?rand(4,5.2):rand(4,4.6)}
+ if(r.who==='outlaw'&&!r.dead){r.rmax=r.ring=byPlayer?rand(6,7.8):rand(6,6.9)} // 50% longer at the window (Dec 25)
  if(r.i===HT.boss.room&&HT.boss.state==='hidden')htBossPop(r,0.3);
  else if(r.who==='hostage'&&byPlayer){htPop(HT.rooms[r.i].i,'Help! The Landlord!',r);const e=HT.rooms.filter(q=>q.tgt&&q.i!==r.i&&(q.who==='empty'||q.dead)&&q.i!==HT.boss.room);
   const pick=e.length?e[Math.floor(Math.random()*e.length)]:HT.rooms.filter(q=>!q.tgt&&q.who==='empty'&&q.i!==HT.boss.room)[0];if(pick){if(!pick.tgt){pick.tgt=1;noise(0.25,1800,0.08)}htBossPop(pick,0.4)}}}
@@ -73,7 +73,8 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
  H_.cover+=(H_.coverTgt-H_.cover)*Math.min(1,dt*14);if(H_.shake>0)H_.shake=Math.max(0,H_.shake-dt*30);if(H_.hurtT>0)H_.hurtT-=dt;if(H_.swapFx>0)H_.swapFx-=dt;
  if(H_.rel>0){H_.rel-=dt;if(H_.rel<=0){H_.L=6;H_.R=6;SFX.click()}}
  for(const r of H_.rooms){r.open+=(r.tgt-r.open)*Math.min(1,dt*9);if(r.flinch>0)r.flinch-=dt;if(r.deadT!=null)r.deadT+=dt;
-  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6&&!H_.reveal){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(4,5);if(htWanted(r)>=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.3}else r.leaving=0.01}} // only the Wanted man fires as he leaves (or anyone provoked: htProvoke)
+  if(r.prov>0&&r.who==='outlaw'&&!r.dead){const p0=r.prov;r.prov-=dt;if(Math.ceil(r.prov)!==Math.ceil(p0)&&r.prov>0)try{tone(1100,0.04,'square',0.05)}catch(e){}if(r.prov<=0){r.prov=0;SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.45}} // a wrong shot's 2 s red ring (htProvoke)
+  if(r.who==='outlaw'&&!r.dead&&r.tgt&&r.open>0.6&&!H_.reveal&&!(r.prov>0)){r.ring-=dt;if(r.ring<=0){r.rmax=r.ring=rand(6,7.5);if(htWanted(r)>=0){SFX.eshot();r.shotT=0.15;if(H_.cover<0.5)htHurt();r.leaving=0.3}else r.leaving=0.01}} // only the Wanted man fires as he leaves (or anyone provoked: htProvoke)
   if(r.leaving>0){if(r.who!=='outlaw'||r.dead)r.leaving=0;else{r.leaving-=dt;if(r.leaving<=0)htMoveOutlaw(r)}}
   if(r.shotT>0)r.shotT-=dt}
  // curtains: htDirector (three tenants showing, two random curtains)
@@ -123,7 +124,8 @@ function drawHotelScene(g){const H_=HT;const sk=g.createLinearGradient(0,0,0,470
   if(r.open>0.25){const cx=x+R.w/2,s=3.4,top=y+16+(r.flinch>0?3:0);
    if(r.who==='outlaw'){let a=1,dy=0;if(r.dead){dy=Math.min(40,r.deadT*90);a=Math.max(0,1-r.deadT/0.6)}g.globalAlpha=a;
     if(r.imp)htImposter(g,cx-7*3.2,y+6+dy,3.2,r.imp,!r.dead);else{const spr=htLookSpr(r.look,r.dead?'stand':'aim');g.drawImage(spr,cx-6*s,top+6+dy-HT_OY*s,12*s,(18+HT_OY)*s)} // 6 px lower so tall hats clear the valanceg.globalAlpha=1;
-    if(r.shotT>0){g.fillStyle='#f2c94c';g.beginPath();g.arc(cx+5*s,top+7*s,9,0,7);g.fill()}}
+    if(r.shotT>0){g.fillStyle='#f2c94c';g.beginPath();g.arc(cx+5*s,top+7*s,9,0,7);g.fill()}
+    if(r.prov>0&&!r.dead){g.globalAlpha=1;htRedRing(g,cx+R.w/2-20,y+22,16,r.prov/2,Math.ceil(r.prov))}}
    if(r.who==='hostage'){const sp=SP.civ[r.civ||0],wv=Math.sin(H_.t*10)*1.5;g.drawImage(sp,cx-6*s,top+wv,12*s,18*s)}
    const B=H_.boss;if(B.state==='pop'&&B.room===r.i&&B.t>0)hamptonFull(g,cx-7*3.2,y+6,3.2,{aim:true,talk:B.ring<0.8,flash:B.flash>0})}
   for(const[hx,hy]of r.holes){g.fillStyle='#14100c';g.beginPath();g.arc(x+hx,y+hy,2.6,0,7);g.fill()}
@@ -148,7 +150,7 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
   g.imageSmoothingEnabled=false;hamptonFull(g,170,150,6,{aim:true});
   // the rules in bullets, under three headings
   const L=[{h:'Goal'},'• Collect bounties from the Wanted posters, then beat Hampton Foster for his $2,000 bounty.',
-   {h:'The game ends when'},'• You beat Hampton, or the 100 seconds run out (no $2,000 for him), or you lose all 12 hearts.',
+   {h:'The game ends when'},'• You beat Hampton, or the 90 seconds run out (no $2,000 for him), or you lose all 12 hearts.',
    {h:'How it works'},'• You start in cover. Hampton\'s poster and two Wanted outlaws are nailed to it. Each Wanted man pays $600, and $50 less each time you duck.',
    '• Shoot only the Wanted men. Anyone else pays $0, and the Wanted men (and Hampton, if out) fire at you.',
    '• A Wanted man or Hampton fires as he leaves if you are too slow. Cover blocks it.',

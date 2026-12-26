@@ -1,5 +1,6 @@
 /* ---------- Hotel Highscore: Wanted posters (approved Dec 21) ----------
-   - Every outlaw has a look: hat (none, normal, ten-gallon, tall) and its colour, bandana, a shut eye, shirt, bandoliers.
+   - Every outlaw has a look: hat (none, normal, ten-gallon, tall) and its colour, bandana, shirt, bandoliers. Eyes are always
+     both open (Dec 25). 16 hats x 5 bandanas x 5 shirts x 3 bandolier counts = 1,200 looks.
      In the Hotel each goes down in one hit; hats and bandoliers are only looks.
    - One Wanted outlaw at a time. His poster, with Hampton's, is nailed low on your cover and rises with it. He pays
      $600, $50 less each time you duck (taken off out of sight); at $0 a new poster goes up.
@@ -14,18 +15,16 @@ const HT_LOOK = {
   hat: ['none', 'normal', 'tengallon', 'tall'],
   hatCol: { black: '#1e1a18', brown: '#6e4420', tan: '#c9a06a', grey: '#7d7a74', white: '#efe9dc' },
   band: { none: null, black: '#1e1a18', white: '#efe9dc', grey: '#9a9a96', purple: '#7a3a9a' }, // never a shirt colour
-  eyes: ['both', 'left', 'right'],
 };
 const htPick = a => a[Math.floor(Math.random() * a.length)];
-function htRandLook(shirt) { return { hat: htPick(HT_LOOK.hat), hatCol: htPick(Object.keys(HT_LOOK.hatCol)), band: htPick(Object.keys(HT_LOOK.band)), eyes: htPick(HT_LOOK.eyes), shirt, bando: Math.floor(Math.random() * 3) }; }
-const htLookKey = L => [L.hat, L.hat === 'none' ? '' : L.hatCol, L.band, L.eyes, L.shirt, L.bando].join('|');
-/** The same look with one detail changed: hat colour, bandana, bandoliers or the shut eye. */
+function htRandLook(shirt) { return { hat: htPick(HT_LOOK.hat), hatCol: htPick(Object.keys(HT_LOOK.hatCol)), band: htPick(Object.keys(HT_LOOK.band)), shirt, bando: Math.floor(Math.random() * 3) }; }
+const htLookKey = L => [L.hat, L.hat === 'none' ? '' : L.hatCol, L.band, L.shirt, L.bando].join('|');
+/** The same look with one detail changed: hat colour, bandana or bandoliers. */
 function htAlike(L) {
-  const k = Math.floor(Math.random() * 4), o = Object.assign({}, L);
+  const k = Math.floor(Math.random() * 3), o = Object.assign({}, L);
   if (k === 0 && L.hat !== 'none') o.hatCol = htPick(Object.keys(HT_LOOK.hatCol).filter(c => c !== L.hatCol));
   else if (k === 1 || k === 0) o.band = htPick(Object.keys(HT_LOOK.band).filter(c => c !== L.band));
-  else if (k === 2) o.bando = (L.bando + 1 + Math.floor(Math.random() * 2)) % 3;
-  else o.eyes = htPick(HT_LOOK.eyes.filter(e => e !== L.eyes));
+  else o.bando = (L.bando + 1 + Math.floor(Math.random() * 2)) % 3;
   return o;
 }
 const HT_SPR = new Map();
@@ -41,7 +40,6 @@ function htLookSpr(L, pose) {
     if (L.hat === 'tall') tallHat(g, 6 * K, OY * K, K, hc, '#2b1d14');
     if (L.bando) drawBandoliers(g, 0, OY * K, K, L.bando);
     if (bc) { R(3, OY + 5, 6, 1, bc); R(5, OY + 6, 2, 0.5, bc); } // over the nose and mouth only, clear of the bandoliers
-    if (L.eyes === 'left') R(3, OY + 4, 2, 1, '#c98a5a'); if (L.eyes === 'right') R(7, OY + 4, 2, 1, '#c98a5a');
   });
   HT_SPR.set(key, c); return c;
 }
@@ -83,19 +81,24 @@ function htOutlawDown(r, cx, top) {
   if (k >= 0) { const w = HT.posters[k], pts = w.bounty; HT.score += pts; htPopXY('Bounty! +$' + pts, cx, top - 10, '#f2c94c'); HT.rips[k] = { look: w.look, bounty: pts, t: -1 }; SFX.coin(); htWantedPick(k); return; }
   htPopXY((r.imp ? 'Imposter! ' : 'Wrong man! ') + '$0', cx, top - 10, '#ff8a7a'); htProvoke();
 }
-/** Shoot the wrong man and both Wanted men (throwing their curtains open) and Hampton, if he is out, fire at once. */
+/** Shoot the wrong man: each Wanted man with his curtain open gets a 2 s red ring and fires when it runs out (unless you
+ *  shoot him first); Wanted men behind closed curtains stay put. Hampton, if he is out, fires at once. */
+const HT_PROV = 2;
+/** The wrong-shot timer: red the whole way, with the seconds left. */
+function htRedRing(g, x, y, r, frac, num) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#f0c8c0'; g.stroke();
+  g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(frac, 0, 1)); g.strokeStyle = '#c23b22'; g.lineCap = 'round'; g.stroke(); g.lineCap = 'butt'; sans(g, String(num), x, y + 1, Math.round(r * 1.05), '#c23b22', 'center', 800); }
 function htProvoke() {
   const H_ = HT; if (H_.provT === H_.t) return; H_.provT = H_.t; // once per shot, even when a blast hits several
-  for (const w of H_.posters) { const r = w && H_.rooms.find(q => q.oid === w.oid && !q.dead); if (!r) continue;
-    if (!r.tgt) { htOpen(r, false); r.open = 1; } r.shotT = 0.15; SFX.eshot(); if (H_.cover < 0.5) htHurt(); r.leaving = 0.45; }
+  for (const w of H_.posters) { const r = w && H_.rooms.find(q => q.oid === w.oid && !q.dead); if (!r || !r.tgt || r.open < 0.6 || r.leaving > 0) continue;
+    if (!(r.prov > 0)) { r.prov = HT_PROV; try { tone(1200, 0.06, 'square', 0.06); } catch (e) {} } }
   const B = H_.boss; if (B.state === 'pop' && B.t > 0) { B.flash = 0.15; SFX.eshot(); if (H_.cover < 0.5) htHurt(); }
 }
 /** When his time at the window is up he shuts his curtain and turns up in another empty room. */
 function htMoveOutlaw(r) {
   const dest = HT.rooms.filter(q => q.who === 'empty' && !q.tgt && q.open < 0.05 && q.i !== HT.boss.room);
   r.leaving = 0; if (r.who !== 'outlaw' || r.dead || !dest.length) { if (r.who === 'outlaw' && !r.dead) r.tgt = 0; return; } const d = htPick(dest);
-  Object.assign(d, { who: 'outlaw', tier: r.tier, look: r.look, oid: r.oid, imp: r.imp, alike: r.alike, alikeOf: r.alikeOf, hp: r.hp, power: r.power, ring: 0, rmax: 0, dead: false, deadT: null, holes: [], leaving: 0, stay: 0, extra: false });
-  Object.assign(r, { who: 'empty', tgt: 0, look: null, oid: null, imp: 0, alike: false, alikeOf: -1, power: undefined, ring: 0, rmax: 0, stay: 0, extra: false });
+  Object.assign(d, { who: 'outlaw', tier: r.tier, look: r.look, oid: r.oid, imp: r.imp, alike: r.alike, alikeOf: r.alikeOf, hp: r.hp, power: r.power, ring: 0, rmax: 0, prov: 0, dead: false, deadT: null, holes: [], leaving: 0, stay: 0, extra: false });
+  Object.assign(r, { who: 'empty', tgt: 0, look: null, oid: null, imp: 0, alike: false, alikeOf: -1, power: undefined, ring: 0, rmax: 0, prov: 0, stay: 0, extra: false });
 }
 /** Which closed tenant opens next: while fewer than two look-alikes are showing, a look-alike or a Wanted man first. */
 function htPickToOpen(closed) {
@@ -111,7 +114,7 @@ function htDirector(dt) {
     // guests, empty rooms and fallen outlaws close again after a while (outlaws leave on their own timer)
     if (r.tgt && r.open > 0.6 && !(B.state === 'pop' && B.room === r.i)) {
       const done = r.who === 'hostage' || r.who === 'empty' || (r.who === 'outlaw' && r.dead && r.deadT > 1);
-      if (done) { if (!(r.stay > 0)) r.stay = r.who === 'hostage' ? rand(4, 5) : r.dead ? 0.2 : rand(2.5, 4); r.stay -= dt;
+      if (done) { if (!(r.stay > 0)) r.stay = r.who === 'hostage' ? rand(6, 7.5) : r.dead ? 0.2 : rand(3.75, 6); // 50% longer (Dec 25) r.stay -= dt;
         if (r.stay <= 0) { r.tgt = 0; r.stay = 0; r.extra = false; if (r.who === 'outlaw' && r.dead) Object.assign(r, { who: 'empty', dead: false, deadT: null, look: null, oid: null, imp: 0 }); } }
     }
   }
@@ -121,6 +124,9 @@ function htDirector(dt) {
     const closed = H_.rooms.filter(r => !r.tgt && r.open < 0.05 && r.i !== B.room && ((r.who === 'outlaw' && !r.dead) || r.who === 'hostage'));
     if (closed.length) { const outl = closed.filter(r => r.who === 'outlaw'), pick = outl.length && Math.random() < 0.8 ? htPickToOpen(outl) : htPick(closed); htOpen(pick, false); H_.openCD = rand(0.5, 1.1); }
   }
+  // one of the three poster outlaws (the two Wanted men, or Hampton) is always at a window
+  if (!(B.state === 'pop' && B.t > -0.3)) { const wr = H_.posters.map(w => w && H_.rooms.find(q => q.oid === w.oid && !q.dead && q.who === 'outlaw')).filter(Boolean);
+    if (wr.length && !wr.some(r => r.tgt && !(r.leaving > 0))) { const c = wr.filter(r => !r.tgt && r.open < 0.05 && r.i !== B.room); if (c.length) htOpen(htPick(c), false); } }
   H_.extraCD = (H_.extraCD == null ? 2 : H_.extraCD) - dt;
   if (H_.extraCD <= 0) { H_.extraCD = rand(1.2, 2.8);
     if (H_.rooms.filter(r => r.tgt && r.extra).length < HT_RANDOM_OPEN) { const c = H_.rooms.filter(r => !r.tgt && r.open < 0.05 && r.i !== B.room); if (c.length) { const r = htPick(c); r.extra = true; htOpen(r, false); } } }
@@ -154,19 +160,19 @@ function htRevealHUD(g) { const R = HT.reveal, f = Math.max(0, R.t / HT_REVEAL);
   rr(g, 304, 64, 352 * f, 14, 7); g.fillStyle = '#f2c94c'; g.fill(); sans(g, 'Curtains up! Get both Wanted men · ' + Math.ceil(R.t) + ' s', 480, 71, 11, '#fff8ec', 'center', 800); }
 
 // ---- the posters on the cover: Hampton, then the two Wanted men ----
-const HT_PW = 150, HT_PH = 160, HT_PX = [150, 405, 660]; // clear of the Duck button (x 840) and the swap button (y 454)
+const HT_PW = 230, HT_PH = 188, HT_PX = [96, 348, 600]; // clear of Hampton's bar (x 86), the touch buttons (x 838) and the swap button (y 454)
 function htPaper(g, x, y, w, h) { g.fillStyle = '#f1dfb4'; g.fillRect(x, y, w, h); g.strokeStyle = '#8a5a2b'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.fillStyle = 'rgba(138,90,43,0.12)'; g.fillRect(x, y + h - 14, w, 14); }
 function htNail(g, x, y) { g.fillStyle = '#5a5048'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); g.fillStyle = '#a8a098'; g.fillRect(x - 1, y - 2, 2, 2); }
 function htPoster(g, x, y, kind, look, bounty) {
-  htPaper(g, x, y, HT_PW, HT_PH); txt(g, 'WANTED', x + HT_PW / 2, y + 22, 24, '#5a2a1a'); g.imageSmoothingEnabled = false;
-  if (kind === 'hampton') { g.save(); g.beginPath(); g.rect(x + 40, y + 36, 70, 70); g.clip(); hamptonFull(g, x + HT_PW / 2 - 7 * 3.4, y + 38, 3.4, {}); g.restore(); sans(g, 'Hampton Foster', x + HT_PW / 2, y + HT_PH - 40, 12, '#3a2414', 'center', 700); txt(g, '$2,000', x + HT_PW / 2, y + HT_PH - 20, 18, '#9a1f18'); }
-  else { const sp = htLookSpr(look, 'stand'); g.fillStyle = '#e8d2a0'; g.fillRect(x + HT_PW / 2 - 34, y + 36, 68, 68); g.drawImage(sp, 0, 0, 12 * HT_K, 15 * HT_K, x + HT_PW / 2 - 26, y + 38, 52, 65); g.strokeStyle = '#5a3a1c'; g.lineWidth = 2; g.strokeRect(x + HT_PW / 2 - 34, y + 36, 68, 68);
-    sans(g, 'Dead or alive', x + HT_PW / 2, y + HT_PH - 40, 11, '#5a3a1c', 'center', 600); txt(g, '$' + bounty, x + HT_PW / 2, y + HT_PH - 20, 18, '#9a1f18'); }
+  htPaper(g, x, y, HT_PW, HT_PH); txt(g, 'WANTED', x + HT_PW / 2, y + 20, 22, '#5a2a1a'); g.imageSmoothingEnabled = false; const cx = x + HT_PW / 2, bx = cx - 64, by = y + 34;
+  if (kind === 'hampton') { g.save(); g.beginPath(); g.rect(bx, by, 128, 112); g.clip(); hamptonFull(g, cx - 7 * 5.4, by + 3, 5.4, {}); g.restore(); sans(g, 'Hampton Foster', cx, y + HT_PH - 34, 12, '#3a2414', 'center', 700); txt(g, '$2,000', cx, y + HT_PH - 15, 18, '#9a1f18'); }
+  else { const sp = htLookSpr(look, 'stand'); g.fillStyle = '#e8d2a0'; g.fillRect(bx, by, 128, 112); g.drawImage(sp, 0, 0, 12 * HT_K, 15 * HT_K, cx - 42, by + 4, 84, 105); g.strokeStyle = '#5a3a1c'; g.lineWidth = 2; g.strokeRect(bx, by, 128, 112);
+    sans(g, 'Dead or alive', cx, y + HT_PH - 34, 11, '#5a3a1c', 'center', 600); txt(g, '$' + bounty, cx, y + HT_PH - 15, 18, '#9a1f18'); }
   htNail(g, x + 12, y + 10); htNail(g, x + HT_PW - 12, y + 10);
 }
 /** Drawn onto the cover at its current height, so the posters rise and fall with it. */
 function htCoverPosters(g, top) {
-  const py = top + 36, H_ = HT; htPoster(g, HT_PX[0], py, 'hampton');
+  const py = top + 8, H_ = HT; htPoster(g, HT_PX[0], py, 'hampton');
   for (let k = 0; k < HT_SLOTS; k++) { const x = HT_PX[k + 1], w = H_.posters && H_.posters[k];
     if (w) htPoster(g, x, py, 'wanted', w.look, w.bounty);
     else { g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(x, py, HT_PW, HT_PH); sans(g, 'No one left on the list', x + HT_PW / 2, py + HT_PH / 2, 12, '#f6e7c8', 'center', 700); }
@@ -194,4 +200,4 @@ PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
   H_.wasCover = inCover;
   return r;
 });
-if (window.__TESTMODE) Object.assign(window.__DGX, { htRevealStart,htBounty, htWantedPick, htLookSpr, htAlike, htWanted });
+if (window.__TESTMODE) Object.assign(window.__DGX, { htRevealStart,htBounty, htWantedPick, htLookSpr, htAlike, htWanted, htOutlawDown, htProvoke });
