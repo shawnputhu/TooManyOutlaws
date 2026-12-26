@@ -55,3 +55,23 @@ if PAGE == 1:
     P.arrow('f40', 'f50', 'right', 'left', 'bosses run on the same brain kit')
     P.add(type='text', x=2200, y=Y2, wrap=860, size='small', text='**What a "context" is, in simple terms:** the Shooter kit (its own page) is shared code that knows how to fire a gun or run an outlaw, but not *this* game. A context object (SHOOTER_CTX, OUTLAW_CTX, SPAWN_CTX, PU_CTX…) answers its questions: where is the mouse, what did that shot hit, play this sound. The Hotel just hands the same kit different answers (HOTEL_CTX, HOTEL_PU_CTX), which is why it plays like the campaign with no copied code. In Unity this is an **interface** each mode implements.')
     P.write(HERE + '/docs14', pages)
+
+if PAGE == 2:
+    P = Page('p15', 11, int(sys.argv[2]), {})   # page p15, part 11; first element id given on the command line
+    P.header('Modern modules (2 of 2): the Gatling and daggers, the Gunsmith, the menu, Smitty and his lessons',
+     'More of the newer code in src/game. Left: the **Gatling gun** and **Smoke & Daggers** (two classes built on the shared Weapon class, plus their drawing, smoke bombs and HUD), split over two columns. Middle: **Smitty\'s counter** (pick weapons, talk, see the bosses) and the **back-room lessons** (one per weapon, with plywood cutouts on rails), also over two columns. Right: the **Gunsmith intro film**, the **new home menu**, phone **scope** controls and the trail\'s **Gunsmith stop**. In Unity: each weapon class becomes a Weapon component, the lessons a small scene with a tutorial script.')
+    def rows_of(num):
+        fi = fidx(num); return [(i, it) for i, it in enumerate(ITEMS) if it['f'] == fi and it['p'] == -1]
+    def name(num): return D['files'][fidx(num)]['path'].split('/')[-1].replace('.js', '')
+    g, l = rows_of(110), rows_of(150)
+    file_section(P, 110, 0, 0, rows=g[:41], title=name(110) + ' · part a')
+    file_section(P, 110, 540, 0, rows=g[41:], title=name(110) + ' · part b')
+    file_section(P, 140, 1080, 0)
+    file_section(P, 150, 1620, 0, rows=l[:30], title=name(150) + ' · part a')
+    file_section(P, 150, 2160, 0, rows=l[30:], title=name(150) + ' · part b')
+    y = 0
+    for n in [120, 130, 155, 160]: y = file_section(P, n, 2700, y) + 120
+    P.arrow('f140', 'f150a', 'right', 'left', 'Lessons button opens a lesson')
+    P.arrow('f160', 'f140', 'left', 'right', 'the trail\'s Gunsmith stop opens the counter')
+    P.add(type='text', x=3240, y=0, wrap=600, size='small', text='**Two weapon classes, one shared base:** GatlingWeapon and DaggersWeapon are both built on the shared **Weapon** class (Shooter kit page), like the six-shooters, shotgun, rifle and bow. Each only writes what is different (how it fires, reloads, updates and draws its ammo and crosshair); what every weapon shares comes from the base. That is **inheritance**, and it ports to Unity directly: a Weapon base class with one subclass per gun.')
+    P.write(HERE + '/docs15', pages)
