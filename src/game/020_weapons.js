@@ -2,9 +2,17 @@
    The shotgun, rifle and bow are classes in shooter/weapons/LongGuns.js. This file is the Campaign/Range/Daily/
    Jailbreak side: the registry, and the ShooterContext that tells the weapons how this game aims, hits, sounds and
    draws. Another mode (Hotel Highscore) gives the same weapons its own context. */
+/** WEAPONS — the list of long guns by code name ('shotgun', 'rifle', 'bow'). Also registered as the 'weapons' service. */
 const WEAPONS = new WeaponRegistry();
 for (const w of [new ShotgunWeapon(), new RifleWeapon(), new BowWeapon()]) WEAPONS.register(w);
 
+/**
+ * SHOOTER CONTEXT — how the campaign answers the weapons' questions (see shooter/weapons/Weapon.js for the list).
+ * Each entry just hands the question to the campaign's existing function: aim = the mouse (mx, my), canShoot =
+ * not in cover, the shotgun blast = sgHit, piercing = pierceAt, and so on. `later` waits `ms` milliseconds then
+ * runs `fn`; `isCurrent` says whether that weapon set is still the one in use (so a delayed auto-reload doesn't
+ * fire after the stage changed).
+ */
 /** @type {ShooterContext} */
 const SHOOTER_CTX = {
   aimX: () => mx, aimY: () => my, canShoot: () => canShoot(), tune: k => tune(k), reloadMul: () => rMul(),
@@ -19,6 +27,13 @@ const SHOOTER_CTX = {
 };
 ENGINE.world.provide('weapons', WEAPONS);
 
+/**
+ * SIX-SHOOTERS — the one shared six-shooter object, and its context.
+ * SIX_CTX starts as a copy of SHOOTER_CTX (Object.create makes it inherit every entry) and adds what only the
+ * six-shooters need: a tracer line from the firing gun (left gun at x 200, right at x 760) to the aim point,
+ * stats, clearing jams, reload sounds, the "rusty" modifier, clock power-ups, and which gun is the left one.
+ * Other modes make their own copy and change only what differs (the Hotel's is HT_SIX in 080_hotel.js).
+ */
 /** The six-shooters and what they need from this game. */
 const SIX = new SixShootersWeapon();
 const SIX_CTX = Object.assign(Object.create(SHOOTER_CTX), {

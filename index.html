@@ -1671,8 +1671,15 @@ class HintBanner extends HudWidget {
   }
 }
 /**
- * Outlaw recipes: every outlaw type's numbers and roles in one place. Colours and sprite art stay in the sprite
- * builder (TIERS). C#/Unity: one OutlawDefinition ScriptableObject per type.
+ * OUTLAW TYPES — every kind of outlaw's numbers and jobs, in one table.
+ *   id      code name (also the colour: green, blue...)   name  what it's called in the game
+ *   hp      hits to knock him out                          points  money for knocking him out
+ *   timing  how long he waits before shooting, compared with normal (1.15 = 15% slower, 0.85 = 15% faster)
+ *   where   where he can appear: windows, rooftops, on the ground
+ *   roles   what he does: walks to cover, takes hostages, patrols, attacks up close, throws bottles, jumps,
+ *           or (randomRole) picks one of the others at random
+ *   belt    wears a bandolier (only changes his picture)
+ * Colours and sprite art stay in the sprite builder (TIERS).
  */
 const OUTLAW_TYPES = {
   green: { id: 'green', name: 'Greenhorn', hp: 1, points: 100, timing: 1.15, where: ['window', 'roof', 'ground'], roles: [] },
@@ -1682,41 +1689,67 @@ const OUTLAW_TYPES = {
   yellow: { id: 'yellow', name: 'Jumper', hp: 1, points: 250, timing: 1, where: ['ground'], roles: ['jumps'] },
   purple: { id: 'purple', name: 'Wildcard', hp: 2, points: 250, timing: 1, where: ['ground', 'window'], roles: ['randomRole'] },
 };
+/** One number for every type at once, e.g. statTable('hp') -> { green: 1, blue: 2, ... }. Handy for older code that wants a lookup. */
 /** One stat for every type, e.g. statTable('hp') -> { green: 1, blue: 2, ... }. @param {string} key */
 function statTable(key) { return Object.fromEntries(Object.values(OUTLAW_TYPES).map(t => [t.id, t[key]])); }
-/** Too Many Outlaws components (data only). C#: [Serializable] classes or IComponentData. */
-/** Which outlaw recipe this is, and the colours it wears (a Wildcard can look purple while acting like another type). */
+/**
+ * OUTLAW COMPONENTS — the data boxes (see engine/core/World.js) that describe Too Many Outlaws' outlaws and bosses.
+ * Data only; the rules that use them are in game/systems.
+ */
+/**
+ * OUTLAW TYPE — which kind of outlaw this is (`tier`: 'green', 'blue', 'red', 'orange', 'yellow', 'purple'; see
+ * game/data/outlaws.js), and `look`: the colours it wears if different. A Wildcard (purple) can act like one type
+ * while looking purple, so how it looks and what it does are kept apart.
+ */
 class OutlawType { constructor() { /** @type {string} */ this.tier = 'green'; /** @type {string|undefined} */ this.look = undefined; } }
-/** Short reaction timers, in seconds: eyes shut after a hit, follow-through after a throw, squash after a landing. */
+/**
+ * REACTIONS — short timers, in seconds, for little animations: `blink` = eyes squeezed shut after being hit,
+ * `throwFollow` = the arm following through after throwing a bottle, `land` = the squash after landing a jump.
+ */
 class Reactions { constructor() { this.blink = 0; this.throwFollow = 0; this.land = 0; } }
-/** Role tags: what this outlaw does. */
+/** Role labels (no data, just "this outlaw does X"): jumps from rooftops, throws bottles, patrols back and forth. */
 class JumperRole {}
 class BottleThrowerRole {}
 class PatrolRole {}
-/** A boss, by its stage index. */
+/** BOSS TAG — marks a boss, with `stage` = which campaign stage he belongs to (0 = stage 1). */
 class BossTag { constructor() { /** @type {number} */ this.stage = 0; } }
 
-/** The boss's current phase (mirrors b.state). */
+/** BOSS PHASE — the boss's current phase name (e.g. 'intro', 'angry'); a copy of the older boss object's `state`. */
 class BossPhase { constructor() { /** @type {string} */ this.current = ''; } }
 
 /**
- * Keeps one entity per outlaw and per boss. The outlaw objects the older code works with read and write these
- * components (x -> Transform.x, hp -> Health.current, blinkT -> Reactions.blink ...), so components are the source of
- * truth while behaviour moves into systems a piece at a time.
+ * OUTLAW ENTITIES — keeps one entity per outlaw and per boss on screen.
+ *
+ * The older code works with plain outlaw objects (e.x, e.hp, e.blinkT...). Each listed field is turned into a
+ * pass-through to a data box on that outlaw's entity (the same trick as the player; see
+ * shooter/systems/PlayerBinding.js). So the boxes hold the one true copy, and behaviour can move into systems a
+ * piece at a time without breaking the older code.
  */
+// [field on the outlaw object, data box class, field in the box]. footY = the y of his feet; s = his size.
 const OUTLAW_FIELDS = [['x', Transform, 'x'], ['footY', Transform, 'y'], ['s', Transform, 'scale'], ['dir', Transform, 'dir'], ['hp', Health, 'current'],
   ['tier', OutlawType, 'tier'], ['look', OutlawType, 'look'], ['blinkT', Reactions, 'blink'], ['thrT', Reactions, 'throwFollow'], ['landT', Reactions, 'land']];
-/** Fields that may be missing on an outlaw and are safe to start at the component's default (0 or undefined). */
+/**
+ * Fields that may be missing on an outlaw and are safe to start at the component's default (0 or undefined).
+ * Other fields are only linked if the outlaw already has them, so a missing required field isn't silently invented.
+ */
 const OPTIONAL = new Set(['look', 'blinkT', 'thrT', 'landT']);
+// The same for bosses: position, size, health, and his phase (state).
 const BOSS_FIELDS = [['x', Transform, 'x'], ['footY', Transform, 'y'], ['s', Transform, 'scale'], ['hp', Health, 'current'], ['state', BossPhase, 'current']];
 
 class OutlawEntities {
+  /**
+   * world: where the entities live.
+   * ids: outlaw object -> its entity ID. boss / bossId: the boss object being followed and his entity (0 = none).
+   */
   /** @param {import('../../engine/core/World.js').World} world */
   constructor(world) { this.world = world; /** @type {Map<object, number>} outlaw object -> entity */ this.ids = new Map(); /** @type {object|null} */ this.boss = null; this.bossId = 0; }
 
-  /** Call once a frame with the live outlaw list and the boss (or null). */
-  sync(list, boss) {
-    const live = new Set();
+  /**
+   * Called once a frame with the outlaws on screen and the boss (or null). Makes entities for new outlaws, removes
+   * entities for outlaws that are gone or dead, and if the boss changed, swaps his entity for a new one.
+   */
+    sync(list, boss) {
+    const live = new Set();   // the outlaws still alive this frame
     for (const e of list || []) { if (e.dead) continue; live.add(e); if (!this.ids.has(e)) this.ids.set(e, this._spawn(e)); }
     for (const [e, id] of this.ids) if (!live.has(e)) { this.world.destroyNow(id); this.ids.delete(e); }
     if (boss !== this.boss) {
@@ -1724,17 +1757,22 @@ class OutlawEntities {
       this.boss = boss; this.bossId = 0;
       if (boss) { const w = this.world, id = this.bossId = w.createEntity();
         for (const C of [Transform, Health, Hittable, BossTag, BossPhase]) w.add(id, new C());
-        w.get(id, BossTag).stage = boss.i | 0;
+        w.get(id, BossTag).stage = boss.i | 0;   // "| 0" turns it into a whole number (and undefined into 0)
         for (const [k, C, f] of BOSS_FIELDS) if (k in boss) bindField(boss, k, w.get(id, C), f); }
     }
   }
 
+  /** An outlaw object's entity ID (0 if it has none). */
   /** @param {object} e @returns {number} */
   entityOf(e) { return this.ids.get(e) || 0; }
 
   /** Removes every entity (new stage, new mode). */
   clear() { for (const id of this.ids.values()) this.world.destroyNow(id); this.ids.clear(); if (this.bossId) this.world.destroyNow(this.bossId); this.boss = null; this.bossId = 0; }
 
+  /**
+   * Makes the entity for one outlaw: every outlaw data box, the fields linked, his bounty and max health from his
+   * type's recipe, and role labels for what he does (jumper, bottle thrower, patrol).
+   */
   _spawn(e) {
     const w = this.world, id = w.createEntity();
     for (const C of [Transform, Health, Hittable, Bounty, OutlawType, Reactions]) w.add(id, new C());
@@ -1746,35 +1784,45 @@ class OutlawEntities {
   }
 }
 
-/** Counts down every outlaw's reaction timers. */
+/** REACTION TIMERS — the rule that counts every outlaw's reaction timers down each frame (order 200: after most rules). */
 class ReactionTimerSystem extends GameSystem {
   constructor() { super({ order: 200, query: [Reactions] }); }
   update(world, dt, entities) { for (const id of entities) { const r = world.get(id, Reactions);
     if (r.blink > 0) r.blink -= dt; if (r.throwFollow > 0) r.throwFollow -= dt; if (r.land > 0) r.land -= dt; } }
 }
 /**
- * Outlaw behaviours as a state machine. Each state (appear, active, hide, hidden, flee, dying, jump, fall, airdie) is a
- * behaviour function; roles that take over an outlaw for a while (knock-back, the red outlaw's moves, death
- * animations) are overrides checked first, highest order first. A new mode or game registers its own states and
- * overrides instead of editing an update function.
+ * OUTLAW BEHAVIOURS — how an outlaw behaves, as a "state machine".
  *
- * Behaviours only touch the game through the context (ctx), so they can be unit-tested with a fake one.
- * C# equivalent: an OutlawBrain holding Dictionary<string, IOutlawState> and a sorted List<IOutlawOverride>.
+ * In simple terms: at any moment an outlaw is in exactly one state ('appear', 'active', 'hide', 'hidden', 'flee',
+ * 'dying', 'jump', 'fall', 'airdie'), stored in e.state. Each state has its own small function that runs every frame
+ * and may switch him to the next state (e.g. 'appear' finishes rising and switches to 'active').
+ * "Overrides" are special situations that take over an outlaw for a while whatever state he's in (being knocked
+ * back, a death animation...). They're checked first, highest order first; one that returns true has handled him
+ * this frame and the normal state is skipped.
+ *
+ * Behaviours only touch the game through the context (ctx; see src/game/040_outlaw-ai.js), so they can be tested
+ * with a fake one. e is the outlaw object; dt is seconds since the last frame.
  */
 class OutlawBrain {
+  // states: state name -> its function. overrides: the special situations, kept sorted highest order first.
   constructor() { /** @type {Map<string, Function>} */ this.states = new Map(); /** @type {{id:string, order:number, fn:Function}[]} */ this.overrides = []; }
 
+  /** Adds (or replaces) the function for one state: fn(ctx, e, dt). Returns the brain so calls can be chained. */
   /** Registers the behaviour for one state: fn(ctx, e, dt). @returns {OutlawBrain} */
   state(name, fn) { this.states.set(name, fn); return this; }
 
+  /** Adds an override: fn(ctx, e, dt) returns true if it handled the outlaw this frame. Names must be unique. */
   /** Registers an override: fn(ctx, e, dt) returns true when it handled the outlaw this frame. @returns {OutlawBrain} */
   override(id, order, fn) {
     if (this.overrides.some(o => o.id === id)) throw new Error(`OutlawBrain: override ${id} already exists`);
     this.overrides.push({ id, order, fn }); this.overrides.sort((a, b) => b.order - a.order); return this;
   }
 
-  /** One frame for one outlaw. */
-  step(ctx, e, dt) {
+  /**
+   * One frame for one outlaw: try the overrides first; if none took over, refresh his position if his spot moves
+   * (e.sp.dyn, e.g. on a moving train car, recalculated by ctx.geom), advance his clock (e.t), and run his state.
+   */
+    step(ctx, e, dt) {
     for (const o of this.overrides) if (o.fn(ctx, e, dt)) return;
     if (e.sp.dyn) Object.assign(e, ctx.geom(e.sp));
     e.t += dt;
@@ -1782,24 +1830,34 @@ class OutlawBrain {
   }
 }
 
-/** Frees the outlaw's spawn point and removes it. */
+/** Takes an outlaw off the stage: marks him dead and frees his spawn point (e.sp) so another outlaw can use it. */
 function retire(e) { e.dead = true; if (e.sp.busy === e) e.sp.busy = null; }
 
-/** The shooter's standard outlaw states. */
+/** The standard states. Fields used: rise (0 hidden … 1 fully up), timer/tmax (countdown to his shot), stun, held, hidden. */
 const OUTLAW_STATES = {
+  // Jumping, falling and dying in mid-air use the game's own movement code.
   jump(ctx, e, dt) { ctx.updJump(e, dt); },
   fall(ctx, e, dt) { ctx.updFall(e, dt); },
   airdie(ctx, e, dt) { ctx.updAirDie(e, dt); },
 
-  /** Rises out of cover, then becomes active. In a dust chase only two shoot at once; the rest are held. */
-  appear(ctx, e, dt) {
+  /**
+   * Rising up from behind cover over 0.35 s (adjusted by type: RISEK), then active.
+   * On a dust-chase stage, at most two outlaws shoot at once: if two are already active, this one is "held"
+   * (stays up but doesn't count down), or if the player is hiding in dust.
+   */
+    appear(ctx, e, dt) {
     e.rise = Math.min(1, e.rise + dt / (0.35 * (ctx.RISEK[e.tier] || 1)));
     if (e.rise >= 1) { e.state = 'active';
       if (ctx.chaseDust()) { const n = ctx.G.enemies.filter(q => q !== e && q.state === 'active' && !q.dead && !q.held).length; e.held = n >= 2 || ctx.dustHold(); } }
   },
 
-  /** Stunned outlaws wait; patrollers walk their path; everyone counts down to a shot. */
-  active(ctx, e, dt) {
+  /**
+   * Up and dangerous. Stunned: just wait. Patrollers walk. Unless held, the countdown runs; at 0 he fires.
+   * After firing, window and pop-up outlaws duck back down; the rest start a new countdown. Its length: the base
+   * 'ring' tuning × a random 2.6–3.6 (a fixed 3 for jumpers) × his type's timing (TM), 40% longer on chases, and
+   * 25% shorter with the "quick" modifier.
+   */
+    active(ctx, e, dt) {
     const G = ctx.G;
     if (e.stun > 0) { e.stun -= dt; return; }
     if (e.patrol) patrol(G, e, dt);
@@ -1809,33 +1867,46 @@ const OUTLAW_STATES = {
       else e.tmax = e.timer = ctx.tune('ring') * (e.jumper ? 3 : ctx.rand(2.6, 3.6) * ctx.TM[e.tier]) * (G.chase ? 1.4 : 1) * (ctx.dmod('quick') ? 0.75 : 1); }
   },
 
+  // Ducking down over 0.3 s, then hidden for a random 1.2–2.6 s.
   hide(ctx, e, dt) { e.rise = Math.max(0, e.rise - dt / 0.3); if (e.rise <= 0) { e.state = 'hidden'; e.hidden = ctx.rand(1.2, 2.6); } },
+  // Hidden: when the wait runs out, pop up again with a fresh (shorter, 1.9–2.6 ×) countdown.
   hidden(ctx, e, dt) { e.hidden -= dt; if (e.hidden <= 0) { e.state = 'appear'; e.tmax = e.timer = ctx.tune('ring') * ctx.rand(1.9, 2.6) * ctx.TM[e.tier]; } },
+  // Running away: walks off-screen in the direction he faces, then is removed.
   flee(ctx, e, dt) { e.x += e.dir * e.s * 45 * dt; walkFrames(e, dt, 0.12); if (e.x < -80 || e.x > ctx.W + 80) retire(e); },
+  // Knocked out: removed after 0.7 s.
   dying(ctx, e) { if (e.t > 0.7) retire(e); },
 };
 
-/** Walks a patroller between the ends of its path (in a boss phase, clear of the boss's side). */
+/**
+ * Walks a patroller back and forth between the two ends of his path (e.sp.path = [left x, right x]), turning at
+ * each end. During a boss fight the left end is pushed right so he stays clear of the boss bar on the left.
+ * Speed scales with his size (e.s), so far-away outlaws walk slower on screen, as they would.
+ */
 function patrol(G, e, dt) {
   const p = e.sp.path, lo = G.phase === 'boss' ? Math.max(p[0], 100 + 6 * e.s) : p[0];
   e.x += e.dir * e.s * 11 * dt; if (e.x < lo) { e.x = lo; e.dir = 1; } if (e.x > p[1]) { e.x = p[1]; e.dir = -1; }
   walkFrames(e, dt, 0.18);
 }
 
+/** The walking animation: switches between his two walking pictures (fr 0 and 1) every `every` seconds. ("^= 1" flips 0↔1.) */
 function walkFrames(e, dt, every) { e.frT += dt; if (e.frT > every) { e.frT = 0; e.fr ^= 1; } }
 
-/** The shooter's standard overrides, in the order they were added to the game. */
+/** The standard overrides: [name, order, function]. Higher orders are checked first. */
 const OUTLAW_OVERRIDES = [
   /** Knock-back: the outlaw is thrown and lands. */
   ['knockback', 5882, (ctx, e, dt) => { if (e.state === 'kb' && e.kb) { e.t += dt; ctx.kbStepE(e, dt); return true; } return false; }],
-  /** The red outlaw runs his own moves while active, and rises smoothly. */
-  ['toughMoves', 5776, (ctx, e, dt) => { if (e.tough && e.state === 'active' && !e.dead) { e.t += dt; ctx.redUpd(e, dt); return true; } if (e.tough && e.state === 'appear') e.smooth = true; return false; }],
-  /** Flinch wears off; window knock-outs play out. */
-  ['windowKO', 5158, (ctx, e, dt) => { if (e.flinch > 0) e.flinch -= dt; if (e.state === 'dying' && e.winKO) { e.winT += dt * ctx.fV('winSpd'); if (e.winT > 1.45) retire(e); return true; } return false; }],
-  /** Eight-way death animations: fall, then lie a moment. */
-  ['deathAnim', 4625, (ctx, e, dt) => { if (e.state === 'dying' && e.d8) { e.d8t += dt * ctx.dSpeed(e.d8); const life = e.d8end + (e.d8kneel ? 0 : ctx.tune('dthLie')) + 0.45; if (e.d8t > life) retire(e); return true; } return false; }],
+  /** The red outlaw (tough) runs his own moves while active, and rises smoothly. (The smooth flag doesn't take over, so it returns false.) */
+    ['toughMoves', 5776, (ctx, e, dt) => { if (e.tough && e.state === 'active' && !e.dead) { e.t += dt; ctx.redUpd(e, dt); return true; } if (e.tough && e.state === 'appear') e.smooth = true; return false; }],
+  /** Flinching wears off; an outlaw knocked out in a window plays that animation (speed tuned by winSpd) and is removed after 1.45. */
+    ['windowKO', 5158, (ctx, e, dt) => { if (e.flinch > 0) e.flinch -= dt; if (e.state === 'dying' && e.winKO) { e.winT += dt * ctx.fV('winSpd'); if (e.winT > 1.45) retire(e); return true; } return false; }],
+  /**
+   * The eight-direction death animations (d8): fall over, lie still for a moment (dthLie; skipped if he only
+   * kneels), plus 0.45 s, then removed.
+   */
+    ['deathAnim', 4625, (ctx, e, dt) => { if (e.state === 'dying' && e.d8) { e.d8t += dt * ctx.dSpeed(e.d8); const life = e.d8end + (e.d8kneel ? 0 : ctx.tune('dthLie')) + 0.45; if (e.d8t > life) retire(e); return true; } return false; }],
 ];
 
+/** Builds a brain with every standard state and override. */
 /** A brain with the standard states and overrides. @returns {OutlawBrain} */
 function standardOutlawBrain() {
   const b = new OutlawBrain();
@@ -1844,26 +1915,41 @@ function standardOutlawBrain() {
   return b;
 }
 /**
- * The outlaw spawner: a wave clock plus an ordered list of spawn rules. Each rule looks at the free spawn points and
- * either spawns (returns true) or passes (returns undefined) to the next rule. Stages and modes add or remove rules
- * (hostage captors, the Canyon Bridge opener, Jumpers) instead of editing one long function.
+ * SPAWNER — decides when and where outlaws appear during the "clear the street" part of a stage.
  *
+ * Two parts:
+ *  - The wave clock (update): keeps the right number of outlaws on screen until the stage's total have appeared,
+ *    then ends the wave once they're all down.
+ *  - The spawn rules (next): an ordered list of "should I spawn something special now?" checks. Each rule looks at
+ *    the free spawn points and either spawns an outlaw (returns true), says "spawn nothing this time" (returns
+ *    false), or passes to the next rule (returns nothing). The last rule ('standard') always spawns.
+ * Stages and modes add or remove rules (hostage captors, the Canyon Bridge opener, Jumpers) instead of editing one
+ * long function.
  * C# equivalent: a Spawner MonoBehaviour holding a List<ISpawnRule>.
  */
 class Spawner {
+  /**
+   * rules: the spawn rules, sorted lowest order first.
+   * opts.roll(ctx): picks this spawn's outlaw type before the rules run (rules may ignore it).
+   */
   /** @param {{roll?:Function}} [opts] roll(ctx) picks the type for this spawn before any rule runs (rules may ignore it) */
   constructor(opts = {}) { /** @type {{id:string, order:number, fn:Function}[]} */ this.rules = []; this.roll = opts.roll || null; }
 
-  /** Adds a rule: fn(ctx, pool, tier) returns true when it spawned. Lower order is tried first. @returns {Spawner} */
+  /** Adds a rule: fn(ctx, pool, tier) returns true when it spawned. Lower orders are tried first. Names must be unique. */
+  /** @returns {Spawner} */
   rule(id, order, fn) {
     if (this.rules.some(r => r.id === id)) throw new Error(`Spawner: rule ${id} already exists`);
     this.rules.push({ id, order, fn }); this.rules.sort((a, b) => a.order - b.order); return this;
   }
 
-  /** Free spawn points that can be used now. */
+  /**
+   * The spawn points free right now: not already in use (busy), not kept for the boss (bossOnly), and, for spots
+   * that move (dyn, e.g. on the train), currently on screen.
+   */
   pool(ctx) { const G = ctx.G; return G.spawns.filter(sp => !sp.busy && !sp.bossOnly && (!sp.dyn || ctx.onScreen(sp))); }
 
-  /** Tries each rule in turn. @returns {boolean} whether an outlaw was spawned */
+  /** Tries to spawn one outlaw: rolls a type, then asks each rule in order. Returns true if one appeared. */
+  /** @returns {boolean} whether an outlaw was spawned */
   next(ctx) {
     const pool = this.pool(ctx); if (!pool.length) return false;
     const tier = this.roll ? this.roll(ctx) : null;
@@ -1871,7 +1957,15 @@ class Spawner {
     return false;
   }
 
-  /** The wave clock: holds for an opener, keeps the right number on screen, ends the wave. */
+  /**
+   * The wave clock, every frame while clearing the street (phase 'clear'):
+   *  - Opener hold (Canyon Bridge): nothing else spawns until the opening Jumper hits the canyon floor; then a short
+   *    pause (fallThud) and spawning starts 0.4 s later. If he's gone some other way, the hold just ends.
+   *  - While more are due: if fewer than the allowed number are up (maxAlive plus the maxOn tuning, at least 1), count
+   *    the spawn cooldown down (faster with the 'spawn' tuning); at 0, spawn and wait 0.6–1.5 s, or try again in 0.3 s.
+   *  - When all have appeared and all are down: move on to the 'wait' phase (1.3 s before the boss). On a chase,
+   *    first wait until the camera has nearly finished its move (camProg 0.985).
+   */
   update(ctx, dt) {
     const G = ctx.G; if (G.phase !== 'clear') return;
     if (G.openHold) { if (G.fallThud > 0) { G.fallThud -= dt; if (G.fallThud <= 0) { G.openHold = false; G.spawnCD = 0.4; } }
@@ -1882,12 +1976,19 @@ class Spawner {
   }
 }
 
+/** Only the ground-level spawn points (some outlaws can only appear on the ground). */
 const grounds = pool => pool.filter(sp => sp.kind === 'ground');
+/** Puts a new outlaw on the stage and counts it. Returns true so a rule can `return add(...)` to say "spawned". */
 function add(G, e) { G.enemies.push(e); G.spawned++; return true; }
 
-/** The shooter's standard spawn rules, in the order the old spawner tried them. */
+/** The standard spawn rules: [name, order, function]. Lower orders are tried first. */
 const SPAWN_RULES = [
-  /** Hostage captors: one after 4 spawns when two are due, the last after 10. */
+  /**
+   * Hostage captors: if the stage has captors to place, the first appears once 4 outlaws have spawned (when 2 are
+   * due) and the last after 10. He's a Bluecoat standing on a ground spot (kept 70 px from its ends) holding a
+   * townsperson (or a cow, on the cattle stage) beside him, on the side towards the middle of the screen.
+   * `Math.random() * 3 | 0` picks 0, 1 or 2 (which townsperson). A hint tells the player what to do.
+   */
   ['captor', 100, (ctx, pool) => {
     const G = ctx.G;
     if (!(G.captors > 0 && (G.spawned >= 4 && G.captors === 2 || G.spawned >= 10 && G.captors === 1))) return;
@@ -1897,13 +1998,16 @@ const SPAWN_RULES = [
     e.captive = civ; e.bottle = false; e.dir = side; G.civs.push(civ); G.enemies.push(e); G.captors--; G.spawned++;
     ctx.hint('Shoot the outlaw holding the hostage!'); return true;
   }],
-  /** Canyon Bridge opener: one Jumper, nothing else until he hits the canyon floor. */
+  /** Canyon Bridge opener: the very first outlaw is a Jumper, and nothing else comes until he hits the canyon floor. */
   ['bridgeOpener', 200, (ctx, pool) => {
     const G = ctx.G; if (!(G.st.type === 'bridge' && G.spawned === 0 && G.phase === 'clear')) return;
     const gp = grounds(pool); if (!gp.length) return;
     const j = ctx.makeJumper(ctx.pick(gp), true); j.opener = true; G.openHold = true; return add(G, j);
   }],
-  /** Jumpers: three forced on the Canyon Bridge, otherwise a random roll. */
+  /**
+   * Jumpers. On the Canyon Bridge three are guaranteed: at spawn 2, at 45% and at 75% of the total, or sooner if
+   * there are only just enough spawns left to fit them in. Elsewhere it's a random roll.
+   */
   ['jumper', 300, (ctx, pool) => {
     const G = ctx.G;
     const bridgeForce = G.st.type === 'bridge' && G.phase === 'clear' && (G.jumpN || 0) < 3 && ([2, Math.floor(G.total * 0.45), Math.floor(G.total * 0.75)].includes(G.spawned) || G.total - G.spawned <= 3 - (G.jumpN || 0));
@@ -1911,38 +2015,49 @@ const SPAWN_RULES = [
     const gp = grounds(pool); if (!gp.length) return;
     return add(G, ctx.makeJumper(ctx.pick(gp)));
   }],
-  /** Everyone else: a tier by the stage's weights; ground outlaws stand in the open 30% of the time. */
+  /** Everyone else: the rolled type at a random free spot; on the ground, 30% of the time he stands in the open instead of behind cover. */
   ['standard', 900, (ctx, pool, tier) => { const sp = ctx.pick(pool); return add(ctx.G, ctx.makeEnemy(sp, tier, { stand: sp.kind === 'ground' && Math.random() < 0.3 })); }],
 ];
 
-/** Green, blue or red by the stage's tier weights. */
+/**
+ * Picks green, blue or red using this stage's weights (TIER_W[stage] = [green share, blue share], red gets the rest).
+ * E.g. [0.6, 0.3]: a random number under 0.6 = green, under 0.9 = blue, otherwise red.
+ */
 function rollTier(ctx) { const w = ctx.TIER_W[ctx.G.i], r = Math.random(); return r < w[0] ? 'green' : r < w[0] + w[1] ? 'blue' : 'red'; }
 
-/** A spawner with the standard rules. @returns {Spawner} */
+/** Builds a spawner with the standard type roll and rules. */
+/** @returns {Spawner} */
 function standardSpawner() { const s = new Spawner({ roll: rollTier }); for (const [id, order, fn] of SPAWN_RULES) s.rule(id, order, fn); return s; }
 /**
- * Bosses as phase machines. A boss is described by:
- *   before(dt)  runs first every frame (timers, minion upkeep); return true to end the frame
- *   phases      one behaviour per phase name (b.state); only the current phase runs; return true to end the frame.
- *               A '*' phase runs when no other phase matches.
- *   attacks     ordered list of [name, fn(dt)] that all run every frame (timed attacks such as a lasso or a stampede)
- *   after(dt)   runs last every frame
- *   attacksFirst  run the attacks before the phase (Chico throws bottles, then changes phase)
- *   phaseKey    the boss field that names the phase (default 'state'; Duke uses his numbered 'phase')
- * When the phase changes, a BossPhaseChanged event goes out, so music, hints or a new mode can react without being
- * written into the boss. The BossRegistry replaces the fixed list of bosses: modes ask it for a boss by id or stage.
+ * BOSS PHASES — every boss fight is built from the same parts, described in a "spec":
+ *   before(dt)    runs first every frame (timers, looking after his helpers); return true to stop the frame there
+ *   phases        one function per phase name (b.state, e.g. 'intro', 'shooting', 'angry'); only the current phase
+ *                 runs. Return true to stop the frame there. A '*' phase runs when no other phase matches.
+ *   attacks       a list of [name, fn(dt)] that ALL run every frame (timed attacks such as a lasso or a stampede)
+ *   after(dt)     runs last every frame
+ *   attacksFirst  run the attacks before the phase (Chico throws his bottles, then changes phase)
+ *   phaseKey      which of the boss's fields holds the phase name ('state' unless given; Duke uses his numbered 'phase')
+ * When the phase changes, a BossPhaseChanged event is announced, so music, hints or a mode can react without that
+ * being written into the boss. BossRegistry is the list of bosses; modes ask it for a boss by id or stage.
  *
  * C# equivalent: a BossBrain with Dictionary<string, IBossPhase> and List<IBossAttack>; BossRegistry is a
  * ScriptableObject list of BossDefinition assets.
  */
+/** The event announced when a boss changes phase: the boss, the old phase and the new one. */
 class BossPhaseChanged { constructor(boss, from, to) { this.boss = boss; this.from = from; this.to = to; } }
 
+/** BOSS BRAIN — turns a spec into the function that runs the boss each frame. */
 class BossBrain {
+  /** events: the message board phase changes are announced on (the world's), or null for none. */
   /** @param {{emit:Function}|null} events where BossPhaseChanged goes (the world's event bus) */
   constructor(events) { this.events = events || null; }
 
   /**
-   * Builds the frame function for one boss.
+   * Builds the per-frame function for one boss.
+   * `step` runs one frame in this order: before → (attacks, if attacksFirst) → the current phase → (attacks) → after.
+   * `f` wraps step: after each frame it compares the phase with last frame's, and announces a change.
+   */
+  /**
    * @param {object} b the boss
    * @param {{before?:Function, phases?:Object<string,Function>, attacks?:[string,Function][], after?:Function, phaseKey?:string}} spec
    * @returns {(dt:number)=>void}
@@ -1957,31 +2072,42 @@ class BossBrain {
       if (after) after(dt);
     };
     // Phase changes are noticed at the end of a frame, so a change made by a hit shows up on the next frame.
-    let last = b[key];
+    let last = b[key];   // the phase at the end of the previous frame
     const f = dt => { step(dt); const now = b[key]; if (now !== last) { const from = last; last = now; if (this.events) this.events.emit(new BossPhaseChanged(b, from, now)); } };
     f.spec = spec; // lets tools and tests see the boss's phases and attacks
     return f;
   }
 }
 
+/**
+ * BOSS REGISTRY — the list of every boss: id (code name), stage (campaign stage number, or null for a mode's own
+ * boss), mode ('campaign', 'range', 'hotel'), name (shown to players) and make (the function that creates him).
+ */
 class BossRegistry {
+  // Kept sorted by stage (bosses with no stage go last).
   constructor() { /** @type {{id:string, stage:number|null, mode:string, name:string, make:Function}[]} */ this.defs = []; }
 
   /**
-   * A stage boss has a stage number; a mode's own boss (Chico in the Range, Hampton in the Hotel) has stage null.
-   * @param {{id:string, stage?:number|null, mode?:string, name:string, make:Function}} def @returns {BossRegistry}
+   * Adds a boss. A stage boss has a stage number; a mode's own boss (Chico in the Range, Hampton in the Hotel) has
+   * stage null. `?? 1e9` treats "no stage" as a huge number so those sort after every stage boss.
    */
+  /** @param {{id:string, stage?:number|null, mode?:string, name:string, make:Function}} def @returns {BossRegistry} */
   register(def) {
     if (this.defs.some(d => d.id === def.id)) throw new Error(`BossRegistry: boss ${def.id} already exists`);
     this.defs.push({ stage: null, mode: 'campaign', ...def }); this.defs.sort((a, b) => (a.stage ?? 1e9) - (b.stage ?? 1e9)); return this;
   }
 
-  /** Bosses that belong to a mode. @param {string} mode */ forMode(mode) { return this.defs.filter(d => d.mode === mode); }
+  /** The bosses that belong to a mode. */
+  /** @param {string} mode */ forMode(mode) { return this.defs.filter(d => d.mode === mode); }
 
+  /** A boss by id (or null). */
   /** @param {string} id */ get(id) { return this.defs.find(d => d.id === id) || null; }
+  /** The boss of a campaign stage (or null). */
   /** @param {number} stage */ forStage(stage) { return this.defs.find(d => d.stage !== null && d.stage === stage) || null; }
-  /** Makes the boss for a stage. @param {number} stage */ make(stage) { const d = this.forStage(stage); return d ? d.make() : null; }
-  /** The boss makers in stage order (the old BOSSES list). @returns {Function[]} */
+  /** Creates the boss for a stage (or null if that stage has none). */
+  /** @param {number} stage */ make(stage) { const d = this.forStage(stage); return d ? d.make() : null; }
+  /** The boss-making functions in stage order (what the older code's BOSSES list held). */
+  /** @returns {Function[]} */
   makers() { return this.defs.filter(d => d.stage !== null).map(d => d.make); }
 }
 /* ---------- engine bridge (generated by build/tools/wraps-to-pipelines.mjs, then kept by hand) ----------
@@ -7376,31 +7502,41 @@ PIPES.chaseSky.around('078_dec-20-2#187',7887,function(_cs,g,sc,t){const r=_cs(g
 if(window.__TESTMODE)Object.assign(window.__DGX,{hurt,drawStageBg,hzOn,update,render,onKey,onLeft,fireTouch,drawCrosshair,bottled,bottledTap,touchBtn,dbgEnding,throwBottle,getEnding:()=>ENDING,getMode:()=>MODE,getPaused:()=>PAUSED,RH,RS,rsRaise,i3sign,throwSpr,SPx:()=>SP});
 
 /* ---------- Engine services, input actions and screen events (engine rebuild, stage 2) ----------
-   Gives the engine's World named services over the game's existing systems, so new systems (stage 3 on) talk
-   to "audio", "save", "settings", "renderer" and "input" instead of reaching for globals.
+   WHAT THIS FILE DOES: connects the newer engine (engine/, shooter/) to the parts of the game that already existed.
+
+   Services, in simple terms: the older code reaches for global variables directly (SFX for sounds, SAVE for the
+   save file, ctx for the canvas). Newer code instead asks the World for a helper by name: world.service('audio').
+   Each class below is a thin "adapter": it offers a tidy set of methods, and inside just calls the old globals.
+   Why bother: newer code never touches the globals, so swapping the implementation later (Unity's audio, a cloud
+   save) means rewriting one adapter, not every caller.
    C#/Unity: each service becomes an interface (IAudio, ISaveStore, ISettings, IRenderer) with one implementation. */
 
-/** Sound effects and music. */
+/** AUDIO SERVICE — sound effects and music. */
 class AudioService {
+  // play: plays a sound effect by name (a key of SFX, e.g. 'click'); unknown names are ignored rather than crashing.
   /** @param {string} name a key of SFX, e.g. 'click' */ play(name) { const f = SFX[name]; if (typeof f === 'function') f(); }
+  // music: starts a music track. stopMusic: fades the music out over `fade` seconds.
   /** @param {string} track */ music(track) { musicPlay(track); }
   /** @param {number} [fade=0.5] */ stopMusic(fade = 0.5) { musicStop(fade); }
+  // tone: a generated beep (frequency in Hz, length in seconds, wave shape, volume, optional pitch slide).
   tone(freq, dur, type, vol, slideTo) { tone(freq, dur, type, vol, slideTo); }
 }
 
-/** The player's save file. */
+/** SAVE SERVICE — the player's save file (progress, money, settings). */
 class SaveService {
+  // data: the save data itself. commit: writes it to the browser's storage.
   /** @returns {any} */ get data() { return SAVE; }
   commit() { persist(); }
 }
 
-/** Player settings (the quality-of-life page and friends). */
+/** SETTINGS SERVICE — the player's options (the quality-of-life settings page and friends). */
 class SettingsService {
+  // get: an option's value, or `fallback` if it's never been set. set: changes it and saves straight away.
   /** @param {string} key @param {any} fallback */ get(key, fallback) { return qOn(key, fallback); }
   /** @param {string} key @param {any} value */ set(key, value) { QS()[key] = value; persist(); }
 }
 
-/** Drawing surface. */
+/** RENDERER SERVICE — the drawing surface: the canvas, its drawing context, and its size (960 × 540). */
 class RendererService {
   get context() { return ctx; }
   get canvas() { return cv; }
@@ -7408,57 +7544,109 @@ class RendererService {
   get height() { return H; }
 }
 
+/**
+ * The event announced when the screen the game shows changes (menu, play, journal...).
+ * It copies the game's MODE variable (the older way of tracking screens) until every screen uses ScreenStack.
+ */
 /** The screen the game is showing changed (menu, play, journal ...). Mirrors the game's MODE until screens move to ScreenStack. */
 class ModeChanged { constructor(from, to) { this.from = from; this.to = to; } }
 
+// Register the four helpers with the World under their names.
 ENGINE.world.provide('audio', new AudioService());
 ENGINE.world.provide('save', new SaveService());
 ENGINE.world.provide('settings', new SettingsService());
 ENGINE.world.provide('renderer', new RendererService());
 
+// INPUT ACTIONS: the named actions (popOut, reload...) with the keys they're bound to.
+// KACT is the list the Keys settings page edits: [action, label, key]. Keys arrive here after the player's
+// remapping is applied, so the actions follow whatever keys the player chose.
 // Input actions: the same action list the Keys page remaps. Keyboard keys arrive after the remap, so actions follow it.
 ENGINE.input = ENGINE.world.provide('input', new InputActions(ENGINE.world.events, Object.fromEntries(KACT.map(([a, , k]) => [a, [k]]))));
+// Two actions for the mouse: left button fires, right button reloads.
 ENGINE.input.bindings.fire = ['Mouse0']; ENGINE.input.defaults.fire = ['Mouse0'];
 ENGINE.input.bindings.reloadMouse = ['Mouse2']; ENGINE.input.defaults.reloadMouse = ['Mouse2'];
+// Feed the browser's key and mouse events in. Held-key repeats are ignored (one press = one action), and so is
+// typing in a text box (e.g. entering a name), so typing never triggers game actions.
 addEventListener('keydown', e => { if (!e.repeat && !(e.target && e.target.tagName === 'INPUT')) ENGINE.input.press(e.code); });
 addEventListener('keyup', e => ENGINE.input.release(e.code));
 cv.addEventListener('mousedown', e => ENGINE.input.press('Mouse' + e.button));
 addEventListener('mouseup', e => ENGINE.input.release('Mouse' + e.button));
+// Touch buttons (Hide, Reload...) become a quick press-and-release of 'Touch:<button name>'.
 PIPES.touchBtn.after('engine_input_touch', 99000, function (id) { ENGINE.input.press('Touch:' + id); ENGINE.input.release('Touch:' + id); });
 
+// The engine's own clock, kept alongside the game's: counts frames and seconds, and carries out any entity
+// removals queued during the frame (see World.flush). Order 99000 = runs after everything else in update.
 // Engine time kept alongside the game's own clock.
 {
   PIPES.update.after('engine_frame', 99000, function (rdt) {
     ENGINE.time.frame++; ENGINE.time.elapsed += rdt || 0; ENGINE.world.flush();
   }); }
 
+// For the automated tests: expose these so test scripts can inspect them. (__TESTMODE is only set by the tests.)
 if (window.__TESTMODE) Object.assign(window.__DGX, { ENGINE, PIPES, ModeChanged });
 /* ---------- Speech bubbles: one shape for the whole game (Dec 25) ----------
    The bubble and its pointer are one outline with no seam where they meet. The outline is stroked first at twice the
    border width, then the body and the pointer are filled on top; the pointer reaches into the body, so nothing of the
-   border shows between them. Text in bubbles uses the Western font (Rye). */
+   border shows between them. Text in bubbles uses the Western font (Rye).
+
+   Why that drawing order works, in simple terms: a line drawn along an edge is half inside, half outside the shape.
+   Drawing the outline of both pieces first (at double width), then filling both pieces on top, covers the inner half
+   of every line, including the line where the pointer joins the body. What's left is one clean outer border. */
+/** The font for speech-bubble text: the Western font Rye (a function, so it picks up the font once it has loaded). */
 const SPEECH_FONT=()=>RYE;
+/**
+ * Draws a bubble body with a pointer.
+ *   x, y, w, h, r — the body's left, top, width, height and corner roundness
+ *   a, b, p       — the pointer: two base points on the body's edge (a, b) and its tip (p); p null = no pointer
+ *   fill, line, lw — fill colour, border colour, border width
+ * inn(q): moves a base point up to 10 px into the body, so the filled pointer overlaps the body and hides the seam.
+ */
 /** Draws a bubble body (x,y,w,h, corner r) with a pointer from base points a,b to tip p. Colours: fill, border, border width. */
 function speechShape(g,x,y,w,h,r,a,b,p,fill,line,lw){g.save();g.lineJoin='round';g.lineCap='round';
+ // The rounded rectangle, traced corner to corner with arcTo (which draws the rounded corners).
  const body=()=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
  const cx=x+w/2,cy=y+h/2,inn=q=>{const dx=cx-q[0],dy=cy-q[1],d=Math.hypot(dx,dy)||1,k=Math.min(10,d*0.5);return[q[0]+dx/d*k,q[1]+dy/d*k]};
+ // The pointer triangle; `deep` = with its base pulled into the body (used for the fill).
  const tail=deep=>{const A=deep?inn(a):a,B=deep?inn(b):b;g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(p[0],p[1]);g.lineTo(B[0],B[1]);g.closePath()};
+ // 1) both outlines at double width  2) both fills on top.
  g.strokeStyle=line;g.lineWidth=lw*2;body();g.stroke();if(p){tail(false);g.stroke()}
  g.fillStyle=fill;body();g.fill();if(p){tail(true);g.fill()}g.restore()}
+/**
+ * Works out where a bubble's pointer goes so it points at a speaker at (tx, ty).
+ * It picks the side of the bubble facing the speaker (below, above, left or right), puts the pointer's base on that
+ * side (kept away from the corners), and the tip partway to the speaker, but no longer than maxLen.
+ * If the speaker is very close, the pointer would be a stub, so it's stretched to at least minLen (24 px).
+ * half: half the pointer's base width. Returns [a, b, p] (base, base, tip) or null if there's no speaker.
+ */
 /** Pointer base points for a bubble at (x,y,w,h) pointing at (tx,ty): on the side facing the target. Returns [a,b,p] or null. */
 function speechTail(x,y,w,h,tx,ty,half,maxLen,minLen){minLen=minLen==null?24:minLen;if(tx==null)return null;half=half||12;maxLen=maxLen||60;let a,b,p;
+ // speaker below the bubble: pointer on the bottom edge
  if(ty>=y+h){const bx=Math.max(x+20+half,Math.min(x+w-20-half,tx));a=[bx-half,y+h];b=[bx+half,y+h];p=[bx+(tx-bx)*0.5,Math.min(ty,y+h+maxLen)]}
+ // speaker above: top edge
  else if(ty<=y){const bx=Math.max(x+20+half,Math.min(x+w-20-half,tx));a=[bx-half,y];b=[bx+half,y];p=[bx+(tx-bx)*0.5,Math.max(ty,y-maxLen)]}
+ // speaker to the left: left edge
  else if(tx<x){const by=Math.max(y+14+half*0.8,Math.min(y+h-14-half*0.8,ty));a=[x,by-half*0.8];b=[x,by+half*0.8];p=[Math.max(tx,x-maxLen),by]}
+ // otherwise to the right: right edge
  else{const by=Math.max(y+14+half*0.8,Math.min(y+h-14-half*0.8,ty));a=[x+w,by-half*0.8];b=[x+w,by+half*0.8];p=[Math.min(tx,x+w+maxLen),by]}
+ // Too short? Push the tip straight out from that edge (ux, uy = which way is "out") to minLen.
  const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(Math.hypot(p[0]-mx,p[1]-my)<minLen){const ux=a[0]===b[0]?(a[0]===x?-1:1):0,uy=a[1]===b[1]?(a[1]===y?-1:1):0;p=[mx+ux*minLen+(p[0]-mx)*0.3*(ux?0:1),my+uy*minLen+(p[1]-my)*0.3*(uy?0:1)]}
  return[a,b,p]}
+/** Splits text into lines that fit `mw` pixels wide in the bubble font at `size`, breaking between words. */
 /** Wraps text to a pixel width in the bubble font. */
 function speechWrap(g,t,mw,size){g.font=`${size}px ${SPEECH_FONT()}`;const o=[];let c='';for(const w_ of String(t).split(' ')){const n=c?c+' '+w_:w_;if(g.measureText(n).width>mw&&c){o.push(c);c=w_}else c=n}if(c)o.push(c);return o}
+/**
+ * A complete speech bubble: the shape, the pointer towards the speaker (tx, ty) and the text lines.
+ * Options (o): r corner, fill/line/lw colours, col text colour, half/maxLen/minLen pointer sizes, textY a fixed first
+ * line height, typed = how many characters to show so far (for the typewriter effect; leave out to show all),
+ * next = show the small bobbing orange arrow in the corner that says "click to continue" (the text shifts left
+ * 8 px to make room for it).
+ */
 /** A whole bubble: body, pointer toward (tx,ty), the lines in the Western font; typed = characters shown so far (optional). */
 function speechBubble(g,x,y,w,h,tx,ty,lines,size,o){o=o||{};const T=speechTail(x,y,w,h,tx,ty,o.half,o.maxLen,o.minLen);speechShape(g,x,y,w,h,o.r||14,T&&T[0],T&&T[1],T&&T[2],o.fill||'#fff8ec',o.line||'#7a4b22',o.lw||3);
+ // lh = line height; lines are centred vertically unless textY is given. `left` counts down the characters still allowed.
  const lh=size+7;let yy=(o.textY!=null?o.textY:y+h/2-(lines.length-1)*lh/2)+1,left=o.typed==null?1e9:o.typed;
  for(const ln of lines){const s=left>=ln.length?ln:ln.slice(0,Math.max(0,left));left-=ln.length+1;txt(g,s,x+w/2-(o.next?8:0),yy,size,o.col||'#3a2414','center');yy+=lh}
+ // The continue arrow: a little pixel triangle (rows getting narrower) under a bar, bobbing up and down 4 px.
  if(o.next){const bob=Math.round(Math.abs(Math.sin(performance.now()/200))*4),ax=x+w-24,ay=y+h-18+bob;const P_=[[0,0,9],[1,1,7],[2,2,5],[3,3,3],[4,4,1]];g.fillStyle='#e08a2b';for(const [dy,dx,ww] of P_)g.fillRect(ax+dx*2-9,ay+dy*2-4,ww*2,2);g.fillStyle='#7a4b22';g.fillRect(ax-9,ay-6,18,2)}}
 /* ---------- Shooter kit hookup (engine rebuild, stage 3a) ----------
    - The player is an entity: Health, Invulnerable, Cover, DeadEye, Wallet, Combo and Loadout components are the
@@ -7466,86 +7654,183 @@ function speechBubble(g,x,y,w,h,tx,ty,lines,size,o){o=o||{};const T=speechTail(x
    - The HUD is a layout of widgets. The generic ones (health, Dead-eye, timer, money, hint) come from the shooter
      kit and draw from a view; the game's own widgets (combo badge, outlaws left, boss bars, weapons, chase meters,
      controls) are below.
-   - Weapon names and numbers come from shooter/data/weapons.js. */
+   - Weapon names and numbers come from shooter/data/weapons.js.
 
+   In plain terms: this file plugs the shared shooter parts (shooter/) into the campaign. G is the current stage's
+   state object (hearts, time, outlaws...). */
+
+/**
+ * UI KIT — the drawing helpers every HUD widget uses (panels, rounded boxes, text styles, the heart shape, money
+ * formatting, the reload bar). Each one just calls the game's existing drawing function of the same name; the
+ * `(...a) =>` form passes along whatever inputs it's given. Registered with the World as the 'ui' service.
+ */
 /** The UI kit service the shooter kit's widgets draw with. */
 const UI_KIT = ENGINE.world.provide('ui', { panel: (...a) => panel(...a), rr: (...a) => rr(...a), txt: (...a) => txt(...a), sans: (...a) => sans(...a),
   outlined: (...a) => outlined(...a), heartPath: (...a) => heartPath(...a), money: (...a) => money(...a), relBar: (...a) => relBar(...a) });
 
+// The campaign's player entity, linked to each stage's G (see shooter/systems/PlayerBinding.js), and the
+// invincibility countdown rule.
 ENGINE.player = new PlayerBinding(ENGINE.world);
 ENGINE.world.addSystem(new InvulnerabilitySystem());
+/**
+ * POWER-UP CONTEXT — what the shared power-up code needs from the campaign (see shooter/systems/PowerUps.js):
+ * hearts cap at 12, a heart pickup gives 2, Dead-eye caps at DE_MAX bars, golden rounds fill both cylinders with
+ * gold, a clock adds `clockT` seconds, and comboUp raises the combo.
+ */
 /** What power-ups need from this game. */
 const PU_CTX = { healthCap: 12, healthGain: 2, get deadEyeMax() { return DE_MAX; },
   goldRounds: () => [G.L, G.R].forEach(g => { g.mag = ['gold', 'gold', 'gold', 'gold', 'gold', 'gold']; g.reloading = false; g.rt = 0; g.jam = false; g.clearing = false; }),
   addTime: () => { G.time += tune('clockT'); }, comboUp: () => comboUp() };
 // bind the stage state to the player entity before anything runs each frame
+// (order 1 = the innermost step, so the link is in place before any other update code reads G.hp and friends)
 PIPES.update.around('shooter_bind_player', 1, function (next, rdt) { if (G) ENGINE.player.sync(G, RUN); return next(rdt); });
 
 // ---- the game's HUD widgets (drawing exactly as before) ----
+// These are the widgets specific to this game. Each is a HudWidget (shooter/hud/HudWidget.js). Most read G
+// directly rather than the view, because they draw game-specific things (the boss, the chase) the view doesn't carry.
+
+/**
+ * WARNINGS — the big red "RELOAD" / "DUCK FOR COVER" flashes. They fade by real time (performance.now(), in
+ * milliseconds), not game time, so they still fade during slow motion. G.wfT remembers when it last drew; the gap
+ * is capped at 0.1 s so a long pause doesn't skip the whole fade.
+ */
 class WarnFlashWidget extends HudWidget {
   constructor() { super('warnFlash'); }
   draw(g, v, ui) {
-{const n=performance.now();drawWarnFlash(g,Math.min(0.1,(n-(G.wfT||n))/1000));G.wfT=n}
+    { const n = performance.now(); drawWarnFlash(g, Math.min(0.1, (n - (G.wfT || n)) / 1000)); G.wfT = n; }
   }
 }
+/** COMBO — the combo badge under the money ("Combo x3", "Combo lost"). Not shown at the shooting range. */
 class ComboWidget extends HudWidget {
   constructor() { super('combo'); }
   visible(v) { return !G.range; }
   draw(g, v, ui) {
-drawComboBadge(g,813,82);
+    drawComboBadge(g, 813, 82);
   }
 }
+/**
+ * OUTLAWS LEFT — "Outlaws left: 7" (or "Boss incoming!" at 0) under the money, while outlaws are being cleared.
+ * It moves down from y 78 to y 116 whenever the combo badge is showing, so the two never overlap.
+ */
 class OutlawsLeftWidget extends HudWidget {
   constructor() { super('outlawsLeft'); }
   draw(g, v, ui) {
-if(G.phase==='clear'||G.phase==='wait'){const left=Math.max(0,G.total-G.kills);outlined(g,left?`Outlaws left: ${left}`:'Boss incoming!',886,cm()>1||(G.combo||0)>0||(G.comboBreak||0)>0?116:78,15,'#fff8ec','right')}
+    if (G.phase === 'clear' || G.phase === 'wait') {
+      const left = Math.max(0, G.total - G.kills);
+      outlined(g, left ? `Outlaws left: ${left}` : 'Boss incoming!', 886, cm() > 1 || (G.combo || 0) > 0 || (G.comboBreak || 0) > 0 ? 116 : 78, 15, '#fff8ec', 'right');
+    }
   }
 }
+/**
+ * BOSS BAR — the boss's health, shown during the boss fight.
+ *  - Boss 7 (index 6, the train) gets a wide bar across the top, because the left side of that stage is busy.
+ *  - Every other boss gets a tall bar down the left side with his name on top (one word per line; long words in
+ *    smaller text). The red part shrinks from the top as he loses health.
+ *  - The `if(false)` part is an old top-centre bar kept switched off. (A candidate to delete.)
+ */
 class BossBarWidget extends HudWidget {
   constructor() { super('boss'); }
   draw(g, v, ui) {
-const boss=G.boss&&(G.phase==='boss'||G.phase==='done')?G.boss:null;
- if(boss&&boss.i===6){panel(g,240,10,340,50,'#9a1f18');txt(g,boss.name,410,26,15,'#4a2c14');rr(g,258,40,304,11,5.5);g.fillStyle='#ecd5c8';g.fill();const f=boss.hp/boss.max;if(f>0){rr(g,258,40,Math.max(11,304*f),11,5.5);g.fillStyle='#c0392b';g.fill()}}
- else if(boss){rr(g,12,128,72,300,20);g.fillStyle='#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle='#9a1f18';g.stroke();const ws=boss.name.split(' ');ws.forEach((w,k)=>txt(g,w,48,146+k*15,w.length>8?11:13,'#4a2c14'));const by0=150+ws.length*15,bh=414-by0;rr(g,38,by0,20,bh,10);g.fillStyle='#ecd5c8';g.fill();const f=boss.hp/boss.max;if(f>0){rr(g,38,by0+bh*(1-f),20,Math.max(20,bh*f),10);g.fillStyle='#c0392b';g.fill()}}
- if(false){panel(g,300,66,360,48,'#9a1f18');txt(g,boss.name,480,81,16,'#4a2c14');rr(g,320,94,320,11,5.5);g.fillStyle='#ecd5c8';g.fill();const f=boss.hp/boss.max;if(f>0){rr(g,320,94,Math.max(11,320*f),11,5.5);g.fillStyle='#c0392b';g.fill()}}
+    const boss = G.boss && (G.phase === 'boss' || G.phase === 'done') ? G.boss : null;
+    if (boss && boss.i === 6) {
+      panel(g, 240, 10, 340, 50, '#9a1f18'); txt(g, boss.name, 410, 26, 15, '#4a2c14');
+      rr(g, 258, 40, 304, 11, 5.5); g.fillStyle = '#ecd5c8'; g.fill();
+      const f = boss.hp / boss.max; if (f > 0) { rr(g, 258, 40, Math.max(11, 304 * f), 11, 5.5); g.fillStyle = '#c0392b'; g.fill(); }
+    }
+    else if (boss) {
+      rr(g, 12, 128, 72, 300, 20); g.fillStyle = '#fff8ec'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#9a1f18'; g.stroke();
+      const ws = boss.name.split(' '); ws.forEach((w, k) => txt(g, w, 48, 146 + k * 15, w.length > 8 ? 11 : 13, '#4a2c14'));
+      const by0 = 150 + ws.length * 15, bh = 414 - by0;   // the bar starts under the name and ends at y 414
+      rr(g, 38, by0, 20, bh, 10); g.fillStyle = '#ecd5c8'; g.fill();
+      const f = boss.hp / boss.max; if (f > 0) { rr(g, 38, by0 + bh * (1 - f), 20, Math.max(20, bh * f), 10); g.fillStyle = '#c0392b'; g.fill(); }
+    }
+    if (false) { panel(g, 300, 66, 360, 48, '#9a1f18'); txt(g, boss.name, 480, 81, 16, '#4a2c14'); rr(g, 320, 94, 320, 11, 5.5); g.fillStyle = '#ecd5c8'; g.fill(); const f = boss.hp / boss.max; if (f > 0) { rr(g, 320, 94, Math.max(11, 320 * f), 11, 5.5); g.fillStyle = '#c0392b'; g.fill(); } }
   }
 }
+/**
+ * WEAPONS — the gun HUD at the bottom. In order of preference:
+ *  1. a long gun is out: wHUD draws its first-person view and ammo pill (and returns true);
+ *  2. touch screen (landscape): the touch gun panel;
+ *  3. otherwise: the two six-shooter panels in the bottom corners, with their cylinders (A = left, D = right;
+ *     a badge turns orange while its key is held).
+ */
 class WeaponPanelWidget extends HudWidget {
   constructor() { super('weapons'); }
   draw(g, v, ui) {
-if(typeof wHUD==='function'&&wHUD(g)){}else if(TOUCH&&!isPortrait())drawTouchGuns(g);else{panel(g,10,434,252,96);panel(g,698,434,252,96);
- drawCyl(g,58,482,G.L,'A',!!keys.KeyA,-1);drawCyl(g,902,482,G.R,'D',!!keys.KeyD,1)}
+    if (typeof wHUD === 'function' && wHUD(g)) {}
+    else if (TOUCH && !isPortrait()) drawTouchGuns(g);
+    else {
+      panel(g, 10, 434, 252, 96); panel(g, 698, 434, 252, 96);
+      drawCyl(g, 58, 482, G.L, 'A', !!keys.KeyA, -1); drawCyl(g, 902, 482, G.R, 'D', !!keys.KeyD, 1);
+    }
   }
 }
+/**
+ * SITUATION — one message about what's happening, depending on the stage:
+ *  - On a chase stage where you can kick up dust: the "Kickup Dust" meter on the right (fills up to Ready; while
+ *    hiding in dust it shows how much hiding time is left).
+ *  - On the train chase: the train meter on the right. The horse icon slides down as you fall behind (gap 0 =
+ *    caught up, 1 = lost). Green / orange / red by distance, the distance in feet, an arrow for whether you're
+ *    gaining (▲), losing (▼) or holding (■), "Hold W!" when you're losing ground, a big flashing "W to catch up!"
+ *    when you're about to lose the train (under 3 s at this rate, or nearly at the end), and "Dodge!".
+ *  - Otherwise, while in cover: "In cover · press W to pop out" (its height is this.y, so a mode can move it).
+ */
 class SituationWidget extends HudWidget {
   constructor(o = {}) { super('situation', { y: 410, ...o }); }
   draw(g, v, ui) {
-if(G.chase&&chaseDust()){const X=890,Y=128,PW=60,PH=300,m=G.dustT>0?0:G.dustM;panel(g,X,Y,PW,PH);sans(g,'Kickup',X+PW/2,Y+16,10,'#4a2c14','center',800);sans(g,'Dust',X+PW/2,Y+29,10,'#4a2c14','center',800);sans(g,'Cooldown',X+PW/2,Y+42,9,'#7a5a3a','center',700);
-  const bx=X+18,bt=Y+54,bh=PH-96;rr(g,bx,bt,24,bh,10);g.fillStyle='#efdcb8';g.fill();if(G.dustT>0){const f=G.dustT/Math.max(0.01,G.dustDur);rr(g,bx,bt+bh-bh*f,24,Math.max(10,bh*f),10);g.fillStyle='#b8c4d6';g.fill()}else if(m>0.02){rr(g,bx,bt+bh-bh*m,24,Math.max(10,bh*m),10);g.fillStyle=m>=1?'#c49a5e':'#d9b77e';g.fill()}
-  for(let k=0;k<3;k++){g.fillStyle=m>=1?'#c49a5e':'#9a8a78';g.beginPath();g.arc(X+18+k*12,Y+PH-24-(k%2)*4,7,0,7);g.fill()}sans(g,G.dustT>0?'Hidden':m>=1?'Ready':Math.round(m*100)+'%',X+PW/2,Y+PH-8,10,'#4a2c14','center',800)}
- else if(G.chase){const c=G.chase,gap=Math.min(1,c.gap),rate=c.rate||0,X=896,Y=140,PW=54,PH=286,bt=Y+50,bb=Y+PH-42,col=gap<0.5?'#5a9a40':gap<0.75?'#e08a2b':'#d6332a';
-  panel(g,X,Y,PW,PH);g.imageSmoothingEnabled=false;g.drawImage(SP.p.engine,X+5,Y+10,44,24);sans(g,'Train',X+PW/2,Y+42,10,'#4a2c14','center',800);
-  rr(g,X+PW/2-7,bt,14,bb-bt,7);g.fillStyle='#efdcb8';g.fill();const hy=bt+(bb-bt)*gap;rr(g,X+PW/2-7,hy,14,Math.max(14,bb-hy),7);g.fillStyle=col;g.fill();
-  g.drawImage(SP.p.horseSide,X+PW/2-15,hy-12,30,19);sans(g,`${Math.round(gap*400)} ft`,X+PW/2,Y+PH-24,12,'#4a2c14','center',800);
-  const st=rate<-0.01?['▲','#5a9a40']:rate>0.01?['▼','#d6332a']:['■','#7a5a3a'];sans(g,st[0],X+PW/2,Y+PH-10,11,st[1],'center',800);
-  if(rate>0.01&&G.phase!=='done')outlined(g,T('Hold W!'),X-8,hy+4,16,'#d6332a','right');
-  const ttl=rate>0.001?(1-gap)/rate:99;if(G.phase!=='done'&&(ttl<3||gap>0.88)&&(G.t*4%2<1))outlined(g,T('W to catch up!'),480,250,54,'#d6332a');
-  if(G.dodge>0)outlined(g,'Dodge!',480,430,17,'#f2c94c')}
- else if(G.coverT>0.6&&G.phase!=='done')outlined(g,T('In cover · press W to pop out'),480,this.y,17,'#fff8ec');
+    if (G.chase && chaseDust()) {
+      // X, Y, PW, PH: the panel; m: the meter's fill (0 while hiding in dust).
+      const X = 890, Y = 128, PW = 60, PH = 300, m = G.dustT > 0 ? 0 : G.dustM;
+      panel(g, X, Y, PW, PH); sans(g, 'Kickup', X + PW / 2, Y + 16, 10, '#4a2c14', 'center', 800); sans(g, 'Dust', X + PW / 2, Y + 29, 10, '#4a2c14', 'center', 800); sans(g, 'Cooldown', X + PW / 2, Y + 42, 9, '#7a5a3a', 'center', 700);
+      const bx = X + 18, bt = Y + 54, bh = PH - 96;
+      rr(g, bx, bt, 24, bh, 10); g.fillStyle = '#efdcb8'; g.fill();
+      if (G.dustT > 0) { const f = G.dustT / Math.max(0.01, G.dustDur); rr(g, bx, bt + bh - bh * f, 24, Math.max(10, bh * f), 10); g.fillStyle = '#b8c4d6'; g.fill(); }
+      else if (m > 0.02) { rr(g, bx, bt + bh - bh * m, 24, Math.max(10, bh * m), 10); g.fillStyle = m >= 1 ? '#c49a5e' : '#d9b77e'; g.fill(); }
+      // three little dust puffs at the bottom (golden when ready)
+      for (let k = 0; k < 3; k++) { g.fillStyle = m >= 1 ? '#c49a5e' : '#9a8a78'; g.beginPath(); g.arc(X + 18 + k * 12, Y + PH - 24 - (k % 2) * 4, 7, 0, 7); g.fill(); }
+      sans(g, G.dustT > 0 ? 'Hidden' : m >= 1 ? 'Ready' : Math.round(m * 100) + '%', X + PW / 2, Y + PH - 8, 10, '#4a2c14', 'center', 800);
+    }
+    else if (G.chase) {
+      // gap: 0 caught up … 1 lost; rate: how fast the gap is growing (negative = closing); bt/bb: the bar's top and bottom.
+      const c = G.chase, gap = Math.min(1, c.gap), rate = c.rate || 0, X = 896, Y = 140, PW = 54, PH = 286, bt = Y + 50, bb = Y + PH - 42, col = gap < 0.5 ? '#5a9a40' : gap < 0.75 ? '#e08a2b' : '#d6332a';
+      panel(g, X, Y, PW, PH); g.imageSmoothingEnabled = false; g.drawImage(SP.p.engine, X + 5, Y + 10, 44, 24); sans(g, 'Train', X + PW / 2, Y + 42, 10, '#4a2c14', 'center', 800);
+      rr(g, X + PW / 2 - 7, bt, 14, bb - bt, 7); g.fillStyle = '#efdcb8'; g.fill();
+      const hy = bt + (bb - bt) * gap;   // the horse's height on the bar
+      rr(g, X + PW / 2 - 7, hy, 14, Math.max(14, bb - hy), 7); g.fillStyle = col; g.fill();
+      g.drawImage(SP.p.horseSide, X + PW / 2 - 15, hy - 12, 30, 19); sans(g, `${Math.round(gap * 400)} ft`, X + PW / 2, Y + PH - 24, 12, '#4a2c14', 'center', 800);
+      const st = rate < -0.01 ? ['▲', '#5a9a40'] : rate > 0.01 ? ['▼', '#d6332a'] : ['■', '#7a5a3a']; sans(g, st[0], X + PW / 2, Y + PH - 10, 11, st[1], 'center', 800);
+      if (rate > 0.01 && G.phase !== 'done') outlined(g, T('Hold W!'), X - 8, hy + 4, 16, '#d6332a', 'right');
+      // ttl = "time to lose": seconds until the gap reaches 1 at the current rate (99 if not losing ground).
+      const ttl = rate > 0.001 ? (1 - gap) / rate : 99; if (G.phase !== 'done' && (ttl < 3 || gap > 0.88) && (G.t * 4 % 2 < 1)) outlined(g, T('W to catch up!'), 480, 250, 54, '#d6332a');
+      if (G.dodge > 0) outlined(g, 'Dodge!', 480, 430, 17, '#f2c94c');
+    }
+    else if (G.coverT > 0.6 && G.phase !== 'done') outlined(g, T('In cover · press W to pop out'), 480, this.y, 17, '#fff8ec');
   }
 }
+/**
+ * STATUS AND CONTROLS — "Muted (M)" when the sound is off, "DEBUG" when a debug cheat is on (invincible, endless
+ * ammo, endless Dead-eye), and the controls: the touch buttons on a touch screen, otherwise the pause button.
+ */
 class StatusAndControlsWidget extends HudWidget {
   constructor() { super('status'); }
   draw(g, v, ui) {
-if(muted)sans(g,'Muted (M)',942,96,12,'#fff8ec','right');if(DBG.unlocked&&(DBG.inv||DBG.ammo||DBG.de))outlined(g,'DEBUG',942,110,13,'#9fd0e8','right');if(TOUCH)drawTouchHUD(g);else drawPauseBtn(g)
+    if (muted) sans(g, 'Muted (M)', 942, 96, 12, '#fff8ec', 'right');
+    if (DBG.unlocked && (DBG.inv || DBG.ammo || DBG.de)) outlined(g, 'DEBUG', 942, 110, 13, '#9fd0e8', 'right');
+    if (TOUCH) drawTouchHUD(g); else drawPauseBtn(g);
   }
 }
 
+/** The campaign's HUD: every widget in drawing order (later ones are drawn on top). */
 /** The play HUD, top to bottom in draw order. */
 const GAME_HUD = new HudLayout();
 for (const w of [new WarnFlashWidget(), new HealthBar(), new DeadEyeBar(), new StageTimer(), new ComboWidget(), new MoneyPanel(), new OutlawsLeftWidget(),
   new BossBarWidget(), new WeaponPanelWidget(), new SituationWidget(), new HintBanner(), new StatusAndControlsWidget()]) GAME_HUD.add(w);
 
+/**
+ * The view: the numbers the shared widgets draw from. One object reused every frame (making a new one each frame
+ * would create 60 throwaway objects a second for the browser to clean up). hudView() refreshes it from G and RUN
+ * (RUN = the whole run's state, which carries Dead-eye between stages).
+ */
 /** What the generic widgets read. */
 const HUD_VIEW = { hp: 0, slow: false, touch: false, deadEyeBars: [0, 0], time: 0, t: 0, phase: '', score: 0, hint: '', hintT: 0 };
 function hudView() { const v = HUD_VIEW; v.hp = G.hp; v.slow = !!G.slow; v.touch = TOUCH; v.deadEyeBars = deVals(RUN.deadeye); v.time = G.time; v.t = G.t; v.phase = G.phase; v.score = G.score; v.hint = G.hint; v.hintT = G.hintT; return v; }
@@ -7563,14 +7848,36 @@ if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_HUD, PLAYER: () => ENG
      room     a small room, targets a few steps away (lessons, the Shooting Range,
               the train car interior)                                               world 30%, beyond 6%
    A new level or mode picks the profile that matches its distances. */
+/** The depth profiles: for each, how much of the cover's rise the world ('mid') and the far layer ('far') move.
+ *  `on` switches the whole effect off (for comparisons). */
 const COVER_PAR = { on: true, outdoor: { mid: 0.20, far: 0.04 }, street: { mid: 0.25, far: 0.05 }, room: { mid: 0.30, far: 0.06 } };
+/**
+ * How many pixels a layer rises right now.
+ *   t: how far into cover (0 out … 1 hidden)  depth: 'mid' or 'far'  rise: how far the cover itself rises (250 default)
+ *   prof: the scene's profile name
+ * Below t = 0.3 it's 0 (so aiming is never affected). From 0.3 to 1, k goes 0 → 1 and e is a "smoothstep" of k: it
+ * starts and ends gently instead of moving at a constant speed, which looks like a natural head movement.
+ * Rounded to whole pixels so pixel art stays crisp.
+ */
 function coverPar(t, depth, rise, prof) { if (!COVER_PAR.on || !(t > 0.3)) return 0; const P = COVER_PAR[prof || 'outdoor'] || COVER_PAR.outdoor, k = Math.min(1, (t - 0.3) / 0.7), e = k * k * (3 - 2 * k); return Math.round(e * (rise || 250) * (P[depth] || 0)); }
 // the train car: the view through the windows is drawn on its own canvas so it can sit lower and be carried on above
+// (One spare off-screen canvas, made the first time it's needed and then reused, so a new one isn't made every frame.)
 let COVER_TV = null; function coverTvCanvas() { if (!COVER_TV) { COVER_TV = document.createElement('canvas'); COVER_TV.width = W; COVER_TV.height = H; } return COVER_TV; }
+/** Which profile the current campaign stage uses: 'room' inside (the train car), otherwise 'outdoor'. */
 function stagePar() { return G && G.st && G.st.type === 'interior' ? 'room' : 'outdoor'; }
 
 // campaign stages: the world is already shifted by the mid amount (src/legacy/024); here the sky and mountains are drawn
 // lower by the difference so they rise less, and the ground is carried on below the screen's edge
+//
+// Step by step:
+//  - Skip chase stages and the range (they handle themselves), and when not in cover (m = 0).
+//  - d = mid rise minus far rise: since the whole world is already lifted by m, drawing the far layer d lower
+//    leaves it lifted by only the far amount.
+//  - The background is pre-split into a far part (sky, mountains) and a near part (G.hz, built by hzBuild). The
+//    far part is drawn d lower (with the heat-haze shimmer if it's on), then the near part on top.
+//    Interiors, or buildings that shake (jolt/wob), just use the normal drawing.
+//  - Finally, the bottom 3 rows of the background are stretched down to fill the gap left at the bottom of the
+//    screen when the world rises, so no empty strip shows.
 PIPES.drawStageBg.around('012_cover_parallax#bg', 9100, function (_d, g) {
   if (!G || !G.st || G.chase || G.range) return _d(g); const m = coverPar(G.coverT, 'mid', 250, stagePar()); if (!m) return _d(g);
   const d = m - coverPar(G.coverT, 'far', 250, stagePar()), jolt = G.st.bld && G.st.bld.length && stageBlds().some(b => b.jolt > 0 || b.wob > 0);
@@ -7583,9 +7890,17 @@ if (window.__TESTMODE) Object.assign(window.__DGX, { COVER_PAR, coverPar });
    The shotgun, rifle and bow are classes in shooter/weapons/LongGuns.js. This file is the Campaign/Range/Daily/
    Jailbreak side: the registry, and the ShooterContext that tells the weapons how this game aims, hits, sounds and
    draws. Another mode (Hotel Highscore) gives the same weapons its own context. */
+/** WEAPONS — the list of long guns by code name ('shotgun', 'rifle', 'bow'). Also registered as the 'weapons' service. */
 const WEAPONS = new WeaponRegistry();
 for (const w of [new ShotgunWeapon(), new RifleWeapon(), new BowWeapon()]) WEAPONS.register(w);
 
+/**
+ * SHOOTER CONTEXT — how the campaign answers the weapons' questions (see shooter/weapons/Weapon.js for the list).
+ * Each entry just hands the question to the campaign's existing function: aim = the mouse (mx, my), canShoot =
+ * not in cover, the shotgun blast = sgHit, piercing = pierceAt, and so on. `later` waits `ms` milliseconds then
+ * runs `fn`; `isCurrent` says whether that weapon set is still the one in use (so a delayed auto-reload doesn't
+ * fire after the stage changed).
+ */
 /** @type {ShooterContext} */
 const SHOOTER_CTX = {
   aimX: () => mx, aimY: () => my, canShoot: () => canShoot(), tune: k => tune(k), reloadMul: () => rMul(),
@@ -7600,6 +7915,13 @@ const SHOOTER_CTX = {
 };
 ENGINE.world.provide('weapons', WEAPONS);
 
+/**
+ * SIX-SHOOTERS — the one shared six-shooter object, and its context.
+ * SIX_CTX starts as a copy of SHOOTER_CTX (Object.create makes it inherit every entry) and adds what only the
+ * six-shooters need: a tracer line from the firing gun (left gun at x 200, right at x 760) to the aim point,
+ * stats, clearing jams, reload sounds, the "rusty" modifier, clock power-ups, and which gun is the left one.
+ * Other modes make their own copy and change only what differs (the Hotel's is HT_SIX in 080_hotel.js).
+ */
 /** The six-shooters and what they need from this game. */
 const SIX = new SixShootersWeapon();
 const SIX_CTX = Object.assign(Object.create(SHOOTER_CTX), {
@@ -7609,11 +7931,16 @@ const SIX_CTX = Object.assign(Object.create(SHOOTER_CTX), {
   get touch() { return TOUCH; }, clamp: (v, a, b) => clamp(v, a, b) });
 if (window.__TESTMODE) Object.assign(window.__DGX, { WEAPONS, SHOOTER_CTX, SIX, SIX_CTX });
 /* ---------- Outlaws and bosses as entities (engine rebuild, stage 4) ----------
-   Each outlaw and boss has an entity; its position, health, type and reaction timers live in components, and the
-   outlaw objects read and write them. Reaction timers count down in ReactionTimerSystem. */
+   Each outlaw and boss on screen also has an entity in the World (see engine/core/World.js). Its position,
+   health, type and reaction timers live in that entity's data boxes, and the older outlaw objects read and write
+   those boxes (the same pass-through trick as PlayerBinding). The reaction timers (how long before an outlaw
+   shoots back) count down in ReactionTimerSystem. */
+/** OUTLAWS — keeps one entity per outlaw/boss on screen, in step with the stage's list (game/systems/OutlawEntities.js). */
 const OUTLAWS = new OutlawEntities(ENGINE.world);
 ENGINE.world.addSystem(new ReactionTimerSystem());
-{ let lastG = null;
+// Every frame, after the outlaws have moved: if a new stage started (G is a new object), throw away the old
+// entities; then match the entities to the outlaws on screen. The Hotel has no campaign outlaws, only its boss.
+{ let lastG = null;   // the stage object seen last frame
   PIPES.update.after('outlaw_entities', 7790, function () {
     if (G !== lastG) { OUTLAWS.clear(); lastG = G; }
     if (MODE === 'hotel') OUTLAWS.sync([], currentBoss());
@@ -7622,32 +7949,61 @@ ENGINE.world.addSystem(new ReactionTimerSystem());
 if (window.__TESTMODE) Object.assign(window.__DGX, { OUTLAWS, OUTLAW_TYPES, Transform, Reactions, OutlawType, Bounty, targetsAt, Hittable });
 // Outlaw behaviours and the spawner (engine rebuild stage 4c). The behaviour code lives in game/systems/OutlawBehaviours.js
 // and game/systems/Spawner.js; this file gives them the game through a context and builds the standard brain and spawner.
+//
+// WHAT THE "CONTEXT" OBJECTS ARE: the behaviour code (how an outlaw walks, ducks, shoots) and the spawner code
+// (who appears when) live in shared files that don't know about this game's globals. Each gets a context: an
+// object of small functions and values that hand it what it needs. `get G(){return G}` is a "getter": every
+// time the behaviour code reads ctx.G it gets the CURRENT stage object (a plain `G: G` would freeze the one that
+// existed when this file loaded). The arrow functions like `rand:(a,b)=>rand(a,b)` are the same idea for
+// functions: they always call the latest version, even if another file replaces it later.
+
+/** The standard outlaw brain: the behaviour every ordinary outlaw uses. */
 const OUTLAW_AI=standardOutlawBrain();
+/** What the outlaw brain can use: the stage (G), screen width (W), timing values, random numbers, tuning,
+ *  difficulty, and the game's movement helpers (jumping, falling, knock-back, the red warning flash). */
 const OUTLAW_CTX={get G(){return G},get W(){return W},get RISEK(){return RISEK},get TM(){return TM},
  geom:sp=>geom(sp),rand:(a,b)=>rand(a,b),tune:k=>tune(k),dmod:k=>dmod(k),fV:k=>fV(k),dSpeed:d=>dSpeed(d),
  chaseDust:()=>chaseDust(),dustHold:()=>dustHold(),enemyFire:e=>enemyFire(e),
  updJump:(e,dt)=>updJump(e,dt),updFall:(e,dt)=>updFall(e,dt),updAirDie:(e,dt)=>updAirDie(e,dt),
  kbStepE:(e,dt)=>kbStepE(e,dt),redUpd:(e,dt)=>redUpd(e,dt)};
+/** The standard spawner: decides when and where outlaws appear. */
 const SPAWNER=standardSpawner();
+/** What the spawner can use: the stage, how common each outlaw tier is (TIER_W), "is this spot on screen?",
+ *  random picks, tuning, the functions that create outlaws and jumpers, and the hint banner. */
 const SPAWN_CTX={get G(){return G},get TIER_W(){return TIER_W},onScreen:sp=>onScreen(sp),pick:a=>pick(a),rand:(a,b)=>rand(a,b),tune:k=>tune(k),
  makeEnemy:(sp,t,o)=>makeEnemy(sp,t,o),makeJumper:(sp,o)=>makeJumper(sp,o),jumperRoll:()=>jumperRoll(),hint:m=>hint(m),spawnNext:()=>spawnNext()};
 if(window.__TESTMODE)Object.assign(window.__DGX||{},{OUTLAW_AI,SPAWNER});
 // Bosses (engine rebuild stage 4d). Phases and attacks: game/systems/BossPhases.js. Each boss's update in src/legacy is
 // built with BOSS_AI.brain(b,{before,phases,attacks,after}); BOSS_REGISTRY replaces the fixed BOSSES list.
+//
+// In simple terms: every boss fight is built from the same parts: phases (the fight changes as the boss loses
+// health) and attacks (what he does in each phase). BOSS_AI assembles a boss's behaviour from those parts and
+// announces phase changes as events. BOSS_REGISTRY is the list of every boss and how to create each one.
+
+/** Builds boss behaviour from phases and attacks; announces BossPhaseChanged on the World's message board. */
 const BOSS_AI=new BossBrain(ENGINE.world.events);
+/** Every boss: its id, which stage or mode it belongs to, its name, and `make` (the function that creates it). */
 const BOSS_REGISTRY=new BossRegistry();
+// The nine campaign bosses, one per stage, in order: [id, the function that builds him]. `stage` is the list
+// position (0 = stage 1). The display name comes from BOSSDEF, the campaign's boss table.
 [['madDog',bMadDog],['lou',bLou],['silas',bSilas],['dunn',bDunn],['hoss',bHoss],['conductor',bConductor],['lily',bLily],['dan',bDan],['duke',bDuke]]
  .forEach(([id,make],stage)=>BOSS_REGISTRY.register({id,stage,mode:'campaign',name:BOSSDEF[stage].name,make}));
 // the modes' own bosses: same boss parts, their own triggers and rules
+// Chico (the shooting range's tin-can boss) and Hampton Foster (the Hotel's landlord).
 BOSS_REGISTRY.register({id:'chico',mode:'range',name:'Chico the Tin Can',make:()=>{chicoStart();return G.range.chico}});
 BOSS_REGISTRY.register({id:'hampton',mode:'hotel',name:'Hampton Foster, the Landlord',make:()=>HT&&HT.boss});
-/** The boss on screen now, whichever mode owns it. */
+/** The boss on screen now, whichever mode owns it: Hampton in the Hotel, Chico at the range, else the stage's boss (or null). */
 function currentBoss(){if(MODE==='hotel')return HT?HT.boss:null;if(!G)return null;if(G.range)return G.range.chico||null;return G.boss||null}
 if(window.__TESTMODE)Object.assign(window.__DGX||{},{BOSS_AI,BOSS_REGISTRY,BossPhaseChanged});
 /* ---------- Game modes as recipes (engine rebuild, stage 5) ----------
-   Each mode lists the shared systems and features it uses and its boss. GAME_GAME_MODES.start() switches world systems to match;
-   code outside the world asks GAME_GAME_MODES.uses('deadEye'). A new mode is mostly a new recipe here. */
+   Each mode lists the shared systems and features it uses and its boss. GAME_MODES.start() switches world systems to match;
+   code outside the world asks GAME_MODES.uses('deadEye'). A new mode is mostly a new recipe here. (See engine/core/Modes.js.)
+
+   Recipe fields: id (code name), name (shown to people), uses (shared features it turns on), systems (world rules
+   that run), boss (its one boss) or bossByStage (each stage has its own boss). */
+/** The world rules most modes run: invincibility countdown and outlaw reaction timers. */
 const ALL_SYSTEMS = ['InvulnerabilitySystem', 'ReactionTimerSystem'];
+/** Every mode's recipe. */
 const GAME_MODES = new ModeRegistry(ENGINE.world);
 GAME_MODES.register({ id: 'menu', name: 'Menus', uses: [], systems: ALL_SYSTEMS })
   .register({ id: 'campaign', name: 'Campaign Trail', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses', 'hostages'], systems: ALL_SYSTEMS, bossByStage: true })
@@ -7656,29 +8012,53 @@ GAME_MODES.register({ id: 'menu', name: 'Menus', uses: [], systems: ALL_SYSTEMS 
   .register({ id: 'range', name: 'Shooting Range', uses: ['cover', 'deadEye', 'weapons', 'lessons', 'bosses'], systems: ALL_SYSTEMS, boss: 'chico' })
   .register({ id: 'lab', name: 'Test lab', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'outlaws', 'spawner', 'bosses'], systems: ALL_SYSTEMS, bossByStage: true })
   .register({ id: 'treasure', name: 'Treasure Hunt', uses: [], systems: ALL_SYSTEMS })
+  // The Hotel leaves InvulnerabilitySystem off: it counts its own player's invincibility timer in 080_hotel.js.
   .register({ id: 'hotel', name: 'Hotel Highscore', uses: ['cover', 'deadEye', 'powerUps', 'weapons', 'bosses', 'rooms'], systems: ['ReactionTimerSystem'], boss: 'hampton' });
+/**
+ * Works out which mode is running by looking at the game's state. The older code starts modes in many different
+ * places, so rather than changing all of them to call GAME_MODES.start(), we read the state each frame:
+ * the screen (MODE) first, then flags on the stage object (range, test lab, Jailbreak, daily challenge).
+ */
 /** Which recipe fits what is on screen now (the old code starts modes in many places, so this reads the state). */
 function currentModeId() {
   if (MODE === 'hotel') return 'hotel'; if (MODE === 'treasure') return 'treasure';
   if (!G || MODE === 'menu' || MODE === 'title' || MODE === 'trail' || MODE === 'journal') return 'menu';
   if (G.range) return 'range'; if (G.test) return 'lab'; if (G.rush) return 'jailbreak'; if (G.daily) return 'daily'; return 'campaign';
 }
+// Every frame, before the update runs, start the mode that fits (does nothing if it's already running).
 PIPES.update.around('modes_follow_state', 9990, function (next, rdt) { GAME_MODES.start(currentModeId()); return next(rdt); });
 if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_MODES, BOSS_REGISTRY, currentModeId, currentBoss });
 /* ---------- Screens (engine rebuild, stage 5) ----------
    SCREENS (made in 016) is the engine's ScreenStack: MODE is its bottom screen and PAUSED is the pause overlay. This is
    how each screen draws. A screen nobody lists here draws like play (play, countdown, poster, result, fail ...).
    A new screen: add SCREEN_DRAW.myScreen = g => {...} and set MODE = 'myScreen'. */
+/**
+ * SCREEN_DRAW — for each screen name, the function that draws it (g = the canvas drawing context).
+ * menu also draws the debug link; title is the map; hotel is Hotel Highscore; and so on.
+ */
 const SCREEN_DRAW = {
   menu: g => { drawMenu(g); drawDebugLink(g); },
   debug: g => drawDebug(g), ending: g => drawEnding(g), shop: g => drawShop(g), journal: g => drawJournal(g), daily: g => drawDaily(g),
   rushResult: g => drawRushRes(g), title: g => drawMap(g), trail: g => drawTrail(g), gunsmith: g => drawGunsmith(g), loadout: g => drawLoadout(g),
   hotel: g => drawHotel(g), treasure: g => drawTreasure(g),
   // play and the screens drawn over the stage (the pause menu is drawn here too, under the "Go!" banner, as before)
-  play: ctx => { renderPlay(ctx);if(MODE==='countdown')drawCountdown(ctx);else if(MODE==='poster'||MODE==='claimed')drawPoster(ctx);else if(MODE==='result')drawResult(ctx);else if(MODE==='fail')drawFail(ctx);else if(PAUSED){drawPauseMenu(ctx);drawDebugPause(ctx)}if(MODE==='play'&&G&&G.goT>0){ctx.globalAlpha=Math.min(1,G.goT*2);outlined(ctx,'Go!',480,250,110,'#f2c94c');ctx.globalAlpha=1} },
+  // Draws the stage, then whichever screen sits on it: the 3-2-1 countdown, the Wanted poster, the results, the
+  // "you were gunned down" screen, or the pause menu. Then the big "Go!" that fades out at the start (goT counts down).
+  play: ctx => {
+    renderPlay(ctx);
+    if (MODE === 'countdown') drawCountdown(ctx);
+    else if (MODE === 'poster' || MODE === 'claimed') drawPoster(ctx);
+    else if (MODE === 'result') drawResult(ctx);
+    else if (MODE === 'fail') drawFail(ctx);
+    else if (PAUSED) { drawPauseMenu(ctx); drawDebugPause(ctx); }
+    if (MODE === 'play' && G && G.goT > 0) { ctx.globalAlpha = Math.min(1, G.goT * 2); outlined(ctx, 'Go!', 480, 250, 110, '#f2c94c'); ctx.globalAlpha = 1; }
+  },
+  // The pause overlay draws nothing itself: each screen draws its own pause menu (see play above, and the Hotel).
   pause: () => {},
 };
 // screen changes as the older ModeChanged events (the bottom screen only)
+// The stack announces every change, including the pause menu opening; older listeners only care when the bottom
+// screen changes (menu -> play), so this passes those on as ModeChanged and ignores the rest.
 { let lastBase = MODE; ENGINE.world.events.on(ScreenChanged, () => { const b = SCREENS.base; if (b !== lastBase) { const from = lastBase; lastBase = b; ENGINE.world.events.emit(new ModeChanged(from, b)); } }); }
 if (window.__TESTMODE) Object.assign(window.__DGX, { SCREENS, SCREEN_DRAW });
 /* ---------- Hotel Highscore on the shared systems (engine rebuild, stage 5) ----------
@@ -8077,36 +8457,74 @@ PIPES.update.around('hotel_wanted', 5575, function (next, rdt) {
 });
 if (window.__TESTMODE) Object.assign(window.__DGX, { htRevealStart,htBounty, htWantedPick, htLookSpr, htAlike, htWanted, htOutlawDown, htProvoke });
 /* ---------- limited ammo (Dec 22): shells, rifle rounds and arrows are banked between stages; run dry mid-stage and the Gunsmith sells you a box on the spot at a shootout fee ----------
-   Six-shooters stay unlimited. All ammo carries over and has no cap. The weapon's own magazine/reload behaviour is unchanged; the bank of rounds you own sits behind it. */
+   Six-shooters stay unlimited. All ammo carries over and has no cap. The weapon's own magazine/reload behaviour is unchanged; the bank of rounds you own sits behind it.
+
+   In plain terms: each long gun has two counts. The magazine (what's loaded right now: 2 shells, 5 rounds) works as
+   it always did. Behind it is the bank: how many rounds you own in total, kept in the save file. Firing takes from
+   the bank too; reloading can't load more than you own. If the bank hits zero in the middle of a stage, a box is
+   bought for you automatically (at a markup, the "shootout fee"), and money is allowed to go below zero to pay. */
+/**
+ * The limited-ammo weapons: t = the letter used in their tuning names (amStartS = shotgun starting shells,
+ * amBoxR = rounds in a rifle box, amPriceA = price of a quiver...), the words for one and many, and the box's name.
+ */
 const AMMO_K={shotgun:{t:'S',one:'shell',many:'shells',box:'Shell box'},rifle:{t:'R',one:'round',many:'rounds',box:'Cartridges'},bow:{t:'A',one:'arrow',many:'arrows',box:'Quiver'}};
+/** True if this weapon uses banked ammo (the six-shooters and the Gatling don't). */
 function ammoLimited(k){return !!AMMO_K[k]}
+/** How many rounds you own for a weapon. The first time it's asked, you're given the starting amount. */
 function ammoOf(k){SAVE.ammo=SAVE.ammo||{};if(SAVE.ammo[k]==null)SAVE.ammo[k]=tune('amStart'+AMMO_K[k].t);return SAVE.ammo[k]}
+/** How many rounds a box holds (at least 1). */
 function ammoBox(k){return Math.max(1,Math.round(tune('amBox'+AMMO_K[k].t)))}
+/** A box's normal price at the Gunsmith. */
 function ammoPrice(k){return Math.round(tune('amPrice'+AMMO_K[k].t))}
+/** The "Thank you for your purchase!" note after an automatic buy: t = seconds shown, k = weapon, p = price paid. null = none. */
 let AMMO_MSG=null;
 // money can now go below zero (an automatic purchase you couldn't afford)
+// (This replaces the game's bank() function. The old one never returned less than zero.)
 bank=function(){return Math.round(SAVE.bank||0)};
+/** Buys a box automatically: price plus the shootout fee (amFee percent), adds the rounds, saves, shows the note, and plays two rising tones. */
 function ammoAutoBuy(k){const p=Math.round(ammoPrice(k)*(1+tune('amFee')/100));SAVE.bank=bank()-p;SAVE.ammo[k]=ammoOf(k)+ammoBox(k);persist();AMMO_MSG={t:0,k,p};stat('ammoAutoBuy');try{tone(1200,0.06,'triangle',0.12);setTimeout(()=>tone(1500,0.08,'triangle',0.12),70)}catch(e){}}
+/** Takes n rounds out of the bank (never below 0). Out of ammo: buy a box automatically. */
 function ammoSpend(k,n){if(!ammoLimited(k)||!n)return;SAVE.ammo=SAVE.ammo||{};SAVE.ammo[k]=Math.max(0,ammoOf(k)-n);if(SAVE.ammo[k]<=0)ammoAutoBuy(k);else persist()}
 // hook the long guns: count rounds as they leave the magazine; never let the magazine hold more than you own
+//
+// How: each weapon's fire and update methods are wrapped. f0/u0 keep the original methods (bind(w) keeps them
+// attached to their weapon). The new fire counts the magazine before and after the original runs; the difference
+// is what was fired, and comes off the bank. The new update runs the original, then trims the magazine down to
+// what you own if a reload loaded more. The bow spends an arrow at the moment it switches to 'loose' (just fired).
+// magOf / setMag read and write each weapon's magazine count (shells for the shotgun, n for the rifle).
 {const magOf={shotgun:s=>s.shells,rifle:s=>s.n},setMag={shotgun:(s,v)=>{s.shells=v},rifle:(s,v)=>{s.n=v}};
  for(const k of['shotgun','rifle']){const w=WEAPONS.get(k);if(!w)continue;const f0=w.fire.bind(w),u0=w.update.bind(w);
   w.fire=function(ctx,st,W){const s=W[w.stateKey],before=magOf[k](s);const r=f0(ctx,st,W);const used=before-magOf[k](s);if(used>0)ammoSpend(k,used);return r};
   w.update=function(ctx,s,dt){const r=u0(ctx,s,dt);const own=ammoOf(k);if(magOf[k](s)>own)setMag[k](s,own);return r}}
  const bw=WEAPONS.get('bow');if(bw){const u0=bw.update.bind(bw);bw.update=function(ctx,b,dt){const was=b.st;const r=u0(ctx,b,dt);if(was!=='loose'&&b.st==='loose')ammoSpend('bow',1);return r}}}
 // pickups: with a limited-ammo weapon in hand, golden bullets become that weapon's ammo box
+//
+// The three box pictures, drawn as tiny 9 × 8 pixel art. mkS(width, height, draw) makes a sprite; inside, each
+// R(x, y, w, h, colour) fills a rectangle of pixels. amS = shell box (red shell tops), amR = cartridge box (bullet
+// tips), amA = quiver (arrow feathers). They're added to the game's sprite collection (SP.p).
 const AMMO_SPR={amS:mkS(9,8,R=>{R(0,2,9,6,'#7a4b22');R(0,2,9,1,'#a06a36');R(1,0,2,3,'#c0392b');R(4,0,2,3,'#c0392b');R(7,0,2,3,'#c0392b');R(1,2,2,1,'#d8b040');R(4,2,2,1,'#d8b040');R(7,2,2,1,'#d8b040');R(2,5,5,1,'#e8d8b0')}),
  amR:mkS(9,8,R=>{R(0,3,9,5,'#5a3a1e');R(0,3,9,1,'#7a4b22');for(let x=1;x<9;x+=2){R(x,0,1,3,'#d8b040');R(x,0,1,1,'#b0b8c0')}R(2,5,5,1,'#e8d8b0')}),
  amA:mkS(9,8,R=>{R(2,2,5,6,'#6e4420');R(2,2,1,6,'#8a5a2b');R(2,3,5,1,'#4a2c14');R(3,0,1,2,'#e8e2d0');R(5,0,1,2,'#c0392b');R(4,1,1,1,'#e8e2d0');R(6,1,1,1,'#e8e2d0');R(0,5,2,1,'#8a5a2b')})};
 Object.assign(SP.p,AMMO_SPR);
+// When a pickup is chosen: if it rolled golden bullets and you're holding a limited-ammo weapon, it becomes that
+// weapon's box instead ('amS', 'amR' or 'amA').
 {const pr0=pickReward;pickReward=function(){const r=pr0();const k=curW();return r==='gold'&&ammoLimited(k)?'am'+AMMO_K[k].t:r}}
+// When a box is collected: find which weapon its letter belongs to, add a box of rounds, save, coin sound, and a
+// "+6" pop. Every other pickup goes to the original code (ap0).
 {const ap0=applyPickup;applyPickup=function(type,x,y){const m=/^am([SRA])$/.exec(type||'');if(!m)return ap0(type,x,y);const k=Object.keys(AMMO_K).find(q=>AMMO_K[q].t===m[1]);SFX.coin();stat('pu_'+type);SAVE.ammo=SAVE.ammo||{};SAVE.ammo[k]=ammoOf(k)+ammoBox(k);persist();pop(AMMO_K[k].box+' +'+ammoBox(k),x,y,'#fff1b0',22)}}
 // HUD: rounds banked, beside the long-gun pill; the thank-you note under the money after an automatic purchase
+/** The banked-rounds badge, left of the ammo pill: the count (orange when you're down to one box or less) and the word ("shells"). */
 function ammoBadge(g,k){const n=ammoOf(k),x=334,y=452,w=60,h=28;rr(g,x,y,w,h,14);g.fillStyle='rgba(43,29,20,0.85)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();sans(g,String(n),x+w/2,y+h/2+1,14,n<=ammoBox(k)?'#ffb07a':'#fff8ec','center',900);sans(g,AMMO_K[k].many,x+w/2,y+h+10,10,'#fff8ec','center',800)}
+/**
+ * The thank-you note under the money. Shown for 3.2 s: it fades in over the first moment (t × 6) and out over the
+ * last half-second ((3.2 − t) × 2). It counts up by 1/60 a draw, i.e. by frames. Says what was bought and the fee.
+ */
 function ammoNote(g){if(!AMMO_MSG)return;AMMO_MSG.t+=1/60;const a=Math.min(1,(3.2-AMMO_MSG.t)*2);if(a<=0){AMMO_MSG=null;return}const x=650,y=102,w=240,h=40;g.save();g.globalAlpha=Math.min(1,a,AMMO_MSG.t*6);rr(g,x,y,w,h,12);g.fillStyle='rgba(43,29,20,0.92)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();
  sans(g,'Thank you for your purchase!',x+w/2,y+13,12,'#f2c94c','center',800);sans(g,AMMO_K[AMMO_MSG.k].box+' −'+money(AMMO_MSG.p)+' (+'+Math.round(tune('amFee'))+'% shootout fee)',x+w/2,y+29,11,'#fff8ec','center',700);g.restore()}
+// After the campaign HUD draws: the badge (when a limited-ammo long gun is out) and the note.
 PIPES.drawHUD.around('100_ammo#hud',4839,function(_h,g){_h(g);if(!G)return;const k=curW();if(G.W&&ammoLimited(k)&&k!=='gatling')ammoBadge(g,k);ammoNote(g)});
 // test hook
+// (Lets the automated tests read and set the bank and ammo, and trigger pickups.)
 window.__DGAMMO={get:()=>Object.assign({},SAVE.ammo||{}),set:(k,v)=>{SAVE.ammo=SAVE.ammo||{};SAVE.ammo[k]=v},bank:()=>bank(),setBank:v=>{SAVE.bank=v},msg:()=>AMMO_MSG&&{k:AMMO_MSG.k,p:AMMO_MSG.p},reward:()=>pickReward(),apply:(t)=>applyPickup(t,480,300)};
 /* ---------- Gatling gun + Smoke & Daggers (Dec 22, approved after mockup pass 7) ----------
    Both are bought at the Gunsmith and picked on the weapon screens like the other long guns, and work in every mode
@@ -9912,31 +10330,65 @@ if(window.__TESTMODE){Object.assign(window.__DGX,{startLesson,lesExit,lesHit,les
 /* ---------- Rifle scope on touch, once it's up (Dec 25) ----------
    The scope stays up after a shot. While it's up, a tap anywhere fires at the scope's crosshair once the bolt is back,
    and a drag nudges the aim instead of firing. The game's buttons (reload corner, swap, pause, Dead-eye) work as usual;
-   the reload corner lowers the scope. */
+   the reload corner lowers the scope.
+
+   How a tap and a drag are told apart: we follow one finger from when it touches (touchstart) to when it lifts
+   (touchend), adding up how far it moved. Under 14 pixels in total counts as a tap (fire); more is a drag (aim).
+   "capture: true" makes these listeners run before the game's normal touch handling, and stopImmediatePropagation()
+   then stops the normal handling, so a scope tap isn't also treated as an ordinary tap. */
+/**
+ * The finger being followed: id (the browser's number for that finger; null = none), x/y where it started,
+ * lx/ly where it was last, t0 when it started (ms), moved = total distance moved in pixels.
+ */
 const RST={id:null,x:0,y:0,lx:0,ly:0,t0:0,moved:0};
+/** True if (x, y) is on one of the game's buttons (the rifle HUD's buttons, or the range's buttons), which keep working normally. */
 function rstBtnAt(x,y){if(rhInBtn(x,y))return true;if(typeof BTNS!=='undefined'&&G&&G.range)return BTNS.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);return false}
+// Finger down: only while the scope is up with the rifle out on a touch screen, during play, not paused, not on a button.
+// preventDefault() stops the browser from scrolling or zooming.
 cv.addEventListener('touchstart',e=>{if(!TOUCH||RST.id!=null||!RS.on||!G||MODE!=='play'||PAUSED||!G.W||curW()!=='rifle')return;const t=e.changedTouches[0],[x,y]=tPos(t);if(rstBtnAt(x,y))return;
  RST.id=t.identifier;RST.x=RST.lx=x;RST.y=RST.ly=y;RST.t0=performance.now();RST.moved=0;e.preventDefault();e.stopImmediatePropagation()},{capture:true,passive:false});
+// Finger moving: add up the distance, and move the scope's aim (RS.cx, RS.cy) 1.6× as far as the finger moved
+// (so small finger movements cover the screen), kept 10 px inside the edges.
 cv.addEventListener('touchmove',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){const[x,y]=tPos(t);RST.moved+=Math.hypot(x-RST.lx,y-RST.ly);if(RS.on){RS.cx=clamp(RS.cx+(x-RST.lx)*1.6,10,W-10);RS.cy=clamp(RS.cy+(y-RST.ly)*1.6,10,H-10)}RST.lx=x;RST.ly=y}},{capture:true,passive:true});
+// Finger up: if it was a tap, fire if the rifle's ready; otherwise show "Wait for the bolt" above the crosshair.
 addEventListener('touchend',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){RST.id=null;if(RST.moved<14&&RS.on&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else{const r=G.W.rf;if(r&&r.bolt>0)pop(T('Wait for the bolt'),RS.cx,RS.cy-60,'#f2c94c',16)}}e.stopImmediatePropagation()}},true);
+// The system cancelled the touch (e.g. a notification came up): stop following it.
 addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===RST.id)RST.id=null},true);
 if(window.__TESTMODE)Object.assign(window.__DGX,{RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});
 /* ---------- Campaign Trail: Smitty's Gunsmith before the Saloon (Dec 25) ----------
    A storefront on the map, up and left of stage 1, with a dashed trail to it. Clicking it opens a small card;
    Start plays the Gunsmith scene and then rides straight on into 1 · Main Street (skipping the counter). */
+/** Where the shop sits on the map (its marker's x, and the bottom of the storefront picture). */
 const TRAIL_GS={x:70,y:300};
+/** The map icon, cut once from the street art and then reused (null until first needed). */
 let TRAIL_GS_IMG=null;
 // the map icon is the storefront from the scene's own street art (SMITTY W. JENSEN · GUNSMITH)
+// It copies the 112 × 92 pixel area starting at (104, 28) of the street picture onto a small canvas.
+// imageSmoothingEnabled = false keeps the pixel art sharp instead of blurry.
 function trailGsImg(){if(TRAIL_GS_IMG)return TRAIL_GS_IMG;const ST=GS_CAST&&GS_CAST.street&&GS_CAST.street();if(!ST)return null;const c=document.createElement('canvas');c.width=112;c.height=92;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(ST,104,28,112,92,0,0,112,92);
  return TRAIL_GS_IMG=c}
+/**
+ * Draws the shop on the map: a dashed trail to stage 1, the storefront picture (74 px wide), and the round gold play
+ * marker. The marker pulses (its ring grows and shrinks with sin(t)) until you've played the scene once
+ * (SAVE.gsDone), or while the mouse is over the shop. t = seconds, for the pulse.
+ */
 function trailGsDraw(g,t){const P=TRAIL_GS,img=trailGsImg(),s1=MAPPTS[0],bx=P.x,by=P.y+30;
  g.setLineDash([10,8]);g.strokeStyle='#8a5a2b';g.lineWidth=3;g.beginPath();g.moveTo(bx,by);g.lineTo(s1[0],s1[1]+30);g.stroke();g.setLineDash([]);
  if(img){const w=74,h=Math.round(74*img.height/img.width);g.imageSmoothingEnabled=false;g.drawImage(img,Math.round(bx-w/2),Math.round(P.y-h+18),w,h)}
+ // hov: the mouse is over the shop, on the trail screen, with no card open
  const hov=MODE==='trail'&&TRAIL&&TRAIL.pop==null&&mx>=bx-44&&mx<=bx+44&&my>=P.y-44&&my<=P.y+48;
  if(!SAVE.gsDone||hov){const pr=17+Math.sin(t*5)*3;g.beginPath();g.arc(bx,by,pr,0,7);g.strokeStyle='#f2c94c';g.lineWidth=3;g.stroke()}
+ // the marker: a brown disc with a white border and a white "play" triangle
  g.beginPath();g.arc(bx,by,12,0,7);g.fillStyle='#b07a1e';g.fill();g.lineWidth=2;g.strokeStyle='#fff8ec';g.stroke();
  g.fillStyle='#fff8ec';g.beginPath();g.moveTo(bx-3,by-6);g.lineTo(bx+6,by);g.lineTo(bx-3,by+6);g.closePath();g.fill()}
+// Adds the shop to the map: after the map draws, draw the shop, and on the trail screen add an invisible clickable
+// area over it (BTNS is this frame's list of clickable areas) that opens the shop's card.
 {const old=drawMapBase;drawMapBase=function(g,i,t){old(g,i,t);trailGsDraw(g,t||0);if(MODE==='trail'&&TRAIL&&TRAIL.pop==null){const P=TRAIL_GS;BTNS.push({x:P.x-44,y:P.y-44,w:88,h:92,cb:()=>{SFX.click&&SFX.click();TRAIL.pop='gs'},quiet:true})}}}
+/**
+ * The shop's card: dims the map, then a panel with the storefront, the title, a line of explanation, and Close /
+ * Start buttons. The first BTNS entry covers the whole screen and does nothing: it catches clicks outside the card so
+ * they don't fall through to the map underneath. Start closes the map and plays the scene (see 120_gunsmith_intro.js).
+ */
 function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillStyle='rgba(20,10,4,0.55)';g.fillRect(0,0,W,H);
  const PW=520,PH=250,X=480-PW/2,Y=150;rr(g,X,Y,PW,PH,18);g.fillStyle='#f6e7c8';g.fill();g.lineWidth=4;g.strokeStyle='#5a3518';g.stroke();
  const img=trailGsImg();if(img){g.imageSmoothingEnabled=false;g.drawImage(img,X+28,Y+34,112,92)}
@@ -9944,8 +10396,9 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
  const L_=['Play the Gunsmith scene, then ride','straight on to 1 \u00b7 Main Street.'];L_.forEach((l,j)=>sans(g,l,X+PW/2+70,Y+108+j*20,14,'#4a2c14','center',600));
  button(g,X+PW/2-180,Y+PH-66,170,44,'Close',()=>{TRAIL.pop=null},{size:18});
  button(g,X+PW/2+10,Y+PH-66,170,44,'Start',()=>{TRAIL=null;GS_CAST.startTrail()},{size:20,fill:'#f2c94c'})}
+// The trail screen draws whichever card is open by name (TRAIL.pop); 'gs' is the shop's card.
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0358';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0407';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
