@@ -30,9 +30,14 @@ class HotelLandlordBar extends HudWidget {
     ['Hampton', 'Foster'].forEach((w, k) => txt(g, w, x + 36, y + 18 + k * 15, 12, '#4a2c14')); const by0 = y + 52, bh = 414 - by0; rr(g, x + 26, by0, 20, bh, 10); g.fillStyle = '#ecd5c8'; g.fill();
     const f = B.hp / B.max; if (f > 0) { rr(g, x + 26, by0 + bh * (1 - f), 20, Math.max(20, bh * f), 10); g.fillStyle = '#c0392b'; g.fill(); } }
 }
+/** The campaign's cover prompt, above the posters; it waits while DUCK FOR COVER is flashing, which sits at the same height. */
+class HotelCoverPrompt extends SituationWidget {
+  constructor() { super({ y: 240 }); }
+  visible() { return !(G.flashD > 0); }
+}
 const HOTEL_HUD = new HudLayout();
 for (const w of [new WarnFlashWidget(), new HealthBar(), new DeadEyeBar({ x: 836, y: 160, compact: true }), new StageTimer(), new ComboWidget(), new MoneyPanel(), new HotelTenantsWidget(),
-  new HotelLandlordBar(), new WeaponPanelWidget(), new SituationWidget({ y: 240 }), new HintBanner({ y: 160 }), new StatusAndControlsWidget()]) HOTEL_HUD.add(w);
+  new HotelLandlordBar(), new WeaponPanelWidget(), new HotelCoverPrompt(), new HintBanner({ y: 160 }), new StatusAndControlsWidget()]) HOTEL_HUD.add(w);
 const HOTEL_VIEW = { hp: 0, slow: false, touch: false, deadEyeBars: [0, 0], time: 0, t: 0, phase: '', score: 0, hint: '', hintT: 0 };
 function hotelView() { const v = HOTEL_VIEW, H_ = HT; v.hp = H_.hp; v.slow = !!H_.slow; v.touch = TOUCH; v.deadEyeBars = deVals(H_.deadeye); v.time = H_.time; v.t = H_.t; v.phase = H_.over ? 'done' : 'play'; v.score = H_.score; v.hint = H_.hint || ''; v.hintT = H_.hintT || 0; return v; }
 function drawHotelHUD(g) { HOTEL_HUD.get('deadeye').enabled = GAME_MODES.uses('deadEye'); withHost(() => HOTEL_HUD.draw(g, hotelView(), UI_KIT)); }
