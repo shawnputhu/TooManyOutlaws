@@ -207,7 +207,7 @@ function gatHeatRect() { const r = 410, x = TOUCH ? 270 : 194; return { x, y: 46
 /**
  * The heat gauge: a bar filling from cool (blue) to hot (red), "OVERHEATED" while locked, and the banked rounds
  * shown inside the bar (not in lessons, where ammo is free), and a "No Cover for Gatling" reminder above it
- * (holding the trigger pulls you out of cover).
+ * for 1.2 s after holding the trigger pulls you out of cover.
  */
 function gatHeatPanel(g, st, inCover, noAmmo) { if (noAmmo == null) noAmmo = !!(G && G.range && G.range.les); const R = gatHeatRect(), x = R.x, y = R.y, w = R.w, h = R.h, state = st.hot ? 'hot' : st.held && st.w < 1 ? 'spin' : st.held ? 'fire' : st.w > 0 ? 'down' : 'idle';
   outlined(g, state === 'hot' ? 'OVERHEATED' : state === 'spin' ? 'Spinning up…' : state === 'down' ? 'Spinning down' : 'Heat', x + 4, 452, 15, state === 'hot' ? '#ff7a5a' : '#fff8ec', 'left');
