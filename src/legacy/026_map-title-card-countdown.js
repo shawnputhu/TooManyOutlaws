@@ -1,14 +1,29 @@
 /* ---------- map title card & countdown ---------- */
+/**
+ * THE MAP BEFORE EACH STAGE — a hand-drawn map of the Dry Gulch territory showing where the stage is, a panel with its
+ * name and one-line story, then a 3-2-1 countdown.
+ * TAGS = each stage's one-line story, in stage order.
+ */
 const TAGS=['Outlaws are shooting up Main Street. Clean it up.','A sharpshooter has taken the water tower.','Somebody is ringing the church bell at all hours.','The jail has been taken over from the inside.','Rustlers are on the ranch. Mind the cows.','Catch the Gold Line before it leaves you in the dust.','Clear the cars, one passenger at a time.','Cross the canyon. Watch for falling dynamite.','The gang\'s hideout. Time to end this.'];
+/** Where each stage sits on the map: [x, y, which picture to show]. */
 const MAPPTS=[[150,360,'saloon'],[290,300,'tower'],[215,185,'church'],[392,138,'jail'],[540,226,'barn'],[640,336,'engine'],[790,270,'car'],[848,150,'bridge'],[690,100,'hideout']];
+/** Draws a stage's little picture on the map: its building (scaled to 74 px wide), the engine (flipped to face the track), or a drawn bridge. */
 function mapIcon(g,k,x,y){let s;if(k==='bridge'){g.fillStyle='#6e4420';g.fillRect(x-40,y-6,80,8);g.fillStyle='#8a5a2b';for(let i=-36;i<40;i+=8)g.fillRect(x+i,y-8,4,12);g.strokeStyle='#8a5a2b';g.lineWidth=3;for(let i=-30;i<=30;i+=20){g.beginPath();g.moveTo(x+i,y+2);g.lineTo(x+i-8,y+26);g.moveTo(x+i,y+2);g.lineTo(x+i+8,y+26);g.stroke()}return}
  s=BLD[k]?SP.bld[k]:SP.p[k];const sc=74/s.width;if(k==='engine'){g.save();g.translate(x,0);g.scale(-1,1);g.drawImage(s,-s.width*sc/2,y-s.height*sc+18,s.width*sc,s.height*sc);g.restore();return}g.drawImage(s,x-s.width*sc/2,y-s.height*sc+18,s.width*sc,s.height*sc)}
 // map railroad: a winding line that runs off the paper at both ends, through the Gold Line engine (6) and its car (7)
 const RAILCP=[[430,600],[470,520],[560,404],[640,350],[790,284],[870,262],[950,246],[1010,240]];
+/** The railroad's smoothed points, worked out once and kept (null until first needed). */
 let RAILPTS=null;
+/**
+ * Turns the few control points into a smooth curve (a "spline": it bends through each point instead of making sharp
+ * corners), 16 points per section. Each point also stores how far along the track it is, used by railAt.
+ */
 function railPts(){if(RAILPTS)return RAILPTS;const P=RAILCP,o=[];for(let k=1;k<P.length-2;k++){const[a,b,c,d]=[P[k-1],P[k],P[k+1],P[k+2]];for(let j=0;j<16;j++){const t=j/16,t2=t*t,t3=t2*t;o.push([0,1].map(q=>0.5*(2*b[q]+(-a[q]+c[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t2+(-a[q]+3*b[q]-3*c[q]+d[q])*t3)))}}o.push(P[P.length-2]);let L=0;o.forEach((p,k)=>{if(k)L+=Math.hypot(p[0]-o[k-1][0],p[1]-o[k-1][1]);p[2]=L});RAILPTS=o;return o}
+/** The point d pixels along the track: its x, y and angle (a = which way the track points there). */
 function railAt(d){const o=railPts();for(let k=1;k<o.length;k++)if(o[k][2]>=d){const a=o[k-1],b=o[k],f=(d-a[2])/((b[2]-a[2])||1);return{x:lerp(a[0],b[0],f),y:lerp(a[1],b[1],f),a:Math.atan2(b[1]-a[1],b[0]-a[0])}}const b=o[o.length-1];return{x:b[0],y:b[1],a:0}}
+/** How far along the track is the point nearest to screen position x. */
 function railNear(x){const o=railPts();let best=0,bd=1e9;for(const p of o){const dd=Math.abs(p[0]-x);if(dd<bd){bd=dd;best=p[2]}}return best}
+/** Draws the railroad: a trestle over the river, the sleepers (crosswise ties every 14 px) and the two rails, kept inside the map's paper. */
 function drawRail(g){const o=railPts(),L=o[o.length-1][2];g.save();rr(g,27,23,906,494,11);g.clip();
  // trestle where it crosses the river
  const rv=railAt(railNear(893));g.fillStyle='#7a5530';g.fillRect(rv.x-26,rv.y+6,52,5);g.strokeStyle='#7a5530';g.lineWidth=3;for(let i=-20;i<=20;i+=13){g.beginPath();g.moveTo(rv.x+i,rv.y+8);g.lineTo(rv.x+i-5,rv.y+30);g.moveTo(rv.x+i,rv.y+8);g.lineTo(rv.x+i+5,rv.y+30);g.stroke()}
@@ -27,7 +42,13 @@ function drawRailCars(g){const d6=railNear(640),d7=railNear(790),cars=[{x:railAt
   else{g.fillStyle='#9a3a24';g.fillRect(-w/2+1,-9-h,w-2,h);g.fillStyle='#7a2c1a';g.fillRect(-w/2+1,-9-h-3,w-2,3);g.strokeStyle='#e8c898';g.lineWidth=1.5;g.strokeRect(-7,-9-h+4,14,h-6);g.beginPath();g.moveTo(-7,-9-h+4);g.lineTo(7,-11);g.moveTo(7,-9-h+4);g.lineTo(-7,-11);g.stroke()}
   g.restore()})}
 
+/** The whole map screen: the map and the stage panel. */
 function drawMap(g){drawMapBase(g,G.i,TITLE?TITLE.t:0);mapPanel(g,G.i)}
+/**
+ * Draws the map itself for stage i (t = time, for the pulsing ring): the paper, stains, hills, the river, the railroad,
+ * cactus, the dashed trail joining the stages, the rail cars, each stage (green = done, red ring = this one, faded =
+ * still locked), the compass, and the "Territory of Dry Gulch" title.
+ */
 function drawMapBase(g,i,t){
  g.fillStyle='#5a3a1c';g.fillRect(0,0,W,H);rr(g,14,10,932,520,18);g.fillStyle='#ead2a0';g.fill();rr(g,26,22,908,496,12);g.fillStyle='#f1dfb4';g.fill();g.lineWidth=3;g.strokeStyle='#8a5a2b';g.stroke();
  g.fillStyle='rgba(138,90,43,0.08)';for(let k=0;k<40;k++){g.beginPath();g.arc((k*197)%900+40,(k*113)%480+30,8+(k*7)%22,0,7);g.fill()}
@@ -43,9 +64,11 @@ function drawMapBase(g,i,t){
  const cx=86,cy=86;g.strokeStyle='#8a5a2b';g.lineWidth=2;g.beginPath();g.arc(cx,cy,30,0,7);g.stroke();g.fillStyle='#8a5a2b';[[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy])=>{g.beginPath();g.moveTo(cx+dx*34,cy+dy*34);g.lineTo(cx-dy*7,cy+dx*7);g.lineTo(cx+dy*7,cy-dx*7);g.closePath();g.fill()});txt(g,'N',cx,cy-46,15,'#5a3a1c');
  rr(g,330,30,300,38,8);g.fillStyle='#8a3a2a';g.fill();txt(g,'Territory of Dry Gulch',480,50,20,'#f6e7c8');
  }
+/** The stage panel: "Stage N · name", its story line, and the buttons (Weapons when long guns are owned, Start, Menu). */
 function mapPanel(g,i){rr(g,250,410,460,104,20);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,`Stage ${i+1} · ${G.st.name}`,480,436,28,'#4a2c14');sans(g,TAGS[i],480,464,14,'#7a5a3a');
  if(typeof wUnlocked==='function'&&wUnlocked()&&WLONG.some(wOwned)&&!G.daily&&!G.rush)button(g,262,476,100,32,'Weapons',()=>{const k=G.i;openLoadout(()=>startStage(k,true,true));if(LO)LO.from='title'},{size:15,fill:'#c9a46a'});
  button(g,370,476,140,32,'Start',startCountdown,{fill:'#f2c94c',size:17});button(g,520,476,90,32,'Menu',()=>{MODE='menu';G=null},{size:15})}
+/** The countdown: "Get ready" and a big 3, 2, 1 that shrinks each second. */
 function drawCountdown(g){g.fillStyle='rgba(30,18,10,0.35)';g.fillRect(0,0,W,H);const n=Math.max(1,Math.ceil(CD)),f=CD-Math.floor(CD);outlined(g,'Get ready',480,170,30,'#fff8ec');outlined(g,String(n),480,270,Math.round(110+60*f),'#f2c94c')}
 

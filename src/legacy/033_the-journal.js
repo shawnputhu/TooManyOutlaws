@@ -1,14 +1,31 @@
 /* ---------- the Journal ---------- */
-const JT={};JDATA.forEach(s=>s.items.forEach(it=>{JT[it.id]={};it.f.forEach(f=>JT[it.id][f[0]]=f[2])}));
-const JR={x0:72,x1:484,y:40,w:404,h:460};const JPAPER='#f4e7b4',JINK='#3a2414';
+/**
+ * THE JOURNAL — a leather field book of everything you've met: the map, power-ups, weapons, outlaws, townsfolk,
+ * critters, buildings, stages and bosses. Pages unlock as you beat stages; after the game, the ending documents
+ * sit on the desk behind the closed book.
+ * JT = the Journal's text by entry: JT[entry id][field] = text (built just below from JDATA, which is in file 032).
+ */
+const JT={};
+JDATA.forEach(s=>s.items.forEach(it=>{JT[it.id]={};it.f.forEach(f=>JT[it.id][f[0]]=f[2])}));
+/** The two pages' box: left page starts at x0, right page at x1; each is w × h, from y. */
+const JR={x0:72,x1:484,y:40,w:404,h:460};
+/** Paper and ink colours. */
+const JPAPER='#f4e7b4',JINK='#3a2414';
+/** JN = the open Journal: i = current spread, anim = a page turn in progress, cache = finished spread pictures, S = all spreads. */
 let JN=null;
+/** Is stage i beaten (or everything unlocked for testing)? */
 function jBeat(i){return DBG.unlocked||(SAVE.high[i]||0)>0}
+/** Has ending tier t been seen? (No tier given = any ending.) */
 function jEnd(t){return DBG.unlocked||(SAVE.endSeen||[]).includes(t)||(t==null&&(SAVE.won||(SAVE.endSeen||[]).length>0))}
+/** The small line under the Journal button: "N/9 chapters", or "Field notes" before any. */
 function journalSub(){const n=SAVE.high.filter(v=>v>0).length;return n?`${n}/9 chapters`:'Field notes'}
+/** Text helpers: wrapT splits text into lines that fit width w; para writes a wrapped paragraph; jTitle writes a heading in Rye. */
 function wrapT(g,t,font,w){g.font=font;const out=[];let line='';for(const wd of t.split(' ')){const tr=line?line+' '+wd:wd;if(g.measureText(tr).width>w&&line){out.push(line);line=wd}else line=tr}if(line)out.push(line);return out}
 function para(g,t,x,y,w,size,col,opt){opt=opt||{};const font=opt.italic?`italic ${size}px Georgia,serif`:`${opt.bold?700:400} ${size}px system-ui,-apple-system,Segoe UI,sans-serif`;const L=wrapT(g,t,font,w);g.font=font;g.fillStyle=col;g.textAlign=opt.align||'left';g.textBaseline='top';const lh=opt.lh||Math.round(size*1.35);L.forEach((l,k)=>g.fillText(l,opt.align==='center'?x+w/2:x,y+k*lh));return y+L.length*lh}
 function jTitle(g,t,x,y,size,col){g.font=`${size}px ${RYE}`;g.fillStyle=col||JINK;g.textAlign='left';g.textBaseline='top';g.fillText(t,x,y)}
+/** Draws sprite s scaled to fit the box (sharp pixels); locked entries are drawn as a dark silhouette. */
 function fitSpr(g,s,x,y,w,h,lock){if(!s)return;const sc=Math.min(w/s.width,h/s.height);g.imageSmoothingEnabled=false;g.drawImage(lock?blackOf(s):s,x+(w-s.width*sc)/2,y+(h-s.height*sc)/2,s.width*sc,s.height*sc)}
+/** A picture frame on the page. */
 function jFrame(g,x,y,w,h){g.fillStyle='rgba(138,90,43,0.12)';g.fillRect(x,y,w,h);g.strokeStyle='#8a5a2b';g.lineWidth=2;g.strokeRect(x+0.5,y+0.5,w-1,h-1);g.fillStyle='#8a5a2b';[[x,y],[x+w-6,y],[x,y+h-6],[x+w-6,y+h-6]].forEach(([a,b])=>g.fillRect(a,b,6,6))}
 /* entry: {id, pic:()=>sprite or fn(g,x,y,w,h,lock), lock:bool, why:'Beat Stage 3', extra:fn} */
 function jEntry(g,e,x,y,w,h){const t=JT[e.id]||{},pw=Math.min(h-12,e.big?130:104),lock=e.lock;
@@ -17,8 +34,11 @@ function jEntry(g,e,x,y,w,h){const t=JT[e.id]||{},pw=Math.min(h-12,e.big?130:104
  if(lock){jTitle(g,'???',tx,yy,18,'#7a5a3a');para(g,e.why+' to unlock.',tx,yy+28,tw,13,'#7a5a3a',{italic:1});return}
  jTitle(g,t.name||e.title||'',tx,yy,18);yy+=26;if(e.sub){yy=para(g,e.sub,tx,yy,tw,12,'#9a1f18',{bold:1})+2}
  if(t.does)yy=para(g,t.does,tx,yy,tw,13,JINK)+4;if(t.text)yy=para(g,t.text,tx,yy,tw,13,JINK)+4;if(t.cap)yy=para(g,'“'+t.cap+'”',tx,yy,tw,13,'#6e4420',{italic:1})+4;if(e.how)para(g,e.how,tx,yy,tw,11.5,'#24406e',{})}
+/** A page heading with a double underline. */
 function jHead(g,t,x,y,w){jTitle(g,t,x,y,26,'#6e2a14');g.fillStyle='#8a5a2b';g.fillRect(x,y+34,w,2);g.fillRect(x,y+38,w*0.6,1)}
+/** Fills a page with entries stacked top to bottom (with an optional heading), sharing the height equally. */
 function jStack(g,P,es,head){let y=P.y+22;if(head){jHead(g,head,P.x+24,P.y+18,P.w-48);y+=48}const h=(P.y+P.h-20-y)/es.length;es.forEach((e,k)=>jEntry(g,e,P.x+24,y+k*h,P.w-48,h-8))}
+/** A stage's page: the picture of the stage (or locked), then what's new there. */
 function jStage(g,P,i,y0){const lock=!jBeat(i),x=P.x+24,w=P.w-48,ph=170;jFrame(g,x,y0,w,ph);
  if(lock){g.fillStyle='#3a2414';g.fillRect(x+4,y0+4,w-8,ph-8);txt(g,'?',x+w/2,y0+ph/2,48,'#7a5a3a');para(g,`Beat Stage ${i+1} to unlock.`,x,y0+ph+8,w,13,'#7a5a3a',{italic:1});return}
  const bg=jStageImg(i);g.imageSmoothingEnabled=false;g.drawImage(bg,0,0,bg.width,bg.height,x+4,y0+4,w-8,ph-8);
@@ -34,6 +54,7 @@ const JSTN=[
  {o:'Passengers who turn out to be outlaws, and purple Wildcards: each one acts like a different outlaw, and you only find out which when he moves.',m:'The ticket inspector: when he asks for your ticket, duck to pay or he takes time off the clock.',b:'Lily the Card Sharp: the real Lily wears purple. One of her Petals holds the red ticket: shoot it, then duck to pay.'},
  {o:'Jumpers on the bridge: roll one too far and he falls into the canyon.',m:'Dynamite falls from above. Shoot it before it lands.',b:'Pinhead Larry: throws three sticks of dynamite at a time. Shoot them down before they land.'},
  {o:'Every outlaw in the territory.',m:'Rocks for cover and the most outlaws on screen at once.',b:"Dirty Dan: break his four armour plates. His gang never leaves his side."}];
+/** Writes a stage's notes: new outlaws, what to watch for, and the boss. */
 function jStageNotes(g,i,x,y,w){let yy=y;for(const[k,lab,col]of[['o','New outlaws','#8a3a2a'],['m','Watch for','#24406e'],['b','Boss','#5a3a1c']]){sans(g,lab,x,yy+7,12,col,'left',800);yy=para(g,JSTN[i][k],x,yy+16,w,12.5,JINK)+6}return yy}
 // Train Chase picture: galloping alongside the Gold Line, an outlaw rider by the cars, dust behind
 function jChasePic(g){try{chaseSky(g,0,0)}catch(e){}const hor=328;g.fillStyle='#d9a868';g.fillRect(0,hor,W,H-hor);g.fillStyle='#c98a5a';for(let k=0;k<5;k++){g.beginPath();g.moveTo(k*230-40,hor);g.lineTo(k*230+60,hor-46-(k%2)*20);g.lineTo(k*230+170,hor);g.fill()}
@@ -46,11 +67,15 @@ function jChasePic(g){try{chaseSky(g,0,0)}catch(e){}const hor=328;g.fillStyle='#
  g.fillStyle='rgba(235,205,150,0.8)';for(let k=0;k<8;k++){g.beginPath();g.arc(230-k*26,510-(k%3)*12,18+k*5,0,7);g.fill()}
  rider(380,520,9,SP.player,false);
  g.fillStyle='rgba(255,248,236,0.9)';g.fillRect(560,ty+10,6,2)}
-const JSIMG=[];function jStageImg(i){if(JSIMG[i])return JSIMG[i];let c;try{if(STAGES[i].type!=='chase')c=renderBg(STAGES[i])}catch(e){}
+/** Each stage's background picture, made once and kept. */
+const JSIMG=[];
+/** Makes (once) a stage's picture for its page, from the same background the game draws (the chase stage has its own). */
+function jStageImg(i){if(JSIMG[i])return JSIMG[i];let c;try{if(STAGES[i].type!=='chase')c=renderBg(STAGES[i])}catch(e){}
  if(c&&STAGES[i].type==='interior'){const g=c.getContext('2d');g.imageSmoothingEnabled=false;try{[[150,0],[520,1],[700,2]].forEach(([x,k])=>{const sp=SP.civ[k];g.drawImage(sp,0,0,sp.width,Math.ceil(sp.height*0.45),x,312-Math.ceil(sp.height*0.45)*7,sp.width*7,Math.ceil(sp.height*0.45)*7)});const ins=SP.ticket[0];g.drawImage(ins,430,520-ins.height*11,ins.width*11,ins.height*11)}catch(e){}} // passengers in their seats, the ticket inspector in the aisle
  if(!c){c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sk=g.createLinearGradient(0,0,0,300);sk.addColorStop(0,'#8fc6e8');sk.addColorStop(1,'#f3d9a8');g.fillStyle=sk;g.fillRect(0,0,W,H);g.fillStyle='#c98a5a';g.fillRect(0,250,W,60);g.fillStyle='#e3c08a';g.fillRect(0,300,W,240);g.fillStyle='#5a4a3a';g.fillRect(0,330,W,8);
   jChasePic(g)}
  return JSIMG[i]=c}
+/** A boss's Wanted poster page. */
 function jPoster(g,P,i){const x=P.x+40,y=P.y+30,w=P.w-80,h=P.h-60;g.fillStyle='#e9d29c';g.fillRect(x,y,w,h);g.fillStyle='#d9bd80';for(let k=0;k<30;k++)g.fillRect(x+(k*53)%w,y+(k*97)%h,6,6);g.strokeStyle='#8a5a2b';g.lineWidth=4;g.strokeRect(x+8,y+8,w-16,h-16);
  g.fillStyle='#6e4420';[[x+w/2-4,y-6]].forEach(([a,b])=>g.fillRect(a,b,8,12));
  txt(g,'WANTED',x+w/2,y+44,40,'#4a1f10');sans(g,'DEAD OR ALIVE',x+w/2,y+76,13,'#6e4420','center',800);
@@ -58,13 +83,19 @@ function jPoster(g,P,i){const x=P.x+40,y=P.y+30,w=P.w-80,h=P.h-60;g.fillStyle='#
  const B=BOSSDEF[i];g.font=`22px ${RYE}`;txt(g,B.name,x+w/2,y+278,B.name.length>16?19:22,'#4a1f10');para(g,B.crimes,x+24,y+296,w-48,12,'#4a2c14',{align:'center',italic:1});
  txt(g,`$${fmt(B.bounty)} REWARD`,x+w/2,y+h-34,24,'#9a1f18');
  if(!SP.stampPx)SP.stampPx=mkStampPx();g.save();g.globalAlpha=0.85;g.translate(x+w-58,y+232);g.rotate(-0.3);g.imageSmoothingEnabled=false;g.drawImage(SP.stampPx,-60,-25,120,49);g.restore()}
+/** A boss's notes page: name, then the Journal's text about him. */
 function jBossText(g,P,i){const t=JT['boss'+(i+1)],x=P.x+28,w=P.w-56;jHead(g,BOSSDEF[i].name,x,P.y+22,w);let y=P.y+80;
  jTitle(g,'The story',x,y,16,'#6e2a14');y=para(g,t.story,x,y+24,w,15,JINK,{lh:22})+18;
  jTitle(g,'Likes',x,y,16,'#3a6a2a');y=para(g,t.likes,x,y+24,w,14,JINK,{lh:20})+16;
  jTitle(g,'Dislikes',x,y,16,'#9a1f18');y=para(g,t.dislikes,x,y+24,w,14,JINK,{lh:20})+18;
  const s=SP.boss[i];fitSpr(g,s,P.x+P.w-120,P.y+P.h-120,90,100)}
+/** A locked page: a big "?" and what you need to do to unlock it. */
 function jLock(g,P,why){g.fillStyle='rgba(58,36,20,0.08)';g.fillRect(P.x+20,P.y+20,P.w-40,P.h-40);txt(g,'?',P.x+P.w/2,P.y+P.h/2-30,90,'#c9b27a');para(g,why+' to unlock this page.',P.x+40,P.y+P.h/2+40,P.w-80,15,'#7a5a3a',{italic:1,align:'center'})}
-const JMAPC={c:null};function jMap(){if(JMAPC.c)return JMAPC.c;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');drawMapBase(g,-1,0);return JMAPC.c=c}
+/** The Journal's copy of the map, made once and kept in JMAPC.c. */
+const JMAPC={c:null};
+/** Draws that map (reusing the pre-stage map drawing). */
+function jMap(){if(JMAPC.c)return JMAPC.c;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');drawMapBase(g,-1,0);return JMAPC.c=c}
+/** Picture makers for entries: a building, the bridge, the belted outlaw, an outlaw of a colour, the hat-shot outlaw. */
 function jBld(k){return()=>BLD[k]?SP.bld[k]:SP.p[k]}
 function jBridgePic(g,x,y,w,h,lock){g.save();g.translate(x+w/2,y+h/2+6);g.scale(w/100,w/100);if(lock){g.globalAlpha=1;g.fillStyle='#111'}mapIcon(g,'bridge',0,-6);g.restore()}
 function jBelt(g,x,y,w,h,lock){const sp=SP.enemy.red.stand,s=Math.floor(Math.min(w/12,h/18)),x0=x+(w-12*s)/2,y0=y+(h-18*s)/2;g.imageSmoothingEnabled=false;g.drawImage(sp,x0,y0,12*s,18*s);if(!lock)drawBandoliers(g,x0,y0,s,2);if(lock){g.fillStyle='rgba(60,40,20,0.85)';g.globalCompositeOperation='source-atop';g.fillRect(x,y,w,h);g.globalCompositeOperation='source-over'}}
@@ -90,6 +121,7 @@ function jSpreads(){const b=jBeat,S=[];const e=(id,pic,lock,why,o)=>Object.assig
  S.push({p:[(g,P)=>jStage(g,P,8,P.y+30),(g,P)=>{txt(g,'The',P.x+P.w/2,P.y+170,30,'#6e2a14');txt(g,'Most Wanted',P.x+P.w/2,P.y+220,40,'#6e2a14');para(g,'Nine outlaws. Nine bounties. One very tired bounty hunter.',P.x+50,P.y+270,P.w-100,15,'#6e4420',{italic:1,align:'center'})}]});
  for(let i=0;i<9;i++)S.push({name:i?null:'Bosses',boss:i,p:[(g,P)=>b(i)?jPoster(g,P,i):jLock(g,P,`Beat Stage ${i+1}`),(g,P)=>b(i)?jBossText(g,P,i):jLock(g,P,`Beat Stage ${i+1}`)]});
  S.push({name:'Back',p:[back,null]});return S}
+/** The front (or back) cover: leather, brass corner plates and a dashed gold border. */
 function jCover(g,P,front){const x=P.x-14,y=P.y-14,w=P.w+20,h=P.h+28;jLeather(g,x,y,w,h);
  g.fillStyle='#b5871f';[[x+10,y+10],[x+w-34,y+10],[x+10,y+h-34],[x+w-34,y+h-34]].forEach(([a,b])=>{g.fillRect(a,b,24,24);g.fillStyle='#8a6a1f';g.fillRect(a+6,b+6,12,12);g.fillStyle='#b5871f'});
  g.strokeStyle='#d9a72b';g.setLineDash([6,6]);g.lineWidth=2;g.strokeRect(x+44,y+44,w-88,h-88);g.setLineDash([]);
@@ -97,13 +129,21 @@ function jCover(g,P,front){const x=P.x-14,y=P.y-14,w=P.w+20,h=P.h+28;jLeather(g,
   g.save();g.translate(x+w/2,y+320);g.scale(5,5);g.fillStyle='#d9a72b';g.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?4:9;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.restore();
   sans(g,'Field notes of the Fastest Gun in the West',x+w/2,y+h-80,13,'#e8c98a','center',700)}
  else{txt(g,JT.back.text,x+w/2,jDocList().length?y+70:y+h/2,30,'#f2c94c')}}
+/** Leather texture: a brown fill with scattered darker speckles (placed by a fixed formula, so it never flickers). */
 function jLeather(g,x,y,w,h){g.fillStyle='#5a2e18';g.fillRect(x,y,w,h);for(let k=0;k<260;k++){const px=x+((k*137)%Math.max(1,w-6)),py=y+((k*71+k*k*3)%Math.max(1,h-6));g.fillStyle=k%3?'rgba(0,0,0,0.12)':'rgba(255,220,180,0.06)';g.fillRect(Math.round(px/6)*6,Math.round(py/6)*6,6,6)}g.strokeStyle='#2a160b';g.lineWidth=4;g.strokeRect(x+2,y+2,w-4,h-4)}
+/** The contents page: chapter names with page numbers, each one clickable (they're saved in `toc`). */
 function jToc(g,P,side){const x=P.x+28,w=P.w-56;
  if(side===0){jHead(g,'Contents',x,P.y+22,w);const L=[['Map of Dry Gulch','Map'],['Power-ups','Power-ups'],['Weapons','Weapons'],['Outlaws','Outlaws'],['Folks of Dry Gulch','Folks'],['Critters','Critters'],['Buildings','Buildings'],['Shooting Range & Chico','Range'],['Stages','Stages'],['The Most Wanted','Bosses']];
   L.forEach(([l,n],k)=>{const y=P.y+76+k*29,idx=JN.S.findIndex(s=>s.name===n);jTitle(g,l,x,y,18);g.fillStyle='#c9b27a';for(let d=x+g.measureText(l).width+8;d<x+w-34;d+=8)g.fillRect(d,y+15,3,3);sans(g,String(idx*2-1),x+w,y+10,14,'#6e4420','right',700);JN.toc.push({x,y:y-4,w,h:32,to:idx})});
   para(g,JT.toc.text,x,P.y+P.h-92,w,13,'#6e4420',{italic:1})}
  else{jHead(g,'Wanted list',x,P.y+22,w);for(let i=0;i<9;i++){const y=P.y+82+i*40,ok=jBeat(i),idx=JN.S.findIndex(s=>s.boss===i);fitSpr(g,SP.boss[i],x,y-4,30,34,!ok);jTitle(g,ok?BOSSDEF[i].name:'???',x+40,y+2,17,ok?JINK:'#9a8a70');sans(g,ok?'$'+fmt(BOSSDEF[i].bounty):`Stage ${i+1}`,x+w,y+12,13,ok?'#9a1f18':'#9a8a70','right',700);JN.toc.push({x,y:y-4,w,h:36,to:idx})}}}
+/** Opens the Journal at the cover. */
 function openJournal(){endSprites();endPix();JN={i:0,anim:null,cache:{},toc:[],S:null};JN.S=jSpreads();MODE='journal'}
+/**
+ * Draws one whole spread (two pages) into its own picture the first time, then reuses it. Pages don't change while
+ * you're reading, so this saves redrawing all the text and pictures every frame — and lets the page-turn animation
+ * fold the finished pictures.
+ */
 function jRenderSpread(k){if(JN.cache[k])return JN.cache[k];const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sp=JN.S[k];
  if(sp.docs){jDesk(g);c.toc=[];return c}
  const tocSave=JN.toc;JN.toc=[];
@@ -117,10 +157,18 @@ function jRenderSpread(k){if(JN.cache[k])return JN.cache[k];const c=document.cre
   if(k>0&&k<JN.S.length-1)sans(g,String(k*2-1+side),side?P.x+P.w-20:P.x+20,P.y+P.h-14,12,'#9a8a70',side?'right':'left',700)});
  if(sp.map){const m=jMap(),top=JR.y+62,Hd=JR.h-62-52,Wd=Hd*W/H,X=480-Wd/2;g.save();g.shadowColor='rgba(40,20,8,0.35)';g.shadowBlur=8;g.shadowOffsetY=3;g.drawImage(m,0,0,W,H,X,top,Wd,Hd);g.restore();jHead(g,'Map of Dry Gulch',JR.x0+24,JR.y+14,300);para(g,'“'+JT.map.cap+'”',JR.x0+24,JR.y+JR.h-34,700,14,'#6e4420',{italic:1})}
  const toc=JN.toc;JN.toc=tocSave;c.toc=toc;JN.cache[k]=c;return c}
+/** Turns d pages (+1 forward, -1 back) with a paper rustle; jGo jumps straight to a spread (from the contents or a tab). */
 function jTurn(d){if(!JN||JN.anim)return;const to=clamp(JN.i+d,0,JN.S.length-1);if(to===JN.i)return;JN.anim={from:JN.i,to,t0:performance.now(),dir:Math.sign(to-JN.i)};JN.i=to;noise(0.22,2600,0.16);setTimeout(()=>noise(0.12,1800,0.1),180)}
 function jGo(to){if(!JN||JN.anim||to===JN.i||to<0)return;JN.anim={from:JN.i,to,t0:performance.now(),dir:Math.sign(to-JN.i)};JN.i=to;noise(0.22,2600,0.16);setTimeout(()=>noise(0.12,1800,0.1),180)}
+/** Keyboard: right arrow / D turns forward, left arrow / A back, Escape or P closes. */
 function journalKey(code){if(code==='ArrowRight'||code==='KeyD')jTurn(1);else if(code==='ArrowLeft'||code==='KeyA')jTurn(-1);else if(code==='Escape'||code==='KeyP'){MODE='menu';JN=null}}
+/** Draws the left (side 0) or right (side 1) half of a spread picture. */
 function jHalf(g,c,side){const x=side?480:0;g.drawImage(c,x,0,480,H,x,0,480,H)}
+/**
+ * Draws the Journal each frame: the tabs, then either a page turn in progress (the turning page is squeezed narrower
+ * to look like it's folding over the spine, with a shadow; the cover swings when opening or closing; the ending
+ * documents cross-fade) or the current spread, plus the ◀ ▶ and Close buttons.
+ */
 function drawJournal(g){g.fillStyle='#3b2516';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1b';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,3);jTabs(g);
  const A=JN.anim,S=JN.S;let cur;
  const last=S.length-1,closing=!!(A&&!S[A.from].docs&&!S[A.to].docs&&(A.to===last||A.from===last)),opening=!!(A&&!S[A.from].docs&&!S[A.to].docs&&(A.to===0||A.from===0)),hasL=opening?false:!!(S[JN.i].p[0]||(A&&S[A.from].p[0])),hasR=closing?false:!!(S[JN.i].p[1]||(A&&S[A.from].p[1]));jBoards(g,hasL,hasR);
@@ -139,20 +187,26 @@ function drawJournal(g){g.fillStyle='#3b2516';g.fillRect(0,0,W,H);g.fillStyle='#
   button(g,6,6,66,30,'Close',()=>{MODE='menu';JN=null},{size:14,r:12});
   if(cur.toc)for(const t of cur.toc)if(t.to>0)BTNS.push({x:t.x,y:t.y,w:t.w,h:t.h,cb:()=>jGo(t.to),quiet:true});
   if(JN.i===0)sans(g,TOUCH?'Swipe or tap ▶ to open':'Press ▶ or the right arrow key to open',700,524,13,'#e8c98a','center',700)}}
+/** The cover boards behind the pages (a shadow and leather edge on each side that has a page). */
 function jBoards(g,hasL,hasR){g.fillStyle='rgba(0,0,0,0.35)';if(hasL)g.fillRect(JR.x0-10,JR.y-4,JR.w+26,JR.h+26);if(hasR)g.fillRect(JR.x1-10,JR.y-4,JR.w+30,JR.h+26);
  if(hasL)jLeather(g,JR.x0-18,JR.y-14,JR.w+24,JR.h+28);if(hasR)jLeather(g,JR.x1-6,JR.y-14,JR.w+24,JR.h+28);
  if(hasL&&hasR){g.fillStyle='#2a160b';g.fillRect(474,JR.y-14,12,JR.h+28);g.fillStyle='#b5871f';for(let y=JR.y;y<JR.y+JR.h;y+=26)g.fillRect(478,y,4,10);
   g.fillStyle='#9a1f18';g.fillRect(600,JR.y+JR.h+10,12,26)}}
-let JSW=null;cv.addEventListener('touchstart',e=>{if(MODE==='journal'&&e.touches.length===1)JSW=e.touches[0].clientX},{passive:true});
+/** Touch swiping: JSW = where the finger started. Swipe more than 70 px left or right to turn a page. */
+let JSW=null;
+cv.addEventListener('touchstart',e=>{if(MODE==='journal'&&e.touches.length===1)JSW=e.touches[0].clientX},{passive:true});
 cv.addEventListener('touchend',e=>{if(MODE==='journal'&&JSW!=null){const r=cv.getBoundingClientRect(),dx=(e.changedTouches[0].clientX-JSW)/r.width*W;if(Math.abs(dx)>70)jTurn(dx<0?1:-1)}JSW=null},{passive:true});
 
+/** Which ending documents you have (one per ending tier seen). */
 function jDocList(){const L=[];for(let t=0;t<4;t++)if(DBG.unlocked||(SAVE.endSeen||[]).includes(t))L.push(t);return L}
+/** The wooden desk behind the closed Journal. */
 function jDesk(g){g.fillStyle='#6e4420';g.fillRect(0,0,W,H);for(let y=0;y<H;y+=54){g.fillStyle='#5a3418';g.fillRect(0,y,W,4);for(let x=(y/54%2)*120;x<W;x+=240){g.fillRect(x,y,4,54)}g.fillStyle='rgba(255,220,170,0.05)';g.fillRect(0,y+8,W,10)}
  g.save();g.translate(170,280);g.rotate(-0.08);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(-120,-160,250,330);jLeather(g,-128,-168,250,330);g.fillStyle='#b5871f';g.fillRect(-118,-158,16,16);g.fillRect(96,-158,16,16);g.fillRect(-118,136,16,16);g.fillRect(96,136,16,16);txt(g,'Dry Gulch',-3,-40,28,'#f2c94c');txt(g,'Journal',-3,-6,24,'#f2c94c');g.restore();
  const L=jDocList();if(!L.length){g.save();g.translate(600,270);g.rotate(0.04);g.fillStyle='rgba(0,0,0,0.3)';g.fillRect(-150,-86,310,180);g.fillStyle='#f4e7b4';g.fillRect(-156,-92,310,180);txt(g,'Nothing here yet…',-1,-30,24,'#6e2a14');para(g,'Finish the story to earn your reward. Whatever you buy, the paperwork ends up here.',-130,0,260,14,'#6e4420',{italic:1,align:'center'});g.restore();return}
  const top=L[(L.length-1+(JN&&JN.docTop||0))%L.length],order=L.filter(t=>t!==top).concat([top]);
  order.forEach((t,k)=>{const off=order.length-1-k;jDoc(g,t,600-off*26,272+off*14,(off%2?-1:1)*0.05*off+(k===order.length-1?0.02:0))});
  if(L.length>1)sans(g,TOUCH?'Tap the papers to shuffle through them':'Click the papers to shuffle through them',600,40,14,'#f6e7c8','center',700)}
+/** Draws ending document t: a receipt for the two cheaper endings, a deed (bigger) for the saloon and the town. */
 function jDoc(g,t,cx,cy,rot){const deed=t>=2,w=deed?330:270,h=deed?400:330;g.save();g.translate(cx,cy);g.rotate(rot);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(-w/2+8,-h/2+10,w,h);
  const P=6;g.fillStyle=deed?'#efe0b0':'#f4ead0';g.fillRect(-w/2,-h/2,w,h);g.fillStyle=deed?'#e2cf98':'#e6dcc0';for(let k=0;k<70;k++)g.fillRect(Math.round((-w/2+(k*61)%w)/P)*P,Math.round((-h/2+(k*37+k*k)%h)/P)*P,P,P);
  g.fillStyle=deed?'#2b1d14':'#3a2414';for(let x=-w/2;x<w/2;x+=P*2){g.fillStyle=deed?'#efe0b0':'#f4ead0';}
@@ -186,12 +240,15 @@ function jReplayEnding(t){endSprites();ENDING={scene:2,st:0,sum:[30000,80000,120
 
 /* ---- chapter tabs along the top edge: always visible, even mid page-turn; tap one to jump to the start of that chapter ---- */
 const JTABS=[['Contents','Contents','#d9c49a'],['Map','Map','#c9d9a0'],['Power-ups','Power-ups','#f2c94c'],['Weapons','Weapons','#c9a46a'],['Outlaws','Outlaws','#e0907a'],['Folks','Folks','#a8c8e0'],['Critters','Critters','#b8d8a0'],['Buildings','Buildings','#d8b890'],['Range','Range','#9fd0e8'],['Stages','Stages','#e8c07a'],['Bosses','Bosses','#d88a7a']];
+/** Which tab is current for spread i (the last chapter that starts at or before it). */
 function jTabAt(i){let cur=-1;JTABS.forEach(([n],k)=>{const idx=JN.S.findIndex(s=>s.name===n);if(idx>=0&&idx<=i)cur=k});return cur}
+/** Draws the chapter tabs along the top; tap one to jump to its chapter. */
 function jTabs(g){if(!JN)return;const n=JTABS.length,x0=84,x1=WIDTHTABS,w=(x1-x0)/n,cur=JN.S[JN.i]&&(JN.i===0||JN.i===JN.S.length-1)?-1:jTabAt(JN.i);
  JTABS.forEach(([name,lab,col],k)=>{const idx=JN.S.findIndex(s=>s.name===name);if(idx<0)return;const on=k===cur,x=x0+k*w+2,y=on?0:4,h=on?34:30;
   g.fillStyle='rgba(0,0,0,0.3)';rr(g,x+2,y+2,w-4,h,8);g.fill();rr(g,x,y,w-4,h,8);g.fillStyle=col;g.fill();g.lineWidth=on?2.5:1.5;g.strokeStyle=on?'#3a2414':'#6e4420';g.stroke();
   if(on){g.fillStyle='rgba(255,255,255,0.25)';g.fillRect(x+4,y+3,w-12,3)}sans(g,lab,x+(w-4)/2,y+(on?14:12),w<70?11:12,'#3a2414','center',on?800:700);
   BTNS.push({x,y:0,w:w-4,h:40,cb:()=>{if(JN.i!==idx)jGo(idx)},quiet:true})})}
+/** Where the tab row ends (x). */
 const WIDTHTABS=900;
 /* ---- Weapons ---- */
 function jWText(k){const t=(v,d)=>(+v).toFixed(d==null?1:d).replace(/\.0$/,''),tc=TOUCH;
@@ -213,11 +270,13 @@ function jWText(k){const t=(v,d)=>(+v).toFixed(d==null?1:d).replace(/\.0$/,''),t
   ['Ammo','One arrow on the string at a time, from your banked arrows. Run out mid-stage and the Gunsmith sells you a quiver on the spot, plus a shootout fee. Quivers also drop as power-ups.'],['Reload',`Nocks the next arrow in about ${t(nock)} s. Drawing to full power takes about ${t(1.6/Math.max(0.05,tune('bwDraw')))} s.`],
   ['Use',`The longer you draw, the harder it hits. ×1: ${tune('bwDmg')} damage. ×2: double damage and freezes the outlaw for ${tune('bwStun2')} s. ×3: triple damage, pierces everyone in a line and freezes them for ${tune('bwStun3')} s. The bow follows your aim anywhere on screen. A quick ${tc?'tap':'click'} while the next arrow is going on fires it as soon as it's ready. Misses stick in walls, barrels and the ground, or sail off into the distance.`],
   ['Controls',tc?'Press and hold to draw, lift to let go. In cover: keep holding, pop out, then lift to fire.':'Hold the mouse to draw, let go to fire. In cover: keep holding, pop out (W), then let go. Letting go in cover lets the string down.']]}}
+/** A weapon's entry: picture, name, and its numbers (locked until long guns unlock, except the six-shooters). */
 function jWeapon(g,x,y,w,h,k){const lock=k!=='six'&&!wUnlocked(),pw=96;jFrame(g,x,y+4,pw,pw);
  g.save();if(lock){g.globalAlpha=0.25}try{wIcon(g,k,x+pw/2,y+4+pw/2,{six:2.4,shotgun:2.1,rifle:2.0,bow:3.2}[k])}catch(e){}g.restore();
  const tx=x+pw+14,tw=w-pw-14;if(lock){jTitle(g,'???',tx,y+2,18,'#7a5a3a');para(g,'Beat the Campaign Trail to unlock the Gunsmith.',tx,y+30,tw,13,'#7a5a3a',{italic:1});return}
  const T=jWText(k);jTitle(g,T.name,tx,y+2,19);para(g,T.sub,tx,y+30,tw,12,'#9a1f18',{bold:1});let yy=y+pw+16;
  for(const[a,b]of T.lines){sans(g,a,x,yy+8,12,'#6e2a14','left',800);yy=para(g,b,x+70,yy,w-70,12.5,JINK)+7}}
+/** Adds the Weapons chapter's spreads. */
 function jWeaponSpreads(S){S.push({name:'Weapons',p:[(g,P)=>{const x=P.x+24,w=P.w-48;jHead(g,'Weapons',x,P.y+18,w);
    para(g,'Beat the Campaign Trail to open the Gunsmith. Each weapon costs $'+tune('wPrice')+' from your bank. Take two into a stage: the six-shooters count as one. Swap with the swap button'+(TOUCH?'':', Q or the mouse wheel')+'.',x,P.y+64,w,12.5,'#6e4420',{italic:1});
    jWeapon(g,x,P.y+124,w,330,'six')},(g,P)=>jWeapon(g,P.x+24,P.y+26,P.w-48,420,'shotgun')]});
@@ -228,6 +287,7 @@ function jRange(g,P){const x=P.x+24,w=P.w-48;jHead(g,'Shooting Range',x,P.y+18,w
   ['Speed trial','Shoot the spittoon to start: 60 seconds and 3 lives. Bottles pay $10 × your combo, every second bottle drops a power-up, a stopwatch adds 5 seconds. Shooting the hand costs a life. Hit the spittoon with both guns to restart.'],
   ['Weapons','Weapons can be changed in practice with the Weapons button, not during a trial. Your best trial is kept for each weapon pair.']];
  for(const[a,b]of L){sans(g,a,x,y+8,12,'#6e2a14','left',800);y=para(g,b,x+86,y,w-86,12,JINK)+8}}
+/** Chico the Tin Can's page (the secret range boss): shown once you've met him. */
 function jChico(g,P){const x=P.x+24,w=P.w-48,met=DBG.unlocked||SAVE.chicoMet||SAVE.chicoBeat;jHead(g,'Chico the Tin Can',x,P.y+18,w);
  if(!met){jFrame(g,x,P.y+64,w,170);txt(g,'?',x+w/2,P.y+150,90,'#c9b27a');para(g,'Somebody looks after the bottles at the range. Try not to make him angry. Or do.',x,P.y+260,w,14,'#7a5a3a',{italic:1,align:'center'});return}
  jFrame(g,x,P.y+64,w,170);try{const c=document.createElement('canvas');c.width=20*CH_S;c.height=28*CH_S;const cg=c.getContext('2d');drawChicoFig(cg,{x:10*CH_S,footY:27*CH_S,wind:0,inv:0,state:'up',sip:0,t:0});fitSpr(g,c,x+w/2-80,P.y+70,160,158)}catch(e){}

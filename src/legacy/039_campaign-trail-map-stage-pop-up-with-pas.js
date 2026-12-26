@@ -1,30 +1,50 @@
 /* ---------- Campaign Trail map, stage pop-up with past attempts, and optional email sign-in (Supabase) ---------- */
 // past attempts: kept for every player on this device; signed-in players also save them to the cloud
 const SBCFG={url:'https://gshvurfxkxxhfzombpzf.supabase.co',key:'sb_publishable_voCDBWaOXEcSJuVAbs9lhA_A8eyoQUn'};
+/** The two difficulty modes' names by short code: gs = Gunslinger, ca = Casual. */
 const MODES={gs:'Gunslinger',ca:'Casual'};
 // weapon pair carried on a run: 'six' or e.g. 'six+shotgun' (older runs, before weapons, count as six-shooters only)
 const WSHORT={six:'Six',shotgun:'Shotgun',rifle:'Rifle',bow:'Bow'};
+/** The weapons carried this run, as one name like 'six+shotgun' (six-shooters always first; the rest in alphabetical order) — so the same set always gets the same name. */
 function wCombo(){return G&&G.W&&G.W.slots?G.W.slots.slice().sort((a,b)=>a==='six'?-1:b==='six'?1:a<b?-1:1).join('+'):'six'}
+/** That name for display: "Six + Shotgun". */
 function wComboName(k){return(k||'six').split('+').map(x=>WSHORT[x]||x).join(' + ')}
+/** The current mode code (Daily, Jailbreak! and the range always count as Gunslinger). */
 function curMode(){if(G&&(G.daily||G.rush||G.range))return'gs';return SAVE.mode==='gs'?'gs':'ca'}
+/** The list of past attempts saved on this device (made empty if missing). */
 function histList(){if(!Array.isArray(SAVE.hist))SAVE.hist=[];return SAVE.hist}
+/**
+ * Records an attempt at the end of a stage: a unique id, stage, date, mode, result (clear / lost to boss / lost),
+ * score, time, health, accuracy and weapons. Not for the range, Daily, Jailbreak! or tuned settings. Keeps the latest
+ * 400 on this device and sends it to the cloud when signed in.
+ */
 function histAdd(cleared,total){try{if(!G||G.range||G.daily||G.rush||tuned())return;
   const a={lid:Date.now().toString(36)+Math.random().toString(36).slice(2,6),s:G.i,d:Date.now(),m:curMode(),r:cleared?'clear':(G.phase==='boss'?'boss':'lost'),
    w:wCombo(),sc:Math.max(0,cleared&&total!=null?total:G.score),t:Math.round(G.t||0),hp:Math.max(0,G.hp),hpMax:12,acc:G.shots?Math.round(G.hits/G.shots*100):0};
   const h=histList();h.push(a);if(h.length>400)h.splice(0,h.length-400);persist();acctPush(a)}catch(e){}}
+/** Past attempts at stage s (optionally only mode m / weapons w), this device's and the cloud's together with duplicates removed (same id), newest first. */
 function histFor(s,m,w){const all=histList().concat(ACCT.cloud||[]),seen=new Set(),out=[];for(const a of all){if(a.s!==s||(m&&a.m!==m)||(w&&(a.w||'six')!==w)||seen.has(a.lid))continue;seen.add(a.lid);out.push(a)}return out.sort((x,y)=>y.d-x.d)}
+/** Formats seconds as m:ss, and a date as "Dec 26" (with the year if asked). */
 function fmtMS(t){t=Math.max(0,Math.round(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function fmtDay(d,yr){try{return new Date(d).toLocaleDateString(undefined,yr?{month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric'})}catch(e){return''}}
 
 /* ---- the trail map ---- */
 let TRAIL=null;
+/** The stage the trail points at: the newest unlocked one (at most stage 9). TRAIL = the trail map screen while open. */
 function trailNext(){return Math.min(8,Math.max(0,SAVE.unlocked-1))}
+/** Opens the trail map (optionally with a stage's pop-up open) and fetches cloud attempts in the background. */
 function openTrail(pop){TRAIL={t:0,pop:pop==null?null:pop,filter:'',wf:'',page:0};MODE='trail';acctPull()}
+/** Draws the trail map: the territory map (shared with the pre-stage map), each stage clickable, a hint, Menu, and the pop-up if one is open. */
 function drawTrail__core(g){TRAIL.t+=1/60;const cur=trailNext();drawMapBase(g,cur,TRAIL.t);
  MAPPTS.forEach((p,k)=>BTNS.push({x:p[0]-44,y:p[1]-44,w:88,h:92,cb:()=>{TRAIL.pop=k;TRAIL.page=0},quiet:true}));
  rr(g,24,486,320,34,17);g.fillStyle='rgba(255,248,236,0.92)';g.fill();sans(g,(typeof TOUCH!=='undefined'&&TOUCH?'Tap':'Click')+' a stage to start the level and see past results',184,503,12,'#5a3a1c','center',700);
  button(g,800,478,130,44,'Menu',()=>{MODE='menu';TRAIL=null},{size:18});
  if(TRAIL&&TRAIL.pop!=null)drawTrailPop(g,TRAIL.pop)}
+/**
+ * A stage's pop-up: its name and boss, Start (and Weapons), and its past attempts — a table (date, mode, result,
+ * time, health, earned) with filters for mode and weapons, pages, and the bests (best clear, time, accuracy).
+ * A full-screen invisible button underneath stops clicks reaching the map behind it.
+ */
 function drawTrailPop__core(g,k){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillStyle='rgba(20,10,4,0.55)';g.fillRect(0,0,W,H);
  const X=150,Y=24,PW=660,PH=492,locked=k>=SAVE.unlocked,bd=BOSSDEF[k];rr(g,X,Y,PW,PH,18);g.fillStyle='#f6e7c8';g.fill();g.lineWidth=4;g.strokeStyle='#5a3518';g.stroke();
  txt(g,`${k+1} · ${STAGES[k].name}`,480,Y+40,32,'#3a2414');sans(g,bd?'Boss: '+bd.name:'',480,Y+70,14,'#7a5a3a','center',600);
@@ -75,15 +95,22 @@ function drawMenu__core(g){
 
 /* ---- account: optional email sign-in with a one-tap login link (no password) ---- */
 const ACCT={email:null,cloud:[],busy:false};
+/** Where the sign-in session and attempts waiting to upload are kept on the device. */
 const ACCT_KEY='tmo_session',ACCT_Q='tmo_pending';
+/** Reads / saves the sign-in session (null = signed out). */
 function acctSess(){try{return JSON.parse(localStorage.getItem(ACCT_KEY)||'null')}catch(e){return null}}
 function acctSet(s){try{s?localStorage.setItem(ACCT_KEY,JSON.stringify(s)):localStorage.removeItem(ACCT_KEY)}catch(e){}ACCT.email=s&&s.email||null}
+/** The headers each request to the cloud needs (the public app key, plus your sign-in token if given). */
 function acctHdr(tok){const h={apikey:SBCFG.key,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;return h}
+/** Your sign-in token, refreshed first if it runs out within a minute; null if signed out or it can't be refreshed. */
 async function acctToken(){let s=acctSess();if(!s)return null;if(s.expires_at&&Date.now()/1000>s.expires_at-60){try{const r=await fetch(SBCFG.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:acctHdr(),body:JSON.stringify({refresh_token:s.refresh_token})});if(!r.ok){if(r.status===400||r.status===401)acctSet(null);return null}const j=await r.json();s={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||s.email};acctSet(s)}catch(e){return null}}return s.access_token}
+/** Converts one attempt into a row for the cloud's "runs" table. */
 function acctRow(a){return{stage:String(a.s+1),mode:MODES[a.m]||a.m,result:a.r,score:a.sc,time_ms:a.t*1000,data:{lid:a.lid,d:a.d,hp:a.hp,hpMax:a.hpMax,acc:a.acc,s:a.s,m:a.m}}}
+/** Uploads attempts (this one plus any waiting). If offline or the token isn't available, they wait on the device (the latest 200) and go next time. */
 async function acctPush(a){if(!acctSess())return;const q=(()=>{try{return JSON.parse(localStorage.getItem(ACCT_Q)||'[]')}catch(e){return[]}})();if(a)q.push(a);
  const tok=await acctToken();if(!tok){try{localStorage.setItem(ACCT_Q,JSON.stringify(q.slice(-200)))}catch(e){}return}
  try{const r=await fetch(SBCFG.url+'/rest/v1/runs',{method:'POST',headers:Object.assign(acctHdr(tok),{Prefer:'return=minimal'}),body:JSON.stringify(q.map(acctRow))});localStorage.setItem(ACCT_Q,r.ok?'[]':JSON.stringify(q.slice(-200)))}catch(e){try{localStorage.setItem(ACCT_Q,JSON.stringify(q.slice(-200)))}catch(_){}}}
+/** Downloads your last 1000 attempts from the cloud into ACCT.cloud (so other devices' attempts show too). */
 async function acctPull(){const tok=await acctToken();if(!tok)return;try{const r=await fetch(SBCFG.url+'/rest/v1/runs?select=result,score,time_ms,data,created_at&order=created_at.desc&limit=1000',{headers:acctHdr(tok)});if(!r.ok)return;const rows=await r.json();
  ACCT.cloud=rows.filter(x=>x.data&&x.data.s!=null).map(x=>({lid:x.data.lid||x.created_at,s:x.data.s,d:x.data.d||Date.parse(x.created_at),m:x.data.m||'gs',r:x.result,sc:x.score,t:Math.round((x.time_ms||0)/1000),hp:x.data.hp,hpMax:x.data.hpMax||12,acc:x.data.acc||0}))}catch(e){}}
 // coming back from the login link: the tokens arrive in the address after #
@@ -94,11 +121,15 @@ function acctBoot(){const s=acctSess();ACCT.email=s&&s.email||null;const h=locat
  else if(s){acctPush(null);acctPull()}}
 // players sign in with their email but are shown by a username (doesn't have to be unique; changeable later in Character Personalization)
 function acctUser(){return(SAVE.username||'').trim()}
+/** The name shown: your username, or the start of your email (shortened to 14 letters). */
 function acctName(){const n=acctUser()||(ACCT.email||'').split('@')[0];return n.length>14?n.slice(0,13)+'…':n}
+/** Sets your username (20 letters at most) and saves it to your cloud profile when signed in. */
 async function acctSetUsername(name){SAVE.username=(name||'').trim().slice(0,20);persist();const tok=await acctToken();if(!tok)return;try{await fetch(SBCFG.url+'/auth/v1/user',{method:'PUT',headers:acctHdr(tok),body:JSON.stringify({data:{username:SAVE.username}})})}catch(e){}}
+/** The account chip on the home screen (signed in as..., or sign in). */
 function drawAcctChip(g){const x=650,y=12,w=246,h=40,hov=!TOUCH&&mx>=x&&mx<=x+w&&my>=y&&my<=y+h;rr(g,x,y,w,h,20);g.fillStyle=hov?'#ffe9c2':'#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
  if(ACCT.email)sans(g,`🤠  ${acctName()} · Stats saved ✓`,x+w/2,y+h/2+1,14,'#2e6b2e','center',700);else sans(g,'👤  Sign in to save stats',x+w/2,y+h/2+1,14,'#3a2414','center',700);
  BTNS.push({x,y,w,h,cb:()=>acctOpen(ACCT.email?'me':'in')})}
+/** Is the sign-in window open? acctCss adds its styles to the page once (it's a normal web page form on top of the game, so phones show their own keyboard). */
 let ACCT_OPEN=false;
 function acctCss(){if(document.getElementById('acctCss'))return;const s=document.createElement('style');s.id='acctCss';s.textContent=`#acct{position:fixed;inset:0;background:rgba(20,10,4,.6);display:flex;align-items:center;justify-content:center;z-index:50;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 #acct .p{max-height:94vh;overflow:auto;background:#f6e7c8;border:4px solid #5a3518;border-radius:18px;padding:22px 26px;width:min(520px,92vw);box-sizing:border-box;color:#3a2414;text-align:center}
@@ -108,6 +139,7 @@ function acctCss(){if(document.getElementById('acctCss'))return;const s=document
 #acct button{display:block;width:100%;font-family:'Rye',Georgia,serif;font-size:20px;padding:12px;margin:8px 0;border:3px solid #5a3518;border-radius:14px;background:#e8d6b4;color:#3a2414;cursor:pointer}#acct button.y{background:#f2c94c}
 #acct .row{display:flex;gap:12px}#acct .row button{flex:1}#acct .sm{font-size:12px;color:#7a5a3a;margin-top:8px}#acct .sm a{color:#7a4b22}#acct .err{color:#9a1f18;font-size:14px;min-height:18px}
 @media (max-height:460px){#acct .p{padding:10px 18px}#acct #acU{padding:8px!important;font-size:16px!important}#acct h2{font-size:22px;margin:0 0 4px}#acct p{font-size:13px;margin:2px 0 8px}#acct input[type=email]{padding:8px;font-size:16px}#acct .ck{margin:6px 0}#acct button{padding:7px;font-size:17px;margin:5px 0}}`;document.head.appendChild(s)}
+/** Closes / opens the sign-in window: enter your email and pick a username, then get a login link by email (no password); signed in, see your account and sign out. */
 function acctClose(){const d=document.getElementById('acct');if(d)d.remove();ACCT_OPEN=false}
 function acctOpen(view,email){acctCss();acctClose();ACCT_OPEN=true;const d=document.createElement('div');d.id='acct';const pv='privacy.html';
  if(view==='in')d.innerHTML=`<div class="p"><h2>Save your stats</h2><p>Sign in with your email to keep your best scores, past attempts and journal on every device. No password needed.</p>
@@ -123,6 +155,8 @@ function acctOpen(view,email){acctCss();acctClose();ACCT_OPEN=true;const d=docum
   catch(e){err.textContent='No connection. Check your internet and try again.'}};
  if($('acGo')){const go=()=>send($('acE').value.trim(),$('acN').checked,$('acU').value.trim());$('acGo').onclick=go;$('acE').addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>$('acE').focus(),50)}
  if($('acR'))$('acR').onclick=()=>send(email,false)}
+/** A short message at the top of the screen that disappears by itself. */
 function acctToast(m){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#fff8ec;border:3px solid #5a3518;border-radius:14px;padding:10px 16px;font:600 15px system-ui,sans-serif;color:#2e6b2e;z-index:60';document.body.appendChild(t);setTimeout(()=>t.remove(),5000)}
+// Check the sign-in as soon as the game loads.
 acctBoot();
 

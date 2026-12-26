@@ -3855,61 +3855,103 @@ function updChase(dt){const c=G.chase,S=keys.KeyS,Wk=keys.KeyW&&!chaseDust();
  for(const e of G.enemies){if(e.state!=='dying'&&e.sp.dyn){const g=geom(e.sp);if(g.x<30||g.x>930){e.dead=true;e.sp.busy=null;G.spawned--}}}}
 
 /* ---------- controls overview (shoot the sign to continue) ---------- */
+/**
+ * THE "HOW TO SHOOT" SCREEN — six small looping animations that show the controls (keyboard + mouse, or touch),
+ * and a wooden sign at the bottom you shoot to carry on.
+ * CTRL = the screen while it's open ({ from: where it was opened from }, or null when closed);
+ * CTRLSEEN = has the player seen it at least once.
+ */
 let CTRL=null,CTRLSEEN=false;
+/** Opens the screen (not during automated tests) and restarts its animations. */
 function openControls(from){if(window.__TESTMODE)return;CTRL={from};CTRLSEEN=true;CTRLS.reset();PAUSEVIEW='main'}
+/** Closes the screen. */
 function closeControls(){CTRL=null}
+/**
+ * CTRLS — everything the screen needs, wrapped in one function that runs once (an "IIFE") so its many little helpers
+ * stay private and can't clash with names elsewhere in the game. Only draw, press, reset and dbg are handed out (bottom).
+ * g = the canvas being drawn on; MODE = 'pc' (keyboard + mouse) or 'mb' (touch); now() = time in seconds.
+ */
 const CTRLS=(()=>{let g=null,MODE='pc';const now=()=>performance.now()/1000;
+/**
+ * SG = the sign's box, DB = the dead-eye bar's box (top left).
+ * HIT = when and where the sign was shot (null until then); SHOTS = recent shots (for flashes and dust);
+ * NOKEY = when you clicked without holding A or D (shows a warning); TURN = alternates guns on touch;
+ * AT = animation clock (slows during dead-eye); LAST = last frame time;
+ * DES = time speed (1 normal, 0.22 in dead-eye); DEM = dead-eye meter (0–1); DEREC = meter recharging; MBRUN = dead-eye on (touch).
+ */
 const SG={x:360,y:476,w:240,h:32},DB={x:62,y:38,w:178,h:34};let HIT=null,SHOTS=[],NOKEY=-9,TURN=0,AT=0,LAST=0,DES=1,DEM=1,DEREC=false,MBRUN=false;
+/** Drawing helpers for this screen: R fills a rectangle (snapped to whole pixels), rr a rounded box path, txt / sans / sansT write text. */
 const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
 function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
 function txt(t,x,y,s,c,al,font){g.font=`${s}px ${font||RYE}`;g.textAlign=al||'center';g.textBaseline='middle';g.fillStyle=c;g.fillText(t,x,y)}
 function sans(t,x,y,s,c,al,w){txt(t,x,y,s,c,al,`${w||600} ${s}px system-ui,sans-serif`.replace(/^\d+ \d+px /,'')); }
 function sansT(t,x,y,s,c,al,wgt){g.font=`${wgt||600} ${s}px system-ui,-apple-system,sans-serif`;g.textAlign=al||'center';g.textBaseline='middle';g.fillStyle=c;g.fillText(t,x,y)}
 /* --- pixel props --- */
+/** Pixel-art props for the demos: a keyboard key (pressed or not), a mouse (left or right button lit), a six-shooter (with a muzzle flash). */
 function key(x,y,lab,down,w){w=w||44;const d=down?4:0;R(x,y+6,w,40,'#7a5a3a');R(x,y+d,w,40-d+0,'#4a2c14');R(x+3,y+3+d,w-6,30,down?'#f2c94c':'#fff8ec');R(x+3,y+3+d,w-6,3,down?'#fff1b0':'#ffffff');sansT(lab,x+w/2,y+19+d,lab.length>2?13:18,'#2b1d14','center',800)}
 function mouse(x,y,btn,flash){R(x+4,y,32,52,'#2b1d14');R(x,y+4,40,44,'#2b1d14');R(x+4,y+4,32,44,'#efe9dc');R(x+19,y+4,2,18,'#2b1d14');R(x+4,y+22,32,2,'#2b1d14');
  const on=flash>0.0;if(btn==='L'&&on)R(x+5,y+5,13,16,'#f2c94c');if(btn==='R'&&on)R(x+22,y+5,13,16,'#9fd0e8');R(x+18,y-10,4,10,'#2b1d14')}
 function gun(x,y,flip,firing,s){s=s||4;g.save();g.translate(x,y);if(flip){g.scale(-1,1)}const P=(a,b,w,h,c)=>R(a*s,b*s,w*s,h*s,c);
  P(0,4,16,3,'#6b727c');P(0,4,16,1,'#9aa3ad');P(9,3,6,6,'#555c66');P(10,4,4,4,'#3a3f46');P(14,7,3,7,'#8a5a2b');P(15,7,2,7,'#6e4420');P(12,8,3,2,'#3a3a3a');P(16,3,1,2,'#3a3a3a');
  if(firing){P(-6,3,6,5,'#f2c94c');P(-9,4,3,3,'#fff1b0');P(-4,1,2,2,'#f2a33a');P(-4,9,2,2,'#f2a33a')}g.restore()}
+/** A gun cylinder with `filled` bullets, turned by rot, with an optional gold glow. */
 function cyl(cx,cy,r,filled,rot,hl){g.save();g.translate(cx,cy);g.rotate(rot||0);g.fillStyle='#555c66';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.fillStyle='#3a3f46';g.beginPath();g.arc(0,0,r*0.3,0,7);g.fill();
  for(let k=0;k<6;k++){const a=k/6*Math.PI*2,x=Math.cos(a)*r*0.6,y=Math.sin(a)*r*0.6;g.fillStyle=k<filled?'#e0b33a':'#1a1a1a';g.beginPath();g.arc(x,y,r*0.2,0,7);g.fill();if(k<filled){g.fillStyle='#fff1b0';g.fillRect(x-r*0.08,y-r*0.12,r*0.08,r*0.08)}}g.restore();
  if(hl){g.strokeStyle=`rgba(242,201,76,${hl})`;g.lineWidth=5;g.beginPath();g.arc(cx,cy,r+8,0,7);g.stroke()}}
+/** More props: a pointing hand (for touch demos), a tap ripple, a little outlaw (flashes when hit), a desert backdrop. */
 function hand(x,y,press){const d=press?3:0;y+=d;const P=(a,b,w,h,c)=>R(x+a*3,y+b*3,w*3,h*3,c);P(0,0,3,9,'#2b1d14');P(1,1,1,8,'#f0c8a0');P(-1,8,10,8,'#2b1d14');P(0,9,8,6,'#f0c8a0');P(3,6,2,3,'#2b1d14');P(4,7,1,2,'#f0c8a0');P(5,7,2,2,'#2b1d14');P(6,8,1,1,'#f0c8a0');P(0,15,8,2,'#c9a46a')}
 function ripple(x,y,t){if(t<0||t>1)return;g.strokeStyle=`rgba(255,248,236,${1-t})`;g.lineWidth=4;g.beginPath();g.arc(x,y,8+t*30,0,7);g.stroke()}
 function outlaw(x,y,s,hit){const P=(a,b,w,h,c)=>R(x+a*s,y+b*s,w*s,h*s,c);P(1,0,8,2,'#2b1d14');P(0,2,10,1,'#2b1d14');P(2,3,6,4,'#e8b88a');P(3,4,1,1,'#2b1d14');P(6,4,1,1,'#2b1d14');P(2,6,6,1,'#c0392b');P(2,7,6,6,hit?'#ffffff':'#c0392b');P(2,13,6,4,'#4a3b30');P(2,17,2,1,'#2b1d14');P(6,17,2,1,'#2b1d14')}
 function scene(x,y,w,h){R(x,y,w,h*0.45,'#f4d9a6');R(x,y+h*0.45,w,h*0.55,'#d9b77e');R(x,y+h*0.3,w*0.35,h*0.15,'#c26e40');R(x+w*0.55,y+h*0.25,w*0.3,h*0.2,'#b8603a')}
+/** Writes several coloured text pieces in one centred line (P = [[text, colour, weight]...]). */
 function segT(P,cx,y,sz){const F=w=>`${w||700} ${sz}px system-ui,-apple-system,sans-serif`;let tot=0;P.forEach(p=>{g.font=F(p[2]);tot+=g.measureText(p[0]).width});let x=cx-tot/2;P.forEach(p=>{g.font=F(p[2]);g.textAlign='left';g.textBaseline='middle';g.fillStyle=p[1];g.fillText(p[0],x,y);x+=g.measureText(p[0]).width})}
+/** The sign's bullseyes, a crosshair, and a demo card (title + description box). */
 function bull(x,y,r){[['#fff8ec',r],['#d6332a',r*0.72],['#fff8ec',r*0.44],['#d6332a',r*0.2]].forEach(([c,q])=>{g.fillStyle=c;g.beginPath();g.arc(x,y,q,0,7);g.fill()});g.strokeStyle='#2b1d14';g.lineWidth=2;g.beginPath();g.arc(x,y,r,0,7);g.stroke()}
 function cross(x,y,c){g.strokeStyle=c||'#d6332a';g.lineWidth=3;g.beginPath();g.arc(x,y,10,0,7);g.moveTo(x-16,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+16,y);g.moveTo(x,y-16);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+16);g.stroke()}
 function card(x,y,w,h,title,sub){rr(x,y,w,h,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#c9a46a';g.stroke();const L=sub.split('\n');txt(title,x+w/2,y+h-(L.length>1?42:34),17,'#4a2c14');L.forEach((l,k)=>sansT(l,x+w/2,y+h-(L.length>1?24:14)+k*14,12,'#7a5a3a'))}
+/** How far (0–1) time t is through a loop of p seconds — every demo repeats on its own loop. */
 const ph=(t,p)=>((t%p)+p)%p/p;
 /* --- PC demos --- */
+/** Keyboard + mouse demos. A heart (full or empty), and the first-person crate you duck behind. */
 function heart(x,y,on){const P=(a,b,w,h,c)=>R(x+a*2,y+b*2,w*2,h*2,c);const c=on?'#d6332a':'#7a5a3a';P(1,0,2,1,c);P(4,0,2,1,c);P(0,1,7,2,c);P(1,3,5,1,c);P(2,4,3,1,c);P(3,5,1,1,c);if(on)P(1,1,1,1,'#ff8a7a')}
 function cover(x,y,up){// first-person crate in front of you: up = hiding behind it
  const cy=up?y+50:y+104;R(x+15,cy,240,60,'#a06a35');R(x+15,cy,240,5,'#7a4b22');for(let i=0;i<9;i++)R(x+15+i*28,cy+5,2,55,'#7a4b22');for(let i=0;i<5;i++)R(x+40+i*44,cy+14+(i%2)*10,16,2,'#7a4b22')}
+/** A muzzle flash from the outlaw at a chosen moment in the loop. */
 function enemyShot(x,y,u,at){if(u>at&&u<at+0.08){R(x-14,y+8,10,6,'#f2c94c');R(x-18,y+9,4,4,'#fff1b0')}}
+/** Demo: press W to pop out of cover; you can shoot but get hit (a heart is lost, "Ouch!"). */
 function pcPop(x,y,t){scene(x+15,y+12,240,86);const u=ph(t,3.6),out=u>0.2;outlaw(x+180,y+36,3,false);enemyShot(x+182,y+36,u,0.55);
  if(out){gun(x+80,y+96,true,false,3);gun(x+190,y+96,false,false,3)}cover(x,y,!out);
  const hurt=u>0.58&&u<0.7;if(hurt){g.fillStyle='rgba(214,51,42,0.28)';g.fillRect(x+15,y+12,240,86)}
  key(x+22,y+18,'W',u>0.15&&u<0.35);[0,1,2].forEach(k=>heart(x+210+k*16,y+18,!(k===2&&u>0.6)));sansT(out?(hurt?'Ouch!':'Out of cover'):'In cover',x+135,y+24,12,out&&hurt?'#9a1f18':'#4a2c14','center',800)}
+/** Both gun cylinders at the bottom of a demo, labelled L and R. */
 function ammoPair(x,y,l,r,sl,sr){cyl(x+36,y+109,14,l,sl||0,0);cyl(x+234,y+109,14,r,sr||0,0);sansT('L',x+56,y+112,11,'#4a2c14','center',900);sansT('R',x+214,y+112,11,'#4a2c14','center',900)}
+/** Demo: the crosshair follows the mouse in a figure-of-eight. */
 function pcAim(x,y,t){scene(x+15,y+12,240,86);const u=ph(t,3),a=u*Math.PI*2,cx=x+150+Math.sin(a)*60,cy=y+56+Math.sin(a*2)*16;outlaw(x+120,y+36,2,false);outlaw(x+196,y+40,2,false);cross(cx,cy);mouse(x+28,y+38+Math.round(Math.sin(a*2)*4),'',0);
  g.strokeStyle='rgba(74,44,20,0.5)';g.setLineDash([3,4]);g.lineWidth=2;g.beginPath();g.moveTo(x+48,y+30);g.lineTo(cx,cy);g.stroke();g.setLineDash([])}
+/** Demo: hold A (or D) and click to fire the left (or right) gun only — its bullets run down. */
 function pcOne(x,y,t){scene(x+15,y+12,240,86);const T=t%6.4,left=T<3.2,lt=left?T:T-3.2,shots=Math.min(3,Math.floor((lt-0.2)/0.8)+(lt>=0.2?1:0));const sinceShot=(lt-0.2)%0.8,click=lt>=0.2&&sinceShot<0.15&&shots<=3;
  const L=left?6-Math.max(0,shots):3,Rr=left?6:6-Math.max(0,shots);outlaw(x+150,y+38,3,click);cross(x+165,y+60);
  key(x+20,y+22,left?'A':'D',true);sansT('+',x+76,y+42,22,'#4a2c14','center',800);mouse(x+92,y+18,'L',click?1:0);sansT(left?'left gun':'right gun',x+210,y+24,12,'#4a2c14','center',800);
  gun(x+110,y+92,true,left&&click,3);gun(x+160,y+92,false,!left&&click,3);ammoPair(x,y,L,Rr)}
+/** Demo: hold A and D and click to fire both guns at once ("x2!"). */
 function pcBoth(x,y,t){scene(x+15,y+12,240,86);const T=t%6,shots=Math.floor(T),click=(T%1)<0.15&&shots>=1;const n=6-Math.min(5,shots);outlaw(x+205,y+38,3,click);cross(x+220,y+60);
  key(x+16,y+22,'A',true);key(x+64,y+22,'D',true);sansT('+',x+118,y+42,22,'#4a2c14','center',800);mouse(x+132,y+18,'L',click?1:0);if(click)sansT('x2!',x+190,y+24,14,'#9a1f18','center',900);
  gun(x+110,y+92,true,click,3);gun(x+160,y+92,false,click,3);ammoPair(x,y,n,n)}
+/** The reload progress bar with a bouncing arrow toward the gun being reloaded. */
 function relBar(x,y,left,f,t,noArrow){const bx=x+85,bw=100,by=y+104;rr(bx,by,bw,12,6);g.fillStyle='#efdcb8';g.fill();if(f>0){rr(bx,by,Math.max(12,bw*f),12,6);g.fillStyle='#e08a2b';g.fill()}g.strokeStyle='#fff8ec';g.lineWidth=2;for(let k=1;k<6;k++){g.beginPath();g.moveTo(bx+bw*k/6,by);g.lineTo(bx+bw*k/6,by+12);g.stroke()}
  if(noArrow)return;const b=Math.sin(t*8)*3,ax=x+135+(left?-b:b),ay=y+96,d=left?-1:1;g.fillStyle='#e08a2b';g.strokeStyle='#4a2c14';g.lineWidth=2;g.beginPath();g.moveTo(ax+d*26,ay);g.lineTo(ax+d*12,ay-8);g.lineTo(ax+d*12,ay-3);g.lineTo(ax-d*18,ay-3);g.lineTo(ax-d*18,ay+3);g.lineTo(ax+d*12,ay+3);g.lineTo(ax+d*12,ay+8);g.closePath();g.fill();g.stroke()}
+/** A reload demo: one gun refills bullet by bullet, then the other; ctrl draws the keys / taps for it. */
 function relDemo(x,y,t,ctrl){scene(x+15,y+12,240,86);const T=t%7,left=T<3.5,lt=left?T:T-3.5;const fill=k=>lt<0.4?k:Math.min(6,k+Math.floor((lt-0.4)/0.35)+1);
  const L=left?fill(1):6,Rr=left?2:fill(2),spinL=left&&lt>0.4&&L<6?t*9:0,spinR=!left&&lt>0.4&&Rr<6?-t*9:0;ctrl(left,lt);
  sansT(left?'Left gun reloading':'Right gun reloading',x+135,y+80,11.5,'#4a2c14','center',800);ammoPair(x,y,L,Rr,spinL,spinR);relBar(x,y,left,(left?L:Rr)/6,t)}
+/** Half-width reload bars, one under each gun. */
 function halfBar(x,by,side,f,on,t){const bw=62,bx=side<0?x+66:x+142;rr(bx,by,bw,12,6);g.fillStyle='#efdcb8';g.fill();if(f>0){rr(bx,by,Math.max(12,bw*f),12,6);g.fillStyle=on?'#e08a2b':'#9aa0a8';g.fill()}
  if(on){const b=Math.sin(t*8)*3,d=side,ax=bx+bw/2+d*b,ay=by-9;g.fillStyle='#e08a2b';g.strokeStyle='#4a2c14';g.lineWidth=2;g.beginPath();g.moveTo(ax+d*20,ay);g.lineTo(ax+d*8,ay-7);g.lineTo(ax+d*8,ay-3);g.lineTo(ax-d*14,ay-3);g.lineTo(ax-d*14,ay+3);g.lineTo(ax+d*8,ay+3);g.lineTo(ax+d*8,ay+7);g.closePath();g.fill();g.stroke()}}
+/**
+ * Demo: reloading each gun separately (hold A, D or both and right-click), and still
+ * shooting with the other gun while one reloads. It replays the timeline from the start each frame (in 0.02 s steps)
+ * to work out how many bullets each gun has at this moment — simple and always matches the clock.
+ */
 function pcReload(x,y,t){scene(x+15,y+12,240,86);const T=t%4.6;let L=1,Rr=2,lr=false,rl=false,lt=0,rt=0;const per=0.4;
  for(let s=0;s<T;s+=0.02){if(!lr&&s>=0.3&&s<0.32)lr=true;if(!rl&&s>=1.1&&s<1.12)rl=true;if(s>=1.6&&s<1.62&&L>0)L--;if(s>=2.1&&s<2.12&&Rr>0)Rr--;
   if(lr){lt+=0.02;if(lt>=per){lt-=per;L++}if(L>=6){L=6;lr=false}}if(rl){rt+=0.02;if(rt>=per){rt-=per;Rr++}if(Rr>=6){Rr=6;rl=false}}}
@@ -3918,39 +3960,55 @@ function pcReload(x,y,t){scene(x+15,y+12,240,86);const T=t%4.6;let L=1,Rr=2,lr=f
  outlaw(x+205,y+40,2,fl||fr);gun(x+110,y+80,true,fl,3);gun(x+160,y+80,false,fr,3);
  const lab=T>=1.6&&T<2.6?'Still shooting!':lr&&rl?'Both reloading':lr?'Left reloading':rl?'Right reloading':T>2.6?'Both guns full':'';if(lab)sansT(lab,act?x+128:x+135,y+24,11.5,'#4a2c14',act?'left':'center',800);
  ammoPair(x,y,L,Rr,lr?t*9:0,rl?-t*9:0);halfBar(x,y+106,-1,L/6,lr,t);halfBar(x,y+106,1,Rr/6,rl,t)}
+/** Demo: ducking behind cover with W — the outlaw's shot goes "ping!" off the crate. */
 function pcDuck(x,y,t){scene(x+15,y+12,240,86);const u=ph(t,3.6),hide=u>0.2;outlaw(x+180,y+36,3,false);enemyShot(x+182,y+36,u,0.55);
  if(!hide){gun(x+80,y+96,true,false,3);gun(x+190,y+96,false,false,3)}cover(x,y,hide);
  if(hide&&u>0.57&&u<0.7){[[130,60],[136,56],[142,62]].forEach(([a,b])=>R(x+a,y+b,3,3,'#f2c94c'));sansT('ping!',x+150,y+48,12,'#4a2c14','center',900)}
  key(x+22,y+18,'W',u>0.15&&u<0.35);[0,1,2].forEach(k=>heart(x+210+k*16,y+18,true));sansT(hide?'Safe behind cover':'Out of cover',x+135,y+24,12,'#2f6a3a','center',800)}
 /* --- Mobile demos --- */
+/** Touch demos (the same six ideas, with taps). A rounded on-screen button ("Hide" / "Pop out"). */
 function phoneScene(x,y){scene(x+15,y+12,240,86)}
 function pill(x,y,lab,on){rr(x,y,84,28,14);g.fillStyle=on?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(lab,x+42,y+15,14,'#4a2c14')}
+/** Touch demo: tap Pop out to shoot (and get hit). */
 function mbPop(x,y,t){scene(x+15,y+12,240,86);const u=ph(t,3.6),out=u>0.2;outlaw(x+180,y+36,3,false);enemyShot(x+182,y+36,u,0.55);
  if(out){gun(x+80,y+96,true,false,3);gun(x+190,y+96,false,false,3)}cover(x,y,!out);const hurt=u>0.58&&u<0.7;if(hurt){g.fillStyle='rgba(214,51,42,0.28)';g.fillRect(x+15,y+12,240,86)}
  pill(x+22,y+18,out?'Hide':'Pop out',u>0.13&&u<0.22);hand(x+60,y+42,u>0.13&&u<0.22);[0,1,2].forEach(k=>heart(x+210+k*16,y+18,!(k===2&&u>0.6)));if(hurt)sansT('Ouch!',x+150,y+24,12,'#9a1f18','center',800)}
+/** Touch demo: tap right on an outlaw — the shot lands where you tap. */
 function mbAim(x,y,t){scene(x+15,y+12,240,86);const k=Math.floor(t/1.6)%2,u=ph(t,1.6),tx=k?x+204:x+128,ty=y+52,tap=u>0.45&&u<0.6;outlaw(x+120,y+36,2,tap&&!k);outlaw(x+196,y+40,2,tap&&k);
  const hx=x+60+(tx-x-60)*Math.min(1,u/0.45);hand(hx-6,ty+6,tap);if(u>0.45){cross(tx,ty);ripple(tx,ty,(u-0.45)/0.4)}}
+/** Touch demo: each tap fires the next gun, left and right in turn. */
 function mbOne(x,y,t){scene(x+15,y+12,240,86);const T=t%6.4,n=Math.floor(T/0.8)+1,shots=Math.min(6,n),u=(T%0.8)/0.8,tap=u<0.2,left=(n%2)===1;
  const L=6-Math.ceil(shots/2),Rr=6-Math.floor(shots/2);outlaw(x+150,y+38,3,tap);hand(x+152,y+56,tap);ripple(x+160,y+58,u/0.5);
  sansT(left?'left gun':'right gun',x+60,y+24,12,'#4a2c14','center',800);gun(x+110,y+92,true,left&&tap,3);gun(x+160,y+92,false,!left&&tap,3);ammoPair(x,y,L,Rr)}
+/** Touch demo: two fingers fire both guns ("x2!"). */
 function mbBoth(x,y,t){scene(x+15,y+12,240,86);const T=t%6,shots=Math.floor(T),u=T%1,tap=u<0.15&&shots>=1;const n=6-Math.min(5,shots);outlaw(x+170,y+38,3,tap);
  hand(x+140,y+58,tap);hand(x+186,y+52,tap);ripple(x+148,y+58,u/0.5);ripple(x+194,y+52,u/0.5);if(tap)sansT('x2!',x+80,y+30,14,'#9a1f18','center',900);
  gun(x+110,y+92,true,tap,3);gun(x+160,y+92,false,tap,3);ammoPair(x,y,n,n)}
+/** Touch demo: tap either cylinder and both guns refill together. */
 function mbReload(x,y,t){scene(x+15,y+12,240,86);const T=t%3.6,tap=T>0.2&&T<0.4,n=T<0.4?1:Math.min(6,1+Math.floor((T-0.4)/0.3)+1),sp=T>0.4&&n<6?t*9:0;
  sansT(n<6?'Both guns reloading':'Both guns full!',x+135,y+80,11.5,'#4a2c14','center',800);ammoPair(x,y,n,n,sp,-sp);relBar(x,y,true,n/6,t,true);hand(x+28,y+100,tap);if(tap)ripple(x+36,y+109,(T-0.2)/0.4)}
+/** Touch demo: tap Hide to duck behind cover. */
 function mbDuck(x,y,t){scene(x+15,y+12,240,86);const u=ph(t,3.6),hide=u>0.2;outlaw(x+180,y+36,3,false);enemyShot(x+182,y+36,u,0.55);
  if(!hide){gun(x+80,y+96,true,false,3);gun(x+190,y+96,false,false,3)}cover(x,y,hide);
  if(hide&&u>0.57&&u<0.7){[[130,60],[136,56],[142,62]].forEach(([a,b])=>R(x+a,y+b,3,3,'#f2c94c'));sansT('ping!',x+150,y+48,12,'#4a2c14','center',900)}
  pill(x+22,y+18,hide?'Pop out':'Hide',u>0.13&&u<0.22);hand(x+60,y+42,u>0.13&&u<0.22);[0,1,2].forEach(k=>heart(x+210+k*16,y+18,true));if(hide)sansT('Safe!',x+160,y+28,13,'#2f6a3a','center',900)}
+/** The six demo cards: [title, description, drawing function] — PC for keyboard + mouse, MB for touch. */
 const PC=[['Pop out to shoot','Press W. You can only shoot out of cover,\nbut outlaws can hit you too.',pcPop],['Aim','Move the mouse to aim\nwhere you want to shoot.',pcAim],['Fire one gun','Hold A (left gun) or D (right gun)\nand left-click. Each shot uses a bullet.',pcOne],['Fire both guns','Hold A + D and left-click.\nBoth guns fire for double damage.',pcBoth],['Reload','Hold A, D or A + D and right-click to fill\nthose guns. You can still shoot meanwhile.',pcReload],['Duck into cover','Press W again. Behind cover,\noutlaw attacks can\'t hurt you.',pcDuck],['Dead-eye pop out','Press S in cover: you pop out\nwith Dead-eye slow motion on.',pcPop]];
 const MB=[['Pop out to shoot','Tap Pop out. You can only shoot out of cover,\nbut outlaws can hit you too.',mbPop],['Aim','Tap right on an outlaw.\nYour shot lands where you tap.',mbAim],['Fire one gun','Each tap fires one gun. They take turns:\nleft, right, left. Each shot uses a bullet.',mbOne],['Fire both guns','Tap with two fingers.\nBoth guns fire for double damage.',mbBoth],['Reload','Tap either cylinder.\nBoth guns reload at the same time.',mbReload],['Duck into cover','Tap Hide. Behind cover,\noutlaw attacks can\'t hurt you.',mbDuck]];
+/** The dead-eye bar (hold Space / tap it to slow time): a blue tint while on, the meter, and a hint or "recharging…". */
 function drawDE(t,on){const a=(1-DES)/0.78;if(a>0.01){g.fillStyle=`rgba(40,70,140,${a*0.22})`;g.fillRect(0,0,W,H);g.strokeStyle=`rgba(47,90,148,${a*0.7})`;g.lineWidth=6;g.strokeRect(3,3,W-6,H-6)}
  const f=DEM;rr(DB.x,DB.y,DB.w,DB.h,9);g.fillStyle='#24406e';g.fill();g.lineWidth=3;g.strokeStyle='#162a4a';g.stroke();g.fillStyle=DEREC?'#5a7fa8':on?'#6fa8cf':'#9fd0e8';g.fillRect(DB.x+5,DB.y+5,(DB.w-10)*f,DB.h-10);txt('Dead-eye',DB.x+DB.w/2,DB.y+DB.h/2+1,17,'#fff8ec');
  const p=0.5+0.5*Math.sin(t*5),hc=`rgba(47,90,148,${0.4+p*0.5})`,hx=DB.x+DB.w/2,hy=DB.y+DB.h+10;
  if(DEREC)sansT('recharging…',hx,hy,11,'#5a7fa8','center',900);else if(!on)sansT(MODE==='pc'?'hold Space':'tap',hx,hy,11,hc,'center',900)}
+/** Is (x, y) on the sign? */
 function inSign(x,y){return x>SG.x&&x<SG.x+SG.w&&y>SG.y&&y<SG.y+SG.h}
+/** Small key and mouse icons for the hint under the sign. */
 function miniKey(x,y,lab,on,bad){rr(x,y,26,24,5);g.fillStyle=bad?'#d6332a':on?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle='#4a2c14';g.stroke();sansT(lab,x+13,y+13,13,bad?'#fff8ec':'#2b1d14','center',900)}
 function miniMouse(x,y,on){rr(x,y,20,28,9);g.fillStyle='#efe9dc';g.fill();g.lineWidth=2.5;g.strokeStyle='#2b1d14';g.stroke();g.save();g.beginPath();rr(x,y,20,28,9);g.clip();R(x,y,10,12,on?'#f2c94c':'#d6332a');g.restore();R(x+9,y,2,12,'#2b1d14');R(x,y+11,20,2,'#2b1d14')}
+/**
+ * Draws the wooden sign: it sways gently; once shot it swings, shows the holes, and drops away, then the screen closes
+ * (after 1.05 s). Before that, a hint: "Hold A or D + left-click" (mouse) or "Tap the sign" (touch).
+ */
 function drawSign(t){let ang=0,drop=0;if(HIT){const d=t-HIT.t;ang=Math.sin(d*14)*0.22*Math.exp(-d*2.5);drop=d>0.7?Math.min(80,(d-0.7)*300):0}
  const wob=HIT?0:Math.sin(t*2.4)*0.025;g.save();g.translate(480,SG.y-6+drop);g.rotate(ang+wob);
  R(-80,-8,3,10,'#2b1d14');R(77,-8,3,10,'#2b1d14');
@@ -3964,10 +4022,16 @@ function drawSign(t){let ang=0,drop=0;if(HIT){const d=t-HIT.t;ang=Math.sin(d*14)
 }
   else sansT('Tap the sign',480,SG.y+36,11,`rgba(74,44,20,${0.35+p*0.4})`,'center',800)}
  if(HIT&&t-HIT.t>1.05)closeControls()}
+/** Shot effects: a bullet trail from the gun, a flash on the sign, or dust if you missed. */
 function drawShots(t){SHOTS=SHOTS.filter(s=>t-s.t<0.45);SHOTS.forEach(s=>{const d=(t-s.t)/0.45;
  if(s.from!=null&&d<0.35){const fx=s.from<0?70:890;g.strokeStyle=`rgba(255,241,176,${1-d/0.35})`;g.lineWidth=3;g.beginPath();g.moveTo(fx,540);g.lineTo(s.x,s.y);g.stroke();g.fillStyle=`rgba(242,201,76,${1-d/0.35})`;g.beginPath();g.arc(fx,532,16,0,7);g.fill()}
  if(s.hit){g.fillStyle=`rgba(255,241,176,${1-d})`;g.beginPath();g.arc(s.x,s.y,6+d*14,0,7);g.fill()}else{g.fillStyle=`rgba(154,120,80,${0.7*(1-d)})`;for(let k=0;k<5;k++){const a=k*1.26;g.beginPath();g.arc(s.x+Math.cos(a)*d*12,s.y+Math.sin(a)*d*12-d*6,3+d*3,0,7);g.fill()}}})}
+/** Starts everything fresh (when the screen opens). */
 function reset(){HIT=null;SHOTS=[];NOKEY=-9;AT=0;LAST=0;DES=1;DEM=1;DEREC=false;MBRUN=false}
+/**
+ * Draws the whole screen each frame: runs the dead-eye meter (drains over 3 s, refills over 2 s), the panel and title,
+ * the six demo cards (their animations slow down in dead-eye), then the dead-eye bar, the sign, and the shots.
+ */
 function draw(gg){g=gg;MODE=TOUCH?'mb':'pc';const t=now(),dt=LAST?Math.min(0.1,t-LAST):0;LAST=t;
  if(DEREC){DEM=Math.min(1,DEM+dt/2);if(DEM>=1)DEREC=false}const want=MODE==='pc'?!!keys.Space:MBRUN,deOn=want&&!DEREC&&DEM>0;if(deOn){DEM=Math.max(0,DEM-dt/3);if(DEM<=0){DEREC=true;MBRUN=false}}if(MODE==='mb'&&!deOn)MBRUN=false;
  DES+=((deOn?0.22:1)-DES)*Math.min(1,dt*5);AT+=dt*DES;
@@ -3978,12 +4042,17 @@ function draw(gg){g=gg;MODE=TOUCH?'mb':'pc';const t=now(),dt=LAST?Math.min(0.1,t
  else segT([['Touch screen  ·  Tap the blue bar: ','#9a5a2a'],['dead-eye','#2f5a94',900],['  ·  Top-right: pause','#9a5a2a']],480,88,14);
  const P=MODE==='pc'?PC:MB;P.forEach(([ti,su,fn],i)=>{const cx=62+(i%3)*282,cy=100+Math.floor(i/3)*186;card(cx,cy,270,178,ti,su);g.save();g.beginPath();rr(cx+4,cy+4,262,122,10);g.clip();fn(cx,cy,AT+i*0.37);g.restore()});
  drawDE(t,deOn);drawSign(t);drawShots(t);g.restore()}
+/**
+ * Handles a click or tap: on the dead-eye bar (touch) turns dead-eye on; otherwise fires — with the mouse you must
+ * hold A and/or D (the same rule as the game), on touch guns alternate. Hitting the sign starts the close.
+ */
 function press(x,y,btn,touch){const t=now();if(btn!==0)return;MODE=touch||TOUCH?'mb':'pc';
  if(x>DB.x&&x<DB.x+DB.w&&y>DB.y&&y<DB.y+DB.h){if(MODE==='mb'&&!DEREC&&DEM>0)MBRUN=true;return}
  if(HIT)return;let guns;
  if(MODE==='pc'){guns=[keys.KeyA&&-1,keys.KeyD&&1].filter(Boolean);if(!guns.length){NOKEY=t;SFX.empty();return}}else guns=[TURN++%2?1:-1];
  const on=inSign(x,y);uiShot();guns.forEach(side=>{const ox=guns.length>1?(side<0?-7:7):0;SHOTS.push({x:x+ox,y,t,hit:on,from:side})});
  if(on){HIT={t,holes:guns.map(side=>[x-480+(guns.length>1?(side<0?-7:7):0),y-(SG.y-6)])};setTimeout(()=>{tone(660,0.08,'square',0.08);setTimeout(()=>tone(990,0.12,'square',0.08),90)},60)}}
+/** The parts other code may use. dbg reports the dead-eye state for the debug panel and tests. */
 return{draw,press,reset,dbg:()=>({DES,DEM,DEREC,open:!!CTRL})}})();
 
 /* ---------- rendering ---------- */
@@ -4287,16 +4356,31 @@ window.__DG={get BUS(){return BUS},get AC(){return AC},completeStage,openDaily,s
 // Go!
 requestAnimationFrame(loop);
 /* ---------- map title card & countdown ---------- */
+/**
+ * THE MAP BEFORE EACH STAGE — a hand-drawn map of the Dry Gulch territory showing where the stage is, a panel with its
+ * name and one-line story, then a 3-2-1 countdown.
+ * TAGS = each stage's one-line story, in stage order.
+ */
 const TAGS=['Outlaws are shooting up Main Street. Clean it up.','A sharpshooter has taken the water tower.','Somebody is ringing the church bell at all hours.','The jail has been taken over from the inside.','Rustlers are on the ranch. Mind the cows.','Catch the Gold Line before it leaves you in the dust.','Clear the cars, one passenger at a time.','Cross the canyon. Watch for falling dynamite.','The gang\'s hideout. Time to end this.'];
+/** Where each stage sits on the map: [x, y, which picture to show]. */
 const MAPPTS=[[150,360,'saloon'],[290,300,'tower'],[215,185,'church'],[392,138,'jail'],[540,226,'barn'],[640,336,'engine'],[790,270,'car'],[848,150,'bridge'],[690,100,'hideout']];
+/** Draws a stage's little picture on the map: its building (scaled to 74 px wide), the engine (flipped to face the track), or a drawn bridge. */
 function mapIcon(g,k,x,y){let s;if(k==='bridge'){g.fillStyle='#6e4420';g.fillRect(x-40,y-6,80,8);g.fillStyle='#8a5a2b';for(let i=-36;i<40;i+=8)g.fillRect(x+i,y-8,4,12);g.strokeStyle='#8a5a2b';g.lineWidth=3;for(let i=-30;i<=30;i+=20){g.beginPath();g.moveTo(x+i,y+2);g.lineTo(x+i-8,y+26);g.moveTo(x+i,y+2);g.lineTo(x+i+8,y+26);g.stroke()}return}
  s=BLD[k]?SP.bld[k]:SP.p[k];const sc=74/s.width;if(k==='engine'){g.save();g.translate(x,0);g.scale(-1,1);g.drawImage(s,-s.width*sc/2,y-s.height*sc+18,s.width*sc,s.height*sc);g.restore();return}g.drawImage(s,x-s.width*sc/2,y-s.height*sc+18,s.width*sc,s.height*sc)}
 // map railroad: a winding line that runs off the paper at both ends, through the Gold Line engine (6) and its car (7)
 const RAILCP=[[430,600],[470,520],[560,404],[640,350],[790,284],[870,262],[950,246],[1010,240]];
+/** The railroad's smoothed points, worked out once and kept (null until first needed). */
 let RAILPTS=null;
+/**
+ * Turns the few control points into a smooth curve (a "spline": it bends through each point instead of making sharp
+ * corners), 16 points per section. Each point also stores how far along the track it is, used by railAt.
+ */
 function railPts(){if(RAILPTS)return RAILPTS;const P=RAILCP,o=[];for(let k=1;k<P.length-2;k++){const[a,b,c,d]=[P[k-1],P[k],P[k+1],P[k+2]];for(let j=0;j<16;j++){const t=j/16,t2=t*t,t3=t2*t;o.push([0,1].map(q=>0.5*(2*b[q]+(-a[q]+c[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t2+(-a[q]+3*b[q]-3*c[q]+d[q])*t3)))}}o.push(P[P.length-2]);let L=0;o.forEach((p,k)=>{if(k)L+=Math.hypot(p[0]-o[k-1][0],p[1]-o[k-1][1]);p[2]=L});RAILPTS=o;return o}
+/** The point d pixels along the track: its x, y and angle (a = which way the track points there). */
 function railAt(d){const o=railPts();for(let k=1;k<o.length;k++)if(o[k][2]>=d){const a=o[k-1],b=o[k],f=(d-a[2])/((b[2]-a[2])||1);return{x:lerp(a[0],b[0],f),y:lerp(a[1],b[1],f),a:Math.atan2(b[1]-a[1],b[0]-a[0])}}const b=o[o.length-1];return{x:b[0],y:b[1],a:0}}
+/** How far along the track is the point nearest to screen position x. */
 function railNear(x){const o=railPts();let best=0,bd=1e9;for(const p of o){const dd=Math.abs(p[0]-x);if(dd<bd){bd=dd;best=p[2]}}return best}
+/** Draws the railroad: a trestle over the river, the sleepers (crosswise ties every 14 px) and the two rails, kept inside the map's paper. */
 function drawRail(g){const o=railPts(),L=o[o.length-1][2];g.save();rr(g,27,23,906,494,11);g.clip();
  // trestle where it crosses the river
  const rv=railAt(railNear(893));g.fillStyle='#7a5530';g.fillRect(rv.x-26,rv.y+6,52,5);g.strokeStyle='#7a5530';g.lineWidth=3;for(let i=-20;i<=20;i+=13){g.beginPath();g.moveTo(rv.x+i,rv.y+8);g.lineTo(rv.x+i-5,rv.y+30);g.moveTo(rv.x+i,rv.y+8);g.lineTo(rv.x+i+5,rv.y+30);g.stroke()}
@@ -4315,7 +4399,13 @@ function drawRailCars(g){const d6=railNear(640),d7=railNear(790),cars=[{x:railAt
   else{g.fillStyle='#9a3a24';g.fillRect(-w/2+1,-9-h,w-2,h);g.fillStyle='#7a2c1a';g.fillRect(-w/2+1,-9-h-3,w-2,3);g.strokeStyle='#e8c898';g.lineWidth=1.5;g.strokeRect(-7,-9-h+4,14,h-6);g.beginPath();g.moveTo(-7,-9-h+4);g.lineTo(7,-11);g.moveTo(7,-9-h+4);g.lineTo(-7,-11);g.stroke()}
   g.restore()})}
 
+/** The whole map screen: the map and the stage panel. */
 function drawMap(g){drawMapBase(g,G.i,TITLE?TITLE.t:0);mapPanel(g,G.i)}
+/**
+ * Draws the map itself for stage i (t = time, for the pulsing ring): the paper, stains, hills, the river, the railroad,
+ * cactus, the dashed trail joining the stages, the rail cars, each stage (green = done, red ring = this one, faded =
+ * still locked), the compass, and the "Territory of Dry Gulch" title.
+ */
 function drawMapBase(g,i,t){
  g.fillStyle='#5a3a1c';g.fillRect(0,0,W,H);rr(g,14,10,932,520,18);g.fillStyle='#ead2a0';g.fill();rr(g,26,22,908,496,12);g.fillStyle='#f1dfb4';g.fill();g.lineWidth=3;g.strokeStyle='#8a5a2b';g.stroke();
  g.fillStyle='rgba(138,90,43,0.08)';for(let k=0;k<40;k++){g.beginPath();g.arc((k*197)%900+40,(k*113)%480+30,8+(k*7)%22,0,7);g.fill()}
@@ -4331,22 +4421,42 @@ function drawMapBase(g,i,t){
  const cx=86,cy=86;g.strokeStyle='#8a5a2b';g.lineWidth=2;g.beginPath();g.arc(cx,cy,30,0,7);g.stroke();g.fillStyle='#8a5a2b';[[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy])=>{g.beginPath();g.moveTo(cx+dx*34,cy+dy*34);g.lineTo(cx-dy*7,cy+dx*7);g.lineTo(cx+dy*7,cy-dx*7);g.closePath();g.fill()});txt(g,'N',cx,cy-46,15,'#5a3a1c');
  rr(g,330,30,300,38,8);g.fillStyle='#8a3a2a';g.fill();txt(g,'Territory of Dry Gulch',480,50,20,'#f6e7c8');
  }
+/** The stage panel: "Stage N · name", its story line, and the buttons (Weapons when long guns are owned, Start, Menu). */
 function mapPanel(g,i){rr(g,250,410,460,104,20);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,`Stage ${i+1} · ${G.st.name}`,480,436,28,'#4a2c14');sans(g,TAGS[i],480,464,14,'#7a5a3a');
  if(typeof wUnlocked==='function'&&wUnlocked()&&WLONG.some(wOwned)&&!G.daily&&!G.rush)button(g,262,476,100,32,'Weapons',()=>{const k=G.i;openLoadout(()=>startStage(k,true,true));if(LO)LO.from='title'},{size:15,fill:'#c9a46a'});
  button(g,370,476,140,32,'Start',startCountdown,{fill:'#f2c94c',size:17});button(g,520,476,90,32,'Menu',()=>{MODE='menu';G=null},{size:15})}
+/** The countdown: "Get ready" and a big 3, 2, 1 that shrinks each second. */
 function drawCountdown(g){g.fillStyle='rgba(30,18,10,0.35)';g.fillRect(0,0,W,H);const n=Math.max(1,Math.ceil(CD)),f=CD-Math.floor(CD);outlined(g,'Get ready',480,170,30,'#fff8ec');outlined(g,String(n),480,270,Math.round(110+60*f),'#f2c94c')}
 
 /* ---------- ending, Jailbreak! mode, pause menu ---------- */
 const PLAYER_O={hat:'#8a5a2b',band:'#3a2414',brim:'#6e4420',shirt:'#3f7cc4',vest:'#7a4b22',pants:'#2f4a73',boots:'#4a2c14',badge:1,stache:'#7a4b22'};
+/**
+ * ENDING = the ending film while it plays; RUSH = a Jailbreak! run in progress; SHOP = the shop between Jailbreak! bosses;
+ * RUSHRES = the Jailbreak! results screen; PAUSEVIEW = which page of the pause menu is showing ('main' or 'controls').
+ */
 let ENDING=null,RUSH=null,SHOP=null,RUSHRES=null,PAUSEVIEW='main';
+/** Builds the sprites the ending and Jailbreak! need, once: each boss behind bars (no guns), the player (with and without hat), and the donkey. */
 function endSprites(){if(SP.player)return;SP.bossJail=BOSSDEF.map((b,i)=>mkS(16,20,R=>{ch(R,Object.assign({},b.o,{gun:false}),'stand',2,2);if(i===2||i===4||i===6)b.ex(R);if(i===7)R(6,3,4,1,'#7fc8e0')}));SP.player=mkS(16,20,R=>ch(R,PLAYER_O,'stand',2,2));SP.playerNoHat=mkS(16,20,R=>ch(R,Object.assign({},PLAYER_O,{hat:null,hairTop:'#5a3a1c'}),'stand',2,2));SP.playerWalk=[mkS(16,20,R=>ch(R,PLAYER_O,'walk1',2,2)),mkS(16,20,R=>ch(R,PLAYER_O,'walk2',2,2))];
  SP.donkey=mkS(16,12,R=>{R(3,4,9,4,'#8a8a8a');R(3,7,9,1,'#6e6e6e');R(11,2,3,3,'#8a8a8a');R(13,3,3,2,'#9a9a9a');R(15,4,1,1,'#2b2b2b');R(11,0,1,3,'#8a8a8a');R(13,0,1,3,'#8a8a8a');R(12,2,1,1,'#2b2b2b');R(2,4,1,3,'#6e6e6e');R(1,6,1,2,'#3a3a3a');[4,6,9,11].forEach(x=>{R(x,8,1,3,'#7a7a7a');R(x,11,1,1,'#2b2b2b')})})}
+/** Which ending you get from your total best score across all stages: 0 under 60,000 · 1 from 60,000 · 2 from 100,000 · 3 from 140,000. */
 function endTier(sum){return sum>=140000?3:sum>=100000?2:sum>=60000?1:0}
+/** The four endings' names, by tier. */
 const TIERNAME=['The Penny-Pincher Ending','The Sunset Ending','The Saloon Owner Ending','The Town Owner Ending'];
+/** Starts the ending: works out the tier, records it as seen (for the Journal), marks the game won, saves, and starts the film. */
 function startEnding(){endSprites();const sum=SAVE.high.reduce((a,b)=>a+(b||0),0);SAVE.endSeen=SAVE.endSeen||[];if(!SAVE.endSeen.includes(endTier(sum)))SAVE.endSeen.push(endTier(sum));const first=!SAVE.won;SAVE.won=true;persist();ENDING={scene:0,st:0,sum,tier:endTier(sum),unlocked:first,ev:{},coins:[],ct:0};MODE='ending';musicStop(1)}
+/** How long the current scene lasts: 0 = the bosses in jail, 1 = your bounty money pouring in, 2 = your ending (its length depends on the tier). */
 function sceneDur(){const T=ENDING.tier;return[10.8,6.5,T===3?19:T===2?10.5:T===0?20:15][ENDING.scene]}
+/** Runs f only the first time key k comes up in this ending — so each sound or line plays once, even though this is checked every frame. */
 function once(k,f){if(!ENDING.ev[k]){ENDING.ev[k]=1;f()}}
+/**
+ * Each frame of the ending: plays each scene's sounds and lines at their moments —
+ * scene 0: each jailed boss's line and grunt (plus a cow, a clock, a crash...);
+ * scene 1: coins fall faster the bigger your bounty total;
+ * scene 2: the ending's events — 0: buy a donkey and a tornado carries you off ("My hat!", "Whoa!"); 1: a quiet buy and
+ * ride into the sunset; 2: buy the saloon, "Drinks all around!" and the crowd cheers; 3: win the town in a poker game ("All in!").
+ * When a scene's time is up the next one starts; after the last, a replay from the Journal returns there.
+ */
 function updEnding__core(rdt){const E=ENDING;if(E.scene>=3){if(E.replay){E.replay=false;BUBS=[];MODE='journal';musicStop(0.6)}return}E.st+=rdt;const t=E.st;
  if(E.scene===0){JAIL.forEach((j,k)=>{if(t>jailT(k))once('jail'+k,()=>{bossGrunt(k);if(k===0)for(let q=0;q<4;q++)setTimeout(()=>tone(200,0.06,'square',0.1,120),q*90);if(k===4)mooHappy();if(k===5)for(let q=0;q<4;q++)setTimeout(()=>tone(2200,0.02,'square',0.04),q*250);if(k===8)setTimeout(()=>noise(0.25,900,0.25),150)})})}
  if(E.scene===1){const fill=Math.min(1,E.sum/160000);E.ct-=rdt;if(t<4.6&&E.ct<=0){E.ct=0.12-0.09*fill;E.coins.push({x:480+rand(-60,60),y:-20,vy:rand(260,380),r:rand(0,6)});if(Math.random()<0.4)tone(rand(1500,2200),0.06,'square',0.03)}for(const c of E.coins){c.y+=c.vy*rdt;c.vy+=600*rdt}E.coins=E.coins.filter(c=>c.y<390)}
@@ -4356,15 +4466,20 @@ function updEnding__core(rdt){const E=ENDING;if(E.scene>=3){if(E.replay){E.repla
   if(T===2){if(t>1.5)once('sold',()=>{tone(90,0.35,'sine',0.5,40);noise(0.18,700,0.5)});if(t>3)once('drinks',()=>sayPlayer('Drinks all around!'));if(t>4.6)once('cheer',()=>{crowdCheer();[[300,250,'Hooray!'],[650,240,'Yee-haw!'],[480,330,'Hooray!'],[180,380,'Woo-hoo!'],[790,380,'Yahoo!']].forEach(([x,y,tx],k)=>setTimeout(()=>bubble(tx,x,y,1.8),k*140))})}
   if(T===3){if(t>0.4)once('allinv',()=>sayPlayer('All in!'));if(t>1.4)once('allin',()=>{SFX.coin()});if(t>2.6)once('weep',()=>sayPlayer("Read 'em and weep!"));[2.5,3,3.5,4,4.5].forEach((c,k)=>{if(t>c)once('card'+k,()=>tone(900,0.05,'square',0.06))});if(t>5.3)once('opp1',()=>sayAt('He called my bluff!',170,40,{f0:128,fm:1.05,rasp:0.2}));if(t>6)once('opp2',()=>sayAt('Just my luck...',730,40,{f0:88,fm:0.9,rasp:0.35}));if(t>5)once('win',()=>{SFX.coin()});if(t>8.2)once('paint',()=>noise(0.6,3000,0.15));[10.2,10.5,10.8].forEach((c,k)=>{if(t>c)once('ham'+k,()=>tone(180,0.12,'square',0.15,90))});if(t>11.6)once('richest',()=>sayPlayer('Fastest gun in the West is now the richest bounty hunter under the sun!'));if(t>16.3)once('laugh',playerLaugh)}}
  if(E.st>=sceneDur()){E.scene++;E.st=0;BUBS=[]}}
+/** The jailed bosses' lines, in stage order, and when each one speaks (k = boss number). */
 const JAIL=['Lemme outta here!','Still got ya in my sights.','Shoo! Shoo!','This used to be MY jail!','Bessie? Is that you?',"This cell is runnin' late.",'Wanna play for the key?','Anybody got a match?','*cough* Darn smoke.'];
 function jailT(k){return 0.7+k*1.1}
+/** A speech bubble kept on screen; rye: Rye-font text; endCaption: a big outlined caption at the top. */
 function speech(g,tx,x,y){g.font=`14px ${RYE}`;const w=g.measureText(tx).width+24,bx=clamp(x-w/2,6,W-w-6);speechBubble(g,bx,y-15,w,30,x,y+26,[tx],14,{fill:'#fff',line:'#3a2414',lw:2,half:7,maxLen:12,minLen:11})}
 function rye(g,s,x,y,size,col,align){txt(g,s,x,y,size+1,col,align)}
 function endCaption(g,s,y){outlined(g,s,480,y||40,26,'#f6e7c8')}
+/** Draws only the top 13 rows of a rider sprite (the part above the saddle). */
 function riderUpper__core(g,spr,x,y,s){g.drawImage(spr,0,0,16,13,x-8*s,y-13*s,16*s,13*s)}
+/** Tiny pixel fonts for the poker cards: card letters (PXF) and suit symbols (SUIT); pat draws one of them. */
 const PXF={A:['.#.','#.#','###','#.#','#.#'],K:['#.#','##.','#..','##.','#.#'],Q:['.#.','#.#','#.#','##.','.##'],'2':['##.','..#','.#.','#..','###'],'3':['##.','..#','.#.','..#','##.'],'4':['#.#','#.#','###','..#','..#'],'7':['###','..#','.#.','.#.','.#.'],'8':['.#.','#.#','.#.','#.#','.#.']};
 const SUIT={S:['..#..','.###.','#####','..#..','.###.'],H:['.#.#.','#####','#####','.###.','..#..'],D:['..#..','.###.','#####','.###.','..#..'],C:['.###.','#####','#####','..#..','.###.']};
 function pat(R,x,y,rows,c){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='#')R(x+i,y+j,1,1,c)})}
+/** Builds the ending's extra sprites once: the money sack, spinning coins, the backgrounds (store, desert, saloon, town...), the shopkeeper, receipt and PAID stamp, and the poker pieces. */
 function endPix(){if(SP.sack)return;
  SP.sack=mkS(22,26,R=>{R(8,0,6,2,'#f2c94c');R(9,0,2,1,'#fff1b0');R(8,2,6,3,'#c9a46a');R(7,4,8,2,'#8a5a2b');R(8,4,1,1,'#b5871f');for(let y=6;y<26;y++){const h=Math.round(10*Math.sqrt(Math.max(0,1-Math.pow((y-17)/11,2))))+(y>20?1:0);R(11-h,y,h*2,1,'#c9a46a');R(11+h-3,y,3,1,'#b08850');R(11-h,y,2,1,'#dcc08a')}R(1,25,20,1,'#8a6a3a');pat(R,9,11,['.#.','###','#..','###','..#','###','.#.'],'#8a5a2b')});
  SP.coin=[mkS(7,7,R=>{circ(R,3,3,3,'#f2c94c','#b5871f');R(2,2,1,2,'#fff1b0')}),mkS(7,7,R=>{R(2,0,3,7,'#b5871f');R(2,1,3,5,'#f2c94c')}),mkS(7,7,R=>{R(3,0,1,7,'#b5871f')})];
@@ -4385,10 +4500,13 @@ function endPix(){if(SP.sack)return;
  bgs.sunset=mkS(96,54,R=>{const b=['#f8d690','#f6b26b','#f29a5b','#e0704a','#c0504a','#8a3a5a'];for(let y=0;y<40;y++){const i=Math.min(5,Math.floor(y/7)),j=Math.min(5,i+1),dith=(y%7)>=5;for(let x=0;x<96;x++)R(x,y,1,1,dith&&((x+y)%2===0)?b[j]:b[i])}circ(R,52,40,15,'#fff1b0','#ffd27a');circ(R,52,40,11,'#fff8d8','#fff1b0');R(0,40,96,14,'#4a2430');R(0,40,96,1,'#6a3040');for(let x=0;x<96;x+=9)R(x+((x*7)%5),38+((x*3)%3),5,2,'#4a2430')});
  bgs.desert=mkS(96,54,R=>{for(let y=0;y<34;y++)R(0,y,96,1,y<12?'#f0d8a8':y<24?'#ecca90':'#e8c088');R(0,22,20,12,'#c0703a');R(4,19,12,3,'#c0703a');R(34,24,26,10,'#b8603a');R(40,21,12,3,'#b8603a');R(70,25,26,9,'#c0703a');R(0,33,96,21,'#d9b77e');for(let y=36;y<54;y+=4)for(let x=(y*5)%9;x<96;x+=13)R(x,y,4,1,'#c49a5e')});
  SP.endBg=bgs}
+/** (Empty: the sun is drawn as part of the backgrounds now.) */
 function pixSun(g){}
+/** Draws a horse or donkey (with its rider) bobbing as it walks; sil = a dark silhouette version for the sunset. */
 function drawMount__core(g,kind,x,fy,t,sc,sil){const bob=-Math.abs(Math.sin(t*9))*(kind==='donkey'?5:7),tilt=Math.sin(t*9)*0.05;g.save();g.translate(x,fy+bob);g.rotate(tilt);
  if(kind==='donkey'){const d=sc;g.drawImage(sil?blackOf(SP.donkey):SP.donkey,-8*d,-12*d,16*d,12*d);const rs=d*0.72,sy=-8*d;riderUpper(g,sil?blackOf(SP.playerNoHat):SP.playerNoHat,-4,sy+2,rs);return{headTop:fy+bob+sy+2-13*rs+5*rs,hx:x-4,rs,bob}}
  const d=sc;g.drawImage(sil?blackOf(SP.p.horseSide):SP.p.horseSide,-11*d,-14*d,22*d,14*d);riderUpper(g,sil?blackOf(SP.player):SP.player,-1*d,-11*d+3*d,d);g.restore();return{bob}}
+/** The store scene for the two cheaper endings: tier 0 buys a small donkey and a tiny hat ($42), tier 1 a fine horse and a proper hat ($925); "Ka-ching!", then a stamped Bill of Sale. */
 function drawPurchase(g,T,t){const B=SP.endBg;g.drawImage(B.store,0,0,960,540);const big=T===1;
  const animal=big?SP.p.horseSide:SP.donkey;g.save();g.beginPath();g.rect(410,50,140,140);g.clip();if(big)g.drawImage(SP.p.horseSide,425,118,110,70);else g.drawImage(SP.donkey,440,128,80,60);g.restore();g.fillStyle='#3a2414';g.fillRect(470,50,10,140);g.fillRect(410,110,140,10);
  g.drawImage(SP.shopkeep,600,170,96,144);g.drawImage(B.counter,0,0,96,12,0,300,960,120);
@@ -4399,6 +4517,7 @@ function drawPurchase(g,T,t){const B=SP.endBg;g.drawImage(B.store,0,0,960,540);c
   const items=big?[['1 Horse, fine','$900'],['1 Hat, proper','$25']]:[['1 Donkey, small','$40'],['1 Hat, tiny','$2']];items.forEach(([a,p],k)=>{sans(g,a,rx+22,ry+84+k*36,13,'#3a2414','left',600);sans(g,p,rx+196,ry+84+k*36,13,'#3a2414','right',700)});
   sans(g,'Total',rx+22,ry+243,14,'#3a2414','left',800);sans(g,big?'$925':'$42',rx+196,ry+243,14,'#9a1f18','right',800);if(t>3.2){g.save();g.translate(rx+150,ry+172);g.rotate(-0.25);g.drawImage(SP.stamp,-52,-20,104,40);txt(g,'PAID',0,1,20,'#fff8ec');g.restore()}}
  endCaption(g,big?'A new horse and a proper hat.':'All you could afford...')}
+/** Draws the ending film: scene 0 the three jail cells, scene 1 the money sack filling with coins and your total, scene 2 your ending. */
 function drawEnding__core(g){endPix();const E=ENDING,t=E.st;g.imageSmoothingEnabled=false;
  if(E.scene===0){g.fillStyle='#5a564f';g.fillRect(0,0,W,H);g.fillStyle='#6a665e';for(let y=0;y<380;y+=40)for(let x=(y/40%2)*40;x<W;x+=80)g.fillRect(x,y,76,36);g.fillStyle='#6e4420';g.fillRect(0,440,W,100);g.fillStyle='#5a3a1c';for(let x=0;x<W;x+=60)g.fillRect(x,440,2,100);
   const cells=[[80,[0,1,2]],[360,[3,4,5]],[640,[6,7,8]]],s=6.4,fy=440,bub=[];
@@ -4431,9 +4550,11 @@ function drawEnding__core(g){endPix();const E=ENDING,t=E.st;g.imageSmoothingEnab
   if(E.unlocked){rr(g,250,320,460,56,16);g.fillStyle='#9a1f18';g.fill();txt(g,'Jailbreak! unlocked',480,340,22,'#fff8ec');rye(g,'The outlaws escaped. Find it on the main menu.',480,362,13,'#fff8ec')}
   button(g,380,410,200,48,'Continue',()=>creditsStart(),{fill:'#f2c94c'})}
  if(E.scene<3)button(g,850,488,96,36,'Skip',()=>{E.scene=3;E.st=0},{size:15})}
+/** The tornado in the Penny-Pincher ending: 22 swirling layers of dust, wider at the top. */
 function drawTornado(g,x,fy,t){const P=6,cols=['#8c8378','#a39a8e','#6e665d','#b5ab9c'];for(let k=0;k<22;k++){const yy=fy-k*17,w=18+k*k*0.55+k*4,ox=Math.sin(t*5+k*0.45)*14*(k/22)+Math.sin(t*1.3)*10;g.globalAlpha=0.9;g.fillStyle=cols[(k+Math.floor(t*12))%4];g.fillRect(Math.round((x+ox-w/2)/P)*P,Math.round(yy/P)*P,Math.round(w/P)*P,18);g.fillStyle='rgba(60,54,48,0.35)';g.fillRect(Math.round((x+ox-w/2+((t*160+k*23)%w))/P)*P,Math.round(yy/P)*P,P*3,P)}g.globalAlpha=1;
  for(let k=0;k<16;k++){const a=t*7+k*0.8,h=(k*37)%330,rad=(14+h*0.45),dx=Math.cos(a)*rad,dz=Math.sin(a);g.fillStyle=k%3?'#7a5a3a':'#5a4a3a';g.fillRect(Math.round((x+dx)/P)*P,Math.round((fy-10-h)/P)*P,P*(dz>0?2:1),P)}
  g.fillStyle='rgba(210,170,110,0.5)';for(let k=0;k<8;k++){const a=t*6+k*0.8;g.fillRect(Math.round((x+Math.cos(a)*(40+k*6))/P)*P,Math.round((fy-4+Math.sin(a)*6)/P)*P,P*3,P*2)}}
+/** Draws each tier's ending scene (the donkey and the tornado, the sunset ride, the saloon party, the poker game). */
 function drawEndTier(g,T,t){const s=4.5,B=SP.endBg;
  if(T===0){if(t<5){drawPurchase(g,0,t);return}const u=t-5;g.drawImage(B.desert,0,0,960,540);
   const fy=460,d=6,TX=u<5.5?1200:u<7?lerp(1200,516,ease((u-5.5)/1.5)):u<10?516+Math.sin((u-7)*2)*20:516+(u-10)*95+Math.sin(u*2)*40;let x=180+Math.min(u,7)*48,my=fy,rot=0,gone=false;
@@ -4474,10 +4595,19 @@ function drawEndTier(g,T,t){const s=4.5,B=SP.endBg;
    endCaption(g,'...won, and bought the whole town.',40)}}}
 
 /* Jailbreak! */
+/**
+ * JAILBREAK! MODE — all nine bosses escaped; fight them one after another with no outlaws in between.
+ * Health (12) and bullets carry over from fight to fight; between fights you spend your bounty in the shop.
+ * startRush starts a run at the first boss.
+ */
 function startRush(){endSprites();RUN={deadeye:1,total:0,startStage:0,stats:[]};RUSH={i:0,hp:12,L:null,R:null,wallet:0,earned:0,beaten:0,price:{health:500,deadeye:500}};rushBoss()}
+/** Starts the next boss fight: loads the boss's stage, skips its outlaws, and carries over health and bullets. */
 function rushBoss(){const i=RUSH.i;startStage(i,false,true);musicStop(0.3);MODE='play';G.rush=true;G.hp=RUSH.hp;if(RUSH.L){G.L.mag=RUSH.L.slice();G.R.mag=RUSH.R.slice()}G.kills=G.total;G.spawned=G.total;G.captors=0;G.pickCD=9999;G.coverTarget=0;G.coverT=0;if(G.chase){G.chase.camProg=1;G.chase.gap=0.3}hint(`Jailbreak! Outlaw ${i+1} of 9`)}
+/** After a boss is beaten: banks the bounty (score + 10 per second left), carries health and bullets over, then opens the shop — or wins after the ninth. */
 function rushNext(){const bonus=Math.max(0,G.score)+Math.floor(G.time)*10;RUSH.wallet+=bonus;RUSH.earned+=bonus;RUSH.beaten++;RUSH.hp=G.hp;RUSH.L=G.L.jam?[]:G.L.mag.slice();RUSH.R=G.R.jam?[]:G.R.mag.slice();RUSH.last=bonus;if(RUSH.i>=8)rushEnd(true,'You stopped the Jailbreak!');else{MODE='shop';SHOP={t:0}}}
+/** Ends the run (won or lost): saves your best (most bosses, then most money; not with tuned settings) and shows the results. */
 function rushEnd(won,reason){musicStop(2);const r={won,reason,beaten:RUSH.beaten,earned:RUSH.earned,best:false,t:0,i:G?G.i:0,dmg:G&&G.dmg,laughAt:won?0:0.8};const b=SAVE.rushBest;if(!tuned()&&(!b||r.beaten>b.beaten||(r.beaten===b.beaten&&r.earned>b.earned))){SAVE.rushBest={beaten:r.beaten,earned:r.earned};r.best=true;persist()}RUSHRES=r;MODE='rushResult'}
+/** The 5 Cent Shop between Jailbreak! fights: your bounty and things to buy (health, dead-eye). */
 function drawShop(g){g.fillStyle='#3a2414';g.fillRect(0,0,W,H);g.drawImage(SP.bld.store,240,-40,480,420);drawSign(g,Object.assign({},BLD.store,{sign:[8,8,48,7,'5 Cent Shop','#4a2c14']}),240,-40,7.5);g.fillStyle='rgba(30,18,10,0.55)';g.fillRect(0,0,W,H);
  rr(g,170,60,620,440,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,'The 5 Cent Shop',480,100,36,'#4a2c14');sans(g,`Last bounty: +${fmt(RUSH.last||0)}   ·   Outlaws caught: ${RUSH.beaten} of 9`,480,134,14,'#7a5a3a');
@@ -4487,6 +4617,7 @@ function drawShop(g){g.fillStyle='#3a2414';g.fillRect(0,0,W,H);g.drawImage(SP.bl
   const price=RUSH.price[k],can=!maxed&&RUSH.wallet>=price;button(g,x+30,326,200,46,maxed?'Maxed out':`Buy · ${fmt(price)}`,()=>{RUSH.wallet-=price;RUSH.price[k]+=250;if(k==='health')RUSH.hp=Math.min(12,RUSH.hp+2);else RUN.deadeye=Math.min(DE_MAX,RUN.deadeye+1);SFX.coin()},{disabled:!can,fill:'#f2c94c',size:17})});
  sans(g,'Prices go up by 250 every time you buy.',480,404,13,'#7a5a3a');
  button(g,330,424,300,52,`Next: ${BOSSDEF[RUSH.i+1].name}`,()=>{RUSH.i++;rushBoss()},{size:18,fill:'#f2c94c'})}
+/** The Jailbreak! results: bosses caught, money earned, "new best", and if you lost, what hurt you most. */
 function drawRushRes(g){const r=RUSHRES,info=r.won?null:failInfo(r.reason,r.dmg,r.i),ph=info?(info.others?476:458):360,py=Math.round((H-ph)/2),o=py-90;g.fillStyle='#2b1d14';g.fillRect(0,0,W,H);rr(g,230,py,500,ph,26);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,'Jailbreak!',480,130+o,30,'#9a1f18');txt(g,r.reason,480,176+o,r.reason.length>24?22:26,'#4a2c14');
  sans(g,'Outlaws caught',360,226+o,15,'#7a5a3a');txt(g,`${r.beaten} / 9`,360,256+o,30,'#4a2c14');sans(g,'Bounty earned',600,226+o,15,'#7a5a3a');txt(g,money(r.earned),600,256+o,30,'#4a2c14');
@@ -4495,6 +4626,7 @@ function drawRushRes(g){const r=RUSHRES,info=r.won?null:failInfo(r.reason,r.dmg,
  else{button(g,260,370,210,48,'Try again',startRush,{fill:'#f2c94c'});button(g,490,370,210,48,'Main menu',()=>{MODE='menu';G=null;RUSH=null})}}
 
 /* pause menu */
+/** Draws the pause menu: the controls page, or the button list for the current mode (from PAUSE_MENU). */
 function drawPauseMenu__core(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);
  if(PAUSEVIEW==='controls'){rr(g,200,70,560,400,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Controls',480,108,30,'#4a2c14');
   const rows=TOUCH?TOUCHROWS:[['Mouse','Aim'],['Hold A + left-click','Fire left gun'],['Hold D + left-click','Fire right gun'],['A + D + left-click','Fire both, double damage'],['A or D + right-click','Reload that gun (Casual Pilgrim: R reloads both)'],['W','Pop out of cover or duck back in / speed up the horse'],['S','Pop out with Dead-eye on / dodge on the horse'],['Hold Space','Dead-eye slow motion'],['P or Esc','Pause'],['M','Mute']];
@@ -4504,6 +4636,7 @@ function drawPauseMenu__core(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,
 const PAUSE_MENU={};
 /** Fullscreen, Controls, Settings and Sound: in every pause menu. */
 function pauseCommonItems(){const a=[];if(FSOK)a.push([fsLabel(),fsToggle]);a.push(['Controls',()=>openControls('pause')],['Settings',()=>openSettings()],[muted?'Sound: Off':'Sound: On',()=>{muted=!muted}]);return a}
+/** The campaign's pause buttons: Resume, Restart (stage or range), the common ones, then Quit (to the map, to the Daily, or to the menu). Risky ones ask "are you sure?" first. */
 function campaignPauseItems(){const rush=G&&G.rush,rng=G&&G.range,items=[['Resume',()=>{PAUSED=false}]];
  if(G&&G.daily){}
  else if(rng)items.push(['Restart range',pconf('Restart the range?','Your score in this round is lost.',()=>{PAUSED=false;startRange()})]);
@@ -4512,6 +4645,7 @@ function campaignPauseItems(){const rush=G&&G.rush,rng=G&&G.range,items=[['Resum
  if(G&&G.daily){const gu=G.daily.scored&&!G.daily.done,cb=()=>{PAUSED=false;musicStop(0.5);dailyAbandon();openDaily()};items.push([gu?'Give up (uses your run)':'Back to Daily',gu?pconf('Give up today\'s run?','You only get one run a day.',cb):cb])}
  else if(!rush&&!rng)items.push(['Quit to map',pconf('Quit to the map?','This stage\'s progress is lost.',()=>{PAUSED=false;musicStop(0.5);startStage(G.i,false)})]);
  items.push([rush?'Quit Jailbreak!':'Quit to main menu',pconf(rush?'Quit Jailbreak!?':'Quit to the main menu?',rush?'This Jailbreak! run ends here.':'This stage\'s progress is lost.',()=>{PAUSED=false;musicStop(0.5);if(G&&G.daily){dailyAbandon();openDaily()}MODE='menu';G=null;RUSH=null})]);return items}
+/** Draws the pause panel with one button per item (the first, Resume, in gold); buttons get closer together when there are more than 7. */
 function drawPausePanel(g,items){
  const sp=items.length>7?46:52,h=100+items.length*sp,y0=Math.max(4,(H-h)/2);rr(g,330,y0,300,h,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Paused',480,y0+44,36,'#4a2c14');
  items.forEach(([l,cb],k)=>button(g,360,y0+72+k*sp,240,sp-8,l,cb,{fill:k===0?'#f2c94c':'#fff8ec',size:17}))}
@@ -4986,16 +5120,33 @@ const JDATA=[
  {id:'boss9',title:'Dirty Dan',f:[['story','Backstory',"Leader of the whole gang. Hasn't bathed since the Gold Rush. Smoke follows him everywhere, mostly because he's slightly on fire.",220],['likes','Likes','Being the boss, money, more money.',60],['dislikes','Dislikes','Soap, fresh air, you.',60]]}]},
 {sec:'Back cover',items:[{id:'back',title:'Back cover',f:[['text','Line','The End… for now.',40]]}]}];
 /* ---------- the Journal ---------- */
-const JT={};JDATA.forEach(s=>s.items.forEach(it=>{JT[it.id]={};it.f.forEach(f=>JT[it.id][f[0]]=f[2])}));
-const JR={x0:72,x1:484,y:40,w:404,h:460};const JPAPER='#f4e7b4',JINK='#3a2414';
+/**
+ * THE JOURNAL — a leather field book of everything you've met: the map, power-ups, weapons, outlaws, townsfolk,
+ * critters, buildings, stages and bosses. Pages unlock as you beat stages; after the game, the ending documents
+ * sit on the desk behind the closed book.
+ * JT = the Journal's text by entry: JT[entry id][field] = text (built just below from JDATA, which is in file 032).
+ */
+const JT={};
+JDATA.forEach(s=>s.items.forEach(it=>{JT[it.id]={};it.f.forEach(f=>JT[it.id][f[0]]=f[2])}));
+/** The two pages' box: left page starts at x0, right page at x1; each is w × h, from y. */
+const JR={x0:72,x1:484,y:40,w:404,h:460};
+/** Paper and ink colours. */
+const JPAPER='#f4e7b4',JINK='#3a2414';
+/** JN = the open Journal: i = current spread, anim = a page turn in progress, cache = finished spread pictures, S = all spreads. */
 let JN=null;
+/** Is stage i beaten (or everything unlocked for testing)? */
 function jBeat(i){return DBG.unlocked||(SAVE.high[i]||0)>0}
+/** Has ending tier t been seen? (No tier given = any ending.) */
 function jEnd(t){return DBG.unlocked||(SAVE.endSeen||[]).includes(t)||(t==null&&(SAVE.won||(SAVE.endSeen||[]).length>0))}
+/** The small line under the Journal button: "N/9 chapters", or "Field notes" before any. */
 function journalSub(){const n=SAVE.high.filter(v=>v>0).length;return n?`${n}/9 chapters`:'Field notes'}
+/** Text helpers: wrapT splits text into lines that fit width w; para writes a wrapped paragraph; jTitle writes a heading in Rye. */
 function wrapT(g,t,font,w){g.font=font;const out=[];let line='';for(const wd of t.split(' ')){const tr=line?line+' '+wd:wd;if(g.measureText(tr).width>w&&line){out.push(line);line=wd}else line=tr}if(line)out.push(line);return out}
 function para(g,t,x,y,w,size,col,opt){opt=opt||{};const font=opt.italic?`italic ${size}px Georgia,serif`:`${opt.bold?700:400} ${size}px system-ui,-apple-system,Segoe UI,sans-serif`;const L=wrapT(g,t,font,w);g.font=font;g.fillStyle=col;g.textAlign=opt.align||'left';g.textBaseline='top';const lh=opt.lh||Math.round(size*1.35);L.forEach((l,k)=>g.fillText(l,opt.align==='center'?x+w/2:x,y+k*lh));return y+L.length*lh}
 function jTitle(g,t,x,y,size,col){g.font=`${size}px ${RYE}`;g.fillStyle=col||JINK;g.textAlign='left';g.textBaseline='top';g.fillText(t,x,y)}
+/** Draws sprite s scaled to fit the box (sharp pixels); locked entries are drawn as a dark silhouette. */
 function fitSpr(g,s,x,y,w,h,lock){if(!s)return;const sc=Math.min(w/s.width,h/s.height);g.imageSmoothingEnabled=false;g.drawImage(lock?blackOf(s):s,x+(w-s.width*sc)/2,y+(h-s.height*sc)/2,s.width*sc,s.height*sc)}
+/** A picture frame on the page. */
 function jFrame(g,x,y,w,h){g.fillStyle='rgba(138,90,43,0.12)';g.fillRect(x,y,w,h);g.strokeStyle='#8a5a2b';g.lineWidth=2;g.strokeRect(x+0.5,y+0.5,w-1,h-1);g.fillStyle='#8a5a2b';[[x,y],[x+w-6,y],[x,y+h-6],[x+w-6,y+h-6]].forEach(([a,b])=>g.fillRect(a,b,6,6))}
 /* entry: {id, pic:()=>sprite or fn(g,x,y,w,h,lock), lock:bool, why:'Beat Stage 3', extra:fn} */
 function jEntry(g,e,x,y,w,h){const t=JT[e.id]||{},pw=Math.min(h-12,e.big?130:104),lock=e.lock;
@@ -5004,8 +5155,11 @@ function jEntry(g,e,x,y,w,h){const t=JT[e.id]||{},pw=Math.min(h-12,e.big?130:104
  if(lock){jTitle(g,'???',tx,yy,18,'#7a5a3a');para(g,e.why+' to unlock.',tx,yy+28,tw,13,'#7a5a3a',{italic:1});return}
  jTitle(g,t.name||e.title||'',tx,yy,18);yy+=26;if(e.sub){yy=para(g,e.sub,tx,yy,tw,12,'#9a1f18',{bold:1})+2}
  if(t.does)yy=para(g,t.does,tx,yy,tw,13,JINK)+4;if(t.text)yy=para(g,t.text,tx,yy,tw,13,JINK)+4;if(t.cap)yy=para(g,'“'+t.cap+'”',tx,yy,tw,13,'#6e4420',{italic:1})+4;if(e.how)para(g,e.how,tx,yy,tw,11.5,'#24406e',{})}
+/** A page heading with a double underline. */
 function jHead(g,t,x,y,w){jTitle(g,t,x,y,26,'#6e2a14');g.fillStyle='#8a5a2b';g.fillRect(x,y+34,w,2);g.fillRect(x,y+38,w*0.6,1)}
+/** Fills a page with entries stacked top to bottom (with an optional heading), sharing the height equally. */
 function jStack(g,P,es,head){let y=P.y+22;if(head){jHead(g,head,P.x+24,P.y+18,P.w-48);y+=48}const h=(P.y+P.h-20-y)/es.length;es.forEach((e,k)=>jEntry(g,e,P.x+24,y+k*h,P.w-48,h-8))}
+/** A stage's page: the picture of the stage (or locked), then what's new there. */
 function jStage(g,P,i,y0){const lock=!jBeat(i),x=P.x+24,w=P.w-48,ph=170;jFrame(g,x,y0,w,ph);
  if(lock){g.fillStyle='#3a2414';g.fillRect(x+4,y0+4,w-8,ph-8);txt(g,'?',x+w/2,y0+ph/2,48,'#7a5a3a');para(g,`Beat Stage ${i+1} to unlock.`,x,y0+ph+8,w,13,'#7a5a3a',{italic:1});return}
  const bg=jStageImg(i);g.imageSmoothingEnabled=false;g.drawImage(bg,0,0,bg.width,bg.height,x+4,y0+4,w-8,ph-8);
@@ -5021,6 +5175,7 @@ const JSTN=[
  {o:'Passengers who turn out to be outlaws, and purple Wildcards: each one acts like a different outlaw, and you only find out which when he moves.',m:'The ticket inspector: when he asks for your ticket, duck to pay or he takes time off the clock.',b:'Lily the Card Sharp: the real Lily wears purple. One of her Petals holds the red ticket: shoot it, then duck to pay.'},
  {o:'Jumpers on the bridge: roll one too far and he falls into the canyon.',m:'Dynamite falls from above. Shoot it before it lands.',b:'Pinhead Larry: throws three sticks of dynamite at a time. Shoot them down before they land.'},
  {o:'Every outlaw in the territory.',m:'Rocks for cover and the most outlaws on screen at once.',b:"Dirty Dan: break his four armour plates. His gang never leaves his side."}];
+/** Writes a stage's notes: new outlaws, what to watch for, and the boss. */
 function jStageNotes(g,i,x,y,w){let yy=y;for(const[k,lab,col]of[['o','New outlaws','#8a3a2a'],['m','Watch for','#24406e'],['b','Boss','#5a3a1c']]){sans(g,lab,x,yy+7,12,col,'left',800);yy=para(g,JSTN[i][k],x,yy+16,w,12.5,JINK)+6}return yy}
 // Train Chase picture: galloping alongside the Gold Line, an outlaw rider by the cars, dust behind
 function jChasePic(g){try{chaseSky(g,0,0)}catch(e){}const hor=328;g.fillStyle='#d9a868';g.fillRect(0,hor,W,H-hor);g.fillStyle='#c98a5a';for(let k=0;k<5;k++){g.beginPath();g.moveTo(k*230-40,hor);g.lineTo(k*230+60,hor-46-(k%2)*20);g.lineTo(k*230+170,hor);g.fill()}
@@ -5033,11 +5188,15 @@ function jChasePic(g){try{chaseSky(g,0,0)}catch(e){}const hor=328;g.fillStyle='#
  g.fillStyle='rgba(235,205,150,0.8)';for(let k=0;k<8;k++){g.beginPath();g.arc(230-k*26,510-(k%3)*12,18+k*5,0,7);g.fill()}
  rider(380,520,9,SP.player,false);
  g.fillStyle='rgba(255,248,236,0.9)';g.fillRect(560,ty+10,6,2)}
-const JSIMG=[];function jStageImg(i){if(JSIMG[i])return JSIMG[i];let c;try{if(STAGES[i].type!=='chase')c=renderBg(STAGES[i])}catch(e){}
+/** Each stage's background picture, made once and kept. */
+const JSIMG=[];
+/** Makes (once) a stage's picture for its page, from the same background the game draws (the chase stage has its own). */
+function jStageImg(i){if(JSIMG[i])return JSIMG[i];let c;try{if(STAGES[i].type!=='chase')c=renderBg(STAGES[i])}catch(e){}
  if(c&&STAGES[i].type==='interior'){const g=c.getContext('2d');g.imageSmoothingEnabled=false;try{[[150,0],[520,1],[700,2]].forEach(([x,k])=>{const sp=SP.civ[k];g.drawImage(sp,0,0,sp.width,Math.ceil(sp.height*0.45),x,312-Math.ceil(sp.height*0.45)*7,sp.width*7,Math.ceil(sp.height*0.45)*7)});const ins=SP.ticket[0];g.drawImage(ins,430,520-ins.height*11,ins.width*11,ins.height*11)}catch(e){}} // passengers in their seats, the ticket inspector in the aisle
  if(!c){c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sk=g.createLinearGradient(0,0,0,300);sk.addColorStop(0,'#8fc6e8');sk.addColorStop(1,'#f3d9a8');g.fillStyle=sk;g.fillRect(0,0,W,H);g.fillStyle='#c98a5a';g.fillRect(0,250,W,60);g.fillStyle='#e3c08a';g.fillRect(0,300,W,240);g.fillStyle='#5a4a3a';g.fillRect(0,330,W,8);
   jChasePic(g)}
  return JSIMG[i]=c}
+/** A boss's Wanted poster page. */
 function jPoster(g,P,i){const x=P.x+40,y=P.y+30,w=P.w-80,h=P.h-60;g.fillStyle='#e9d29c';g.fillRect(x,y,w,h);g.fillStyle='#d9bd80';for(let k=0;k<30;k++)g.fillRect(x+(k*53)%w,y+(k*97)%h,6,6);g.strokeStyle='#8a5a2b';g.lineWidth=4;g.strokeRect(x+8,y+8,w-16,h-16);
  g.fillStyle='#6e4420';[[x+w/2-4,y-6]].forEach(([a,b])=>g.fillRect(a,b,8,12));
  txt(g,'WANTED',x+w/2,y+44,40,'#4a1f10');sans(g,'DEAD OR ALIVE',x+w/2,y+76,13,'#6e4420','center',800);
@@ -5045,13 +5204,19 @@ function jPoster(g,P,i){const x=P.x+40,y=P.y+30,w=P.w-80,h=P.h-60;g.fillStyle='#
  const B=BOSSDEF[i];g.font=`22px ${RYE}`;txt(g,B.name,x+w/2,y+278,B.name.length>16?19:22,'#4a1f10');para(g,B.crimes,x+24,y+296,w-48,12,'#4a2c14',{align:'center',italic:1});
  txt(g,`$${fmt(B.bounty)} REWARD`,x+w/2,y+h-34,24,'#9a1f18');
  if(!SP.stampPx)SP.stampPx=mkStampPx();g.save();g.globalAlpha=0.85;g.translate(x+w-58,y+232);g.rotate(-0.3);g.imageSmoothingEnabled=false;g.drawImage(SP.stampPx,-60,-25,120,49);g.restore()}
+/** A boss's notes page: name, then the Journal's text about him. */
 function jBossText(g,P,i){const t=JT['boss'+(i+1)],x=P.x+28,w=P.w-56;jHead(g,BOSSDEF[i].name,x,P.y+22,w);let y=P.y+80;
  jTitle(g,'The story',x,y,16,'#6e2a14');y=para(g,t.story,x,y+24,w,15,JINK,{lh:22})+18;
  jTitle(g,'Likes',x,y,16,'#3a6a2a');y=para(g,t.likes,x,y+24,w,14,JINK,{lh:20})+16;
  jTitle(g,'Dislikes',x,y,16,'#9a1f18');y=para(g,t.dislikes,x,y+24,w,14,JINK,{lh:20})+18;
  const s=SP.boss[i];fitSpr(g,s,P.x+P.w-120,P.y+P.h-120,90,100)}
+/** A locked page: a big "?" and what you need to do to unlock it. */
 function jLock(g,P,why){g.fillStyle='rgba(58,36,20,0.08)';g.fillRect(P.x+20,P.y+20,P.w-40,P.h-40);txt(g,'?',P.x+P.w/2,P.y+P.h/2-30,90,'#c9b27a');para(g,why+' to unlock this page.',P.x+40,P.y+P.h/2+40,P.w-80,15,'#7a5a3a',{italic:1,align:'center'})}
-const JMAPC={c:null};function jMap(){if(JMAPC.c)return JMAPC.c;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');drawMapBase(g,-1,0);return JMAPC.c=c}
+/** The Journal's copy of the map, made once and kept in JMAPC.c. */
+const JMAPC={c:null};
+/** Draws that map (reusing the pre-stage map drawing). */
+function jMap(){if(JMAPC.c)return JMAPC.c;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');drawMapBase(g,-1,0);return JMAPC.c=c}
+/** Picture makers for entries: a building, the bridge, the belted outlaw, an outlaw of a colour, the hat-shot outlaw. */
 function jBld(k){return()=>BLD[k]?SP.bld[k]:SP.p[k]}
 function jBridgePic(g,x,y,w,h,lock){g.save();g.translate(x+w/2,y+h/2+6);g.scale(w/100,w/100);if(lock){g.globalAlpha=1;g.fillStyle='#111'}mapIcon(g,'bridge',0,-6);g.restore()}
 function jBelt(g,x,y,w,h,lock){const sp=SP.enemy.red.stand,s=Math.floor(Math.min(w/12,h/18)),x0=x+(w-12*s)/2,y0=y+(h-18*s)/2;g.imageSmoothingEnabled=false;g.drawImage(sp,x0,y0,12*s,18*s);if(!lock)drawBandoliers(g,x0,y0,s,2);if(lock){g.fillStyle='rgba(60,40,20,0.85)';g.globalCompositeOperation='source-atop';g.fillRect(x,y,w,h);g.globalCompositeOperation='source-over'}}
@@ -5077,6 +5242,7 @@ function jSpreads(){const b=jBeat,S=[];const e=(id,pic,lock,why,o)=>Object.assig
  S.push({p:[(g,P)=>jStage(g,P,8,P.y+30),(g,P)=>{txt(g,'The',P.x+P.w/2,P.y+170,30,'#6e2a14');txt(g,'Most Wanted',P.x+P.w/2,P.y+220,40,'#6e2a14');para(g,'Nine outlaws. Nine bounties. One very tired bounty hunter.',P.x+50,P.y+270,P.w-100,15,'#6e4420',{italic:1,align:'center'})}]});
  for(let i=0;i<9;i++)S.push({name:i?null:'Bosses',boss:i,p:[(g,P)=>b(i)?jPoster(g,P,i):jLock(g,P,`Beat Stage ${i+1}`),(g,P)=>b(i)?jBossText(g,P,i):jLock(g,P,`Beat Stage ${i+1}`)]});
  S.push({name:'Back',p:[back,null]});return S}
+/** The front (or back) cover: leather, brass corner plates and a dashed gold border. */
 function jCover(g,P,front){const x=P.x-14,y=P.y-14,w=P.w+20,h=P.h+28;jLeather(g,x,y,w,h);
  g.fillStyle='#b5871f';[[x+10,y+10],[x+w-34,y+10],[x+10,y+h-34],[x+w-34,y+h-34]].forEach(([a,b])=>{g.fillRect(a,b,24,24);g.fillStyle='#8a6a1f';g.fillRect(a+6,b+6,12,12);g.fillStyle='#b5871f'});
  g.strokeStyle='#d9a72b';g.setLineDash([6,6]);g.lineWidth=2;g.strokeRect(x+44,y+44,w-88,h-88);g.setLineDash([]);
@@ -5084,13 +5250,21 @@ function jCover(g,P,front){const x=P.x-14,y=P.y-14,w=P.w+20,h=P.h+28;jLeather(g,
   g.save();g.translate(x+w/2,y+320);g.scale(5,5);g.fillStyle='#d9a72b';g.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?4:9;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.restore();
   sans(g,'Field notes of the Fastest Gun in the West',x+w/2,y+h-80,13,'#e8c98a','center',700)}
  else{txt(g,JT.back.text,x+w/2,jDocList().length?y+70:y+h/2,30,'#f2c94c')}}
+/** Leather texture: a brown fill with scattered darker speckles (placed by a fixed formula, so it never flickers). */
 function jLeather(g,x,y,w,h){g.fillStyle='#5a2e18';g.fillRect(x,y,w,h);for(let k=0;k<260;k++){const px=x+((k*137)%Math.max(1,w-6)),py=y+((k*71+k*k*3)%Math.max(1,h-6));g.fillStyle=k%3?'rgba(0,0,0,0.12)':'rgba(255,220,180,0.06)';g.fillRect(Math.round(px/6)*6,Math.round(py/6)*6,6,6)}g.strokeStyle='#2a160b';g.lineWidth=4;g.strokeRect(x+2,y+2,w-4,h-4)}
+/** The contents page: chapter names with page numbers, each one clickable (they're saved in `toc`). */
 function jToc(g,P,side){const x=P.x+28,w=P.w-56;
  if(side===0){jHead(g,'Contents',x,P.y+22,w);const L=[['Map of Dry Gulch','Map'],['Power-ups','Power-ups'],['Weapons','Weapons'],['Outlaws','Outlaws'],['Folks of Dry Gulch','Folks'],['Critters','Critters'],['Buildings','Buildings'],['Shooting Range & Chico','Range'],['Stages','Stages'],['The Most Wanted','Bosses']];
   L.forEach(([l,n],k)=>{const y=P.y+76+k*29,idx=JN.S.findIndex(s=>s.name===n);jTitle(g,l,x,y,18);g.fillStyle='#c9b27a';for(let d=x+g.measureText(l).width+8;d<x+w-34;d+=8)g.fillRect(d,y+15,3,3);sans(g,String(idx*2-1),x+w,y+10,14,'#6e4420','right',700);JN.toc.push({x,y:y-4,w,h:32,to:idx})});
   para(g,JT.toc.text,x,P.y+P.h-92,w,13,'#6e4420',{italic:1})}
  else{jHead(g,'Wanted list',x,P.y+22,w);for(let i=0;i<9;i++){const y=P.y+82+i*40,ok=jBeat(i),idx=JN.S.findIndex(s=>s.boss===i);fitSpr(g,SP.boss[i],x,y-4,30,34,!ok);jTitle(g,ok?BOSSDEF[i].name:'???',x+40,y+2,17,ok?JINK:'#9a8a70');sans(g,ok?'$'+fmt(BOSSDEF[i].bounty):`Stage ${i+1}`,x+w,y+12,13,ok?'#9a1f18':'#9a8a70','right',700);JN.toc.push({x,y:y-4,w,h:36,to:idx})}}}
+/** Opens the Journal at the cover. */
 function openJournal(){endSprites();endPix();JN={i:0,anim:null,cache:{},toc:[],S:null};JN.S=jSpreads();MODE='journal'}
+/**
+ * Draws one whole spread (two pages) into its own picture the first time, then reuses it. Pages don't change while
+ * you're reading, so this saves redrawing all the text and pictures every frame — and lets the page-turn animation
+ * fold the finished pictures.
+ */
 function jRenderSpread(k){if(JN.cache[k])return JN.cache[k];const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;const sp=JN.S[k];
  if(sp.docs){jDesk(g);c.toc=[];return c}
  const tocSave=JN.toc;JN.toc=[];
@@ -5104,10 +5278,18 @@ function jRenderSpread(k){if(JN.cache[k])return JN.cache[k];const c=document.cre
   if(k>0&&k<JN.S.length-1)sans(g,String(k*2-1+side),side?P.x+P.w-20:P.x+20,P.y+P.h-14,12,'#9a8a70',side?'right':'left',700)});
  if(sp.map){const m=jMap(),top=JR.y+62,Hd=JR.h-62-52,Wd=Hd*W/H,X=480-Wd/2;g.save();g.shadowColor='rgba(40,20,8,0.35)';g.shadowBlur=8;g.shadowOffsetY=3;g.drawImage(m,0,0,W,H,X,top,Wd,Hd);g.restore();jHead(g,'Map of Dry Gulch',JR.x0+24,JR.y+14,300);para(g,'“'+JT.map.cap+'”',JR.x0+24,JR.y+JR.h-34,700,14,'#6e4420',{italic:1})}
  const toc=JN.toc;JN.toc=tocSave;c.toc=toc;JN.cache[k]=c;return c}
+/** Turns d pages (+1 forward, -1 back) with a paper rustle; jGo jumps straight to a spread (from the contents or a tab). */
 function jTurn(d){if(!JN||JN.anim)return;const to=clamp(JN.i+d,0,JN.S.length-1);if(to===JN.i)return;JN.anim={from:JN.i,to,t0:performance.now(),dir:Math.sign(to-JN.i)};JN.i=to;noise(0.22,2600,0.16);setTimeout(()=>noise(0.12,1800,0.1),180)}
 function jGo(to){if(!JN||JN.anim||to===JN.i||to<0)return;JN.anim={from:JN.i,to,t0:performance.now(),dir:Math.sign(to-JN.i)};JN.i=to;noise(0.22,2600,0.16);setTimeout(()=>noise(0.12,1800,0.1),180)}
+/** Keyboard: right arrow / D turns forward, left arrow / A back, Escape or P closes. */
 function journalKey(code){if(code==='ArrowRight'||code==='KeyD')jTurn(1);else if(code==='ArrowLeft'||code==='KeyA')jTurn(-1);else if(code==='Escape'||code==='KeyP'){MODE='menu';JN=null}}
+/** Draws the left (side 0) or right (side 1) half of a spread picture. */
 function jHalf(g,c,side){const x=side?480:0;g.drawImage(c,x,0,480,H,x,0,480,H)}
+/**
+ * Draws the Journal each frame: the tabs, then either a page turn in progress (the turning page is squeezed narrower
+ * to look like it's folding over the spine, with a shadow; the cover swings when opening or closing; the ending
+ * documents cross-fade) or the current spread, plus the ◀ ▶ and Close buttons.
+ */
 function drawJournal(g){g.fillStyle='#3b2516';g.fillRect(0,0,W,H);g.fillStyle='#4a2e1b';for(let y=0;y<H;y+=36)g.fillRect(0,y,W,3);jTabs(g);
  const A=JN.anim,S=JN.S;let cur;
  const last=S.length-1,closing=!!(A&&!S[A.from].docs&&!S[A.to].docs&&(A.to===last||A.from===last)),opening=!!(A&&!S[A.from].docs&&!S[A.to].docs&&(A.to===0||A.from===0)),hasL=opening?false:!!(S[JN.i].p[0]||(A&&S[A.from].p[0])),hasR=closing?false:!!(S[JN.i].p[1]||(A&&S[A.from].p[1]));jBoards(g,hasL,hasR);
@@ -5126,20 +5308,26 @@ function drawJournal(g){g.fillStyle='#3b2516';g.fillRect(0,0,W,H);g.fillStyle='#
   button(g,6,6,66,30,'Close',()=>{MODE='menu';JN=null},{size:14,r:12});
   if(cur.toc)for(const t of cur.toc)if(t.to>0)BTNS.push({x:t.x,y:t.y,w:t.w,h:t.h,cb:()=>jGo(t.to),quiet:true});
   if(JN.i===0)sans(g,TOUCH?'Swipe or tap ▶ to open':'Press ▶ or the right arrow key to open',700,524,13,'#e8c98a','center',700)}}
+/** The cover boards behind the pages (a shadow and leather edge on each side that has a page). */
 function jBoards(g,hasL,hasR){g.fillStyle='rgba(0,0,0,0.35)';if(hasL)g.fillRect(JR.x0-10,JR.y-4,JR.w+26,JR.h+26);if(hasR)g.fillRect(JR.x1-10,JR.y-4,JR.w+30,JR.h+26);
  if(hasL)jLeather(g,JR.x0-18,JR.y-14,JR.w+24,JR.h+28);if(hasR)jLeather(g,JR.x1-6,JR.y-14,JR.w+24,JR.h+28);
  if(hasL&&hasR){g.fillStyle='#2a160b';g.fillRect(474,JR.y-14,12,JR.h+28);g.fillStyle='#b5871f';for(let y=JR.y;y<JR.y+JR.h;y+=26)g.fillRect(478,y,4,10);
   g.fillStyle='#9a1f18';g.fillRect(600,JR.y+JR.h+10,12,26)}}
-let JSW=null;cv.addEventListener('touchstart',e=>{if(MODE==='journal'&&e.touches.length===1)JSW=e.touches[0].clientX},{passive:true});
+/** Touch swiping: JSW = where the finger started. Swipe more than 70 px left or right to turn a page. */
+let JSW=null;
+cv.addEventListener('touchstart',e=>{if(MODE==='journal'&&e.touches.length===1)JSW=e.touches[0].clientX},{passive:true});
 cv.addEventListener('touchend',e=>{if(MODE==='journal'&&JSW!=null){const r=cv.getBoundingClientRect(),dx=(e.changedTouches[0].clientX-JSW)/r.width*W;if(Math.abs(dx)>70)jTurn(dx<0?1:-1)}JSW=null},{passive:true});
 
+/** Which ending documents you have (one per ending tier seen). */
 function jDocList(){const L=[];for(let t=0;t<4;t++)if(DBG.unlocked||(SAVE.endSeen||[]).includes(t))L.push(t);return L}
+/** The wooden desk behind the closed Journal. */
 function jDesk(g){g.fillStyle='#6e4420';g.fillRect(0,0,W,H);for(let y=0;y<H;y+=54){g.fillStyle='#5a3418';g.fillRect(0,y,W,4);for(let x=(y/54%2)*120;x<W;x+=240){g.fillRect(x,y,4,54)}g.fillStyle='rgba(255,220,170,0.05)';g.fillRect(0,y+8,W,10)}
  g.save();g.translate(170,280);g.rotate(-0.08);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(-120,-160,250,330);jLeather(g,-128,-168,250,330);g.fillStyle='#b5871f';g.fillRect(-118,-158,16,16);g.fillRect(96,-158,16,16);g.fillRect(-118,136,16,16);g.fillRect(96,136,16,16);txt(g,'Dry Gulch',-3,-40,28,'#f2c94c');txt(g,'Journal',-3,-6,24,'#f2c94c');g.restore();
  const L=jDocList();if(!L.length){g.save();g.translate(600,270);g.rotate(0.04);g.fillStyle='rgba(0,0,0,0.3)';g.fillRect(-150,-86,310,180);g.fillStyle='#f4e7b4';g.fillRect(-156,-92,310,180);txt(g,'Nothing here yet…',-1,-30,24,'#6e2a14');para(g,'Finish the story to earn your reward. Whatever you buy, the paperwork ends up here.',-130,0,260,14,'#6e4420',{italic:1,align:'center'});g.restore();return}
  const top=L[(L.length-1+(JN&&JN.docTop||0))%L.length],order=L.filter(t=>t!==top).concat([top]);
  order.forEach((t,k)=>{const off=order.length-1-k;jDoc(g,t,600-off*26,272+off*14,(off%2?-1:1)*0.05*off+(k===order.length-1?0.02:0))});
  if(L.length>1)sans(g,TOUCH?'Tap the papers to shuffle through them':'Click the papers to shuffle through them',600,40,14,'#f6e7c8','center',700)}
+/** Draws ending document t: a receipt for the two cheaper endings, a deed (bigger) for the saloon and the town. */
 function jDoc(g,t,cx,cy,rot){const deed=t>=2,w=deed?330:270,h=deed?400:330;g.save();g.translate(cx,cy);g.rotate(rot);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(-w/2+8,-h/2+10,w,h);
  const P=6;g.fillStyle=deed?'#efe0b0':'#f4ead0';g.fillRect(-w/2,-h/2,w,h);g.fillStyle=deed?'#e2cf98':'#e6dcc0';for(let k=0;k<70;k++)g.fillRect(Math.round((-w/2+(k*61)%w)/P)*P,Math.round((-h/2+(k*37+k*k)%h)/P)*P,P,P);
  g.fillStyle=deed?'#2b1d14':'#3a2414';for(let x=-w/2;x<w/2;x+=P*2){g.fillStyle=deed?'#efe0b0':'#f4ead0';}
@@ -5173,12 +5361,15 @@ function jReplayEnding(t){endSprites();ENDING={scene:2,st:0,sum:[30000,80000,120
 
 /* ---- chapter tabs along the top edge: always visible, even mid page-turn; tap one to jump to the start of that chapter ---- */
 const JTABS=[['Contents','Contents','#d9c49a'],['Map','Map','#c9d9a0'],['Power-ups','Power-ups','#f2c94c'],['Weapons','Weapons','#c9a46a'],['Outlaws','Outlaws','#e0907a'],['Folks','Folks','#a8c8e0'],['Critters','Critters','#b8d8a0'],['Buildings','Buildings','#d8b890'],['Range','Range','#9fd0e8'],['Stages','Stages','#e8c07a'],['Bosses','Bosses','#d88a7a']];
+/** Which tab is current for spread i (the last chapter that starts at or before it). */
 function jTabAt(i){let cur=-1;JTABS.forEach(([n],k)=>{const idx=JN.S.findIndex(s=>s.name===n);if(idx>=0&&idx<=i)cur=k});return cur}
+/** Draws the chapter tabs along the top; tap one to jump to its chapter. */
 function jTabs(g){if(!JN)return;const n=JTABS.length,x0=84,x1=WIDTHTABS,w=(x1-x0)/n,cur=JN.S[JN.i]&&(JN.i===0||JN.i===JN.S.length-1)?-1:jTabAt(JN.i);
  JTABS.forEach(([name,lab,col],k)=>{const idx=JN.S.findIndex(s=>s.name===name);if(idx<0)return;const on=k===cur,x=x0+k*w+2,y=on?0:4,h=on?34:30;
   g.fillStyle='rgba(0,0,0,0.3)';rr(g,x+2,y+2,w-4,h,8);g.fill();rr(g,x,y,w-4,h,8);g.fillStyle=col;g.fill();g.lineWidth=on?2.5:1.5;g.strokeStyle=on?'#3a2414':'#6e4420';g.stroke();
   if(on){g.fillStyle='rgba(255,255,255,0.25)';g.fillRect(x+4,y+3,w-12,3)}sans(g,lab,x+(w-4)/2,y+(on?14:12),w<70?11:12,'#3a2414','center',on?800:700);
   BTNS.push({x,y:0,w:w-4,h:40,cb:()=>{if(JN.i!==idx)jGo(idx)},quiet:true})})}
+/** Where the tab row ends (x). */
 const WIDTHTABS=900;
 /* ---- Weapons ---- */
 function jWText(k){const t=(v,d)=>(+v).toFixed(d==null?1:d).replace(/\.0$/,''),tc=TOUCH;
@@ -5200,11 +5391,13 @@ function jWText(k){const t=(v,d)=>(+v).toFixed(d==null?1:d).replace(/\.0$/,''),t
   ['Ammo','One arrow on the string at a time, from your banked arrows. Run out mid-stage and the Gunsmith sells you a quiver on the spot, plus a shootout fee. Quivers also drop as power-ups.'],['Reload',`Nocks the next arrow in about ${t(nock)} s. Drawing to full power takes about ${t(1.6/Math.max(0.05,tune('bwDraw')))} s.`],
   ['Use',`The longer you draw, the harder it hits. ×1: ${tune('bwDmg')} damage. ×2: double damage and freezes the outlaw for ${tune('bwStun2')} s. ×3: triple damage, pierces everyone in a line and freezes them for ${tune('bwStun3')} s. The bow follows your aim anywhere on screen. A quick ${tc?'tap':'click'} while the next arrow is going on fires it as soon as it's ready. Misses stick in walls, barrels and the ground, or sail off into the distance.`],
   ['Controls',tc?'Press and hold to draw, lift to let go. In cover: keep holding, pop out, then lift to fire.':'Hold the mouse to draw, let go to fire. In cover: keep holding, pop out (W), then let go. Letting go in cover lets the string down.']]}}
+/** A weapon's entry: picture, name, and its numbers (locked until long guns unlock, except the six-shooters). */
 function jWeapon(g,x,y,w,h,k){const lock=k!=='six'&&!wUnlocked(),pw=96;jFrame(g,x,y+4,pw,pw);
  g.save();if(lock){g.globalAlpha=0.25}try{wIcon(g,k,x+pw/2,y+4+pw/2,{six:2.4,shotgun:2.1,rifle:2.0,bow:3.2}[k])}catch(e){}g.restore();
  const tx=x+pw+14,tw=w-pw-14;if(lock){jTitle(g,'???',tx,y+2,18,'#7a5a3a');para(g,'Beat the Campaign Trail to unlock the Gunsmith.',tx,y+30,tw,13,'#7a5a3a',{italic:1});return}
  const T=jWText(k);jTitle(g,T.name,tx,y+2,19);para(g,T.sub,tx,y+30,tw,12,'#9a1f18',{bold:1});let yy=y+pw+16;
  for(const[a,b]of T.lines){sans(g,a,x,yy+8,12,'#6e2a14','left',800);yy=para(g,b,x+70,yy,w-70,12.5,JINK)+7}}
+/** Adds the Weapons chapter's spreads. */
 function jWeaponSpreads(S){S.push({name:'Weapons',p:[(g,P)=>{const x=P.x+24,w=P.w-48;jHead(g,'Weapons',x,P.y+18,w);
    para(g,'Beat the Campaign Trail to open the Gunsmith. Each weapon costs $'+tune('wPrice')+' from your bank. Take two into a stage: the six-shooters count as one. Swap with the swap button'+(TOUCH?'':', Q or the mouse wheel')+'.',x,P.y+64,w,12.5,'#6e4420',{italic:1});
    jWeapon(g,x,P.y+124,w,330,'six')},(g,P)=>jWeapon(g,P.x+24,P.y+26,P.w-48,420,'shotgun')]});
@@ -5215,6 +5408,7 @@ function jRange(g,P){const x=P.x+24,w=P.w-48;jHead(g,'Shooting Range',x,P.y+18,w
   ['Speed trial','Shoot the spittoon to start: 60 seconds and 3 lives. Bottles pay $10 × your combo, every second bottle drops a power-up, a stopwatch adds 5 seconds. Shooting the hand costs a life. Hit the spittoon with both guns to restart.'],
   ['Weapons','Weapons can be changed in practice with the Weapons button, not during a trial. Your best trial is kept for each weapon pair.']];
  for(const[a,b]of L){sans(g,a,x,y+8,12,'#6e2a14','left',800);y=para(g,b,x+86,y,w-86,12,JINK)+8}}
+/** Chico the Tin Can's page (the secret range boss): shown once you've met him. */
 function jChico(g,P){const x=P.x+24,w=P.w-48,met=DBG.unlocked||SAVE.chicoMet||SAVE.chicoBeat;jHead(g,'Chico the Tin Can',x,P.y+18,w);
  if(!met){jFrame(g,x,P.y+64,w,170);txt(g,'?',x+w/2,P.y+150,90,'#c9b27a');para(g,'Somebody looks after the bottles at the range. Try not to make him angry. Or do.',x,P.y+260,w,14,'#7a5a3a',{italic:1,align:'center'});return}
  jFrame(g,x,P.y+64,w,170);try{const c=document.createElement('canvas');c.width=20*CH_S;c.height=28*CH_S;const cg=c.getContext('2d');drawChicoFig(cg,{x:10*CH_S,footY:27*CH_S,wind:0,inv:0,state:'up',sip:0,t:0});fitSpr(g,c,x+w/2-80,P.y+70,160,158)}catch(e){}
@@ -5223,17 +5417,31 @@ function jChico(g,P){const x=P.x+24,w=P.w-48,met=DBG.unlocked||SAVE.chicoMet||SA
 
 /* ---------- settings: music / sound effects / character voices ---------- */
 let SETT=null;
+/**
+ * SROWS = the three volume sliders [setting name, label]; STX / STW = where the sliders start and how wide they are;
+ * GEAR = the gear button (top right) that opens Settings.
+ */
 const SROWS=[['music','Music'],['sfx','Sound effects'],['voice','Character voices']],STX=160,STW=280,GEAR={x:W-52,y:10,w:42,h:42};
+/** Keeps the gear at the right edge. */
 function placeGear(){GEAR.x=W-52}
+/** Is the gear shown? Only on menu-type screens, and not while another panel is open. */
 function gearVisible(){if(CTRL||TCONF||SETT)return false;return['menu','trail','title','journal','shop','debug','ending','rushResult','daily'].includes(MODE)}
+/** Is (x, y) on the gear (and the gear showing)? */
 function inGear(x,y){placeGear();return gearVisible()&&x>=GEAR.x&&x<=GEAR.x+GEAR.w&&y>=GEAR.y&&y<=GEAR.y+GEAR.h}
+/** Opens Settings (and makes sure sound is started, so slider changes can be heard). Closing saves. */
 function openSettings(){SETT={drag:null,t:0};audio()}
 function closeSettings(){SETT=null;persist()}
+/** Draws the gear button (lights up when the mouse is over it). */
 function drawGear(g){placeGear();const {x,y,w}=GEAR,cx=x+w/2,cy=y+w/2,hov=!TOUCH&&inGear(mx,my);g.save();g.beginPath();g.arc(cx,cy,w/2,0,7);g.fillStyle=hov?'#f2c94c':'rgba(255,248,236,0.92)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  g.translate(cx,cy);g.fillStyle='#4a2c14';for(let i=0;i<8;i++){g.rotate(Math.PI/4);g.fillRect(-3.5,-14,7,7)}g.beginPath();g.arc(0,0,10,0,7);g.fill();g.beginPath();g.arc(0,0,4.5,0,7);g.fillStyle=hov?'#f2c94c':'#fff8ec';g.fill();g.restore()}
+/** The y position of slider i. */
 function sRowY(i){return 186+i*62}
 // two columns: sound on the left; full screen and app icon on the right
 const SRX=510,SRW=300;
+/**
+ * Draws the Settings panel. Left column: the Music, Sound effects and Character voices sliders, and "Mix with other
+ * audio". Right column: Full screen (or how to get it), and Left-handed (phones). Then Done.
+ */
 function drawSettings__core(g){g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W,H);rr(g,120,70,720,430,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,'Settings',480,110,30,'#4a2c14');g.fillStyle='rgba(122,75,34,0.25)';g.fillRect(479,140,2,270);
  SROWS.forEach(([k,lab],i)=>{const y=sRowY(i),v=SAVE.settings[k];sans(g,lab,STX,y-22,15,'#4a2c14','left',800);sans(g,Math.round(v*100)+'%',STX+STW,y-22,14,'#7a5a3a','right',800);
@@ -5245,12 +5453,15 @@ function drawSettings__core(g){g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,W
  else{sans(g,'Full screen',SRX,170,15,'#4a2c14','left',800);sans(g,windowed()?'Open the game on its own page to use it':'iPhone: Share › Add to Home Screen',SRX,190,12,'#7a5a3a','left',700)}
  {const lh=!!SAVE.settings.lefty;sans(g,'Left-handed (phones)',SRX,250,15,'#4a2c14','left',800);sans(g,lh?'Reload on the left, cover on the right':'Reload on the right, cover on the left',SRX,270,12,'#7a5a3a','left',700);tog(SRX+SRW-60,236,lh)}
  button(g,380,430,200,46,'Done',()=>{},{fill:'#f2c94c',size:18});if(muted)sans(g,'All sound is muted (press M to unmute)',480,490,12,'#9a1f18','center',700)}
+/** A click in Settings: Done closes; the toggles flip (mix restarts the music, left-handed re-orders the touch buttons); a slider starts dragging. */
 function settingsPress__core(x,y){if(x>=380&&x<=580&&y>=430&&y<=476){SFX.click();closeSettings();return true}
  if(y>=350&&y<=400&&x>=STX-10&&x<=STX+STW+10){SAVE.settings.mix=!mixOn();SFX.click();const n=MUS.cur;if(n){musicStop(0.3);setTimeout(()=>musicPlay(n),350)}persist();return true}
  if(y>=230&&y<=280&&x>=SRX-10&&x<=SRX+SRW+10){SAVE.settings.lefty=!SAVE.settings.lefty;SFX.click();persist();if(typeof padOrder==='function')padOrder();return true}
  if(FSOK&&y>=150&&y<=200&&x>=SRX-10&&x<=SRX+SRW+10){SFX.click();fsToggle();return true}
  for(let i=0;i<SROWS.length;i++){const yy=sRowY(i);if(y>=yy-22&&y<=yy+22&&x>=STX-24&&x<=STX+STW+24){SETT.drag=SROWS[i][0];settingsDrag(x,y);return true}}return true}
+/** Dragging a slider sets that volume (0–100% in 5% steps) and applies it at once. */
 function settingsDrag(x){if(!SETT||!SETT.drag)return;SAVE.settings[SETT.drag]=Math.round(clamp((x-STX)/STW,0,1)*20)/20;applyVolumes()}
+/** Letting go plays a sample of that sound (a coin for effects, a grunt for voices) and saves. */
 function settingsRelease(){if(!SETT||!SETT.drag)return;const k=SETT.drag;SETT.drag=null;if(k==='sfx')SFX.coin();else if(k==='voice')grunt(140,1);persist()}
 
 /* ---------- daily challenge: same for everyone each day, built from the date (no server) ---------- */
@@ -5515,30 +5726,50 @@ function drawStats(g){const all=statLoad(),cur=JSON.stringify(TROWS.map(r=>TUNE[
 /* ---------- Campaign Trail map, stage pop-up with past attempts, and optional email sign-in (Supabase) ---------- */
 // past attempts: kept for every player on this device; signed-in players also save them to the cloud
 const SBCFG={url:'https://gshvurfxkxxhfzombpzf.supabase.co',key:'sb_publishable_voCDBWaOXEcSJuVAbs9lhA_A8eyoQUn'};
+/** The two difficulty modes' names by short code: gs = Gunslinger, ca = Casual. */
 const MODES={gs:'Gunslinger',ca:'Casual'};
 // weapon pair carried on a run: 'six' or e.g. 'six+shotgun' (older runs, before weapons, count as six-shooters only)
 const WSHORT={six:'Six',shotgun:'Shotgun',rifle:'Rifle',bow:'Bow'};
+/** The weapons carried this run, as one name like 'six+shotgun' (six-shooters always first; the rest in alphabetical order) — so the same set always gets the same name. */
 function wCombo(){return G&&G.W&&G.W.slots?G.W.slots.slice().sort((a,b)=>a==='six'?-1:b==='six'?1:a<b?-1:1).join('+'):'six'}
+/** That name for display: "Six + Shotgun". */
 function wComboName(k){return(k||'six').split('+').map(x=>WSHORT[x]||x).join(' + ')}
+/** The current mode code (Daily, Jailbreak! and the range always count as Gunslinger). */
 function curMode(){if(G&&(G.daily||G.rush||G.range))return'gs';return SAVE.mode==='gs'?'gs':'ca'}
+/** The list of past attempts saved on this device (made empty if missing). */
 function histList(){if(!Array.isArray(SAVE.hist))SAVE.hist=[];return SAVE.hist}
+/**
+ * Records an attempt at the end of a stage: a unique id, stage, date, mode, result (clear / lost to boss / lost),
+ * score, time, health, accuracy and weapons. Not for the range, Daily, Jailbreak! or tuned settings. Keeps the latest
+ * 400 on this device and sends it to the cloud when signed in.
+ */
 function histAdd(cleared,total){try{if(!G||G.range||G.daily||G.rush||tuned())return;
   const a={lid:Date.now().toString(36)+Math.random().toString(36).slice(2,6),s:G.i,d:Date.now(),m:curMode(),r:cleared?'clear':(G.phase==='boss'?'boss':'lost'),
    w:wCombo(),sc:Math.max(0,cleared&&total!=null?total:G.score),t:Math.round(G.t||0),hp:Math.max(0,G.hp),hpMax:12,acc:G.shots?Math.round(G.hits/G.shots*100):0};
   const h=histList();h.push(a);if(h.length>400)h.splice(0,h.length-400);persist();acctPush(a)}catch(e){}}
+/** Past attempts at stage s (optionally only mode m / weapons w), this device's and the cloud's together with duplicates removed (same id), newest first. */
 function histFor(s,m,w){const all=histList().concat(ACCT.cloud||[]),seen=new Set(),out=[];for(const a of all){if(a.s!==s||(m&&a.m!==m)||(w&&(a.w||'six')!==w)||seen.has(a.lid))continue;seen.add(a.lid);out.push(a)}return out.sort((x,y)=>y.d-x.d)}
+/** Formats seconds as m:ss, and a date as "Dec 26" (with the year if asked). */
 function fmtMS(t){t=Math.max(0,Math.round(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function fmtDay(d,yr){try{return new Date(d).toLocaleDateString(undefined,yr?{month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric'})}catch(e){return''}}
 
 /* ---- the trail map ---- */
 let TRAIL=null;
+/** The stage the trail points at: the newest unlocked one (at most stage 9). TRAIL = the trail map screen while open. */
 function trailNext(){return Math.min(8,Math.max(0,SAVE.unlocked-1))}
+/** Opens the trail map (optionally with a stage's pop-up open) and fetches cloud attempts in the background. */
 function openTrail(pop){TRAIL={t:0,pop:pop==null?null:pop,filter:'',wf:'',page:0};MODE='trail';acctPull()}
+/** Draws the trail map: the territory map (shared with the pre-stage map), each stage clickable, a hint, Menu, and the pop-up if one is open. */
 function drawTrail__core(g){TRAIL.t+=1/60;const cur=trailNext();drawMapBase(g,cur,TRAIL.t);
  MAPPTS.forEach((p,k)=>BTNS.push({x:p[0]-44,y:p[1]-44,w:88,h:92,cb:()=>{TRAIL.pop=k;TRAIL.page=0},quiet:true}));
  rr(g,24,486,320,34,17);g.fillStyle='rgba(255,248,236,0.92)';g.fill();sans(g,(typeof TOUCH!=='undefined'&&TOUCH?'Tap':'Click')+' a stage to start the level and see past results',184,503,12,'#5a3a1c','center',700);
  button(g,800,478,130,44,'Menu',()=>{MODE='menu';TRAIL=null},{size:18});
  if(TRAIL&&TRAIL.pop!=null)drawTrailPop(g,TRAIL.pop)}
+/**
+ * A stage's pop-up: its name and boss, Start (and Weapons), and its past attempts — a table (date, mode, result,
+ * time, health, earned) with filters for mode and weapons, pages, and the bests (best clear, time, accuracy).
+ * A full-screen invisible button underneath stops clicks reaching the map behind it.
+ */
 function drawTrailPop__core(g,k){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillStyle='rgba(20,10,4,0.55)';g.fillRect(0,0,W,H);
  const X=150,Y=24,PW=660,PH=492,locked=k>=SAVE.unlocked,bd=BOSSDEF[k];rr(g,X,Y,PW,PH,18);g.fillStyle='#f6e7c8';g.fill();g.lineWidth=4;g.strokeStyle='#5a3518';g.stroke();
  txt(g,`${k+1} · ${STAGES[k].name}`,480,Y+40,32,'#3a2414');sans(g,bd?'Boss: '+bd.name:'',480,Y+70,14,'#7a5a3a','center',600);
@@ -5589,15 +5820,22 @@ function drawMenu__core(g){
 
 /* ---- account: optional email sign-in with a one-tap login link (no password) ---- */
 const ACCT={email:null,cloud:[],busy:false};
+/** Where the sign-in session and attempts waiting to upload are kept on the device. */
 const ACCT_KEY='tmo_session',ACCT_Q='tmo_pending';
+/** Reads / saves the sign-in session (null = signed out). */
 function acctSess(){try{return JSON.parse(localStorage.getItem(ACCT_KEY)||'null')}catch(e){return null}}
 function acctSet(s){try{s?localStorage.setItem(ACCT_KEY,JSON.stringify(s)):localStorage.removeItem(ACCT_KEY)}catch(e){}ACCT.email=s&&s.email||null}
+/** The headers each request to the cloud needs (the public app key, plus your sign-in token if given). */
 function acctHdr(tok){const h={apikey:SBCFG.key,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;return h}
+/** Your sign-in token, refreshed first if it runs out within a minute; null if signed out or it can't be refreshed. */
 async function acctToken(){let s=acctSess();if(!s)return null;if(s.expires_at&&Date.now()/1000>s.expires_at-60){try{const r=await fetch(SBCFG.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:acctHdr(),body:JSON.stringify({refresh_token:s.refresh_token})});if(!r.ok){if(r.status===400||r.status===401)acctSet(null);return null}const j=await r.json();s={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||s.email};acctSet(s)}catch(e){return null}}return s.access_token}
+/** Converts one attempt into a row for the cloud's "runs" table. */
 function acctRow(a){return{stage:String(a.s+1),mode:MODES[a.m]||a.m,result:a.r,score:a.sc,time_ms:a.t*1000,data:{lid:a.lid,d:a.d,hp:a.hp,hpMax:a.hpMax,acc:a.acc,s:a.s,m:a.m}}}
+/** Uploads attempts (this one plus any waiting). If offline or the token isn't available, they wait on the device (the latest 200) and go next time. */
 async function acctPush(a){if(!acctSess())return;const q=(()=>{try{return JSON.parse(localStorage.getItem(ACCT_Q)||'[]')}catch(e){return[]}})();if(a)q.push(a);
  const tok=await acctToken();if(!tok){try{localStorage.setItem(ACCT_Q,JSON.stringify(q.slice(-200)))}catch(e){}return}
  try{const r=await fetch(SBCFG.url+'/rest/v1/runs',{method:'POST',headers:Object.assign(acctHdr(tok),{Prefer:'return=minimal'}),body:JSON.stringify(q.map(acctRow))});localStorage.setItem(ACCT_Q,r.ok?'[]':JSON.stringify(q.slice(-200)))}catch(e){try{localStorage.setItem(ACCT_Q,JSON.stringify(q.slice(-200)))}catch(_){}}}
+/** Downloads your last 1000 attempts from the cloud into ACCT.cloud (so other devices' attempts show too). */
 async function acctPull(){const tok=await acctToken();if(!tok)return;try{const r=await fetch(SBCFG.url+'/rest/v1/runs?select=result,score,time_ms,data,created_at&order=created_at.desc&limit=1000',{headers:acctHdr(tok)});if(!r.ok)return;const rows=await r.json();
  ACCT.cloud=rows.filter(x=>x.data&&x.data.s!=null).map(x=>({lid:x.data.lid||x.created_at,s:x.data.s,d:x.data.d||Date.parse(x.created_at),m:x.data.m||'gs',r:x.result,sc:x.score,t:Math.round((x.time_ms||0)/1000),hp:x.data.hp,hpMax:x.data.hpMax||12,acc:x.data.acc||0}))}catch(e){}}
 // coming back from the login link: the tokens arrive in the address after #
@@ -5608,11 +5846,15 @@ function acctBoot(){const s=acctSess();ACCT.email=s&&s.email||null;const h=locat
  else if(s){acctPush(null);acctPull()}}
 // players sign in with their email but are shown by a username (doesn't have to be unique; changeable later in Character Personalization)
 function acctUser(){return(SAVE.username||'').trim()}
+/** The name shown: your username, or the start of your email (shortened to 14 letters). */
 function acctName(){const n=acctUser()||(ACCT.email||'').split('@')[0];return n.length>14?n.slice(0,13)+'…':n}
+/** Sets your username (20 letters at most) and saves it to your cloud profile when signed in. */
 async function acctSetUsername(name){SAVE.username=(name||'').trim().slice(0,20);persist();const tok=await acctToken();if(!tok)return;try{await fetch(SBCFG.url+'/auth/v1/user',{method:'PUT',headers:acctHdr(tok),body:JSON.stringify({data:{username:SAVE.username}})})}catch(e){}}
+/** The account chip on the home screen (signed in as..., or sign in). */
 function drawAcctChip(g){const x=650,y=12,w=246,h=40,hov=!TOUCH&&mx>=x&&mx<=x+w&&my>=y&&my<=y+h;rr(g,x,y,w,h,20);g.fillStyle=hov?'#ffe9c2':'#fff8ec';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
  if(ACCT.email)sans(g,`🤠  ${acctName()} · Stats saved ✓`,x+w/2,y+h/2+1,14,'#2e6b2e','center',700);else sans(g,'👤  Sign in to save stats',x+w/2,y+h/2+1,14,'#3a2414','center',700);
  BTNS.push({x,y,w,h,cb:()=>acctOpen(ACCT.email?'me':'in')})}
+/** Is the sign-in window open? acctCss adds its styles to the page once (it's a normal web page form on top of the game, so phones show their own keyboard). */
 let ACCT_OPEN=false;
 function acctCss(){if(document.getElementById('acctCss'))return;const s=document.createElement('style');s.id='acctCss';s.textContent=`#acct{position:fixed;inset:0;background:rgba(20,10,4,.6);display:flex;align-items:center;justify-content:center;z-index:50;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 #acct .p{max-height:94vh;overflow:auto;background:#f6e7c8;border:4px solid #5a3518;border-radius:18px;padding:22px 26px;width:min(520px,92vw);box-sizing:border-box;color:#3a2414;text-align:center}
@@ -5622,6 +5864,7 @@ function acctCss(){if(document.getElementById('acctCss'))return;const s=document
 #acct button{display:block;width:100%;font-family:'Rye',Georgia,serif;font-size:20px;padding:12px;margin:8px 0;border:3px solid #5a3518;border-radius:14px;background:#e8d6b4;color:#3a2414;cursor:pointer}#acct button.y{background:#f2c94c}
 #acct .row{display:flex;gap:12px}#acct .row button{flex:1}#acct .sm{font-size:12px;color:#7a5a3a;margin-top:8px}#acct .sm a{color:#7a4b22}#acct .err{color:#9a1f18;font-size:14px;min-height:18px}
 @media (max-height:460px){#acct .p{padding:10px 18px}#acct #acU{padding:8px!important;font-size:16px!important}#acct h2{font-size:22px;margin:0 0 4px}#acct p{font-size:13px;margin:2px 0 8px}#acct input[type=email]{padding:8px;font-size:16px}#acct .ck{margin:6px 0}#acct button{padding:7px;font-size:17px;margin:5px 0}}`;document.head.appendChild(s)}
+/** Closes / opens the sign-in window: enter your email and pick a username, then get a login link by email (no password); signed in, see your account and sign out. */
 function acctClose(){const d=document.getElementById('acct');if(d)d.remove();ACCT_OPEN=false}
 function acctOpen(view,email){acctCss();acctClose();ACCT_OPEN=true;const d=document.createElement('div');d.id='acct';const pv='privacy.html';
  if(view==='in')d.innerHTML=`<div class="p"><h2>Save your stats</h2><p>Sign in with your email to keep your best scores, past attempts and journal on every device. No password needed.</p>
@@ -5637,7 +5880,9 @@ function acctOpen(view,email){acctCss();acctClose();ACCT_OPEN=true;const d=docum
   catch(e){err.textContent='No connection. Check your internet and try again.'}};
  if($('acGo')){const go=()=>send($('acE').value.trim(),$('acN').checked,$('acU').value.trim());$('acGo').onclick=go;$('acE').addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>$('acE').focus(),50)}
  if($('acR'))$('acR').onclick=()=>send(email,false)}
+/** A short message at the top of the screen that disappears by itself. */
 function acctToast(m){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#fff8ec;border:3px solid #5a3518;border-radius:14px;padding:10px 16px;font:600 15px system-ui,sans-serif;color:#2e6b2e;z-index:60';document.body.appendChild(t);setTimeout(()=>t.remove(),5000)}
+// Check the sign-in as soon as the game loads.
 acctBoot();
 
 /* ---------- portrait mode on phones: the game on top, big controls below ---------- */
@@ -7592,26 +7837,48 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{update,onLeft,onRight,onKey,kil
      the same spot, paused. Shots already in the air are the only thing that isn't kept.
    • The screen is kept awake during the opening and while you play (Wake Lock; iPhone Low Power Mode can still dim it). */
 const RSM={key:'tmo_resume',last:'tmo_lastActive',iv:3,t:0,busy:false};
+/** Should the opening play? Only if the game hasn't been open in the last 30 minutes (otherwise go straight back). */
 function introShouldPlay(){try{const l=+localStorage.getItem('tmo_lastActive')||0;return!(Date.now()-l<30*60*1000)}catch(e){return true}}
+/** Is there something worth saving right now? Playing or counting down in a real game (not a test, demo or tutorial). */
 function rsmActive(){return(MODE==='play'||MODE==='countdown')&&G&&!G.test&&!(typeof DEMO!=='undefined'&&DEMO.cur)&&!(typeof TEST!=='undefined'&&TEST.on)&&!(typeof DBG!=='undefined'&&DBG.level)}
 // a graph-safe copy: shared objects stay shared, functions and canvases are marked
+/**
+ * HOW THE SAVE WORKS, in simple terms: the game's state is a web of objects that point at each other (an outlaw can be
+ * in two lists at once). Plain JSON would copy a shared object twice, and loading would give two separate copies.
+ * So every object gets a number the first time it's seen and is stored once in a table (tab); everywhere else it
+ * appears, only "see object number N" is written ({$r: N}). Things that can't be saved are marked instead:
+ * functions {$f}, special objects like canvases {$x: type}, undefined {$u}, and odd numbers like Infinity {$n}.
+ * roots = the named starting points (G, RUN...). Returns { r: roots, tab: table }.
+ */
 function rsmSer(roots){const ids=new Map(),tab=[];function enc(v){if(v===null||v===undefined)return v===undefined?{$u:1}:null;const t=typeof v;
   if(t==='number')return Number.isFinite(v)?v:{$n:String(v)};if(t==='string'||t==='boolean')return v;if(t==='function')return{$f:1};if(t!=='object')return null;
   const c=v.constructor&&v.constructor.name;if(c&&c!=='Object'&&c!=='Array')return{$x:c};
   if(ids.has(v))return{$r:ids.get(v)};const id=tab.length;ids.set(v,id);tab.push(null);
   if(Array.isArray(v))tab[id]={a:v.map(enc)};else{const o={};for(const k in v)o[k]=enc(v[k]);tab[id]={o}}return{$r:id}}
  const r={};for(const k in roots)r[k]=enc(roots[k]);return{r,tab}}
+/** The reverse: rebuilds the objects from the table, making each one once so shared objects are shared again. Marked things come back as markers (RSM_FN / RSM_X). */
 function rsmDes(S){const out=new Array(S.tab.length);function make(i){if(out[i])return out[i];const e=S.tab[i];out[i]=e.a?[]:{};const o=out[i];
   if(e.a)e.a.forEach((v,j)=>o[j]=dec(v));else for(const k in e.o)o[k]=dec(e.o[k]);return o}
  function dec(v){if(v===null||typeof v!=='object')return v;if('$r'in v)return make(v.$r);if(v.$u)return undefined;if('$n'in v)return Number(v.$n);if(v.$f)return RSM_FN;if(v.$x)return RSM_X;return v}
  const r={};for(const k in S.r)r[k]=dec(S.r[k]);return r}
+/** The markers for "a function was here" and "a special object was here" (can't be saved). */
 const RSM_FN={__rsmFn:1},RSM_X={__rsmX:1};
+/** Does this plain object (looking up to 3 levels in) contain anything that couldn't be saved? */
 function rsmHasLost(o,d){if(o===RSM_FN||o===RSM_X)return true;if(!o||typeof o!=='object'||d>3)return false;const c=o.constructor&&o.constructor.name;if(c&&c!=='Object'&&c!=='Array')return false;for(const k in o)if(rsmHasLost(o[k],d+1))return true;return false}
+/** Copies saved values onto a freshly made object (e.g. a new boss), keeping the fresh object's functions where the save only has markers. */
 function rsmMerge(fresh,saved,d){for(const k in saved){const v=saved[k];if(v===RSM_FN||v===RSM_X)continue;const f=fresh[k];
   if(d<6&&v&&typeof v==='object'&&f&&typeof f==='object'&&Array.isArray(v)===Array.isArray(f)){if(Array.isArray(v))f.length=v.length;rsmMerge(f,v,d+1)}else fresh[k]=v}return fresh}
+/** Saves the whole game state (G, the run, the Hotel, the trail, Jailbreak!, arrows, the countdown, the music...) on the device, with the time. */
 function rsmSave(){if(!rsmActive())return;try{const S=rsmSer({G,RUN,TRAIL:typeof TRAIL!=='undefined'?TRAIL:null,HT:typeof HT!=='undefined'?HT:null,TR:typeof TR!=='undefined'?TR:null,RUSH:typeof RUSH!=='undefined'?RUSH:null,ARROWS:typeof ARROWS!=='undefined'?ARROWS:null});
   localStorage.setItem(RSM.key,JSON.stringify({v:1,at:Date.now(),MODE,CD,CDN,LASTW:typeof LASTW!=='undefined'?LASTW:null,mus:MUS.cur,S}))}catch(e){}}
+/** Forgets the save. */
 function rsmClear(){try{localStorage.removeItem(RSM.key)}catch(e){}}
+/**
+ * Brings a saved game back (if under 7 days old): rebuilds the state, swaps in the real stage data, redraws the
+ * background picture (pictures can't be saved), drops shots in the air, rebuilds the boss from its builder and copies
+ * his saved values back on (his functions can't be saved), clears any leftover markers, and resumes paused.
+ * If anything goes wrong it forgets the save and goes to the menu.
+ */
 function rsmRestore(){let J=null;try{J=JSON.parse(localStorage.getItem(RSM.key)||'null')}catch(e){}if(!J||J.v!==1)return false;
  if(Date.now()-J.at>7*24*3600*1000){rsmClear();return false}
  try{const R=rsmDes(J.S),g=R.G;if(!g||g.i==null)throw 0;
@@ -7630,12 +7897,16 @@ function rsmRestore(){let J=null;try{J=JSON.parse(localStorage.getItem(RSM.key)|
 // pause the moment the game is hidden, and save
 function rsmHide(){if(rsmActive()&&!PAUSED){PAUSED=true;PAUSEVIEW='main'}rsmSave();try{localStorage.setItem(RSM.last,String(Date.now()))}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rsmHide();else wlSync()});
-addEventListener('pagehide',rsmHide);addEventListener('freeze',rsmHide,{capture:true});addEventListener('blur',()=>{if(TOUCH)rsmHide()});
+addEventListener('pagehide',rsmHide);
+addEventListener('freeze',rsmHide,{capture:true});
+addEventListener('blur',()=>{if(TOUCH)rsmHide()});
 // keep saving while playing; forget the save once you leave the stage
 PIPES.update.after('065_resume-where-you-left-off-approved-dec-1#128',6528,function(rdt){const now=performance.now();if(now-RSM.t>RSM.iv*1000){RSM.t=now;try{if(!document.hidden)localStorage.setItem(RSM.last,String(Date.now()))}catch(e){}
   if(rsmActive())rsmSave();else if(MODE!=='intro'&&!(MODE==='play'||MODE==='countdown'))rsmClear();wlSync()}});
 // screen wake lock
+/** The screen wake lock (stops the phone dimming): lock = the lock while held, want = should it be on, busy = asking for it. */
 const WL={lock:null,want:false,busy:false};
+/** Asks for the wake lock during the opening and play, and lets it go otherwise. */
 function wlSync(){const want=!document.hidden&&(MODE==='intro'||MODE==='play'||MODE==='countdown');WL.want=want;
  if(want&&!WL.lock&&!WL.busy&&navigator.wakeLock&&navigator.wakeLock.request){WL.busy=true;navigator.wakeLock.request('screen').then(l=>{WL.lock=l;WL.busy=false;l.addEventListener('release',()=>{if(WL.lock===l)WL.lock=null});if(!WL.want){try{l.release()}catch(e){}}}).catch(()=>{WL.busy=false})}
  else if(!want&&WL.lock){const l=WL.lock;WL.lock=null;try{l.release()}catch(e){}}}
@@ -7644,7 +7915,9 @@ PIPES.introStart.around('065_resume-where-you-left-off-approved-dec-1#129',6529,
 for(const ty of['pointerdown','touchend','keydown'])addEventListener(ty,()=>{if(WL.want&&!WL.lock)wlSync()},{capture:true,passive:true});
 // on launch: bring back a saved game (after the opening, if it plays)
 PIPES.introEnd.around('065_resume-where-you-left-off-approved-dec-1#130',6530,function(_ie){_ie();if(!window.__TESTMODE)setTimeout(()=>{if(MODE==='menu')rsmRestore()},500)});
+// Also try restoring shortly after start-up when there's no opening (it skips if a game has already started).
 if(!window.__TESTMODE&&!/[?&]demo=/.test(location.search))setTimeout(()=>{if(MODE==='menu'&&!G)rsmRestore()},300);
+// Check the wake lock shortly after start-up; give the automated tests access to these functions.
 setTimeout(wlSync,500);
 if(window.__TESTMODE)Object.assign(window.__DGX,{rsmSave,rsmRestore,rsmClear,rsmSer,rsmDes,introShouldPlay,WL,RSM,rsmHide});
 
@@ -7683,10 +7956,15 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{deadeyePop,DEP,onKey,setDE:v=>{
    The roll is timed to the song: it scrolls at whatever speed makes the last line leave as the song ends,
    then goes back to the menu (or to Debug when it was started from there). Skip ends it early. */
 const CREDITS_SONG='screen-credits',CREDITS_LEN=152.8;
+/** The cast list for the credits, two per row: you, Smitty and the other characters, each boss, the outlaw colours... with their pictures. */
 function creditsCast(){const heroSp=()=>{if(!creditsCast.h){const c=document.createElement('canvas');c.width=48;c.height=70;hero2(c.getContext('2d'),{t:0});creditsCast.h=c}return creditsCast.h};
  const C_=[['The bounty hunter','You',heroSp],['Smitty Werbenj\u00e4germanjensen I','Gunsmith',()=>GS_CAST&&GS_CAST.smitty()],['Cecil \u201cthe Crosshair\u201d Sullivan','Got away',()=>GS_CAST&&GS_CAST.cecil()]];
  BOSSDEF.forEach((b,i)=>C_.push([b.name,'Boss '+(i+1),()=>SP.boss[i]]));C_.push(['Greenhorn','Outlaw',()=>SP.enemy.green.stand],['Bluecoat','Outlaw',()=>SP.enemy.blue.stand],['Wildcard','Outlaw',()=>SP.enemy.purple.stand],['Daisy','Folks',()=>SP.civ[0]],['Earl','Folks',()=>SP.civ[1]],['Gus','Folks',()=>SP.civ[2]]);
  const rows=[];for(let i=0;i<C_.length;i+=2)rows.push(['cast',C_[i],C_[i+1]]);return rows}
+/**
+ * The credits, top to bottom. Each line's first item is its kind: 'logo', 'big' (a large title), 'h' (a small heading),
+ * 'n' (a name), 's' (small text), 'm' (role + name + note), 'cast' (two characters), 'gap' (empty space of that height).
+ */
 const CREDITS=[
  ['logo','Too Many Outlaws'],['gap',30],['big','The cast'],['gap',10],...creditsCast(),['gap',30],
  ['h','A game by'],['n','Shawn Puthukkeril'],['gap',26],
@@ -7724,12 +8002,17 @@ const CREDITS=[
  ['gap',40],
  ['h','Special thanks'],['n','Everyone who rode into Dry Gulch'],['gap',60],
  ['big','Thanks for playing!'],['gap',30],['s','Dry Gulch is safe… for now.']];
+/** The credits' total height in pixels (each kind of line has its own height). */
 function creditsHeight(){let h=0;for(const c of CREDITS)h+=c[0]==='gap'?c[1]:c[0]==='logo'?90:c[0]==='big'?54:c[0]==='m'?44:c[0]==='h'?24:c[0]==='s'?24:c[0]==='cast'?76:32;return h}
+/** Starts the credits (as ending scene 4) with the credits song. */
 function creditsStart(){const E=ENDING;if(!E)return;E.scene=4;E.ct0=performance.now();E.cT=0;try{musicPlay(CREDITS_SONG)}catch(e){}}
 /* Dec 25: about twice as fast, no longer timed to the song */
 function creditsLen(){return Math.max(30,(creditsHeight()+H/2)/72)}
+/** How long the credits have been rolling. */
 function creditsTime(){return ENDING.cT}
+/** Ends the credits: stops the music and returns to the menu (or the debug panel if started from there). */
 function creditsEnd(){const E=ENDING;if(!E)return;try{musicStop(1.2)}catch(e){}if(E.debug)MODE='debug';else{MODE='menu';G=null;ENDING=null}}
+/** Draws the credits scrolling up over a warm dark background, with fades at the top and bottom and a Skip button; they end by themselves. */
 function drawCredits(g){const E=ENDING,len=creditsLen(),t=creditsTime(),total=creditsHeight(),y0=H+10-Math.min(1,t/len)*(total+H/2-40);
  g.fillStyle='#1c120a';g.fillRect(0,0,W,H);const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'rgba(242,140,60,0.18)');grd.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grd;g.fillRect(0,0,W,H);
  let y=y0;for(const c of CREDITS){const k=c[0];if(k==='gap'){y+=c[1];continue}
@@ -7741,9 +8024,11 @@ function drawCredits(g){const E=ENDING,len=creditsLen(),t=creditsTime(),total=cr
  const fade=(a,b)=>{const gg=g.createLinearGradient(0,a,0,b);gg.addColorStop(0,'#1c120a');gg.addColorStop(1,'rgba(28,18,10,0)');return gg};g.fillStyle=fade(0,60);g.fillRect(0,0,W,60);
  g.save();g.translate(0,H);g.scale(1,-1);g.fillStyle=fade(0,60);g.fillRect(0,0,W,60);g.restore();
  button(g,850,488,96,36,'Skip',creditsEnd,{size:15});if(t>=len-0.05)creditsEnd()}
+// Hooks into the ending: in scene 4, run and draw the credits instead of the normal ending; the screen tracker reports the credits screen.
 PIPES.updEnding.around('067_ending-credits-approved-dec-15#138',6738,function(_u,rdt){const E=ENDING;if(E&&E.scene===4){E.cT+=rdt;return}return _u(rdt)});
 PIPES.drawEnding.around('067_ending-credits-approved-dec-15#139',6739,function(_d,g){const E=ENDING;if(E&&E.scene===4){drawCredits(g);return}_d(g)});
 PIPES.screenTrack.around('067_ending-credits-approved-dec-15#140',6740,function(_st){if(MODE==='ending'&&ENDING&&ENDING.scene===4)return CREDITS_SONG;return _st()});
+// Give the automated tests access to these.
 if(window.__TESTMODE)Object.assign(window.__DGX,{creditsStart,creditsEnd,CREDITS,creditsHeight});
 
 /* ---------- Purple outlaw, the Wildcard (Dec 18) ----------
@@ -12016,5 +12301,5 @@ function trailGsPop(g){BTNS.push({x:0,y:0,w:W,h:H,cb:()=>{},quiet:true});g.fillS
 PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k==='gs')return trailGsPop(g);return _p(g,k)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 })();
-</script><script>window.DG_APP_VERSION='20261226-0445';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261226-0451';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

@@ -95,7 +95,7 @@ plain language. Anything done for a non-obvious reason (a workaround, a timing t
 in simple terms. Keep the JSDoc `@param` / `@returns` / `@type` notes: editors read the types from them.
 Done so far: `engine/` and `shooter/` (phase 1), `src/game/` and `game/` (phase 2). Phase 3 (`src/legacy/`) goes in batches; done: batch 1, the core (000–005 platform, save, audio, input, drawing;
 016–022 game state, outlaws, pickups, hits, input actions, stage flow, the main update; 025 the main loop) and
-batch 2, stages and bosses (009–015: stage layouts, the nine bosses and their knock-outs, music, the Jumper); batch 3, art and drawing (006 voices, 007 pixel sprites, 008 train scenery, 024 the main renderer). In these
+batch 2, stages and bosses (009–015: stage layouts, the nine bosses and their knock-outs, music, the Jumper); batch 3, art and drawing (006 voices, 007 pixel sprites, 008 train scenery, 024 the main renderer); batch 4, screens and menus (023 How to Shoot, 026 pre-stage map, 027 ending, Jailbreak! and pause, 033 Journal, 034 Settings, 039 trail map and accounts, 065 resume, 067 credits). In these
 files every top-level statement sits on its own line with a comment above it; the code inside is unchanged.
 The three big scene files (`110`, `120`, `150`) have a comment above every function, constant and section, with the
 dense lines themselves left as they were; the rest are laid out readably with comments throughout.
