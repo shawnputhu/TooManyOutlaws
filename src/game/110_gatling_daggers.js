@@ -345,11 +345,11 @@ function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.ene
 // a dagger that hits nothing keeps going like a missed arrow: it arcs down to the ground and its rope goes slack
 function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f || f.hidden) return; /* it would land behind a building: it sticks in the building instead */ d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
 /**
- * Retract: pulls every dagger back on its rope. With none out, it just tops your hands back up. Not allowed in cover.
+ * Retract: pulls every dagger back on its rope. With none out, it just tops your hands back up. Works in cover too
+ * (the hands are lowered there, so the catch plays lowered).
  * Retracting out of outlaws sometimes shakes a power-up loose (dgPU percent). Pinned outlaws are freed.
  */
 function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
-  if (!ctx.canShoot()) { ctx.hint("Can't retract in cover: pop out first"); return; }
   st.ret = { f: 0, caught: false, x0: { [-1]: st.pose ? st.pose[-1][0] : DSIDE[-1], [1]: st.pose ? st.pose[1][0] : DSIDE[1] } }; st.marks = [];
   for (const d of st.list) { d.st = 'back'; d.t = 0; d.bx0 = d.x; d.by0 = d.y; }
   // retracting out of outlaws can shake loose a power-up (on top of the normal drops)
@@ -452,7 +452,30 @@ function smokeDrawBomb(g, S) { const p = smokePos(S), r = 6; let x = p.x, y = p.
 /** The smoke cloud while frozen and fading. */
 function smokeDrawCloud(g, S) { if (S.ph !== 'freeze' && S.ph !== 'fade') return; const p = smokePos(S), t = performance.now() / 1000, a = S.ph === 'fade' ? Math.max(0, 1 - S.t / 0.5) : Math.min(1, S.t / 0.2);
   for (let k = 0; k < 16; k++) { const an = k * 0.9 + t * 0.15, x = p.x + Math.cos(an) * 380 * (k % 3 / 2 + 0.3), y = p.y - 10 + Math.sin(an) * 100; g.fillStyle = `rgba(205,198,186,${a * 0.93})`; g.beginPath(); g.arc(x, y, 150, 0, 7); g.fill(); }
-  g.fillStyle = `rgba(205,198,186,${a * 0.55})`; g.fillRect(0, 0, W, H); }
+  g.fillStyle = `rgba(205,198,186,${a * 0.55})`; g.fillRect(0, 0, W, H); smokeShadows(g, S, a); }
+/**
+ * SMOKE SHADOWS — while time is frozen in the smoke, each standing outlaw shows as a dim, blurry dark-grey shadow.
+ * On purpose it's only roughly where he is: each shadow is off by a random amount (tuner smShAcc: 80% accurate means
+ * off by about a fifth of his body height), chosen once per smoke bomb, and it drifts slowly (tuner smShDrift).
+ * So you get a hint, but you still have to remember where everyone was.
+ */
+function smokeShadows(g, S, a) {
+  if (!G || !G.enemies) return;
+  const t = performance.now() / 1000, err = 1 - tune('smShAcc') / 100, drift = tune('smShDrift');
+  for (const e of G.enemies) {
+    if (e.state === 'dying' || !e.s || (e.rise != null && e.rise < 0.3)) continue;   // knocked out, or still hidden in his window
+    // this bomb's random error for this outlaw (made the first time it's needed, so it stays put apart from the drift)
+    if (!e.smShd || e.smShd.S !== S) e.smShd = { S, ang: Math.random() * Math.PI * 2, mag: err * (0.5 + Math.random()) * 18 * e.s, ph: Math.random() * 6.28 };
+    const d = e.smShd, ang = d.ang + t * 0.35 * drift, mag = d.mag * (1 + 0.25 * Math.sin(t * 0.8 * drift + d.ph));
+    const cx = e.x + Math.cos(ang) * mag, cy = e.footY - 9 * e.s + Math.sin(ang) * mag * 0.7;
+    // a soft body blob and a smaller head blob, each a dark-grey glow that fades to nothing at its edge (vague both ways)
+    for (const [ox, oy, rx, ry, k] of [[0, 0, 6.5, 10, 1], [0, -11.5, 4, 4, 0.8]]) {
+      g.save(); g.translate(cx + ox * e.s, cy + oy * e.s); g.scale(rx * e.s * 1.35, ry * e.s * 1.35);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(58,54,50,${0.62 * a * k})`); gr.addColorStop(0.55, `rgba(58,54,50,${0.38 * a * k})`); gr.addColorStop(1, 'rgba(58,54,50,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+    }
+  }
+}
 /** The "TIME FROZEN · 2.4 s" label and a bar counting the frozen seconds down. */
 function smokeDrawFrozen(g, S) { if (S.ph !== 'freeze') return; const k = S.t / tune('smFreeze'); rr(g, 330, 140, 300, 12, 6); g.fillStyle = 'rgba(20,10,4,0.7)'; g.fill(); g.fillStyle = '#cfd6de'; g.fillRect(332, 142, 296 * (1 - k), 8); outlined(g, 'TIME FROZEN · ' + Math.max(0, tune('smFreeze') * (1 - k)).toFixed(1) + ' s', 480, 130, 22, '#cfd6de'); }
 /** The smoke button: the bomb icon and how many you have (faded when you have none or one is already going). */
@@ -496,7 +519,7 @@ PIPES.drawHUD.around('110_gatling_daggers#hud', 9100, function (_h, g) {
 // Letting go of the mouse button (or lifting the finger) stops the Gatling. Dragging a finger steers the aim.
 addEventListener('mouseup', e => { if (e.button !== 0) return; const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt) W.gt.held = false; });
 addEventListener('touchend', e => { if (e.touches && e.touches.length) return; const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt) W.gt.held = false; });
-cv.addEventListener('touchmove', e => { const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt && W.gt.held && W.slots[W.cur] === 'gatling') { const [x, y] = tPos(e.changedTouches[0]); mx = x; my = y; } }, { passive: false });
+cv.addEventListener('touchmove', e => { if (gtBtnOn()) return; /* the fire-button scheme moves the aim itself (below) */ const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt && W.gt.held && W.slots[W.cur] === 'gatling') { const [x, y] = tPos(e.changedTouches[0]); mx = x; my = y; } }, { passive: false });
 // A click on the smoke button throws a bomb (instead of firing).
 PIPES.onLeft.around('110_gatling_daggers#left', 9100, function (_ol) { if (MODE === 'play' && G && G.W && !PAUSED && curW() === 'daggers' && !G.range && inSmokeBtn(mx, my)) { throwSmoke(); return; }
   if (MODE === 'hotel' && typeof HT !== 'undefined' && HT && HT.W && !HT.intro && !HT.over && htWeapon() === 'daggers' && inSmokeBtn(mx, my)) { withHost(throwSmoke); return; } return _ol(); });
@@ -594,7 +617,7 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
     ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt.`]] };
   if (k === 'daggers') return { name: 'Smoke & Daggers', sub: '5 daggers in each hand · Gunsmith $' + tune('wPrice'), lines: [
     ['Throw', `${tc ? 'Tap' : 'Click'} to throw a Spanish dagger, hands taking turns: it snaps to the head or body for 1 damage. Tougher outlaws are pinned: they can't move or hide, but still shoot.`],
-    ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back (not from cover), sometimes shaking loose a power-up.`],
+    ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back (in cover too), sometimes shaking loose a power-up.`],
     ['Smoke', `${tc ? 'The smoke button' : 'D or the smoke button'}: ${t(tune('smFuse'))} s fuse, then ${t(tune('smFreeze'))} s of frozen time behind the smoke. ${tc ? 'Tap' : 'Click'} where the outlaws were (up to 10 markers); the daggers fly when time runs again. Dead-eye works the same way.`],
     ['Bombs', `${tune('smStart')} to start; buy more at the Gunsmith; up to ${tune('smMax')} per level. Smoke power-ups add one.`],
     ['Bosses', `Each dagger in a boss slows him ${tune('dgBossSlow')}%, up to ${tune('dgBossMax')}%.`]] };
@@ -603,3 +626,69 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
 { const js0 = jWeaponSpreads; jWeaponSpreads = function (S) { js0(S); S.push({ p: [(g, P) => jWeapon(g, P.x + 24, P.y + 26, P.w - 48, 420, 'gatling'), (g, P) => jWeapon(g, P.x + 24, P.y + 26, P.w - 48, 420, 'daggers')] }); }; }
 
 if (window.__TESTMODE) { Object.assign(window.__DGX, { throwSmoke, gatState, dagState }); Object.defineProperty(window.__DGX, 'SMOKE', { get: () => G && G.smoke, configurable: true }); }
+
+/* ---------- The Gatling's touch scheme: drag to aim, hold FIRE to shoot (Dec 27) ----------
+ * With tap-to-fire, your finger sits right on top of what you're shooting. With this scheme (the default; switch it
+ * off under Debug › Overlay & lab), a finger on the scene only MOVES the aim: the crosshair jumps to it and follows
+ * as you drag (absolute), so lifting the finger shows exactly where you're aiming. Holding the FIRE button fires.
+ * Two fingers work together: one aims, the other holds FIRE. Only for the Gatling; every other weapon is unchanged.
+ */
+const GT_FIRE = { x: 560, y: 440, w: 128, h: 88 };   // the FIRE button: bottom middle, clear of Pop out, Reload, the heat gauge and the chase Dodge button
+// GTF = the scheme's state: ids = the fingers holding FIRE; ax, ay = where the aim finger last put the crosshair
+const GTF = { ids: new Set(), ax: null, ay: null };
+// the debug switch (kept on this device; on unless it has been switched off)
+DBG.gtBtn = (() => { try { return localStorage.getItem('dryGulch_gtBtn') !== '0'; } catch (e) { return true; } })();
+/** Is the scheme in use right now? (Touch screen, switched on, and the Gatling is in your hands, in play or the Hotel.) */
+function gtBtnOn() {
+  if (!TOUCH || !DBG.gtBtn) return false;
+  if (MODE === 'play') return !!(G && G.W && !G.range && typeof curW === 'function' && curW() === 'gatling');
+  if (MODE === 'hotel') return typeof HT !== 'undefined' && !!HT && !!HT.W && typeof htWeapon === 'function' && htWeapon() === 'gatling';
+  return false;
+}
+const inGtFire = (x, y) => x >= GT_FIRE.x && x <= GT_FIRE.x + GT_FIRE.w && y >= GT_FIRE.y && y <= GT_FIRE.y + GT_FIRE.h;
+/** The Gatling's state, whichever mode you're in. */
+const gtSt = () => MODE === 'play' ? G.W.gt : HT.W.gt;
+// Fingers down: a finger on FIRE starts firing; any other finger (not on another button) moves the aim.
+// This runs before the game's own touch handling (capture), so the aim is already in place when it looks.
+cv.addEventListener('touchstart', e => {
+  if (!gtBtnOn()) return;
+  for (const t of e.changedTouches) {
+    const [x, y] = tPos(t);
+    if (inGtFire(x, y)) { GTF.ids.add(t.identifier); const st = gtSt(); st.held = true; st.holdT = performance.now(); }
+    else if (!touchBtns().some(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h)) { GTF.ax = x; GTF.ay = y; }
+  }
+}, { passive: false, capture: true });
+// Dragging the aim finger moves the crosshair (the FIRE finger never moves the aim).
+cv.addEventListener('touchmove', e => { if (!gtBtnOn()) return; for (const t of e.changedTouches) if (!GTF.ids.has(t.identifier)) { const [x, y] = tPos(t); GTF.ax = x; GTF.ay = y; } }, { passive: false });
+// Lifting the FIRE finger stops firing, even while the aim finger stays down.
+const gtUp = e => { let lifted = false; for (const t of e.changedTouches) if (GTF.ids.delete(t.identifier)) lifted = true; if (lifted && !GTF.ids.size && gtBtnOn()) gtSt().held = false; };
+cv.addEventListener('touchend', gtUp, { passive: false }); cv.addEventListener('touchcancel', gtUp, { passive: false });
+// Every frame, the aim is wherever the aim finger put it (so a tap on FIRE never drags the crosshair onto the button).
+PIPES.update.around('110_gatling_daggers#gtaim', 9160, function (_u, ...a) {
+  if (gtBtnOn()) { if (GTF.ax == null) { GTF.ax = mx; GTF.ay = my; } mx = GTF.ax; my = GTF.ay; } else GTF.ax = null;
+  return _u.apply(this, a);
+});
+// A tap on the scene only aims: in play it must not fire...
+PIPES.fireTouch.around('110_gatling_daggers#gtft', 9150, function (_ft, x, y, both) { if (gtBtnOn()) return; return _ft(x, y, both); });
+// ...and in the Hotel, which turns touches into clicks, the scene doesn't fire either (its buttons still work)
+PIPES.onLeft.around('110_gatling_daggers#gtol', 9150, function (_l) {
+  if (MODE === 'hotel' && gtBtnOn() && !PAUSED && HT && !HT.intro && !HT.over) { const [x, y] = [mx, my]; if (inGtFire(x, y)) return; if (!htTouchAt(x, y)) return; }
+  return _l();
+});
+// The FIRE button counts as a touch button (so a press there is never taken as a shot or an aim)...
+PIPES.touchBtns.around('110_gatling_daggers#gtfb', 9150, function (_tb) { const r = _tb(); if (gtBtnOn()) r.push({ id: 'gtfire', ...GT_FIRE }); return r; });
+PIPES.touchBtn.around('110_gatling_daggers#gtfbn', 9150, function (_tn, id, ident) { if (id === 'gtfire') return; /* already handled when the finger came down */ return _tn(id, ident); });
+// ...and is drawn on top of everything while the scheme is on: a round-cornered dark button, gold while held.
+PIPES.render.after('110_gatling_daggers#gtfdraw', 9150, function () {
+  if (!gtBtnOn() || PAUSED) return; const g = ctx, b = GT_FIRE, on = GTF.ids.size > 0;
+  rr(g, b.x, b.y, b.w, b.h, 22); g.fillStyle = on ? 'rgba(242,201,76,0.92)' : 'rgba(43,29,20,0.82)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#f2c94c'; g.stroke();
+  sans(g, 'FIRE', b.x + b.w / 2, b.y + b.h / 2 - 6, 24, on ? '#2b1d14' : '#fff8ec', 'center', 800);
+  sans(g, 'hold', b.x + b.w / 2, b.y + b.h / 2 + 18, 12, on ? '#2b1d14' : '#e8d8b0', 'center', 700);
+});
+// The debug switch, under Debug › Overlay & lab (saved on this device on its own key, so the other debug switches are untouched).
+PIPES.drawDebug.around('110_gatling_daggers#gtdbg', 9150, function (_dd, g) {
+  _dd(g); if (DBG.page !== 'ovl') return;
+  button(g, 355, 330, 250, 44, 'Gatling touch: ' + (DBG.gtBtn ? 'FIRE button' : 'Tap to fire'), () => { DBG.gtBtn = !DBG.gtBtn; try { localStorage.setItem('dryGulch_gtBtn', DBG.gtBtn ? '1' : '0'); } catch (e) {} }, { fill: DBG.gtBtn ? '#9fd0e8' : '#fff8ec', size: 15 });
+});
+// test hooks (only when the automated tests run): the Gatling touch scheme and the smoke bomb
+if (window.__TESTMODE) Object.assign(window.__DGX, { gtBtnOn, GTF, GT_FIRE, throwSmoke, touchBtns: () => touchBtns(), smokeShadows });

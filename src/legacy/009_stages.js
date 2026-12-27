@@ -36,7 +36,7 @@ function buildSpawns(st,i){
  if(st.type==='interior'){[6,26,46,66].forEach(wx=>{const X=(wx+1)*12,Y=11*12,Wd=120,Ht=120,es=4.6;out.push({kind:'window',trainWin:true,bossOnly:true,x:X+Wd/2,footY:Y+Ht-4+7.5*es,s:es,clip:{x:X+4,y:Y+4,w:Wd-8,h:Ht-8},hideDist:11*es})});[24,264,504,744].forEach(x=>{const s=4.6;out.push({kind:'pop',x:x+84,footY:354,s,occl:314,hideDist:18*s*0.8})});out.push({kind:'ground',path:[70,890],y:486,s:5.4});out.push({kind:'ground',path:[120,840],y:486,s:5.4});return out}
  (st.bld||[]).forEach(([k,bx,by,s])=>{const b=BLD[k];
   b.win.forEach(([wx,wy,ww,wh])=>{const X=bx+wx*s,Y=by+wy*s,Wd=ww*s,Ht=wh*s,es=Math.min(s*0.9,Wd/10.5);out.push({kind:'window',x:X+Wd/2,footY:Y+s+18*es,s:es,clip:{x:X+s,y:Y+s,w:Wd-2*s,h:Ht-2*s},hideDist:Ht,b:k})});
-  b.door.forEach(([dx,dy,dw,dh])=>{const X=bx+dx*s,Y=by+dy*s,Wd=dw*s,Ht=dh*s,es=Ht/18*0.96;out.push({kind:'door',x:X+Wd/2,footY:Y+Ht,s:es,clip:{x:X,y:Y,w:Wd,h:Ht},hideDist:0,b:k})})});
+  b.door.forEach(([dx,dy,dw,dh])=>{const X=bx+dx*s,Y=by+dy*s,Wd=dw*s,Ht=dh*s,es=Ht/18*tune('doorS'); /* head top at a share of the door's height (tuner, 0.75 by default) so the hat stays inside the door */out.push({kind:'door',x:X+Wd/2,footY:Y+Ht,s:es,clip:{x:X,y:Y,w:Wd,h:Ht},hideDist:0,b:k})})});
  (st.props||[]).forEach(p=>{const r=propRect(p),s=Math.min(gs(p[2]),r.w/10);out.push({kind:'pop',x:r.x+r.w/2,footY:p[2]-4,s,occl:r.y+3,hideDist:18*s,clip:{x:r.x+1,y:0,w:r.w-2,h:p[2]-1}})});
  (st.ground||[]).forEach(([a,b,y])=>{out.push({kind:'ground',path:[a,b],y,s:gs(y)});out.push({kind:'ground',path:[a,b],y,s:gs(y)})});
  (st.roofs||[]).forEach(([x,y,s])=>out.push({kind:'stand',x,footY:y,s}));

@@ -1318,7 +1318,7 @@ function buildSpawns(st,i){
  if(st.type==='interior'){[6,26,46,66].forEach(wx=>{const X=(wx+1)*12,Y=11*12,Wd=120,Ht=120,es=4.6;out.push({kind:'window',trainWin:true,bossOnly:true,x:X+Wd/2,footY:Y+Ht-4+7.5*es,s:es,clip:{x:X+4,y:Y+4,w:Wd-8,h:Ht-8},hideDist:11*es})});[24,264,504,744].forEach(x=>{const s=4.6;out.push({kind:'pop',x:x+84,footY:354,s,occl:314,hideDist:18*s*0.8})});out.push({kind:'ground',path:[70,890],y:486,s:5.4});out.push({kind:'ground',path:[120,840],y:486,s:5.4});return out}
  (st.bld||[]).forEach(([k,bx,by,s])=>{const b=BLD[k];
   b.win.forEach(([wx,wy,ww,wh])=>{const X=bx+wx*s,Y=by+wy*s,Wd=ww*s,Ht=wh*s,es=Math.min(s*0.9,Wd/10.5);out.push({kind:'window',x:X+Wd/2,footY:Y+s+18*es,s:es,clip:{x:X+s,y:Y+s,w:Wd-2*s,h:Ht-2*s},hideDist:Ht,b:k})});
-  b.door.forEach(([dx,dy,dw,dh])=>{const X=bx+dx*s,Y=by+dy*s,Wd=dw*s,Ht=dh*s,es=Ht/18*0.96;out.push({kind:'door',x:X+Wd/2,footY:Y+Ht,s:es,clip:{x:X,y:Y,w:Wd,h:Ht},hideDist:0,b:k})})});
+  b.door.forEach(([dx,dy,dw,dh])=>{const X=bx+dx*s,Y=by+dy*s,Wd=dw*s,Ht=dh*s,es=Ht/18*tune('doorS');  out.push({kind:'door',x:X+Wd/2,footY:Y+Ht,s:es,clip:{x:X,y:Y,w:Wd,h:Ht},hideDist:0,b:k})})});
  (st.props||[]).forEach(p=>{const r=propRect(p),s=Math.min(gs(p[2]),r.w/10);out.push({kind:'pop',x:r.x+r.w/2,footY:p[2]-4,s,occl:r.y+3,hideDist:18*s,clip:{x:r.x+1,y:0,w:r.w-2,h:p[2]-1}})});
  (st.ground||[]).forEach(([a,b,y])=>{out.push({kind:'ground',path:[a,b],y,s:gs(y)});out.push({kind:'ground',path:[a,b],y,s:gs(y)})});
  (st.roofs||[]).forEach(([x,y,s])=>out.push({kind:'stand',x,footY:y,s}));
@@ -3224,6 +3224,7 @@ const TROWS=[
  ['ring','Aim ring length',0.3,3,0.05,1],
  ['maxOn','Outlaws on screen',-3,6,1,0,null,'+'],
  ['spawn','Spawn rate',0.3,3,0.05,1],
+ ['doorS','Door outlaws: head height (share of the door)',0.5,1,0.01,0.75],
  ['jumpF','Jumper frequency',0,6,0.25,1,6,'1in'],
  ['reload','Reload speed',0.3,3,0.05,1],
  ['dmg','Damage taken',0,3,0.25,1],
@@ -3263,12 +3264,12 @@ const TROWS=[
  ['rfDmg','Rifle: damage',1,8,1,3,0,'v'],['rfBolt','Rifle: bolt cycle speed',0.4,3,0.05,1.5],['rfRel','Rifle: reload anim speed',0.4,2.5,0.05,1],['rfSnd','Rifle: sound set',1,3,1,1,0,'set'],
  ['bwDmg','Bow: damage of a ×1 shot',1,4,1,1,0,'v'],['bwDraw','Bow: charge speed',0.4,2.5,0.05,1],['bwStack','Bow: charge speed-up per reload power-up',0,50,1,20,0,'%'],['bwNock','Bow: nock (reload) anim speed',0.4,2.5,0.05,1],['bwNockP','Bow: nock speed ± % (tap the number to type)',-90,500,5,0,0,'pin'],['bwSnd','Bow: sound set',1,3,1,1,0,'set'],['bwStun2','Bow ×2: freeze time',0,8,0.5,3,1,'s'],['bwStun3','Bow ×3: freeze time',0,10,0.5,5,1,'s'],
  ['ptsK','Score: outlaw and hat points ×',0.2,2,0.05,0.6],['deFrz','Dead-eye: freeze time (1) or slow it (0)',0,1,1,1,0,'on'],['deSlow','Dead-eye: slow-motion speed',0.05,1,0.05,0.35],
- ['gtRate','Gatling: rounds per second',2,20,1,10,0,'v'],['gtSpin','Gatling: spin-up time',0.2,5,0.1,2,1,'s'],['gtDown','Gatling: spin-down time',0.2,6,0.1,3,1,'s'],['gtHeat','Gatling: seconds of fire to overheat',2,30,0.5,10,1,'s'],['gtCool','Gatling: cool-down from near max',1,20,0.5,5,1,'s'],['gtLock','Gatling: locked after overheating',1,20,0.5,10,1,'s'],
+ ['gtRate','Gatling: rounds per second',2,20,1,10,0,'v'],['gtSpin','Gatling: spin-up time',0.2,5,0.1,1,1,'s'],['gtDown','Gatling: spin-down time',0.2,6,0.1,3,1,'s'],['gtHeat','Gatling: seconds of fire to overheat',2,30,0.5,10,1,'s'],['gtCool','Gatling: cool-down from near max',1,20,0.5,5,1,'s'],['gtLock','Gatling: locked after overheating',1,20,0.5,10,1,'s'],
  ['gtCur','Gatling: cursor chase speed',1,15,0.5,5,0,'v'],['gtCurMax','Gatling: cursor top speed (px/s)',200,2000,50,900,0,'v'],['gtKick','Gatling: kick per round',0,3,0.1,1,0,'v'],['gtShake','Gatling: screen shake',0,3,0.1,1],['gtFlash','Gatling: muzzle flash size',0,2,0.1,1],['gtCasings','Gatling: casings shown',0,100,5,100,0,'pc'],
  ['gtBoss','Gatling: damage to bosses per round',0,1,0.05,0.2,0,'v'],['gtOverPts','Gatling: points per round past zero',0,50,1,5,0,'v'],['gtOverMax','Gatling: paid rounds past zero per outlaw',0,200,5,30,0,'v'],['gtPerCombo','Gatling: hits in a row per combo hit',1,100,1,30,0,'v'],
  ['amStartG','Ammo: starting Gatling rounds',0,10000,100,3000,0,''],['amBoxG','Ammo: rounds per Gatling belt',50,2000,50,500,0,''],['amPriceG','Gunsmith: Gatling belt price',0,500,5,100,0,'$'],
  ['dgRate','Daggers: throws per second',1,15,0.5,6,0,'v'],['dgFly','Daggers: flight time',0.04,0.5,0.01,0.12,1,'s'],['dgDmg','Daggers: damage',1,5,1,1,0,'v'],['dgPU','Daggers: power-up chance on retract',0,100,5,10,0,'pc'],['dgBossSlow','Daggers: boss slow per dagger',0,20,1,8,0,'pc'],['dgBossMax','Daggers: boss slow cap',0,80,5,40,0,'pc'],
- ['smFuse','Smoke: fuse',0.5,5,0.1,2,1,'s'],['smFreeze','Smoke: frozen time',1,8,0.5,3,1,'s'],['smStart','Smoke: bombs you start with',0,20,1,5,0,'v'],['smMax','Smoke: most bombs into a level',1,20,1,10,0,'v'],['smPrice','Gunsmith: smoke bomb price',0,300,5,50,0,'$'],
+ ['smFuse','Smoke: fuse',0.5,5,0.1,2,1,'s'],['smFreeze','Smoke: frozen time',1,8,0.5,3,1,'s'],['smShAcc','Smoke: shadow accuracy',50,100,5,80,0,'pc'],['smShDrift','Smoke: shadow drift',0,3,0.1,1],['smStart','Smoke: bombs you start with',0,20,1,5,0,'v'],['smMax','Smoke: most bombs into a level',1,20,1,10,0,'v'],['smPrice','Gunsmith: smoke bomb price',0,300,5,50,0,'$'],
  ['caRing','Casual: aim rings longer by',1,2,0.05,1.3],['caPay','Casual: bounty kept',0,100,5,50,0,'pc']];
 const TDEF={};
 TROWS.forEach(r=>TDEF[r[0]]=r[5]);
@@ -3285,7 +3286,7 @@ function tuneOff(k){return Math.abs(TUNE[k]-TUDEF[k])>1e-6}
 function tuneLabelV(r,v){const o=TUNE[r[0]];TUNE[r[0]]=v;const s=tuneLabel(r);TUNE[r[0]]=o;return s}
 function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v'||r[7]==='')return String(v);if(r[7]==='on')return v?'Freeze':'Slow';if(r[7]==='px')return v+' px';if(r[7]==='set')return'Set '+'ABC'[Math.round(v)-1];if(r[7]==='pc')return v+'%';if(r[7]==='$')return'$'+v;if(r[7]==='+')return(v>0?'+':'')+v;if(r[7]==='n')return v+' hits';if(r[7]==='sec')return'+'+v+'s';if(r[7]==='%')return'+'+v+'%';if(r[7]==='pin')return(v>0?'+':'')+v+'% ✎';if(r[7]==='1in')return v<=0?'Never':'1 in '+(r[6]/v).toFixed(1).replace(/\.0$/,'');if(r[7]==='s')return(r[6]*v).toFixed(2).replace(/0$/,'')+'s';return'×'+v.toFixed(2)}
 const TSECT=[
- {id:'game',n:'Game',k:'speed dmg maxOn spawn ring proj projHit can'},
+ {id:'game',n:'Game',k:'speed dmg maxOn spawn doorS ring proj projHit can'},
  {id:'player',n:'Player',k:'reload deDrain deRech deFrz deSlow dustCD dodge'},
  {id:'score',n:'Combo, score & money',k:'cHits ptsK clockT clockR starP bankKeep'},
  {id:'pow',n:'Power-ups',k:'drop life p3 hat'},
@@ -3294,7 +3295,7 @@ const TSECT=[
  {id:'rf',n:'Rifle',sub:1,k:'rfDmg rfBolt rfRel rfSnd amStartR amBoxR amPriceR'},
  {id:'bw',n:'Bow',sub:1,k:'bwDmg bwDraw bwStack bwNock bwNockP bwSnd bwStun2 bwStun3 amStartA amBoxA amPriceA'},
  {id:'gt',n:'Gatling',sub:1,k:'gtRate gtSpin gtDown gtHeat gtCool gtLock gtCur gtCurMax gtKick gtShake gtFlash gtCasings gtBoss gtOverPts gtOverMax gtPerCombo amStartG amBoxG amPriceG'},
- {id:'dg',n:'Smoke & Daggers',sub:1,k:'dgRate dgFly dgDmg dgPU dgBossSlow dgBossMax smFuse smFreeze smStart smMax smPrice'},
+ {id:'dg',n:'Smoke & Daggers',sub:1,k:'dgRate dgFly dgDmg dgPU dgBossSlow dgBossMax smFuse smFreeze smShAcc smShDrift smStart smMax smPrice'},
  {id:'out',n:'Outlaws',k:'jump jumpF crow insp ps_bottle pa_bottle ps_ticket pa_ticket'},
  {id:'boss',n:'Bosses',k:'boss ps_crate pa_crate ps_lasso pa_lasso ps_card pa_card ps_larryDyn pa_larryDyn ps_danDyn pa_danDyn ps_danBundle pa_danBundle'},
  {id:'ko',n:'Knock-outs',k:'dthAll dth_blow dth_spin dth_up dth_cr dth_gun dthLie'},
@@ -5716,9 +5717,9 @@ class BossBarWidget extends HudWidget {
   draw(g, v, ui) {
     const boss = G.boss && (G.phase === 'boss' || G.phase === 'done') ? G.boss : null;
     if (boss && boss.i === 6) {
-      panel(g, 240, 10, 340, 50, '#9a1f18'); txt(g, boss.name, 410, 26, 15, '#4a2c14');
-      rr(g, 258, 40, 304, 11, 5.5); g.fillStyle = '#ecd5c8'; g.fill();
-      const f = boss.hp / boss.max; if (f > 0) { rr(g, 258, 40, Math.max(11, 304 * f), 11, 5.5); g.fillStyle = '#c0392b'; g.fill(); }
+      panel(g, 284, 10, 298, 50, '#9a1f18'); txt(g, boss.name, 433, 26, 15, '#4a2c14');
+      rr(g, 300, 40, 266, 11, 5.5); g.fillStyle = '#ecd5c8'; g.fill();
+      const f = boss.hp / boss.max; if (f > 0) { rr(g, 300, 40, Math.max(11, 266 * f), 11, 5.5); g.fillStyle = '#c0392b'; g.fill(); }
     }
     else if (boss) {
       rr(g, 12, 128, 72, 300, 20); g.fillStyle = '#fff8ec'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#9a1f18'; g.stroke();
@@ -6400,7 +6401,6 @@ function dResolve(ctx, st, d) { const a = d.aim && d.aim.e && G.enemies && G.ene
   d.hit = hit; if (bossHit) { d.tgt = 'boss'; d.bx = a.x - B.x; d.by = a.y - B.footY - (B.dy || 0); comboHit(); } else if (hit) comboHit(); else { comboBreak(); try { const s = surfaceAt(a.x, a.y); if (s) parts(a.x, a.y, s === 'metal' ? 'spark' : s, 4); } catch (e2) {} dFall(d, a.x, a.y); } }
 function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function' ? arrowFar(x, y) : null); if (!f || f.hidden) return;   d.fall = { t: 0, T: Math.min(0.7, f.T || 0.55), x0: x, y0: y, lx: f.lx, ly: f.ly, arc: f.arc || 30 }; }
 function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
-  if (!ctx.canShoot()) { ctx.hint("Can't retract in cover: pop out first"); return; }
   st.ret = { f: 0, caught: false, x0: { [-1]: st.pose ? st.pose[-1][0] : DSIDE[-1], [1]: st.pose ? st.pose[1][0] : DSIDE[1] } }; st.marks = [];
   for (const d of st.list) { d.st = 'back'; d.t = 0; d.bx0 = d.x; d.by0 = d.y; }
   if (MODE === 'play' && G && G.pickups) { const inO = st.list.filter(d => d.tgt && d.tgt !== 'boss' && d.hit); if (inO.length && Math.random() < tune('dgPU') / 100) { const d = inO[0]; G.pickups.push({ type: pickReward(), x: d.x, y: Math.max(150, d.y - 20), t: 0, life: 7 }); } }
@@ -6471,7 +6471,22 @@ function smokeDrawBomb(g, S) { const p = smokePos(S), r = 6; let x = p.x, y = p.
   if (S.ph === 'fuse') outlined(g, Math.max(0, tune('smFuse') - S.t).toFixed(1) + ' s', x, y - 28, 16, '#fff1b0'); }
 function smokeDrawCloud(g, S) { if (S.ph !== 'freeze' && S.ph !== 'fade') return; const p = smokePos(S), t = performance.now() / 1000, a = S.ph === 'fade' ? Math.max(0, 1 - S.t / 0.5) : Math.min(1, S.t / 0.2);
   for (let k = 0; k < 16; k++) { const an = k * 0.9 + t * 0.15, x = p.x + Math.cos(an) * 380 * (k % 3 / 2 + 0.3), y = p.y - 10 + Math.sin(an) * 100; g.fillStyle = `rgba(205,198,186,${a * 0.93})`; g.beginPath(); g.arc(x, y, 150, 0, 7); g.fill(); }
-  g.fillStyle = `rgba(205,198,186,${a * 0.55})`; g.fillRect(0, 0, W, H); }
+  g.fillStyle = `rgba(205,198,186,${a * 0.55})`; g.fillRect(0, 0, W, H); smokeShadows(g, S, a); }
+function smokeShadows(g, S, a) {
+  if (!G || !G.enemies) return;
+  const t = performance.now() / 1000, err = 1 - tune('smShAcc') / 100, drift = tune('smShDrift');
+  for (const e of G.enemies) {
+    if (e.state === 'dying' || !e.s || (e.rise != null && e.rise < 0.3)) continue;
+    if (!e.smShd || e.smShd.S !== S) e.smShd = { S, ang: Math.random() * Math.PI * 2, mag: err * (0.5 + Math.random()) * 18 * e.s, ph: Math.random() * 6.28 };
+    const d = e.smShd, ang = d.ang + t * 0.35 * drift, mag = d.mag * (1 + 0.25 * Math.sin(t * 0.8 * drift + d.ph));
+    const cx = e.x + Math.cos(ang) * mag, cy = e.footY - 9 * e.s + Math.sin(ang) * mag * 0.7;
+    for (const [ox, oy, rx, ry, k] of [[0, 0, 6.5, 10, 1], [0, -11.5, 4, 4, 0.8]]) {
+      g.save(); g.translate(cx + ox * e.s, cy + oy * e.s); g.scale(rx * e.s * 1.35, ry * e.s * 1.35);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(58,54,50,${0.62 * a * k})`); gr.addColorStop(0.55, `rgba(58,54,50,${0.38 * a * k})`); gr.addColorStop(1, 'rgba(58,54,50,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+    }
+  }
+}
 function smokeDrawFrozen(g, S) { if (S.ph !== 'freeze') return; const k = S.t / tune('smFreeze'); rr(g, 330, 140, 300, 12, 6); g.fillStyle = 'rgba(20,10,4,0.7)'; g.fill(); g.fillStyle = '#cfd6de'; g.fillRect(332, 142, 296 * (1 - k), 8); outlined(g, 'TIME FROZEN · ' + Math.max(0, tune('smFreeze') * (1 - k)).toFixed(1) + ' s', 480, 130, 22, '#cfd6de'); }
 function smokeBtnDraw(g) { const b = SMOKE_BTN, n = smokeCount(), busy = !!G.smoke; g.globalAlpha = n && !busy ? 1 : 0.5; rr(g, b.x, b.y, b.w, b.h, 20); g.fillStyle = 'rgba(43,29,20,0.88)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#7a4b22'; g.stroke();
   gdisk(g, b.x + 18, b.y + 22, 8, '#3a3530'); gdisk(g, b.x + 15, b.y + 19, 3, '#6a655e'); g.fillStyle = '#e08a2a'; g.fillRect(b.x + 17, b.y + 8, 3, 6); sans(g, '×' + n, b.x + 42, b.y + 21, 14, '#fff8ec', 'center', 900);
@@ -6495,7 +6510,7 @@ PIPES.drawHUD.around('110_gatling_daggers#hud', 9100, function (_h, g) {
 });
 addEventListener('mouseup', e => { if (e.button !== 0) return; const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt) W.gt.held = false; });
 addEventListener('touchend', e => { if (e.touches && e.touches.length) return; const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt) W.gt.held = false; });
-cv.addEventListener('touchmove', e => { const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt && W.gt.held && W.slots[W.cur] === 'gatling') { const [x, y] = tPos(e.changedTouches[0]); mx = x; my = y; } }, { passive: false });
+cv.addEventListener('touchmove', e => { if (gtBtnOn()) return;   const W = MODE === 'play' ? G && G.W : MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.W : null; if (W && W.gt && W.gt.held && W.slots[W.cur] === 'gatling') { const [x, y] = tPos(e.changedTouches[0]); mx = x; my = y; } }, { passive: false });
 PIPES.onLeft.around('110_gatling_daggers#left', 9100, function (_ol) { if (MODE === 'play' && G && G.W && !PAUSED && curW() === 'daggers' && !G.range && inSmokeBtn(mx, my)) { throwSmoke(); return; }
   if (MODE === 'hotel' && typeof HT !== 'undefined' && HT && HT.W && !HT.intro && !HT.over && htWeapon() === 'daggers' && inSmokeBtn(mx, my)) { withHost(throwSmoke); return; } return _ol(); });
 PIPES.onKey.around('110_gatling_daggers#key', 9100, function (_ok, code) { if (code === 'KeyD' && MODE === 'play' && G && G.W && !PAUSED && curW() === 'daggers') { throwSmoke(); return; }
@@ -6558,13 +6573,57 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
     ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt.`]] };
   if (k === 'daggers') return { name: 'Smoke & Daggers', sub: '5 daggers in each hand · Gunsmith $' + tune('wPrice'), lines: [
     ['Throw', `${tc ? 'Tap' : 'Click'} to throw a Spanish dagger, hands taking turns: it snaps to the head or body for 1 damage. Tougher outlaws are pinned: they can't move or hide, but still shoot.`],
-    ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back (not from cover), sometimes shaking loose a power-up.`],
+    ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back (in cover too), sometimes shaking loose a power-up.`],
     ['Smoke', `${tc ? 'The smoke button' : 'D or the smoke button'}: ${t(tune('smFuse'))} s fuse, then ${t(tune('smFreeze'))} s of frozen time behind the smoke. ${tc ? 'Tap' : 'Click'} where the outlaws were (up to 10 markers); the daggers fly when time runs again. Dead-eye works the same way.`],
     ['Bombs', `${tune('smStart')} to start; buy more at the Gunsmith; up to ${tune('smMax')} per level. Smoke power-ups add one.`],
     ['Bosses', `Each dagger in a boss slows him ${tune('dgBossSlow')}%, up to ${tune('dgBossMax')}%.`]] };
   return jt0(k); }; }
 { const js0 = jWeaponSpreads; jWeaponSpreads = function (S) { js0(S); S.push({ p: [(g, P) => jWeapon(g, P.x + 24, P.y + 26, P.w - 48, 420, 'gatling'), (g, P) => jWeapon(g, P.x + 24, P.y + 26, P.w - 48, 420, 'daggers')] }); }; }
 if (window.__TESTMODE) { Object.assign(window.__DGX, { throwSmoke, gatState, dagState }); Object.defineProperty(window.__DGX, 'SMOKE', { get: () => G && G.smoke, configurable: true }); }
+const GT_FIRE = { x: 560, y: 440, w: 128, h: 88 };
+const GTF = { ids: new Set(), ax: null, ay: null };
+DBG.gtBtn = (() => { try { return localStorage.getItem('dryGulch_gtBtn') !== '0'; } catch (e) { return true; } })();
+function gtBtnOn() {
+  if (!TOUCH || !DBG.gtBtn) return false;
+  if (MODE === 'play') return !!(G && G.W && !G.range && typeof curW === 'function' && curW() === 'gatling');
+  if (MODE === 'hotel') return typeof HT !== 'undefined' && !!HT && !!HT.W && typeof htWeapon === 'function' && htWeapon() === 'gatling';
+  return false;
+}
+const inGtFire = (x, y) => x >= GT_FIRE.x && x <= GT_FIRE.x + GT_FIRE.w && y >= GT_FIRE.y && y <= GT_FIRE.y + GT_FIRE.h;
+const gtSt = () => MODE === 'play' ? G.W.gt : HT.W.gt;
+cv.addEventListener('touchstart', e => {
+  if (!gtBtnOn()) return;
+  for (const t of e.changedTouches) {
+    const [x, y] = tPos(t);
+    if (inGtFire(x, y)) { GTF.ids.add(t.identifier); const st = gtSt(); st.held = true; st.holdT = performance.now(); }
+    else if (!touchBtns().some(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h)) { GTF.ax = x; GTF.ay = y; }
+  }
+}, { passive: false, capture: true });
+cv.addEventListener('touchmove', e => { if (!gtBtnOn()) return; for (const t of e.changedTouches) if (!GTF.ids.has(t.identifier)) { const [x, y] = tPos(t); GTF.ax = x; GTF.ay = y; } }, { passive: false });
+const gtUp = e => { let lifted = false; for (const t of e.changedTouches) if (GTF.ids.delete(t.identifier)) lifted = true; if (lifted && !GTF.ids.size && gtBtnOn()) gtSt().held = false; };
+cv.addEventListener('touchend', gtUp, { passive: false }); cv.addEventListener('touchcancel', gtUp, { passive: false });
+PIPES.update.around('110_gatling_daggers#gtaim', 9160, function (_u, ...a) {
+  if (gtBtnOn()) { if (GTF.ax == null) { GTF.ax = mx; GTF.ay = my; } mx = GTF.ax; my = GTF.ay; } else GTF.ax = null;
+  return _u.apply(this, a);
+});
+PIPES.fireTouch.around('110_gatling_daggers#gtft', 9150, function (_ft, x, y, both) { if (gtBtnOn()) return; return _ft(x, y, both); });
+PIPES.onLeft.around('110_gatling_daggers#gtol', 9150, function (_l) {
+  if (MODE === 'hotel' && gtBtnOn() && !PAUSED && HT && !HT.intro && !HT.over) { const [x, y] = [mx, my]; if (inGtFire(x, y)) return; if (!htTouchAt(x, y)) return; }
+  return _l();
+});
+PIPES.touchBtns.around('110_gatling_daggers#gtfb', 9150, function (_tb) { const r = _tb(); if (gtBtnOn()) r.push({ id: 'gtfire', ...GT_FIRE }); return r; });
+PIPES.touchBtn.around('110_gatling_daggers#gtfbn', 9150, function (_tn, id, ident) { if (id === 'gtfire') return;   return _tn(id, ident); });
+PIPES.render.after('110_gatling_daggers#gtfdraw', 9150, function () {
+  if (!gtBtnOn() || PAUSED) return; const g = ctx, b = GT_FIRE, on = GTF.ids.size > 0;
+  rr(g, b.x, b.y, b.w, b.h, 22); g.fillStyle = on ? 'rgba(242,201,76,0.92)' : 'rgba(43,29,20,0.82)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#f2c94c'; g.stroke();
+  sans(g, 'FIRE', b.x + b.w / 2, b.y + b.h / 2 - 6, 24, on ? '#2b1d14' : '#fff8ec', 'center', 800);
+  sans(g, 'hold', b.x + b.w / 2, b.y + b.h / 2 + 18, 12, on ? '#2b1d14' : '#e8d8b0', 'center', 700);
+});
+PIPES.drawDebug.around('110_gatling_daggers#gtdbg', 9150, function (_dd, g) {
+  _dd(g); if (DBG.page !== 'ovl') return;
+  button(g, 355, 330, 250, 44, 'Gatling touch: ' + (DBG.gtBtn ? 'FIRE button' : 'Tap to fire'), () => { DBG.gtBtn = !DBG.gtBtn; try { localStorage.setItem('dryGulch_gtBtn', DBG.gtBtn ? '1' : '0'); } catch (e) {} }, { fill: DBG.gtBtn ? '#9fd0e8' : '#fff8ec', size: 15 });
+});
+if (window.__TESTMODE) Object.assign(window.__DGX, { gtBtnOn, GTF, GT_FIRE, throwSmoke, touchBtns: () => touchBtns(), smokeShadows });
 let GS_CAST=null;
 (function(){
 const GSB={};
@@ -7472,8 +7531,8 @@ const LES_DEF={
   tok:['smoke','deadeye','star','time','health'],slots:['daggers','six'],
   say:{intro:'Smoke & Daggers lesson, on the house. Ten blades on ropes, and a little trick with time.',done:'That\u2019s Smoke & Daggers. Slicker than a greased weasel. Here\u2019s your certificate.',
    t_dthrow_pc:'Click to throw. Your hands take turns, five daggers each. Flip three.',t_dthrow_tc:'Tap to throw. Your hands take turns, five daggers each. Flip three.',
-   t_dret_pc:'They\u2019re on ropes. Press R to pull every one back. You can\u2019t do it from cover.',
-   t_dret_tc:'They\u2019re on ropes. Tap the corner that says Retract to pull every one back. You can\u2019t do it from cover.',
+   t_dret_pc:'They\u2019re on ropes. Press R to pull every one back. It works from cover too.',
+   t_dret_tc:'They\u2019re on ropes. Tap the corner that says Retract to pull every one back. It works from cover too.',
    t_dsmoke_pc:'Now the smoke. Press D or click the bomb button. When time freezes, click three of \u2019em to drop markers. When it ends, they all fly at once.',
    t_dsmoke_tc:'Now the smoke. Tap the bomb button. When time freezes, tap three of \u2019em to drop markers. When it ends, they all fly at once.',
    t_dde_pc:'Dead-eye works the same way. Hold Space, mark three, and they fly when it ends.',t_dde_tc:'Dead-eye works the same way. Tap Dead-eye, mark three, and they fly when it ends.',
@@ -7744,5 +7803,5 @@ PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k===
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 
 })();
-</script><script>window.DG_APP_VERSION='20261226-0523';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261227-1252';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

@@ -83,9 +83,10 @@ class BossBarWidget extends HudWidget {
   draw(g, v, ui) {
     const boss = G.boss && (G.phase === 'boss' || G.phase === 'done') ? G.boss : null;
     if (boss && boss.i === 6) {
-      panel(g, 240, 10, 340, 50, '#9a1f18'); txt(g, boss.name, 410, 26, 15, '#4a2c14');
-      rr(g, 258, 40, 304, 11, 5.5); g.fillStyle = '#ecd5c8'; g.fill();
-      const f = boss.hp / boss.max; if (f > 0) { rr(g, 258, 40, Math.max(11, 304 * f), 11, 5.5); g.fillStyle = '#c0392b'; g.fill(); }
+      // Lily's bar runs across the top, in the gap between the hearts panel (ends at x 272) and the timer (starts at x 594)
+      panel(g, 284, 10, 298, 50, '#9a1f18'); txt(g, boss.name, 433, 26, 15, '#4a2c14');
+      rr(g, 300, 40, 266, 11, 5.5); g.fillStyle = '#ecd5c8'; g.fill();
+      const f = boss.hp / boss.max; if (f > 0) { rr(g, 300, 40, Math.max(11, 266 * f), 11, 5.5); g.fillStyle = '#c0392b'; g.fill(); }
     }
     else if (boss) {
       rr(g, 12, 128, 72, 300, 20); g.fillStyle = '#fff8ec'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#9a1f18'; g.stroke();
