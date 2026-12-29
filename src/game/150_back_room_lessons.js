@@ -542,3 +542,16 @@ PIPES.screenTrack.around('150_back_room_lessons#music',15001,function(_t){if(MOD
 {const old=jReplayEnding;jReplayEnding=function(t){if(typeof t==='string'&&t.indexOf('cert_')===0){startLesson(t.slice(5),{back:()=>{MODE='menu';openJournal()}});return}return old(t)}}
 {const old=jBackDocs;jBackDocs=function(g){old(g);const L=jDocList();if(!L.length||!JN)return;const k=clamp(JN.docK||0,0,L.length-1);if(typeof L[k]==='string'&&L[k].indexOf('cert_')===0){const RX=688;button(g,RX-110,66,220,30,'Replay this lesson',()=>jReplayEnding(L[k]),{size:13,r:10,fill:'#f2c94c'})}}}
 if(window.__TESTMODE){Object.assign(window.__DGX,{startLesson,lesExit,lesHit,lesCutRect,lesUnder,lesCont,lesGo:n=>{for(let i=0;i<(n||30);i++){const S=G&&G.range&&G.range.les;if(S&&S.cont)lesCont(S);window.__step(4)}}});Object.defineProperty(window.__DGX,'LES',{get:()=>G&&G.range&&G.range.les,configurable:true});window.__DGX.btns=()=>BTNS.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}))}
+/**
+ * Lessons and Infinite ammo (debug): reloading tasks need real reloads, so walking into any lesson switches
+ * Infinite ammo off, and leaving the lessons switches it back on (only if it was on when you came in).
+ * LES_AMMO.held = true while it's being held off for you; LES_AMMO.was = whether you were in a lesson last frame.
+ * It only acts on the change (going in / coming out), so you can still switch it back on by hand during a lesson.
+ * It never saves the debug settings, so closing the game mid-lesson can't lose your saved choice.
+ */
+const LES_AMMO={held:false,was:false};
+PIPES.update.after('lesson_ammo',7795,function(){const inL=!!(MODE==='play'&&G&&G.range&&G.range.mode==='lesson');
+ if(inL&&!LES_AMMO.was){if(DBG.ammo){DBG.ammo=false;LES_AMMO.held=true}}
+ else if(!inL&&LES_AMMO.was&&LES_AMMO.held){DBG.ammo=true;LES_AMMO.held=false}
+ LES_AMMO.was=inL});
+if(window.__TESTMODE)Object.assign(window.__DGX,{LES_AMMO,dbg:()=>DBG});

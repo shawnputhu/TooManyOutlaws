@@ -7772,6 +7772,12 @@ PIPES.screenTrack.around('150_back_room_lessons#music',15001,function(_t){if(MOD
 {const old=jReplayEnding;jReplayEnding=function(t){if(typeof t==='string'&&t.indexOf('cert_')===0){startLesson(t.slice(5),{back:()=>{MODE='menu';openJournal()}});return}return old(t)}}
 {const old=jBackDocs;jBackDocs=function(g){old(g);const L=jDocList();if(!L.length||!JN)return;const k=clamp(JN.docK||0,0,L.length-1);if(typeof L[k]==='string'&&L[k].indexOf('cert_')===0){const RX=688;button(g,RX-110,66,220,30,'Replay this lesson',()=>jReplayEnding(L[k]),{size:13,r:10,fill:'#f2c94c'})}}}
 if(window.__TESTMODE){Object.assign(window.__DGX,{startLesson,lesExit,lesHit,lesCutRect,lesUnder,lesCont,lesGo:n=>{for(let i=0;i<(n||30);i++){const S=G&&G.range&&G.range.les;if(S&&S.cont)lesCont(S);window.__step(4)}}});Object.defineProperty(window.__DGX,'LES',{get:()=>G&&G.range&&G.range.les,configurable:true});window.__DGX.btns=()=>BTNS.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}))}
+const LES_AMMO={held:false,was:false};
+PIPES.update.after('lesson_ammo',7795,function(){const inL=!!(MODE==='play'&&G&&G.range&&G.range.mode==='lesson');
+ if(inL&&!LES_AMMO.was){if(DBG.ammo){DBG.ammo=false;LES_AMMO.held=true}}
+ else if(!inL&&LES_AMMO.was&&LES_AMMO.held){DBG.ammo=true;LES_AMMO.held=false}
+ LES_AMMO.was=inL});
+if(window.__TESTMODE)Object.assign(window.__DGX,{LES_AMMO,dbg:()=>DBG});
 const RST={id:null,x:0,y:0,lx:0,ly:0,t0:0,moved:0};
 function rstBtnAt(x,y){if(rhInBtn(x,y))return true;if(typeof BTNS!=='undefined'&&G&&G.range)return BTNS.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);return false}
 cv.addEventListener('touchstart',e=>{if(!TOUCH||RST.id!=null||!RS.on||!G||MODE!=='play'||PAUSED||!G.W||curW()!=='rifle')return;const t=e.changedTouches[0],[x,y]=tPos(t);if(rstBtnAt(x,y))return;
@@ -7803,5 +7809,5 @@ PIPES.drawTrailPop.around('160_trail_gunsmith#pop',9500,function(_p,g,k){if(k===
 if(window.__TESTMODE)Object.assign(window.__DGX,{TRAIL_GS,openTrail,trailGet:()=>TRAIL});
 
 })();
-</script><script>window.DG_APP_VERSION='20261227-1252';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261229-0302';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
