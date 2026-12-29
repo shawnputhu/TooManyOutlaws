@@ -84,7 +84,7 @@ function drawMenu__core(g){
  drawBank(g,14,DBG.unlocked?66:12);
  // more modes: Jailbreak appears once unlocked; the rest are coming soon
  const more=[];if(SAVE.won)more.push(['Jailbreak!',()=>openLoadout(startRush),'#e08a2b',SAVE.rushBest?`Record ${SAVE.rushBest.beaten}/9`:'Boss rush']);
- more.push(['High Noon',null,null,'Coming soon']);more.push(['Hotel Highscore',startHotel,'#e0a0b0','Preview · try it']);more.push(['Saloon Poker',null,null,'Coming soon']);more.push(['Treasure Hunt',startTreasure,'#e8c98a','Preview · try it']);
+ more.push(['High Noon',()=>startNoon(),'#f6b04a','Preview · try it']);more.push(['Hotel Highscore',startHotel,'#e0a0b0','Preview · try it']);more.push(['Saloon Poker',null,null,'Coming soon']);more.push(['Treasure Hunt',startTreasure,'#e8c98a','Preview · try it']);
  const n=Math.min(5,more.length),bw=Math.min(170,(720-(n-1)*10)/n),x0=480-(n*bw+(n-1)*10)/2;
  more.slice(0,n).forEach(([l,cb,fill,sub],j)=>button(g,x0+j*(bw+10),304,bw,46,l,cb||(()=>{}),{size:15,fill:fill||'#fff8ec',sub,disabled:!cb}));
  const br=SAVE.bestRun;sans(g,br?`Best full run: ${money(br.total)} · ${br.acc}% accuracy · ${br.saved} civilians saved`:'Clear all 9 stages in one run to record a best run',480,372,13,'#f6e7c8');

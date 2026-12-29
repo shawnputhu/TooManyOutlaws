@@ -94,6 +94,21 @@ async def t_newweapons(b, port):
         sr(200); out.volley = G.W.dg.marks.length === 0 && G.W.dg.list.length >= 3; return out; }""")
     ok, info = await shot(pg, 'newweapons'); record('weapons: Gatling and Smoke & Daggers', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
+async def t_noon(b, port):
+    """High Noon: a Gunslinger duel to the end, its replay plays back identically; Buckaroo can't hurt you; the High Noon tuners reach the engine; the debug page and generator work."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}; const run = n => { for (let i = 0; i < n && X.noonGet().sim.ph !== 'done'; i++) window.__step(1); };
+        X.startNoon({ diff: 'gunslinger' }); out.intro = X.noonGet().mode === 'intro'; X.noonPlay(); X.setMX(330, 250); window.__step(120);
+        for (let i = 0; i < 1200 && X.noonGet().sim.ph !== 'gun'; i++) window.__step(1); out.gun = X.noonGet().sim.ph === 'gun';
+        X.setMX(300, 330); X.noonGet().held = true; window.__step(40); X.noonGet().held = false; run(1500); out.done = X.noonGet().sim.ph === 'done';
+        const live = JSON.stringify(X.noonGet().sim.res.log) + JSON.stringify(X.noonGet().sim.shots); out.saved = X.noonStore.get().length >= 1;
+        X.noonWatch(X.noonStore.get()[0]); run(2000); out.replayMatches = JSON.stringify(X.noonGet().sim.res.log) + JSON.stringify(X.noonGet().sim.shots) === live;
+        X.startNoon({ diff: 'buckaroo' }); X.noonPlay(); for (let i = 0; i < 3000 && X.noonGet().sim.ph !== 'done'; i++) window.__step(1); out.kidSafe = X.noonGet().sim.ph === 'done' && !X.noonGet().sim.youDead;
+        X.DBG.unlocked = true; X.TUNE.hnK_r_purple = 2; X.startNoon(); out.tuned = X.noonGet().S.k.r_purple === 2; X.TUNE.hnK_r_purple = 0.5;
+        X.MODE = 'debug'; X.DBG.page = 'noon'; X.render(); out.debugPage = X.MODE === 'debug';
+        X.startNoon({ S: X.noonGenerate(6, 'pilgrim'), diff: 'pilgrim' }); out.generated = X.noonGet().S.men.length === 6; X.render(); return out; }""")
+    record('noon: High Noon plays, replays, Buckaroo, tuners, debug page', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
 async def t_boot(b, port):
     pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
     ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
@@ -355,7 +370,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('bosses', t_bosses), ('traces', t_mode_traces), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

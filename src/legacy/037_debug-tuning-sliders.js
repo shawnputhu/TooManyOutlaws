@@ -120,8 +120,10 @@ function tRow(i){i=i%TPER;const col=i<10?0:1;return{x:col?592:226,y:116+(i%10)*3
 /** How many settings in a section are changed. */
 function tSecOff(s){return s.keys.filter(k=>tuneOff(k)).length}
 /** The settings to show: matching the search text (name, short name or section), or the current section's. */
-function tVisible(){if(TV.q){const q=TV.q.toLowerCase();return TROWS.filter(r=>r[1].toLowerCase().includes(q)||(TSHORT[r[0]]||'').toLowerCase().includes(q)||(TSECT.find(s=>s.keys.includes(r[0]))||{n:''}).n.toLowerCase().includes(q))}
- const s=TSECT.find(s=>s.id===TV.sec)||TSECT[0];return s.keys.map(k=>TROWS.find(r=>r[0]===k))}
+/** The sections this tuning page shows: High Noon's own submenu (TV.hn) or everything else. */
+function tSecs(){return TSECT.filter(s=>!!s.hn===!!TV.hn)}
+function tVisible(){if(TV.q){const q=TV.q.toLowerCase(),mine=new Set(tSecs().flatMap(s=>s.keys));return TROWS.filter(r=>mine.has(r[0])&&(r[1].toLowerCase().includes(q)||(TSHORT[r[0]]||'').toLowerCase().includes(q)||(TSECT.find(s=>s.keys.includes(r[0]))||{n:''}).n.toLowerCase().includes(q)))}
+ const S=tSecs(),s=S.find(s=>s.id===TV.sec)||S[0];return s.keys.map(k=>TROWS.find(r=>r[0]===k))}
 /** Opens a search box (a web page text field over the game). */
 function tSearch(){let d=document.getElementById('tbox');if(d)d.remove();d=document.createElement('div');d.id='tbox';d.style.cssText='position:fixed;inset:0;z-index:70;background:rgba(20,26,34,0.55);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh';
  d.innerHTML='<div style="background:#1f2a36;border:2px solid #9fd0e8;border-radius:14px;padding:14px 16px;color:#f6e7c8;font:600 14px system-ui;display:flex;gap:8px;min-width:300px"><input id="tboxi" type="search" placeholder="Search tuning (e.g. lily, ammo, reload)" style="flex:1;font:700 17px system-ui;padding:6px 8px;border-radius:8px;border:0"><button id="tboxo" style="font:700 15px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#9fd0e8">Done</button></div>';
@@ -135,7 +137,7 @@ function drawTuneSide(g){
  const q=TV.q;rr(g,16,58,190,28,14);g.fillStyle=q?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
  sans(g,q?'“'+(q.length>16?q.slice(0,15)+'…':q)+'”':'⌕  Search',28,72,13,'#4a2c14','left',800);BTNS.push({x:16,y:58,w:q?160:190,h:28,cb:()=>{tSearch();SFX.click()}});
  if(q){sans(g,'✕',192,72,14,'#4a2c14','center',900);BTNS.push({x:176,y:58,w:30,h:28,cb:()=>{TV.q='';TPAGE=0;SFX.click()}})}
- let y=96;TSECT.forEach(s=>{const sel=!q&&TV.sec===s.id,n=tSecOff(s),x=s.sub?30:16,w=206-x;
+ let y=96;tSecs().forEach(s=>{const sel=!q&&TV.sec===s.id,n=tSecOff(s),x=s.sub?30:16,w=206-x;
   rr(g,x,y,w,23,8);g.fillStyle=sel?'#9fd0e8':(s.sub?'rgba(159,208,232,0.08)':'rgba(159,208,232,0.16)');g.fill();
   sans(g,(s.sub?'› ':'')+s.n,x+9,y+12,s.sub?12:13,sel?'#1f2a36':'#f6e7c8','left',800);
   if(n){rr(g,x+w-30,y+4,24,15,7);g.fillStyle='#e08a2b';g.fill();sans(g,String(n),x+w-18,y+12,10,'#fff8ec','center',900)}
@@ -144,7 +146,7 @@ function drawTuneSide(g){
 function drawTuning__core(g){const vis=tVisible(),pages=Math.max(1,Math.ceil(vis.length/TPER));TPAGE=Math.min(TPAGE,pages-1);TPOS={};
  drawTuneSide(g);
  // section header + reset this section
- const sec=TSECT.find(s=>s.id===TV.sec)||TSECT[0],keys=vis.map(r=>r[0]),nSec=keys.filter(k=>tuneOff(k)).length;
+ const sec=tSecs().find(s=>s.id===TV.sec)||tSecs()[0],keys=vis.map(r=>r[0]),nSec=keys.filter(k=>tuneOff(k)).length;
  outlined(g,TV.q?'Search: '+vis.length+' found':sec.n,226,76,20,'#f6e7c8','left');
  g.globalAlpha=nSec?1:0.4;button(g,774,60,170,30,'↺ Reset '+(TV.q?'these':'this section'),()=>{if(!nSec)return;keys.forEach(k=>{TUNE[k]=TUDEF[k]});tuneSave();SFX.click()},{size:12,fill:nSec?'#e08a2b':'#fff8ec'});g.globalAlpha=1;
  if(!vis.length)sans(g,'Nothing matches. Tap ✕ to clear the search.',585,200,14,'#9fd0e8','center',700);
@@ -160,7 +162,7 @@ function drawTuning__core(g){const vis=tVisible(),pages=Math.max(1,Math.ceil(vis
   const bx=x+338;g.globalAlpha=off?1:0.35;rr(g,bx-14,y-12,28,24,12);g.fillStyle='#fff8ec';g.fill();sans(g,'↺',bx,y+1,14,'#4a2c14','center',800);g.globalAlpha=1;
   if(off)BTNS.push({x:bx-14,y:y-12,w:28,h:24,cb:()=>{tuneReset(r[0]);SFX.click()}})});
  const any=tuned(),nOff=TROWS.filter(r=>tuneOff(r[0])).length;sans(g,(nOff?nOff+' changed from your defaults (orange). ':'Everything at your defaults. ')+(any?'Tuned runs don’t save high scores or count as the daily run.':''),585,478,12,nOff||any?'#f2c94c':'#9fd0e8','center',700);
- tunerBar(g,()=>{tuneReset();SFX.click()},()=>{tuneSaveDefaults();toastT('Saved as your defaults');SFX.click()},nOff>0,pages,()=>{TPAGE=(TPAGE+pages-1)%pages},()=>{TPAGE=(TPAGE+1)%pages},TPAGE);button(g,800,494,140,40,PAUSED&&PAUSEVIEW==='tune'?'Back to game':'Back',()=>{if(PAUSED&&PAUSEVIEW==='tune'){PAUSEVIEW='main';PAUSED=false}else DBG.page='main'},{size:15})}
+ tunerBar(g,()=>{tuneReset();SFX.click()},()=>{tuneSaveDefaults();toastT('Saved as your defaults');SFX.click()},nOff>0,pages,()=>{TPAGE=(TPAGE+pages-1)%pages},()=>{TPAGE=(TPAGE+1)%pages},TPAGE);button(g,800,494,140,40,PAUSED&&PAUSEVIEW==='tune'?'Back to game':'Back',()=>{if(PAUSED&&PAUSEVIEW==='tune'){PAUSEVIEW='main';PAUSED=false}else if(TV.hn){TV.hn=false;TV.sec=TSECT[0].id;DBG.page='noon'}else DBG.page='main'},{size:15})}
 // shared bottom bar for the Tuning and Game feel pages
 function tunerBar(g,reset,save,changed,pages,prev,next,page){button(g,20,494,140,40,'Reset to defaults',reset,{size:13,fill:changed?'#e08a2b':'#fff8ec'});button(g,170,494,170,40,'Save as defaults',save,{size:14,fill:changed?'#9fd0e8':'#fff8ec'});button(g,350,494,150,40,'Copy for Claude',copyDefaults,{size:14});if(pages>1){button(g,510,494,135,40,'◀ Page',prev,{size:14});button(g,655,494,135,40,'Page '+((page+1)%pages+1)+' of '+pages+' ▶',next,{size:13})}}
 /** A short message on the tuning page that fades over 2.2 s. */
