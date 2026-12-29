@@ -7968,8 +7968,8 @@ const SO_EYES={angry:{name:'Angry',col:'#c23b22',rule:'stares at his grudge and 
  wide:{name:'Wide',col:'#b88a10',rule:'shoots whoever is looking at him when it breaks',short:'shoots who looks at him'},
  squint:{name:'Squint',col:'#8a5cc2',rule:'eyes dart; shoots whoever touched his gun first',short:'shoots the first to touch'}};
 const SO_EK=['angry','sad','wide','squint'];
-const SO_SPD={green:{name:'Green',fill:40,refill:4,col:'#5a9a40'},blue:{name:'Blue',fill:30,refill:3,col:'#3f72c0'},yellow:{name:'Yellow',fill:20,refill:2,col:'#f2c94c'},
- orange:{name:'Orange',fill:15,refill:1.5,col:'#e8862a'},red:{name:'Red',fill:10,refill:1,col:'#c0392b'},purple:{name:'Purple',fill:5,refill:0.5,col:'#8e44ad'}};
+const SO_SPD={green:{name:'Green',fill:15,refill:4,col:'#5a9a40'},blue:{name:'Blue',fill:12.5,refill:3,col:'#3f72c0'},yellow:{name:'Yellow',fill:10,refill:2,col:'#f2c94c'},
+ orange:{name:'Orange',fill:7.5,refill:1.5,col:'#e8862a'},red:{name:'Red',fill:5,refill:1,col:'#c0392b'},purple:{name:'Purple',fill:2.5,refill:0.5,col:'#8e44ad'}};
 const SO_SK=['green','blue','yellow','orange','red','purple'];
 const AR_SPR={};
 function arSpr(sp,i){const k=sp+'_'+(i%3);return AR_SPR[k]||(AR_SPR[k]=w21spr({hat:['tengallon','tall','normal'][i%3],hatCol:['black','brown','tan'][i%3],band:'none',eyes:'both',shirt:sp,bando:i%3,hair:'none'}))}
@@ -7990,9 +7990,9 @@ const AR_YOU_T=[['hold','Hand: creeps to the grip while held (/s)',0.05,1,0.01,0
  ['twitch','Twitch: eyes stay on you (s)',0.1,2,0.05,0.6],['push','Your moving hand pushes their nerve (×)',0,1.5,0.05,0.35],['drawRest','Your draw, hand at rest (s)',0.03,0.4,0.01,0.15],
  ['drawFull','Your draw, hand on the grip (s)',0.02,0.4,0.01,0.06],['eyeDelay','Eye contact after (s)',0,1.5,0.05,0.35],['deStart','Dead-eye bar at start',0,1,0.05,0]];
 const AR_G_T=[['tension','Tension length (s)',3,15,0.5,8],['tellAt','Warning starts at nerve',0.6,0.98,0.01,0.9],['tellMin','Warning lasts at least (s)',0,1,0.05,0.45],
- ['freeze','Freeze when someone touches (s)',0,0.6,0.02,0.2],['cut','Whip-cut (s)',0.05,0.4,0.01,0.14],['notch','One notch (s)',0.1,1,0.05,0.5],['lead','Before the notches start (s)',0,1.5,0.05,0.5]];
+ ['freeze','Freeze when someone touches (s)',0,0.6,0.02,0.2],['cut','Whip-cut (s)',0.05,0.4,0.01,0.14],['notch','One notch (s)',0.1,1,0.05,0.5],['lead','Every ring: extra wait before the notches start (s)',0,1.5,0.05,0] ];
 const AR_K_T=[
- ...SO_SK.flatMap(k=>[['f_'+k,SO_SPD[k].name+': ring fills on his own in (s)',2,80,1,SO_SPD[k].fill,'Speeds (colours)'],['r_'+k,SO_SPD[k].name+': refills after his first shot in (s)',0.1,8,0.1,SO_SPD[k].refill,'Speeds (colours)']]),
+ ...SO_SK.flatMap(k=>[['f_'+k,SO_SPD[k].name+': ring fills on his own in (s)',1,80,0.5,SO_SPD[k].fill,'Speeds (colours)'],['r_'+k,SO_SPD[k].name+': refills after his first shot in (s)',0.1,8,0.1,SO_SPD[k].refill,'Speeds (colours)']]),
  ...SO_KEYS.flatMap(k=>{const S0=SO_STY[k],n=S0.name;return [['per_'+k,n+': time between shots (s)',0.05,0.5,0.005,S0.per,'Rapid fire'],['spr_'+k,n+': spread (px)',0,40,0.5,S0.spread,'Rapid fire'],['grow_'+k,n+': spread grows per shot (px)',0,15,0.5,S0.grow,'Rapid fire'],['climb_'+k,n+': muzzle climbs per shot (px)',0,12,0.5,S0.climb,'Rapid fire'],['reaim_'+k,n+': wide-swing penalty (× 14 px)',0,3,0.1,S0.reaim,'Rapid fire']]}),
  ['gz','Gun view: lens zoom (×)',1,1.6,0.05,1.15,'Gun view and score'],['gun2','Gun 2 comes up after 6 shots (s)',0,1,0.05,0.25,'Gun view and score'],['deSlow','Dead-eye: time runs at (×)',0.1,1,0.05,0.4,'Gun view and score'],['deSpread','Dead-eye: your spread (×)',0,1,0.05,0.25,'Gun view and score'],
  ['endBeat','After the last shot, hold the view (s)',0,2,0.05,0.6,'Gun view and score'],['sKO','Score: an outlaw down',0,1000,10,100,'Gun view and score'],['sDis','Score: an outlaw disarmed',0,1000,10,250,'Gun view and score'],['sNotch','Score: per notch left on his ring',0,200,5,25,'Gun view and score'],
@@ -8330,5 +8330,5 @@ PIPES.drawDebug.around('175_noon_debug',6100,function(_dd,g){if(DBG.page==='main
 if(window.__TESTMODE)Object.assign(window.__DGX,{startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});
 
 })();
-</script><script>window.DG_APP_VERSION='20261229-0947';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261229-0957';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
