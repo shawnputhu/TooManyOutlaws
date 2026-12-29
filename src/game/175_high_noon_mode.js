@@ -1,6 +1,7 @@
 /* ---------- High Noon: the mode (Dec 29) ----------
    Plays the duel engine from 170_high_noon.js as a game mode (MODE = 'noon'):
-   - startNoon() opens it on the Three-way at noon's Wanted posters (from the main menu or the Campaign Trail's list);
+   - startNoon() opens it on the Three-way at noon's Wanted posters. While it's being tuned it opens only from
+     Debug › High Noon; the main menu and the Campaign Trail still say "Coming soon";
    - the fixed 60-step clock (AR_STEP) runs the duel, so every duel is recorded as a replay (inputs + their step);
    - input: mouse / keyboard / touch, handled here while High Noon is on screen;
    - the debug menu gets a High Noon page: play the level, the generator, redo, the duel code (seed copier), replays,

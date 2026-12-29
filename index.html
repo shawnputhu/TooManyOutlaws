@@ -3466,7 +3466,7 @@ function drawMenu__core(g){
  button(g,674,232,178,56,'Journal',openJournal,{size:16,fill:'#d9a66b',sub:journalSub()});
  drawBank(g,14,DBG.unlocked?66:12);
  const more=[];if(SAVE.won)more.push(['Jailbreak!',()=>openLoadout(startRush),'#e08a2b',SAVE.rushBest?`Record ${SAVE.rushBest.beaten}/9`:'Boss rush']);
- more.push(['High Noon',()=>startNoon(),'#f6b04a','Preview · try it']);more.push(['Hotel Highscore',startHotel,'#e0a0b0','Preview · try it']);more.push(['Saloon Poker',null,null,'Coming soon']);more.push(['Treasure Hunt',startTreasure,'#e8c98a','Preview · try it']);
+ more.push(['High Noon',null,null,'Coming soon']);more.push(['Hotel Highscore',startHotel,'#e0a0b0','Preview · try it']);more.push(['Saloon Poker',null,null,'Coming soon']);more.push(['Treasure Hunt',startTreasure,'#e8c98a','Preview · try it']);
  const n=Math.min(5,more.length),bw=Math.min(170,(720-(n-1)*10)/n),x0=480-(n*bw+(n-1)*10)/2;
  more.slice(0,n).forEach(([l,cb,fill,sub],j)=>button(g,x0+j*(bw+10),304,bw,46,l,cb||(()=>{}),{size:15,fill:fill||'#fff8ec',sub,disabled:!cb}));
  const br=SAVE.bestRun;sans(g,br?`Best full run: ${money(br.total)} · ${br.acc}% accuracy · ${br.saved} civilians saved`:'Clear all 9 stages in one run to record a best run',480,372,13,'#f6e7c8');
@@ -7325,7 +7325,7 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  mnCard(g,128,268,224,74,'Shooting Range',SAVE.rangeBest?`Best trial ${money(SAVE.rangeBest)}`:'Lessons & practice','#9fd0e8','range',()=>openLoadout(startRange),{size:18});
  mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>openCounter({from:'menu'}),{size:18});
  mnCard(g,608,268,224,74,'Journal',journalSub(),'#d9a66b','journal',openJournal,{size:18});
- const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Read their eyes. Draw.','#f6b04a',()=>{SFX.click();SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone.noon=true;try{persist()}catch(e){}startNoon()}]);if(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
+ const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',soon('noon','High Noon')]);
  if(M.length){sans(g,'MORE WAYS TO PLAY',480,364,11,'#f6e7c8','center',900);const n=M.length,w=Math.min(224,(924-(n-1)*12)/n),gap=n>3?12:16,x0=480-(n*w+(n-1)*gap)/2;let revealing=null;
   M.forEach(([k,nm,sb,c,cb],i)=>{let x=x0+i*(w+gap),y=378,o={size:17,right:n>3&&!mnPlayed(k)?24:0};const fresh_=!mnRevealed(k)&&!DBG.unlocked;
    if(fresh_&&!revealing){revealing=k;MENU_NEW.rev=MENU_NEW.rev&&MENU_NEW.rev.k===k?MENU_NEW.rev:{k,t0:now};const rt=(now-MENU_NEW.rev.t0)/1000,d=Math.max(0,Math.min(1,(rt-0.6)/0.45));if(rt<0.02)SFX.click();if(d<=0)return;y=378-(1-(1-Math.pow(1-d,2)))*90;o.glow=0.5+0.5*Math.sin(rt*4);o.shine=rt>1.1?((rt-1.1)%1.6)/1.6:null;
@@ -8330,5 +8330,5 @@ PIPES.drawDebug.around('175_noon_debug',6100,function(_dd,g){if(DBG.page==='main
 if(window.__TESTMODE)Object.assign(window.__DGX,{startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});
 
 })();
-</script><script>window.DG_APP_VERSION='20261229-0904';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261229-0947';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
