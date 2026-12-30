@@ -436,12 +436,16 @@ function throwSmoke() { const H = G; if (!H || !H.W || !H.W.dg) return; if (H.sm
  */
 function smokeTick(rdt) { const H = G, S = H && H.smoke; if (!S) return false; S.t += rdt;
   if (S.ph === 'fly' && S.t >= 0.4) { S.ph = 'fuse'; S.t = 0; }
-  else if (S.ph === 'fuse' && S.t >= tune('smFuse')) { S.ph = 'freeze'; S.t = 0; try { noise(0.5, 400, 0.12); tone(80, 0.4, 'sawtooth', 0.1, 50); } catch (e) {} H.smokeFlash = 0.15; }
+  else if (S.ph === 'fuse' && S.t >= tune('smFuse')) { S.ph = 'freeze'; S.t = 0; try { noise(0.5, 400, 0.12); tone(80, 0.4, 'sawtooth', 0.1, 50); } catch (e) {} H.smokeFlash = 0.15;
+    // Dec 30: the burst pops you out of cover so you can start throwing at once (you stay out after the smoke clears)
+    if (!H.chase && H.coverTarget != null) H.coverTarget = 0; }
   else if (S.ph === 'freeze' && S.t >= tune('smFreeze')) { S.ph = 'fade'; S.t = 0; }
   else if (S.ph === 'fade' && S.t >= 0.5) { H.smoke = null; return false; }
   return S.ph === 'freeze'; }
 /** The bomb: arcing through the air, then on the ground with its fuse sparking. */
 function smokeDrawBomb(g, S) { const p = smokePos(S), r = 6; let x = p.x, y = p.y - r, rot = 0;
+  // Dec 30: while you're in cover you can't see the street, so you see only the fuse timer, beside the smoke button
+  if (G && !G.chase && G.coverT > 0.5 && (S.ph === 'fly' || S.ph === 'fuse')) { smokeDrawFuseChip(g, S); return; }
   if (S.ph === 'fly') { const k = S.t / 0.4, L0x = p.x - 26; x = 700 + (L0x - 700) * k; y = 540 + (p.y - r - 540) * k - Math.sin(k * Math.PI) * 160; }
   else if (S.ph === 'fuse') { const b = S.t * 30, u = Math.min(1, b / 22), e = 1 - Math.pow(1 - u, 2.2); x = p.x - 26 + 26 * e; let h = 0; if (b < 8) h = 18 * Math.sin(Math.PI * b / 8); else if (b < 13) h = 6 * Math.sin(Math.PI * (b - 8) / 5); y = p.y - r - h; rot = (x - p.x + 26) / r;
     if (b < 3 || (b >= 8 && b < 10)) { g.fillStyle = 'rgba(190,170,140,0.6)'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.arc(x + k * 6, p.y - 2 - Math.abs(k) * 1.5, 3.5 - Math.abs(k) * 0.6, 0, 7); g.fill(); } } }
@@ -449,31 +453,54 @@ function smokeDrawBomb(g, S) { const p = smokePos(S), r = 6; let x = p.x, y = p.
   g.save(); g.translate(x, y); g.rotate(rot); gdisk(g, 0, 0, r, '#3a3530'); gdisk(g, -2, -2, 2, '#6a655e'); g.restore();
   const fx = x + Math.sin(rot) * 9, fy = y - Math.cos(rot) * 9, F = Math.floor(performance.now() / 33); g.fillStyle = (F % 4 < 2) ? '#ffd86a' : '#e08a2a'; g.fillRect(fx - 2 + (F % 3), fy - 4, 4, 4);
   if (S.ph === 'fuse') outlined(g, Math.max(0, tune('smFuse') - S.t).toFixed(1) + ' s', x, y - 28, 16, '#fff1b0'); }
+/** The fuse timer on its own (in cover): a small dark chip left of the smoke button with the seconds left and a burning bar. */
+function smokeDrawFuseChip(g, S) { const b = SMOKE_BTN, fuse = tune('smFuse'), left = S.ph === 'fly' ? fuse : Math.max(0, fuse - S.t), x = b.x - 46, y = b.y + b.h / 2;   // just left of the button (above it is the cover hint)
+  rr(g, x - 38, y - 13, 76, 26, 13); g.fillStyle = 'rgba(43,29,20,0.9)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#e08a2a'; g.stroke();
+  g.fillStyle = '#3a3530'; g.fillRect(x - 30, y + 6, 60, 3); g.fillStyle = (Math.floor(performance.now() / 66) % 2) ? '#ffd86a' : '#e08a2a'; g.fillRect(x - 30, y + 6, 60 * left / fuse, 3);
+  outlined(g, left.toFixed(1) + ' s', x, y - 2, 15, '#fff1b0'); }
 /** The smoke cloud while frozen and fading. */
 function smokeDrawCloud(g, S) { if (S.ph !== 'freeze' && S.ph !== 'fade') return; const p = smokePos(S), t = performance.now() / 1000, a = S.ph === 'fade' ? Math.max(0, 1 - S.t / 0.5) : Math.min(1, S.t / 0.2);
   for (let k = 0; k < 16; k++) { const an = k * 0.9 + t * 0.15, x = p.x + Math.cos(an) * 380 * (k % 3 / 2 + 0.3), y = p.y - 10 + Math.sin(an) * 100; g.fillStyle = `rgba(205,198,186,${a * 0.93})`; g.beginPath(); g.arc(x, y, 150, 0, 7); g.fill(); }
   g.fillStyle = `rgba(205,198,186,${a * 0.55})`; g.fillRect(0, 0, W, H); smokeShadows(g, S, a); }
 /**
- * SMOKE SHADOWS — while time is frozen in the smoke, each standing outlaw shows as a dim, blurry dark-grey shadow.
+ * SMOKE SHADOWS — while time is frozen in the smoke, every body (outlaws, the boss, hostages, townsfolk, cows) shows as a
+ * dithered dark-grey shadow (Dec 30; it was a soft blur).
  * On purpose it's only roughly where he is: each shadow is off by a random amount (tuner smShAcc: 80% accurate means
  * off by about a fifth of his body height), chosen once per smoke bomb, and it drifts slowly (tuner smShDrift).
  * So you get a hint, but you still have to remember where everyone was.
  */
 function smokeShadows(g, S, a) {
-  if (!G || !G.enemies) return;
+  if (!G) return;
   const t = performance.now() / 1000, err = 1 - tune('smShAcc') / 100, drift = tune('smShDrift');
-  for (const e of G.enemies) {
-    if (e.state === 'dying' || !e.s || (e.rise != null && e.rise < 0.3)) continue;   // knocked out, or still hidden in his window
-    // this bomb's random error for this outlaw (made the first time it's needed, so it stays put apart from the drift)
-    if (!e.smShd || e.smShd.S !== S) e.smShd = { S, ang: Math.random() * Math.PI * 2, mag: err * (0.5 + Math.random()) * 18 * e.s, ph: Math.random() * 6.28 };
-    const d = e.smShd, ang = d.ang + t * 0.35 * drift, mag = d.mag * (1 + 0.25 * Math.sin(t * 0.8 * drift + d.ph));
-    const cx = e.x + Math.cos(ang) * mag, cy = e.footY - 9 * e.s + Math.sin(ang) * mag * 0.7;
-    // a soft body blob and a smaller head blob, each a dark-grey glow that fades to nothing at its edge (vague both ways)
-    for (const [ox, oy, rx, ry, k] of [[0, 0, 6.5, 10, 1], [0, -11.5, 4, 4, 0.8]]) {
-      g.save(); g.translate(cx + ox * e.s, cy + oy * e.s); g.scale(rx * e.s * 1.35, ry * e.s * 1.35);
-      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(58,54,50,${0.62 * a * k})`); gr.addColorStop(0.55, `rgba(58,54,50,${0.38 * a * k})`); gr.addColorStop(1, 'rgba(58,54,50,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
-    }
+  // Dec 30: every body casts one: outlaws, the boss, hostages and townsfolk, and animals (cows).
+  // Each entry: the thing (for its random error), its centre x, its feet y, its size, and its shape (w, h, head or not).
+  const bodies = [];
+  for (const e of G.enemies || []) { if (e.state === 'dying' || !e.s || (e.rise != null && e.rise < 0.3)) continue; bodies.push([e, e.x, e.footY, e.s, e.prone ? 'prone' : 'man']); }
+  for (const c of G.civs || []) { if (!c.s || c.state === 'gone' || c.state === 'lost') continue; bodies.push([c, c.x, c.footY, c.s, c.cow ? 'cow' : 'man']); }
+  const B = G.boss; if (B && !B.dead && B.state !== 'hiding' && B.s) bodies.push([B, B.x, B.footY + (B.dy || 0), B.s, 'man']);
+  for (const [o, x, footY, s, kind] of bodies) {
+    // this bomb's random error for this body (made the first time it's needed, so it stays put apart from the drift)
+    if (!o.smShd || o.smShd.S !== S) o.smShd = { S, ang: Math.random() * Math.PI * 2, mag: err * (0.5 + Math.random()) * 18 * s, ph: Math.random() * 6.28 };
+    const d = o.smShd, ang = d.ang + t * 0.35 * drift, mag = d.mag * (1 + 0.25 * Math.sin(t * 0.8 * drift + d.ph));
+    const cx = x + Math.cos(ang) * mag, cy = footY + Math.sin(ang) * mag * 0.7;
+    // shape parts in game pixels, relative to his feet: [x, y, half-width, half-height]
+    const parts = kind === 'cow' ? [[0, -5, 8, 3.6], [8.5, -7, 2.6, 2.4]] : kind === 'prone' ? [[0, -2.5, 9, 2.6], [-10, -3, 2.6, 2.4]] : [[0, -7.5, 5, 7.5], [0, -16, 3.2, 3.2]];
+    for (const [px, py, hw, hh] of parts) smokeDither(g, cx + px * s, cy + py * s, hw * s * 1.25, hh * s * 1.25, a);
+  }
+}
+/**
+ * One dithered blob: an oval filled with square dark dots on a 3-pixel grid, dense in the middle and thinning out to
+ * nothing at the edge (an ordered "Bayer" pattern decides which dots show at each density, so it looks like old
+ * pixel-art shading instead of a soft blur). The grid is fixed to the screen, so the dots don't crawl as it drifts.
+ */
+const SMOKE_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];      // a 4×4 ordered-dither threshold table (0–15)
+function smokeDither(g, cx, cy, rx, ry, a) {
+  const P = 3, x0 = Math.floor((cx - rx) / P), x1 = Math.ceil((cx + rx) / P), y0 = Math.floor((cy - ry) / P), y1 = Math.ceil((cy + ry) / P);
+  g.fillStyle = `rgba(40,37,34,${Math.min(1, 0.85 * a)})`;
+  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+    const ux = (gx * P + P / 2 - cx) / rx, uy = (gy * P + P / 2 - cy) / ry, d = ux * ux + uy * uy; if (d >= 1) continue;
+    const dens = (1 - d) * 1.15;                                                        // how much of this spot is shadow (0–1)
+    if (dens * 16 > SMOKE_BAYER[(gy & 3) * 4 + (gx & 3)]) g.fillRect(gx * P, gy * P, P, P);
   }
 }
 /** The "TIME FROZEN · 2.4 s" label and a bar counting the frozen seconds down. */
@@ -552,7 +579,10 @@ PIPES.update.around('110_gatling_daggers#tick', 9990, function (next, rdt) {
     gatSound(W.gt, k === 'gatling');
     if (G.berserkT > 0) G.berserkT -= rdt;
     if (k !== 'daggers' && W.dg && (W.dg.list.length || W.dg.ret)) DaggersWeapon.prototype.update.call(null, {}, W.dg, rdt);
-    const frozen = smokeTick(rdt); if (frozen) { W.dg.clock = (W.dg.clock || 0) + rdt; return next(0); }
+    const frozen = smokeTick(rdt); if (frozen) { W.dg.clock = (W.dg.clock || 0) + rdt;
+      // the stage is stopped, but your pop-out still plays (in real time, about 0.2 s) so the burst brings you out
+      if (G.coverTarget != null && G.coverT != null && G.coverT !== G.coverTarget) G.coverT = G.coverTarget < G.coverT ? Math.max(G.coverTarget, G.coverT - rdt / 0.2) : Math.min(G.coverTarget, G.coverT + rdt / 0.2);
+      return next(0); }
   } else gatSound(null, false);
   if (MODE === 'hotel' && typeof HT !== 'undefined' && HT && HT.W && !HT.paused) { wEnsure(HT.W); const st = HT.W.gt, k = htWeapon(); if (k !== 'gatling') st.held = false; else if (st.held && HT.coverTgt > 0.5) { HT.coverTgt = 0; st.noCoverT = 1.2; } st.noCoverT = Math.max(0, (st.noCoverT || 0) - rdt); gatSound(st, k === 'gatling'); if (HOTEL_HOST.smoke) { const H0 = G; G = HOTEL_HOST; let fz; try { fz = smokeTick(rdt); } finally { G = H0; } if (fz) { HT.W.dg.clock = (HT.W.dg.clock || 0) + rdt; return next(0); } } }
   return next(rdt); });
