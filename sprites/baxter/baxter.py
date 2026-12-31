@@ -191,7 +191,7 @@ def face(p, view, expr='grin'):
         elif expr == 'hum':
             p.rect(17, 15, 2, 1, C['mouth'])
         elif expr == 'sing':
-            p.rect(18, 14, 2, 3, C['mouth'])
+            p.rect(18, 14, 2, 3, C['mouth']); p.rect(18, 14, 2, 1, C['teeth'])
         return
     # front and three-quarter: q shifts the features towards his left (our right)
     q = view == 'q'
@@ -227,8 +227,8 @@ def face(p, view, expr='grin'):
     elif expr == 'hum':
         p.rect(m0, 15, 4, 1, C['mouth']); p.put(m0 - 1, 14, C['mouth']); p.put(m0 + 4, 14, C['mouth'])
     elif expr == 'sing':
-        # a round "O": narrow at the top and bottom, widest in the middle, no teeth showing
-        p.rect(m0 + 1, 14, 2, 1, C['mouth']); p.rect(m0, 15, 4, 1, C['mouth']); p.rect(m0 + 1, 16, 2, 1, C['mouth'])
+        # the open "O" (as before), now with a full row of top teeth instead of a single tooth
+        p.rect(m0 + 1, 14, 2, 3, C['mouth']); p.rect(m0 + 1, 14, 2, 1, C['teeth'])
     p.rect(x0 + 2, 17, 4, 1, C['skinD'])
 
 
@@ -399,14 +399,15 @@ def draw(view, pose, frame=0, size=32, expr=None):
         # the arm bends at the elbow (out to the side) and the hand comes up to the hat brim
         up = [1, 3][frame % 2]
         arm(p, 11, 20, 10, 28); p.thick(20, 20, 24, 13, 3, C['shirt'], C['shirtD']); arm(p, 24, 13, 21, 6 - up)
-    return detail(p.im) if size == 64 else p.im
+    return detail(p.im, e) if size == 64 else p.im
 
 
-def detail(small):
+def detail(small, expr='grin'):
     """The large sprite: twice the size, then a detail pass.
        1. where two colours meet, the half-pixel between them takes a blend of both (rounder curves); the face and
           the guns stay crisp;
-       2. his eyes get a white.
+       2. each eye gets ONE white reflection, on its top-left pixel (none when his eyes are shut). Version 1 put a
+          white on every dark eye pixel, so narrowed or turned eyes looked like more than two eyes.
        (No outline round his silhouette: removed Dec 31, your note.)"""
     big = small.resize((64, 80), Image.NEAREST)
     px, spx = big.load(), small.load()
@@ -421,11 +422,17 @@ def detail(small):
             a_, b_ = spx[x, y], spx[x, y + 1]
             if a_[3] and b_[3] and a_ != b_ and a_ not in crisp and b_ not in crisp:
                 px[x * 2, y * 2 + 1] = tuple((a_[i] + b_[i]) // 2 for i in range(3)) + (255,)
-    eye = hexc(C['eye'])
-    for y in (10, 11):
-        for x in range(12, 22):
-            if spx[x, y] == eye:
-                px[x * 2, y * 2] = (255, 255, 255, 255)
+    if expr != 'joy':
+        # group the dark eye pixels (rows 10–11 of the face) into eyes: pixels that touch belong to the same eye
+        eye = hexc(C['eye'])
+        pts = [(x, y) for y in (10, 11) for x in range(12, 22) if spx[x, y] == eye]
+        groups = []
+        for pt in pts:
+            g = next((g for g in groups if any(abs(pt[0] - q[0]) <= 1 and abs(pt[1] - q[1]) <= 1 for q in g)), None)
+            (g.append(pt) if g else groups.append([pt]))
+        for g in groups:
+            x, y = min(g, key=lambda q: (q[1], q[0]))          # the eye's top-left pixel
+            px[x * 2, y * 2] = (255, 255, 255, 255)            # one white glint (a quarter of that big pixel)
     return big
 
 
