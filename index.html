@@ -5683,6 +5683,43 @@ function speechBubble(g,x,y,w,h,tx,ty,lines,size,o){o=o||{};const T=speechTail(x
  const lh=size+7;let yy=(o.textY!=null?o.textY:y+h/2-(lines.length-1)*lh/2)+1,left=o.typed==null?1e9:o.typed;
  for(const ln of lines){const s=left>=ln.length?ln:ln.slice(0,Math.max(0,left));left-=ln.length+1;txt(g,s,x+w/2-(o.next?8:0),yy,size,o.col||'#3a2414','center');yy+=lh}
  if(o.next){const bob=Math.round(Math.abs(Math.sin(performance.now()/200))*4),ax=x+w-24,ay=y+h-18+bob;const P_=[[0,0,9],[1,1,7],[2,2,5],[3,3,3],[4,4,1]];g.fillStyle='#e08a2b';for(const [dy,dx,ww] of P_)g.fillRect(ax+dx*2-9,ay+dy*2-4,ww*2,2);g.fillStyle='#7a4b22';g.fillRect(ax-9,ay-6,18,2)}}
+const MOUTH_COL = { dark: '#5a1e16', teeth: '#fffaf0', tongue: '#d8665a', lip: '#c86a5a' };
+const MOUTH_OF = (() => {
+  const m = {};
+  const put = (s, k) => [...s].forEach(c => m[c] = k);
+  put('ai', 'open'); put('e', 'wide'); put('o', 'round'); put('uwq', 'pucker'); put('mbp', 'closed');
+  put('fv', 'bite'); put('lt', 'tongue'); put('dnszckgxjyrh', 'wide');
+  return m;
+})();
+const MOUTH_SMALL = { closed: 'closed', rest: 'closed', open: 'open', wide: 'open', round: 'round', pucker: 'round', bite: 'teeth', tongue: 'teeth' };
+function mouthPaint(P, shape, x0, y0, w, h, lip, big) {
+  const C = MOUTH_COL, cx = x0 + w / 2, mid = y0 + Math.floor((h - 1) / 2);
+  const c = (ww, y, col, hh) => P(Math.round(cx - ww / 2), y, ww, hh || 1, col);
+  if (!big) {
+    const s = MOUTH_SMALL[shape] || 'closed';
+    if (s === 'closed') { c(w - 2, y0 + h - 2, C.dark); }
+    else if (s === 'open') { c(w - 2, y0, C.teeth); c(w - 2, y0 + 1, C.dark); if (h > 2) c(w - 4, y0 + 2, C.dark); }
+    else if (s === 'round') { c(2, y0, C.teeth); c(2, y0 + 1, C.dark, h - 1); }
+    else if (s === 'teeth') { c(w - 2, y0, C.dark); c(w - 2, y0 + 1, C.teeth); if (h > 2) c(w - 4, y0 + 2, lip); }
+    return;
+  }
+  if (shape === 'rest') { c(w - 4, mid, C.dark); }
+  else if (shape === 'closed') { c(w - 2, mid, C.dark); c(w - 4, mid + 1, lip); }
+  else if (shape === 'open') { c(w - 4, y0, C.dark); c(w - 2, y0 + 1, C.dark, h - 2); c(w - 4, y0 + h - 1, C.dark); c(w - 4, y0 + 1, C.teeth); c(w - 6, y0 + h - 2, C.tongue); }
+  else if (shape === 'wide') { P(x0 + 1, y0, 1, 1, C.dark); P(x0 + w - 2, y0, 1, 1, C.dark); c(w - 2, y0 + 1, C.teeth); c(w - 2, y0 + 2, C.dark, Math.max(1, h - 4)); c(w - 4, y0 + h - 2, C.dark); }
+  else if (shape === 'round') { c(2, y0, C.dark); c(4, y0 + 1, C.dark, h - 2); c(2, y0 + h - 1, C.dark); c(2, y0 + 1, C.teeth); }
+  else if (shape === 'pucker') { c(4, mid - 1, lip); c(4, mid + 2, lip); c(2, mid, C.dark, 2); P(Math.round(cx - 3), mid, 1, 2, lip); P(Math.round(cx + 2), mid, 1, 2, lip); }
+  else if (shape === 'bite') { c(w - 2, y0 + 1, C.dark); c(w - 2, y0 + 2, C.teeth); c(w - 4, y0 + 3, lip); }
+  else if (shape === 'tongue') { c(w - 2, y0 + 1, C.dark, Math.max(2, h - 3)); c(w - 4, y0 + 1, C.teeth); c(2, y0 + 2, C.tongue); }
+}
+function mouthFace(text, typed) {
+  if (!text) return null;
+  const i = Math.floor(typed);
+  if (i < 0 || i >= text.length) return null;
+  const ch = text[i].toLowerCase(), prev = i > 0 ? text[i - 1] : '';
+  if ('.!?'.includes(prev) && ch === ' ') return 'm_closed';
+  return 'm_' + (MOUTH_SMALL[MOUTH_OF[ch] || 'rest']);
+}
 const UI_KIT = ENGINE.world.provide('ui', { panel: (...a) => panel(...a), rr: (...a) => rr(...a), txt: (...a) => txt(...a), sans: (...a) => sans(...a),
   outlined: (...a) => outlined(...a), heartPath: (...a) => heartPath(...a), money: (...a) => money(...a), relBar: (...a) => relBar(...a) });
 ENGINE.player = new PlayerBinding(ENGINE.world);
@@ -6949,7 +6986,9 @@ function smBoss(o){o=o||{};const view=o.view||'front',arms=o.arms||'down',st=o.s
  if(face==='smile'){R(12,15,2,1,'#5a4a3a');R(18,15,2,1,'#5a4a3a')}else if(face==='wink'){R(11,15,1,1,'#5a4a3a');R(12,14,2,1,'#5a4a3a');R(14,15,1,1,'#5a4a3a');R(12,15,2,1,SM2.skin);R(19,14,1,2,SM2.eye);R(18,11,3,1,SM2.hairD);R(17,12,1,1,SM2.hairD);R(10,16,3,1,SM2.cheek)}else if(face==='worried'){R(13,15,1,1,SM2.eye);R(19,15,1,1,SM2.eye);R(11,11,1,1,SM2.hairD);R(12,10,2,1,SM2.hairD);R(20,11,1,1,SM2.hairD);R(18,10,2,1,SM2.hairD)}else{R(13,14,1,2,SM2.eye);R(19,14,1,2,SM2.eye)}
  R(14,16,4,3,SM2.nose);R(15,15,2,1,SM2.nose);R(15,16,1,1,SM2.noseL);R(10,17,2,2,SM2.cheek);R(20,17,2,2,SM2.cheek);
  R(9,18,14,2,SM2.hair);R(8,19,2,2,SM2.hair);R(22,19,2,2,SM2.hair);R(7,20,2,1,SM2.hair);R(23,20,2,1,SM2.hair);for(let x=10;x<22;x+=2)R(x,18,1,1,SM2.hairD);
- if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile'||face==='wink')R(13,20,6,1,'#8a3a2a');else if(face==='worried'){R(15,20,2,1,'#8a3a2a');R(14,21,1,1,'#8a3a2a');R(17,21,1,1,'#8a3a2a')}return c}
+ if(face&&face.slice(0,2)==='m_'){mouthPaint(R,face.slice(2),13,19,6,2,'#cfc8b8',false)}
+ else if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile'||face==='wink')R(13,20,6,1,'#8a3a2a');else if(face==='worried'){R(15,20,2,1,'#8a3a2a');R(14,21,1,1,'#8a3a2a');R(17,21,1,1,'#8a3a2a')}return c}
+function smSay(cur,t){const f=cur&&mouthFace(cur[2],(t-cur[0])*18);return f?GS_CAST.smFace(f):SMS.talk}
 const SMS={front:smBoss({}),smile:smBoss({face:'smile'}),talk:smBoss({face:'talk'}),cheer:smBoss({arms:'up',face:'smile'}),wave:smBoss({arms:'wave',face:'talk'}),
  backUp:smBoss({view:'back',arms:'up'}),backDial:smBoss({view:'back',arms:'dial'}),back:smBoss({view:'back'}),walk:[smBoss({step:1}),smBoss({}),smBoss({step:-1}),smBoss({})]};
 const VIDX={"Hurry up!": "vc0", "Open that safe or you\u2019ll get it!": "vc1", "There better be a lot inside!": "vc2", "Remember the code or you get another one!": "vc3", "FASTER!": "vc4", "Heh heh!": "vc5", "Hrrgh!": "vc6", "Got it!": "vs0", "\u2026 Oops. Let me try again.": "vs1", "There!": "vs2", "Hmm. Nope.": "vs3", "\u2026 Oops.": "vs4","It\u2019s open!": "vs18","Wait\u2026 that locks it.": "vs19", "WAIT! I remember now\u2026": "vs5", "Three\u2026 no, eight\u2026": "vs6", "Got it! It\u2019s open!": "vs7", "Whoa!": "vs8", "He got out fast.": "vs9", "Thanks for the help.": "vs10", "Outlaws don\u2019t like peaceful solutions.": "vs11", "Free. Long as you clear out outlaws.": "vs12", "I got weapons and ammo for sale. And lessons for each.": "vs13", "I\u2019ll take them.": "vh0", "Bounties pay for live ones. And they don\u2019t deserve easy justice.": "vh1", "What\u2019s with these bullets? He survived?": "vh2", "Non-lethal bullets, imported and premium. They can knock you out and hurt a lot.": "vs14", "But my only customers are outlaws and they don\u2019t like peaceful solutions.": "vs15", "I\u2019ll take them. Bounties pay better when they\u2019re alive and they deserve some hurtin\u2019.": "vh3", "They\u2019re all yours as long as you use them on the outlaws in this town.": "vs16", "I can\u2019t sell them anyway and they have been taking storage space.": "vs17", "Much obliged, old man.": "vh4", "It\u2019s time to hunt.": "vh5"};
@@ -7257,9 +7296,9 @@ GSB.glow=null;CAM.roll=0;
  if(t<T8.squint){
   let sm={x:SMP[0][0],z:SMP[0][1],img:SMS.front,lift:1.4};
   if(t<T8.hop1){sm.img=SMS.talk}else if(t<T8.walk1){const k=(t-T8.hop1)/(T8.walk1-T8.hop1);sm.lift=1.4*(1-k)+Math.sin(k*Math.PI)*0.5;sm.img=SMS.cheer;E(T8.hop1,'hop');E(T8.walk1-0.05,'bump')}
-  else if(t<T8.walk2){const d=(t-T8.walk1)*SMV,p=smPath(d,false);sm.x=p.x;sm.z=p.z;sm.lift=0;if(!p.done){const st=Math.floor((t-T8.walk1)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk1)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}else sm.img=(t<6.6&&t>T8.pan1)?SMS.wave:(cur&&cur[1]==='S'&&t-cur[0]<3.4?SMS.talk:SMS.front)}
+  else if(t<T8.walk2){const d=(t-T8.walk1)*SMV,p=smPath(d,false);sm.x=p.x;sm.z=p.z;sm.lift=0;if(!p.done){const st=Math.floor((t-T8.walk1)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk1)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}else sm.img=(t<6.6&&t>T8.pan1)?SMS.wave:(cur&&cur[1]==='S'&&t-cur[0]<3.4?smSay(cur,t):SMS.front)}
   else{const d=(t-T8.walk2)*SMV,p=smPath(d,true);sm.x=p.x;sm.z=p.z;sm.lift=0;const tEnd=T8.walk2+SMLEN/SMV;if(!p.done){const st=Math.floor((t-T8.walk2)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk2)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}
-   else{const k=cl((t-tEnd)/0.3,0,1);sm.lift=1.4*k+Math.sin(k*Math.PI)*0.6;sm.img=k<1?SMS.cheer:(cur&&cur[1]==='S'&&t-cur[0]<3.6?SMS.talk:SMS.front);E(tEnd,'hop');E(tEnd+0.3,'stool')}}
+   else{const k=cl((t-tEnd)/0.3,0,1);sm.lift=1.4*k+Math.sin(k*Math.PI)*0.6;sm.img=k<1?SMS.cheer:(cur&&cur[1]==='S'&&t-cur[0]<3.6?smSay(cur,t):SMS.front);E(tEnd,'hop');E(tEnd+0.3,'stool')}}
   S={smitty:sm,door:0,boxes3d:true};
   CAM.x=-1.5;CAM.e=5.2;CAM.z=12.4;
   if(t<T8.pan0){CAM.yaw=-0.2;CAM.bob=-70+t*3}
@@ -7407,7 +7446,7 @@ function ctrShelf(g){g.save();g.imageSmoothingEnabled=false;
  for(let k=0;k<5;k++){const y=170+k*29,x=22;g.fillStyle='#4a2c14';g.fillRect(x+26,y-4,3,6);g.fillStyle='#6b727c';g.fillRect(x,y,40,6);g.fillStyle='#9aa0a8';g.fillRect(x,y,40,2);g.fillStyle='#3a3f46';g.fillRect(x+30,y-2,12,10);g.fillStyle='#7a4b22';g.fillRect(x+36,y+8,8,12);g.fillStyle='#9a6a3a';g.fillRect(x+36,y+8,3,12)}
  const box=(x,y)=>{g.fillStyle='#2a56b0';g.fillRect(x,y,44,26);g.fillStyle='#4a7ed8';g.fillRect(x,y,44,5);g.fillStyle='#1c3a80';g.fillRect(x+40,y,4,26);g.fillStyle='#fff';g.fillRect(x+8,y+12,22,4);g.fillStyle='#d6332a';g.fillRect(x+32,y+10,6,8)};
  box(4,374);box(50,374);box(28,348);g.restore()}
-function ctrSmitty(g,x,y,s,clipH){const talking=LO.say&&performance.now()-LO.sayAt<Math.max(1600,LO.say.length*55);let f=LO.face;if(f==='talk'&&!talking)f='n';else if(f==='talk'&&Math.floor(performance.now()/140)%2)f='n';
+function ctrSmitty(g,x,y,s,clipH){const talking=LO.say&&performance.now()-LO.sayAt<Math.max(1600,LO.say.length*55);let f=LO.face;if(f==='talk'){f=talking&&mouthFace(LO.say,(performance.now()-LO.sayAt)/22)||'n'}
  const i=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(f==='talk'?'talk':f):null;if(!i)return;const bottom=clipH!=null?y+clipH:null;if(talking)y+=Math.round(Math.abs(Math.sin(performance.now()/160))*-3*s/4);g.save();g.imageSmoothingEnabled=false;if(bottom!=null){g.beginPath();g.rect(x,y,i.width*s,bottom-y);g.clip()}g.drawImage(i,x,y,i.width*s,i.height*s);g.restore()}
 function ctrBubble(g,x,y,w,tx,ty,text,size){size=size||15;const lines=speechWrap(g,text,w-36,size),h=24+lines.length*(size+7);speechBubble(g,x,y,w,h,tx,ty,lines,size,{typed:Math.floor((performance.now()-LO.sayAt)/22)});return h}
 function ctrPill(g,x,y,w,h,label,sub,fill,cb,o){o=o||{};g.save();if(o.dim)g.globalAlpha=0.6;if(o.glow){g.shadowColor=`rgba(242,201,76,${o.glow})`;g.shadowBlur=18}rr(g,x,y,w,h,h/2);const hov=!TOUCH&&mx>=x&&mx<=x+w&&my>=y&&my<=y+h&&cb;g.fillStyle=hov?'#ffe9c2':fill||'#fff8ec';g.fill();g.shadowBlur=0;g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
@@ -7454,6 +7493,7 @@ SCREEN_DRAW.loadout=g=>drawCounter(g);
 openLoadout=function(cb){if(!wUnlocked()){cb();return}const owned=['six',...WLONG.filter(wOwned)];if(owned.length<2){cb();return}openCounter({cb})};
 PIPES.onKey.around('140_smitty_counter#keys',14000,function(_k,code,...a){if(MODE==='loadout'&&LO){if(code==='KeyW'){ctrPop();return}if(code==='Escape'){if(LO.view==='talk'&&LO.sel!=null){LO.sel=null}else if(LO.view==='talk'&&LO.topic){LO.topic=null}else if(LO.view==='talk')ctrPop();else ctrBack();return}if(code==='Enter'&&LO.view==='cover'){ctrRide();return}}return _k(code,...a)});
 if(window.__TESTMODE){Object.assign(window.__DGX,{openCounter,drawCounter,ctrPop});Object.defineProperty(window.__DGX,'LO',{get:()=>LO,configurable:true})}
+if(window.__TESTMODE)Object.assign(window.__DGX,{smMouth:k=>GS_CAST&&GS_CAST.smFace(k),mouthFace});
 const LES_LANES=[{y:94,x0:40,x1:194,s:1.45},{y:118,x0:28,x1:198,s:1.85},{y:146,x0:16,x1:202,s:2.35}];
 const LES_CUTS=[{l:0,ph:0.3,sp:1.0,c:'green'},{l:0,ph:3.4,sp:1.0,c:'yellow'},{l:1,ph:1.6,sp:-0.8,c:'blue'},{l:1,ph:4.6,sp:-0.8,c:'red'},{l:2,ph:0.9,sp:0.6,c:'orange'},{l:2,ph:4.0,sp:0.6,c:'purple'}];
 let LES_TOK=['gold','deadeye','star','time','health'];const LES_TOKX=[300,370,440,510,580],LES_TOKY=150;
@@ -7739,7 +7779,7 @@ function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=n
  if(!t)return;g.font='800 15px system-ui';const L_=lesWrap(g,t,320),w=Math.min(356,Math.max(...L_.map(l=>g.measureText(l).width))+40),h=18+L_.length*20,x=455-w/2;rr(g,x,18,w,h,16);g.fillStyle='rgba(30,18,8,0.82)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();L_.forEach((l,i)=>sans(g,l,455,37+i*20,15,'#fff1b0','center',800))}
 const LES_PUC=()=>({smoke:['Smoke bomb +1','One more smoke bomb.'],berserk:['Berserk','The next hit can\u2019t hurt you.'],amA:['Quiver','+'+(typeof ammoBox==='function'?ammoBox('bow'):5)+' arrows in your bank.'],amR:['Cartridges','+'+(typeof ammoBox==='function'?ammoBox('rifle'):5)+' rounds in your bank.'],amS:['Shell box','+'+(typeof ammoBox==='function'?ammoBox('shotgun'):10)+' shells in your bank.'],gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
 function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
- const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&Math.floor(performance.now()/140)%2?'talk':'n'}
+ const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&mouthFace(S.say,(S.t-S.sayAt)/0.022)||'n'}
  const ck=S.complete?S.t-S.complete.t0:-1,pull=ck>=0&&ck<0.9;S.bob=talking&&Math.floor(S.t*7)%2?-1:0;
  lesRoom(g,{daisy:S.def.slots[0]==='shotgun'?{f:S.daisy.f,hurt:Math.max(0,(S.daisy.hurtT||0)-S.t)}:null,th:S.th,flip:S.flip,tok:S.tok,t:S.t,shield:S.shield,cover:clamp(G.coverT,0,1),face:pull?'smile':face,arms:pull?'up':cur&&lesNeedsTargets(cur.k)&&!S.complete&&!talking?'dial':undefined,bob:S.bob,lever:ck<0?0:clamp((ck-0.3)/0.15,0,1),party:ck>=0.55?S.party:null,pk:ck-0.55});
  const cpL=coverPar(clamp(G.coverT,0,1),'mid',390,'room');g.translate(0,-cpL);
@@ -8440,5 +8480,5 @@ HOTEL_HUD.add(new WarnEdgeWidget());
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOT_WARN, swShot });
 
 })();
-</script><script>window.DG_APP_VERSION='20261230-0730';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261231-0745';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

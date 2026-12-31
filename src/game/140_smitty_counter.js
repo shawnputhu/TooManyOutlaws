@@ -80,7 +80,7 @@ function ctrShelf(g){g.save();g.imageSmoothingEnabled=false;
  * the counter). While he's talking (long enough for the line: 55 ms a character, at least 1.6 s) his mouth flaps (the
  * 'talk' face on alternate 140 ms) and he bobs up slightly; after that he goes back to his neutral face.
  */
-function ctrSmitty(g,x,y,s,clipH){const talking=LO.say&&performance.now()-LO.sayAt<Math.max(1600,LO.say.length*55);let f=LO.face;if(f==='talk'&&!talking)f='n';else if(f==='talk'&&Math.floor(performance.now()/140)%2)f='n';
+function ctrSmitty(g,x,y,s,clipH){const talking=LO.say&&performance.now()-LO.sayAt<Math.max(1600,LO.say.length*55);let f=LO.face;if(f==='talk'){f=talking&&mouthFace(LO.say,(performance.now()-LO.sayAt)/22)||'n'}   /* Dec 31: the mouth matches the letter typing in his bubble */
  const i=GS_CAST&&GS_CAST.smFace?GS_CAST.smFace(f==='talk'?'talk':f):null;if(!i)return;const bottom=clipH!=null?y+clipH:null;if(talking)y+=Math.round(Math.abs(Math.sin(performance.now()/160))*-3*s/4);g.save();g.imageSmoothingEnabled=false;if(bottom!=null){g.beginPath();g.rect(x,y,i.width*s,bottom-y);g.clip()}g.drawImage(i,x,y,i.width*s,i.height*s);g.restore()}
 // a speech bubble with its tail toward (tx,ty); the text types on
 // (one character every 22 ms since he started the line; returns the bubble's height)
@@ -181,3 +181,6 @@ openLoadout=function(cb){if(!wUnlocked()){cb();return}const owned=['six',...WLON
 // Enter rides when choosing weapons. Every other key goes to the normal handler.
 PIPES.onKey.around('140_smitty_counter#keys',14000,function(_k,code,...a){if(MODE==='loadout'&&LO){if(code==='KeyW'){ctrPop();return}if(code==='Escape'){if(LO.view==='talk'&&LO.sel!=null){LO.sel=null}else if(LO.view==='talk'&&LO.topic){LO.topic=null}else if(LO.view==='talk')ctrPop();else ctrBack();return}if(code==='Enter'&&LO.view==='cover'){ctrRide();return}}return _k(code,...a)});
 if(window.__TESTMODE){Object.assign(window.__DGX,{openCounter,drawCounter,ctrPop});Object.defineProperty(window.__DGX,'LO',{get:()=>LO,configurable:true})}
+
+/* test hooks: Smitty's mouth faces (Dec 31) */
+if(window.__TESTMODE)Object.assign(window.__DGX,{smMouth:k=>GS_CAST&&GS_CAST.smFace(k),mouthFace});

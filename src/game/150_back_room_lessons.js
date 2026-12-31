@@ -465,7 +465,7 @@ const LES_PUC=()=>({smoke:['Smoke bomb +1','One more smoke bomb.'],berserk:['Ber
  * touch buttons or pause button.
  */
 function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
- const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&Math.floor(performance.now()/140)%2?'talk':'n'}
+ const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&mouthFace(S.say,(S.t-S.sayAt)/0.022)||'n'}   /* Dec 31: the mouth matches the letter typing in his bubble */
  const ck=S.complete?S.t-S.complete.t0:-1,pull=ck>=0&&ck<0.9;S.bob=talking&&Math.floor(S.t*7)%2?-1:0;
  lesRoom(g,{daisy:S.def.slots[0]==='shotgun'?{f:S.daisy.f,hurt:Math.max(0,(S.daisy.hurtT||0)-S.t)}:null,th:S.th,flip:S.flip,tok:S.tok,t:S.t,shield:S.shield,cover:clamp(G.coverT,0,1),face:pull?'smile':face,arms:pull?'up':cur&&lesNeedsTargets(cur.k)&&!S.complete&&!talking?'dial':undefined,bob:S.bob,lever:ck<0?0:clamp((ck-0.3)/0.15,0,1),party:ck>=0.55?S.party:null,pk:ck-0.55});
  const cpL=coverPar(clamp(G.coverT,0,1),'mid',390,'room');g.translate(0,-cpL);

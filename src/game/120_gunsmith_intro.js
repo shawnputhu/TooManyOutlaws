@@ -515,8 +515,11 @@ function smBoss(o){o=o||{};const view=o.view||'front',arms=o.arms||'down',st=o.s
  R(14,16,4,3,SM2.nose);R(15,15,2,1,SM2.nose);R(15,16,1,1,SM2.noseL);R(10,17,2,2,SM2.cheek);R(20,17,2,2,SM2.cheek);
  // white curly moustache
  R(9,18,14,2,SM2.hair);R(8,19,2,2,SM2.hair);R(22,19,2,2,SM2.hair);R(7,20,2,1,SM2.hair);R(23,20,2,1,SM2.hair);for(let x=10;x<22;x+=2)R(x,18,1,1,SM2.hairD);
- if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile'||face==='wink')R(13,20,6,1,'#8a3a2a');else if(face==='worried'){R(15,20,2,1,'#8a3a2a');R(14,21,1,1,'#8a3a2a');R(17,21,1,1,'#8a3a2a')}return c}
+ if(face&&face.slice(0,2)==='m_'){mouthPaint(R,face.slice(2),13,19,6,2,'#cfc8b8',false)}   /* a mouth shape from speech (Dec 31): his box sits just under the moustache, 6 wide and 2 tall */
+ else if(face==='talk')R(14,20,4,1,'#8a3a2a');else if(face==='smile'||face==='wink')R(13,20,6,1,'#8a3a2a');else if(face==='worried'){R(15,20,2,1,'#8a3a2a');R(14,21,1,1,'#8a3a2a');R(17,21,1,1,'#8a3a2a')}return c}
 /** Smitty's ready-made pictures: front, smiling, talking, cheering, from behind at the safe, and so on. */
+/** Smitty saying line `cur` ([start time, speaker, text]) at scene time t: the mouth for the letter he's on (18 a second), else his talking face. */
+function smSay(cur,t){const f=cur&&mouthFace(cur[2],(t-cur[0])*18);return f?GS_CAST.smFace(f):SMS.talk}
 const SMS={front:smBoss({}),smile:smBoss({face:'smile'}),talk:smBoss({face:'talk'}),cheer:smBoss({arms:'up',face:'smile'}),wave:smBoss({arms:'wave',face:'talk'}),
  backUp:smBoss({view:'back',arms:'up'}),backDial:smBoss({view:'back',arms:'dial'}),back:smBoss({view:'back'}),walk:[smBoss({step:1}),smBoss({}),smBoss({step:-1}),smBoss({})]};
 
@@ -970,9 +973,9 @@ GSB.glow=null;CAM.roll=0;
   // Smitty: hop down, walk to the display, wait; walk back, hop up on the stool
   let sm={x:SMP[0][0],z:SMP[0][1],img:SMS.front,lift:1.4};
   if(t<T8.hop1){sm.img=SMS.talk}else if(t<T8.walk1){const k=(t-T8.hop1)/(T8.walk1-T8.hop1);sm.lift=1.4*(1-k)+Math.sin(k*Math.PI)*0.5;sm.img=SMS.cheer;E(T8.hop1,'hop');E(T8.walk1-0.05,'bump')}
-  else if(t<T8.walk2){const d=(t-T8.walk1)*SMV,p=smPath(d,false);sm.x=p.x;sm.z=p.z;sm.lift=0;if(!p.done){const st=Math.floor((t-T8.walk1)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk1)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}else sm.img=(t<6.6&&t>T8.pan1)?SMS.wave:(cur&&cur[1]==='S'&&t-cur[0]<3.4?SMS.talk:SMS.front)}
+  else if(t<T8.walk2){const d=(t-T8.walk1)*SMV,p=smPath(d,false);sm.x=p.x;sm.z=p.z;sm.lift=0;if(!p.done){const st=Math.floor((t-T8.walk1)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk1)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}else sm.img=(t<6.6&&t>T8.pan1)?SMS.wave:(cur&&cur[1]==='S'&&t-cur[0]<3.4?smSay(cur,t):SMS.front)}
   else{const d=(t-T8.walk2)*SMV,p=smPath(d,true);sm.x=p.x;sm.z=p.z;sm.lift=0;const tEnd=T8.walk2+SMLEN/SMV;if(!p.done){const st=Math.floor((t-T8.walk2)*6);sm.img=SMS.walk[st%4];const sp=GSB.prev!=null?Math.floor((GSB.prev-T8.walk2)*6):st;if(st!==sp&&st%2===0)EX('step',0.5)}
-   else{const k=cl((t-tEnd)/0.3,0,1);sm.lift=1.4*k+Math.sin(k*Math.PI)*0.6;sm.img=k<1?SMS.cheer:(cur&&cur[1]==='S'&&t-cur[0]<3.6?SMS.talk:SMS.front);E(tEnd,'hop');E(tEnd+0.3,'stool')}}
+   else{const k=cl((t-tEnd)/0.3,0,1);sm.lift=1.4*k+Math.sin(k*Math.PI)*0.6;sm.img=k<1?SMS.cheer:(cur&&cur[1]==='S'&&t-cur[0]<3.6?smSay(cur,t):SMS.front);E(tEnd,'hop');E(tEnd+0.3,'stool')}}
   S={smitty:sm,door:0,boxes3d:true};
   // the camera: down at the box, pan to the display (during lines 1-2), hold; follow Smitty back to the counter
   CAM.x=-1.5;CAM.e=5.2;CAM.z=12.4;
