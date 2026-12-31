@@ -115,20 +115,34 @@ VARIANTS = {'challenger': ('#7a4ab0', '#56338a', '#a27ad0'), 'red': ('#c0392b', 
 # on his arms in every pose (standing, hand on the grip, drawing).
 RENE_BASE = dict(shirt='#e8862a', shirtD='#b8641a', shirtL='#f2a44a', pipe='#b8641a', hat='#6e4420', hatD='#4a2c14',
                  hatL='#8a5a2b', band='#2b1d14', pants='#4a3b30', pantsD='#33281f', boot='#5a3a1c', bootD='#3e2812')
-RENE_MUMMY = dict(shirt='#1e1a18', shirtD='#141110', shirtL='#2e2824', pipe='#141110', hat='#1a1714', hatD='#0e0c0b',
-                  hatL='#2b2622', band='#efe8d8', pants='#1e1a18', pantsD='#141110', boot='#1a120c', bootD='#0e0a06')
-BW, BWS = (232, 226, 208, 255), (184, 176, 154, 255)                   # bandage white and its shadow
+RENE_MUMMY = dict(shirt='#4a4a52', shirtD='#38383e', shirtL='#5e5e66', pipe='#38383e', hat='#1a1714', hatD='#0e0c0b',
+                  hatL='#2b2622', band='#efe8d8', pants='#2a2a2e', pantsD='#1e1e22', boot='#1a120c', bootD='#0e0a06')
+BW, BWS, BWD = (232, 226, 208, 255), (196, 188, 166, 255), (150, 142, 122, 255)   # bandage: light, shade, deep shade
 RENE_FRAMES = [('front', 'stand', 1), ('front', 'grip', 1), ('front', 'fire2', 2), ('q', 'stand', 1)]
 
 
+def wrap(x, y, kind):
+    """The colour of one bandage pixel. kind 'straight' = wraps going round (horizontal bands two pixels thick, a shaded
+    edge under each); 'diag' = wraps wound on a slant (bands running down to the right). Each band has a light top and a
+    shaded bottom pixel, which is what makes it read as cloth wound round something rather than white paint."""
+    if kind == 'straight':
+        k = y % 3
+    else:
+        k = (x + y) % 3
+    return BW if k == 0 else BWS if k == 1 else BWD
+
+
 def rene_dress(im, n):
-    """Bandages for return n (0–4) on a 32×40 frame. Works by colour: skin below the neck = his hands (gloves, or
-    wrapped); shirt colour outside his chest = his arms; and so on."""
+    """René's bandages for return n (0–4) on a 32×40 frame (rev. 4: proper straight and slanted wraps). Works by
+    COLOUR, not fixed spots, so the wraps stay on his arms in every pose: skin below the neck = hands, shirt colour
+    outside his chest = arms, trouser colour = legs. In his final look (n = 4) his face is wrapped except a slit for his
+    eyes, and he wears a dark grey duster with the bandages showing underneath (at the open front, hands and shins)."""
     px = im.load()
     rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
     skin = {rgb(C['skin']), rgb(C['skinD']), rgb(STUBBLE)}
     shirt = {rgb(C['shirt']), rgb(C['shirtD']), rgb(C['shirtL'])}
     pants = {rgb(C['pants']), rgb(C['pantsD'])}
+    hair = {rgb(C['hair'])}
     for y in range(40):
         for x in range(32):
             c = px[x, y]
@@ -136,20 +150,30 @@ def rene_dress(im, n):
             k = c[:3]
             if n < 4:
                 if k in skin and y >= 19: px[x, y] = (110, 68, 32, 255)                     # brown gloves
-                if n >= 1 and y in (7, 8) and 12 <= x <= 19 and k in skin: px[x, y] = BW if y == 7 else BWS   # 1: a band round his head
-                if n >= 2 and k in shirt and (x < 11 or x > 20) and y % 2 == 0: px[x, y] = BW   # 2: arms wrapped
-                if n >= 3 and k in skin and 12 <= y <= 14 and x >= 16: px[x, y] = BW        # 3: a cheek patch…
-                if n >= 3 and k in pants and y in (32, 34): px[x, y] = BW if y == 32 else BWS   # …and his legs
+                if n >= 1 and y in (7, 8) and 12 <= x <= 19 and (k in skin or k in hair):   # 1: a band round his head
+                    px[x, y] = BW if y == 7 else BWS
+                if n >= 2 and k in shirt and x < 11 and y >= 20: px[x, y] = wrap(x, y, 'diag')     # 2: his left arm, wound on a slant
+                if n >= 3:
+                    if k in shirt and x > 20 and y >= 20: px[x, y] = wrap(x, y, 'diag')     # 3: the other arm too…
+                    if k in pants and 31 <= y <= 35: px[x, y] = wrap(x, y, 'straight')      # …both shins, wound straight…
+                    if k in skin and 12 <= y <= 15 and 16 <= x <= 19:                       # …and a cross-taped cheek patch
+                        px[x, y] = BWS if (x - 16) == (y - 12) or (x - 16) == 15 - y else BW
             else:
-                if k in skin:                                                               # the mummy: all wrapped…
-                    px[x, y] = BWS if y % 3 == 0 else BW
-                    if 10 <= y <= 11 and 13 <= x <= 18: px[x, y] = (42, 34, 28, 255)       # …but a slit of shadow
-                elif k in shirt and (x + y) % 5 == 0: px[x, y] = BW                         # strips across his black clothes
-                elif k in pants and y % 3 == 1: px[x, y] = BWS
-    if 1 <= n < 4:                                                                          # the band's knot, sticking out
+                hatc = {rgb(C['hat']), rgb(C['hatD']), rgb(C['hatL']), rgb(C['band'])}
+                if 7 <= y <= 17 and 11 <= x <= 20 and k not in hatc:                        # the whole face, brows, moustache
+                    k = rgb(C['skin'])                                                      # and mouth included, gets wrapped
+                if k in skin and y <= 18:                                                   # the face: wrapped all over…
+                    px[x, y] = wrap(x, y, 'straight') if y not in (9, 14) else wrap(x, y, 'diag')
+                    if 10 <= y <= 11 and 13 <= x <= 18: px[x, y] = (34, 28, 24, 255)       # …except a slit of shadow for his eyes
+                elif k in skin: px[x, y] = wrap(x, y, 'straight')                           # wrapped hands
+                elif k in hair: px[x, y] = BWS                                              # (no sideburns showing)
+                elif k in shirt and 15 <= x <= 16 and 19 <= y <= 28: px[x, y] = wrap(x, y, 'diag')   # the duster hangs open: bandages under it
+                elif k in pants and 13 <= x <= 18: px[x, y] = wrap(x, y, 'straight')       # wrapped shins between the coat tails
+                elif k in pants: px[x, y] = (74, 74, 82, 255)                               # the duster's tails, down past his knees
+    if 1 <= n < 4:                                                                          # the head band's knot, sticking out
         px[20, 7] = BW; px[21, 8] = BWS
-    if n == 4:                                                                              # his eyes, in the slit
-        for x in (14, 17):
+    if n == 4:
+        for x in (14, 17):                                                                  # his eyes, glinting in the slit
             if px[x, 10][3]: px[x, 10] = (216, 200, 144, 255)
     return im
 

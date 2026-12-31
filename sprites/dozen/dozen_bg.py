@@ -128,7 +128,7 @@ def street(view):
         x0, x1 = round(proj(-2.0, 0, 70)[0]), round(proj(2.0, 0, 70)[0])
         top = round(proj(0, 22, 70)[1]); base = round(proj(0, 0, 70)[1])
         d.rectangle([x0, top, x1, base], fill='#26222a')
-        for y in range(top + 2, base, 2): d.line([(x0, y), (x1, y)], fill='#1a171e')
+        for y in range(top + 2, base, 2): d.line([(x0, y), (x1, y)], fill='#4a3a5e')                    # purple mortar lines
         d.polygon([(x0 - 1, top), ((x0 + x1) // 2, top - 6), (x1 + 1, top)], fill='#1a171e')            # the spire
         cy = top + 6; d.ellipse([(x0 + x1) // 2 - 3, cy - 3, (x0 + x1) // 2 + 3, cy + 3], fill='#d8d0b0')  # the face
         d.point(((x0 + x1) // 2, cy - 2), fill='#1a171e'); d.point(((x0 + x1) // 2, cy - 1), fill='#1a171e')
@@ -168,6 +168,8 @@ def tower():
     for i, c in enumerate(['#4f9ad0', '#62a9da', '#78b8e2', '#90c6e8', '#a9d3ec', '#c2e0ef']):
         d.rectangle([0, i * 30, W, i * 30 + 30], fill=c)
     x0, x1 = 90, 230
+    MORTAR = '#4a3a5e'                                                             # purple mortar (your note)
+    d.rectangle([x0, 0, x1, H], fill=MORTAR)                                       # solid behind the bricks: no sky shows through
     for row, y in enumerate(range(0, H, 6)):                                       # the bricks
         off = 0 if row % 2 else 7
         for x in range(x0 - 14 + off, x1, 14):
