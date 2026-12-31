@@ -1042,6 +1042,8 @@ GS_CAST={street:()=>STREET,startTrail:()=>{startGsIntro();if(GS)GS.trail=true},w
 // the crosshair only shows while you aim in Dead-eye
 // (Hides the crosshair the rest of the time; the scene is driven by holding W and the prompts.)
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
-if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish});
+if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish,
+ /* gsArt: the scene's pictures, so the Review Hub's cutscene drafts can borrow the real shop art */
+ gsArt:()=>({street:STREET,wall:BACK,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss})});
 
 })();

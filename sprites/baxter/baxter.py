@@ -353,23 +353,32 @@ FRAMES = [
     ('front', 'stand', 1), ('q', 'stand', 1), ('side', 'stand', 1), ('back', 'stand', 1),
     ('side', 'draw', 2), ('side', 'fire', 2), ('front', 'fire2', 2),
     ('q', 'mirror', 2), ('q', 'guitar', 3), ('side', 'twirl', 4), ('q', 'tip', 2),
-    ('front', 'walk', 4), ('q', 'walk', 4), ('side', 'walk', 4), ('back', 'walk', 4)]
+    ('front', 'walk', 4), ('q', 'walk', 4), ('side', 'walk', 4), ('back', 'walk', 4),
+    # facing left (Dec 31): not flipped copies; the guitar, strap and pouch are placed for his left side
+    ('qL', 'stand', 1), ('sideL', 'stand', 1), ('qL', 'walk', 4), ('sideL', 'walk', 4), ('sideL', 'draw', 2),
+    ('sideL', 'fire', 2), ('qL', 'mirror', 2), ('qL', 'tip', 2), ('qL', 'guitar', 3),
+    # for "A Dozen Until You Drop" (Dec 31): strolling out of the saloon playing, then swinging the guitar onto his back
+    ('q', 'guitarwalk', 4), ('q', 'swing', 2), ('qL', 'guitarwalk', 4)]
 
 
-def draw(view, pose, frame=0, size=32, expr=None):
+def draw_core(view, pose, frame=0, expr=None, guitar=True):
+    """One picture of his body for a right-facing (or front/back) view. guitar=False leaves the slung guitar out
+    (the left-facing views add it back themselves, placed for his left side)."""
     p = Pix()
     e = expr or {'fire': 'aim', 'fire2': 'aim', 'mirror': 'aim', 'tip': ['grin', 'joy'][frame % 2],
-                 'guitar': ['hum', 'sing', 'hum'][frame % 3]}.get(pose, 'grin')
-    playing = pose == 'guitar'
-    if not playing:
+                 'guitar': ['hum', 'sing', 'hum'][frame % 3], 'guitarwalk': ['sing', 'hum'][frame % 2]}.get(pose, 'grin')
+    # playing = the guitar is in his hands, so it isn't drawn slung on his back (swing frame 0: lifting it over his shoulder)
+    playing = pose in ('guitar', 'guitarwalk') or (pose == 'swing' and frame == 0)
+    if not playing and guitar:
         guitar_on_back(p, view, 'behind')
-    legs(p, view, wide=pose == 'fire2', step=frame % 4 if pose == 'walk' else None)
+    legs(p, view, wide=pose == 'fire2', step=frame % 4 if pose in ('walk', 'guitarwalk') else None)
     torso(p, view)
     inL = pose != 'fire2'
     inR = pose not in ('draw', 'fire', 'fire2', 'mirror', 'twirl') or (pose == 'draw' and frame == 0)
     holsters(p, view, inL, inR)
-    if not playing:
+    if not playing and guitar:
         guitar_on_back(p, view, 'front')
+    pouch(p, view, frame)
     kerchief(p, view)
     face(p, view, e)
     hat(p, view, up=[1, 3][frame % 2] if pose == 'tip' else 0)
@@ -417,6 +426,20 @@ def draw(view, pose, frame=0, size=32, expr=None):
         for i in range(7): p.put(13 + i, 19 + i * 0.3, C['strap'])
         arm(p, 11, 20, 7, 19)                                             # fretting hand on the neck
         arm(p, 20, 20, 20, 24 + (2 if frame % 2 else 0))                  # strumming hand over the sound hole
+    elif pose == 'guitarwalk':
+        # three-quarter: walking while he plays (the legs step as in the walk, the hands play as in 'guitar')
+        guitar_shape(p, 19, 26, 5, 17)
+        for i in range(7): p.put(13 + i, 19 + i * 0.3, C['strap'])
+        arm(p, 11, 20, 7, 19)
+        arm(p, 20, 20, 20, 24 + (2 if frame % 2 else 0))
+    elif pose == 'swing':
+        # three-quarter: 0 = he lifts the guitar by its neck up over his right shoulder; 1 = it's on his back, his
+        # hand coming down off the strap
+        if frame == 0:
+            guitar_shape(p, 26, 17, 29, 3)                   # body at his shoulder, neck up and away (clear of his face)
+            arm(p, 11, 20, 10, 28); arm(p, 20, 20, 25, 13)
+        else:
+            arm(p, 11, 20, 10, 28); arm(p, 20, 20, 21, 17)
     elif pose == 'twirl':
         # side view: the gun spins round his trigger finger: right → down → left → up
         arm(p, 16, 20, 20, 25); revolver(p, 20, 25, 'RDLU'[frame % 4])
@@ -424,8 +447,53 @@ def draw(view, pose, frame=0, size=32, expr=None):
         # the arm bends at the elbow (out to the side) and the hand comes up to the hat brim
         up = [1, 3][frame % 2]
         arm(p, 11, 20, 10, 28); p.thick(20, 20, 24, 13, 3, C['shirt'], C['shirtD']); arm(p, 24, 13, 21, 6 - up)
-    im = p.im
-    if pose == 'walk' and frame % 2 == 1:
+    return p.im, e
+
+
+def pouch(p, view, frame):
+    """His mirror pouch: a small leather pouch on his belt (near hip). Its brass clasp catches the light on even
+    frames, so the mirror is planted before the reveal in the introduction scene."""
+    if view == 'back':
+        return
+    x = {'front': 18, 'q': 18, 'side': 14}[view]
+    p.rect(x, 30, 2, 2, C['holster']); p.put(x, 30, C['holsterD'])
+    p.put(x + 1, 30, C['mirrorL'] if frame % 2 == 0 else C['buckle'])
+
+
+def guitar_left(p, view, layer):
+    """The slung guitar for the LEFT-facing views. It still runs from his right shoulder to his left hip, so from his
+    left side its body shows low at his near hip and only the headstock peeks up over his far shoulder; the strap
+    crosses his chest the other way. (A plain mirror image would hang it off the wrong shoulder.)"""
+    if view == 'side':
+        if layer == 'behind':
+            guitar_shape(p, 23, 29, 20, 3)                   # body low behind his near hip, headstock up past his hat
+        else:
+            p.thick(15, 20, 13, 29, 1, C['strap'])           # the strap down across his chest
+    elif view == 'q':
+        if layer == 'behind':
+            guitar_shape(p, 22, 29, 10, 4)
+        else:
+            for i in range(9):
+                p.put(13 + i * 0.8, 19 + i, C['strap'])
+
+
+def draw(view, pose, frame=0, size=32, expr=None):
+    """One frame. view: front | q | side | back, or qL | sideL for the left-facing three-quarter and side views."""
+    if view.endswith('L'):
+        base = view[:-1]
+        body, e = draw_core(base, pose, frame, expr, guitar=False)
+        body = body.transpose(Image.FLIP_LEFT_RIGHT)          # turn him round…
+        p = Pix()
+        slung = pose not in ('guitar', 'guitarwalk') and not (pose == 'swing' and frame == 0)   # not in his hands
+        if slung:
+            guitar_left(p, base, 'behind')                    # …then hang the guitar for his left side
+        p.im.alpha_composite(body)
+        if slung:
+            guitar_left(p, base, 'front')
+        im = p.im
+    else:
+        im, e = draw_core(view, pose, frame, expr)
+    if pose in ('walk', 'guitarwalk') and frame % 2 == 1:
         # passing step: everything above the belt rises one pixel (the legs stay where they are)
         # (row 29, the belt's lower edge, stays where it was, so there's no gap between the belt and the legs)
         top = im.crop((0, 0, 32, 30)); im = im.copy(); im.paste((0, 0, 0, 0), (0, 0, 32, 29)); im.paste(top, (0, -1), top)
