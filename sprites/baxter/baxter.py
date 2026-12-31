@@ -12,7 +12,7 @@ What changed from version 1 (your Dec 30 notes):
 
 Sizes:
   * gameplay sprite 32x40 (Smitty's and Cecil's size), drawn pixel by pixel on that grid;
-  * large sprite 64x80: the same pose at twice the size plus a detail pass (outline, blended edges, eye whites);
+  * large sprite 64x80: the same pose at twice the size plus a detail pass (blended edges, eye whites; no outline);
   * face icons 40x40 cut from the large sprite.
 
 Every frame is one call of draw(view, pose, frame). Run:  python3 baxter.py
@@ -227,7 +227,8 @@ def face(p, view, expr='grin'):
     elif expr == 'hum':
         p.rect(m0, 15, 4, 1, C['mouth']); p.put(m0 - 1, 14, C['mouth']); p.put(m0 + 4, 14, C['mouth'])
     elif expr == 'sing':
-        p.rect(m0 + 1, 14, 2, 3, C['mouth']); p.put(m0 + 1, 14, C['teeth'])
+        # a round "O": narrow at the top and bottom, widest in the middle, no teeth showing
+        p.rect(m0 + 1, 14, 2, 1, C['mouth']); p.rect(m0, 15, 4, 1, C['mouth']); p.rect(m0 + 1, 16, 2, 1, C['mouth'])
     p.rect(x0 + 2, 17, 4, 1, C['skinD'])
 
 
@@ -405,8 +406,8 @@ def detail(small):
     """The large sprite: twice the size, then a detail pass.
        1. where two colours meet, the half-pixel between them takes a blend of both (rounder curves); the face and
           the guns stay crisp;
-       2. his eyes get a white;
-       3. a dark 1-px outline round his whole silhouette."""
+       2. his eyes get a white.
+       (No outline round his silhouette: removed Dec 31, your note.)"""
     big = small.resize((64, 80), Image.NEAREST)
     px, spx = big.load(), small.load()
     crisp = {hexc(C[k]) for k in ('mouth', 'teeth', 'eye', 'cheek', 'brow', 'skinD', 'hair', 'gun', 'gunD', 'gunL', 'pearl', 'flash', 'flashO')}
@@ -425,16 +426,7 @@ def detail(small):
         for x in range(12, 22):
             if spx[x, y] == eye:
                 px[x * 2, y * 2] = (255, 255, 255, 255)
-    out = big.copy(); op = out.load(); line = hexc(C['line'])
-    for y in range(80):
-        for x in range(64):
-            if px[x, y][3] == 0:
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    xx, yy = x + dx, y + dy
-                    if 0 <= xx < 64 and 0 <= yy < 80 and px[xx, yy][3] > 0:
-                        op[x, y] = line
-                        break
-    return out
+    return big
 
 
 def icon(big):
