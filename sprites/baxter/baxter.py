@@ -167,7 +167,7 @@ def hat(p, view, up=0):
 
 
 def face(p, view, expr='grin'):
-    """His long face. expr: grin | hum | sing | joy | aim. In the back view: the back of his head."""
+    """His long face. expr: grin | hum | sing | joy | aim | wince. In the back view: the back of his head."""
     if view == 'back':
         for y in range(7, 17):
             w = 8 if 8 <= y <= 14 else 6
@@ -212,6 +212,10 @@ def face(p, view, expr='grin'):
     if expr == 'joy':
         for ex in (ex1, ex2):
             p.put(ex - 1, 11, C['eye']); p.put(ex, 10, C['eye']); p.put(ex + 1, 11, C['eye'])
+    elif expr == 'wince':
+        # one eye screwed shut (a line, its brow pulled down onto it), the other open wide (Dec 31)
+        p.rect(ex1 - 1, 9, 3, 1, C['skin']); p.rect(ex1 - 1, 10, 3, 1, C['brow']); p.rect(ex1 - 1, 11, 3, 1, C['eye'])
+        p.rect(ex2, 10, 1, 2, C['eye'])
     elif expr == 'aim':
         p.rect(ex1, 11, 2, 1, C['eye']); p.rect(ex2, 10, 1, 2, C['eye'])
     else:
@@ -229,6 +233,10 @@ def face(p, view, expr='grin'):
     elif expr == 'sing':
         # the open "O" (as before), now with a full row of top teeth instead of a single tooth
         p.rect(m0 + 1, 14, 2, 3, C['mouth']); p.rect(m0 + 1, 14, 2, 1, C['teeth'])
+    elif expr == 'wince':
+        # a grimace: lips pulled wide over clenched teeth ("ooh, that smarts")
+        p.rect(m0 - 1, 14, 6, 1, C['mouth']); p.rect(m0 - 1, 15, 6, 1, C['teeth']); p.put(m0 + 1, 15, C['mouth']); p.put(m0 + 3, 15, C['mouth'])
+        p.rect(m0 - 1, 16, 6, 1, C['mouth'])
     p.rect(x0 + 2, 17, 4, 1, C['skinD'])
 
 
@@ -358,7 +366,9 @@ FRAMES = [
     ('qL', 'stand', 1), ('sideL', 'stand', 1), ('qL', 'walk', 4), ('sideL', 'walk', 4), ('sideL', 'draw', 2),
     ('sideL', 'fire', 2), ('qL', 'mirror', 2), ('qL', 'tip', 2), ('qL', 'guitar', 3),
     # for "A Dozen Until You Drop" (Dec 31): strolling out of the saloon playing, then swinging the guitar onto his back
-    ('q', 'guitarwalk', 4), ('q', 'swing', 2), ('qL', 'guitarwalk', 4)]
+    ('q', 'guitarwalk', 4), ('q', 'swing', 2), ('qL', 'guitarwalk', 4),
+    # coaching (Dec 31): a wince when you get shot, a thumbs-up when you win; and the duel's hand-on-the-grip pose
+    ('front', 'wince', 1), ('front', 'thumbs', 1), ('front', 'grip', 1)]
 
 
 def draw_core(view, pose, frame=0, expr=None, guitar=True):
@@ -366,7 +376,8 @@ def draw_core(view, pose, frame=0, expr=None, guitar=True):
     (the left-facing views add it back themselves, placed for his left side)."""
     p = Pix()
     e = expr or {'fire': 'aim', 'fire2': 'aim', 'mirror': 'aim', 'tip': ['grin', 'joy'][frame % 2],
-                 'guitar': ['hum', 'sing', 'hum'][frame % 3], 'guitarwalk': ['sing', 'hum'][frame % 2]}.get(pose, 'grin')
+                 'guitar': ['hum', 'sing', 'hum'][frame % 3], 'guitarwalk': ['sing', 'hum'][frame % 2],
+                 'wince': 'wince', 'thumbs': 'joy', 'grip': 'aim'}.get(pose, 'grin')
     # playing = the guitar is in his hands, so it isn't drawn slung on his back (swing frame 0: lifting it over his shoulder)
     playing = pose in ('guitar', 'guitarwalk') or (pose == 'swing' and frame == 0)
     if not playing and guitar:
@@ -440,6 +451,16 @@ def draw_core(view, pose, frame=0, expr=None, guitar=True):
             arm(p, 11, 20, 10, 28); arm(p, 20, 20, 25, 13)
         else:
             arm(p, 11, 20, 10, 28); arm(p, 20, 20, 21, 17)
+    elif pose == 'wince':
+        # front: you've been shot, and he winces for you: shoulders up, one hand flung up beside his face
+        arm(p, 10, 20, 8, 28); arm(p, 21, 20, 25, 15)
+    elif pose == 'thumbs':
+        # front: you won: a big thumbs-up (fist out to his side, thumb sticking up)
+        arm(p, 10, 20, 8, 28); arm(p, 21, 20, 25, 17)
+        p.rect(25, 13, 1, 3, C['skin']); p.put(26, 13, C['skinD'])
+    elif pose == 'grip':
+        # front: his hand on the grip of his holstered gun, ready to draw (used by the duel's big-sprite men)
+        arm(p, 10, 20, 8, 28); arm(p, 21, 20, 22, 29)
     elif pose == 'twirl':
         # side view: the gun spins round his trigger finger: right → down → left → up
         arm(p, 16, 20, 20, 25); revolver(p, 20, 25, 'RDLU'[frame % 4])

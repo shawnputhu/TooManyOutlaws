@@ -146,89 +146,93 @@ for x in (40, 63, 99):                                          # glass glints i
 
 # ---------------------------------------------------------------- the shack (planks x 160–250, porch floor y 100; Baxter stands at x 200–232,
 # so the busy details are kept clear of him)
-SX0, SX1, SB = 160, 250, 100
+SX0, SX1, SB, WH = 146, 264, 100, 54          # Dec 31: bigger (was 90 × 37), so it suits Baxter's size: the walls are
+                                               # 54 px tall (his sprite is 40) and the door is taller than he is
 PL = ['#8a5a2b', '#7a4b22', '#946434', '#82532a']
-for i, y in enumerate(range(SB - 37, SB)):
+for i, y in enumerate(range(SB - WH, SB)):
     c = PL[(i // 3) % 4]
     hline(SX0, SX1, y, c)
     if i % 3 == 2: hline(SX0, SX1, y, '#5a3a1c')               # the gap between planks
-for _ in range(60):                                             # wood grain and knots
-    x, y = rnd.randrange(SX0, SX1), rnd.randrange(SB - 37, SB)
+for _ in range(90):                                             # wood grain and knots
+    x, y = rnd.randrange(SX0, SX1), rnd.randrange(SB - WH, SB)
     put(x, y, '#6e4420')
-# the tin roof: corrugated, with rust streaks
-for y in range(SB - 50, SB - 36):
-    k = y - (SB - 50)
-    for x in range(SX0 - 6 + (13 - k) // 2 * 0, SX1 + 7):
+# the tin roof: corrugated, with rust streaks, overhanging the walls
+RT = SB - WH - 16
+for y in range(RT, SB - WH + 1):
+    for x in range(SX0 - 8, SX1 + 9):
         put(x, y, '#6b727c' if x % 3 else '#8a9098')
-for x in range(SX0 - 6, SX1 + 7, 9):
-    for y in range(SB - 46, SB - 36):
+for x in range(SX0 - 8, SX1 + 9, 9):
+    for y in range(RT + 4, SB - WH + 1):
         if rnd.random() < 0.6: put(x, y, '#a8603a')
-hline(SX0 - 6, SX1 + 6, SB - 36, '#4a5058')
-# the door (left), with a brass knob
-rect(175, SB - 27, 12, 27, '#3a2414'); rect(176, SB - 26, 10, 25, '#4a2e1a')
-for y in (SB - 20, SB - 8): hline(176, 185, y, '#3a2414')
-put(184, SB - 14, '#e0b33a')
+hline(SX0 - 8, SX1 + 8, RT, '#9aa0a8'); hline(SX0 - 8, SX1 + 8, SB - WH + 1, '#4a5058')
+rect(SX0, SB - WH + 2, SX1 - SX0 + 1, 2, '#3a2414')            # the shadow under the eaves
+# the door (left), taller than Baxter, with panels and a brass knob
+rect(164, SB - 42, 17, 42, '#3a2414'); rect(165, SB - 41, 15, 41, '#4a2e1a')
+for y in (SB - 30, SB - 14): hline(165, 179, y, '#3a2414')
+rect(167, SB - 39, 11, 7, '#56361e'); rect(167, SB - 27, 11, 11, '#56361e')
+put(177, SB - 21, '#e0b33a'); put(177, SB - 20, '#a88020')
 # the window (right of where Baxter stands), curtained, with a crack
-rect(234, SB - 28, 14, 12, '#3a2414'); rect(235, SB - 27, 12, 10, '#2b3a44'); hline(235, 246, SB - 22, '#3a2414')
-rect(235, SB - 27, 3, 10, '#c0392b'); rect(244, SB - 27, 3, 10, '#c0392b')
-put(239, SB - 26, '#cfe6f2'); put(240, SB - 25, '#cfe6f2'); put(241, SB - 24, '#cfe6f2')
-# the chalk tally of wins on the wall: groups of five (four strokes and a slash)
-tx = 163
+rect(238, SB - 40, 20, 18, '#3a2414'); rect(239, SB - 39, 18, 16, '#2b3a44'); hline(239, 256, SB - 31, '#3a2414'); rect(247, SB - 39, 1, 16, '#3a2414')
+rect(239, SB - 39, 4, 16, '#c0392b'); rect(253, SB - 39, 4, 16, '#c0392b'); rect(239, SB - 39, 18, 2, '#8e2a20')
+put(245, SB - 37, '#cfe6f2'); put(246, SB - 36, '#cfe6f2'); put(248, SB - 35, '#cfe6f2')
+hline(237, 258, SB - 22, '#946434')                             # the sill
+# the chalk tally of wins on the wall, above where he stands: groups of five (four strokes and a slash)
+tx = 184
 for grp in range(4):
     for k in range(4):
-        for y in range(SB - 33, SB - 28): put(tx + k * 2, y, '#efe8d8')
-    for k in range(8): put(tx + k, SB - 29 - k // 2, '#efe8d8')
+        for y in range(SB - 50, SB - 45): put(tx + k * 2, y, '#efe8d8')
+    for k in range(8): put(tx + k, SB - 46 - k // 2, '#efe8d8')
     tx += 10
 for k in range(2):
-    for y in range(SB - 33, SB - 28): put(tx + k * 2, y, '#efe8d8')
-# dented hats on nails, losers' hats (right side of the wall)
-for x, c in ((234, '#2b2622'), (242, '#e8862a')):
-    put(x + 3, SB - 34, '#cfd6dc')
-    rect(x + 1, SB - 33, 5, 3, c); hline(x, x + 6, SB - 30, c); put(x + 3, SB - 33, '#1a1714')   # the dent
+    for y in range(SB - 50, SB - 45): put(tx + k * 2, y, '#efe8d8')
+# dented hats on nails, losers' hats (above the window)
+for x, c in ((238, '#2b2622'), (249, '#e8862a')):
+    put(x + 3, SB - 50, '#cfd6dc')
+    rect(x + 1, SB - 49, 5, 3, c); hline(x, x + 6, SB - 46, c); put(x + 3, SB - 49, '#1a1714')   # the dent
 # the porch: floor boards, posts with grass at their feet, a step
 rect(SX0 - 8, SB, SX1 - SX0 + 17, 3, '#a8743f'); hline(SX0 - 8, SX1 + 8, SB + 3, '#6e4420')
 for x in range(SX0 - 8, SX1 + 9, 5): put(x, SB, '#946434')
 for x in (SX0 - 6, SX1 + 4):
-    rect(x, SB - 36, 2, 36, '#6e4420'); put(x, SB - 36, '#8a5a2b'); tuft(x + 1, SB + 5, True)
+    rect(x, SB - WH, 2, WH, '#6e4420'); put(x, SB - WH, '#8a5a2b'); tuft(x + 1, SB + 5, True)
 rect(196, SB + 3, 18, 2, '#946434'); hline(196, 213, SB + 5, '#6e4420')                         # the step
 # René's bandage roll on the step, its tail unwound
 rect(209, SB + 1, 3, 2, '#e8e2d0'); put(210, SB + 1, '#b8b09a'); hline(212, 215, SB + 2, '#e8e2d0')
 # the rocking chair (left end of the porch)
-for y in range(SB - 15, SB - 3): put(163, y, '#3e2812'); put(164, y, '#5a3a1c')            # tall back
-for y in range(SB - 14, SB - 5, 3): hline(165, 168, y, '#6e4420')                                # back slats
-rect(164, SB - 6, 8, 2, '#6e4420'); hline(164, 171, SB - 6, '#8a5a2b')                           # seat
-for y in range(SB - 9, SB - 4): put(171, y, '#5a3a1c')                                          # arm post
-hline(166, 171, SB - 9, '#6e4420')                                                              # armrest
-for y in range(SB - 4, SB - 1): put(165, y, '#3e2812'); put(170, y, '#3e2812')                 # legs
-for x in range(161, 174): put(x, SB - 1 - (1 if x in (161, 173) else 0), '#3e2812')            # curved rocker                 # curved rocker
+for y in range(SB - 17, SB - 3): put(149, y, '#3e2812'); put(150, y, '#5a3a1c')            # tall back
+for y in range(SB - 16, SB - 5, 3): hline(151, 154, y, '#6e4420')                                # back slats
+rect(150, SB - 6, 9, 2, '#6e4420'); hline(150, 158, SB - 6, '#8a5a2b')                           # seat
+for y in range(SB - 9, SB - 4): put(158, y, '#5a3a1c')                                          # arm post
+hline(152, 158, SB - 9, '#6e4420')                                                              # armrest
+for y in range(SB - 4, SB - 1): put(151, y, '#3e2812'); put(157, y, '#3e2812')                 # legs
+for x in range(147, 161): put(x, SB - 1 - (1 if x in (147, 160) else 0), '#3e2812')            # curved rocker
 # the guitar case leaning by the door
-for y in range(SB - 16, SB):
-    w = 3 if y < SB - 9 else 4
-    hline(189, 189 + w, y, '#2b1d14'); put(189, y, '#4a3020')
-put(190, SB - 12, '#c9a046'); put(191, SB - 3, '#c9a046')
+for y in range(SB - 18, SB):
+    w = 3 if y < SB - 10 else 4
+    hline(184, 184 + w, y, '#2b1d14'); put(184, y, '#4a3020')
+put(185, SB - 14, '#c9a046'); put(186, SB - 3, '#c9a046')
 # the water barrel at the right end, with hoops and a dipper
-rect(258, SB - 9, 9, 13, '#7a4b22'); rect(259, SB - 9, 2, 13, '#946434')
-for y in (SB - 7, SB + 2): hline(258, 266, y, '#4a5058')
-hline(258, 266, SB - 10, '#3a2414'); put(264, SB - 12, '#cfd6dc'); put(265, SB - 11, '#cfd6dc')
-tuft(262, SB + 5)
+rect(272, SB - 9, 9, 13, '#7a4b22'); rect(273, SB - 9, 2, 13, '#946434')
+for y in (SB - 7, SB + 2): hline(272, 280, y, '#4a5058')
+hline(272, 280, SB - 10, '#3a2414'); put(278, SB - 12, '#cfd6dc'); put(279, SB - 11, '#cfd6dc')
+tuft(276, SB + 5)
 
 # ---------------------------------------------------------------- the laundry line (shack → a pole at x 300)
-rect(300, 74, 2, 30, '#6e4420'); tuft(301, 104, True)
-for x in range(SX1 + 5, 301):
-    k = (x - SX1 - 5) / (300 - SX1 - 5)
+rect(312, 74, 2, 30, '#6e4420'); tuft(313, 104, True)
+for x in range(SX1 + 5, 313):
+    k = (x - SX1 - 5) / (312 - SX1 - 5)
     put(x, int(70 + k * 5 + 4 * (1 - (2 * k - 1) ** 2)), '#d8d0b8')
 
 
 def line_y(x):
-    k = (x - SX1 - 5) / (300 - SX1 - 5)
+    k = (x - SX1 - 5) / (312 - SX1 - 5)
     return int(70 + k * 5 + 4 * (1 - (2 * k - 1) ** 2))
 
 
-for x0, c, cd in ((258, '#e8862a', '#c06a1a'), (272, '#efe8d8', '#c8c0aa')):   # René's orange shirt and a white one
+for x0, c, cd in ((274, '#e8862a', '#c06a1a'), (288, '#efe8d8', '#c8c0aa')):   # René's orange shirt and a white one
     y = line_y(x0 + 4) + 1
     rect(x0, y, 9, 7, c); rect(x0 - 2, y, 2, 3, c); rect(x0 + 9, y, 2, 3, c); hline(x0, x0 + 8, y + 6, cd)
     put(x0 + 1, y - 1, '#6e4420'); put(x0 + 7, y - 1, '#6e4420')                                 # pegs
-for x in range(285, 298, 3):                                                                    # strips of drying bandage
+for x in range(300, 311, 3):                                                                    # strips of drying bandage
     y = line_y(x) + 1
     for k in range(5 + (x % 2)): put(x, y + k, '#e8e2d0' if k % 3 else '#b8b09a')
 
@@ -253,16 +257,16 @@ for x, y in ((BX0 + 11, BB - 16), (BX0 + 30, BB - 15), (BX1 - 2, BB - 28)):    #
     put(x, y, '#2b1d14'); put(x + 1, y + 1, '#a8743f')
 
 # ---------------------------------------------------------------- the NO DUELS BEFORE NOON sign (on a stake)
-rect(98, 82, 2, 16, '#6e4420'); tuft(99, 98)
-rect(84, 75, 34, 13, '#a8743f'); rect(84, 75, 34, 1, '#c49060'); rect(84, 87, 34, 1, '#6e4420')
-text(86, 76, 'NO DUELS', '#3a2414')
-text(89, 82, 'BEFORE', '#3a2414'); put(114, 84, '#2b1d14')                   # a bullet hole through the corner
+rect(94, 82, 2, 16, '#6e4420'); tuft(95, 98)
+rect(80, 75, 34, 13, '#a8743f'); rect(80, 75, 34, 1, '#c49060'); rect(80, 87, 34, 1, '#6e4420')
+text(82, 76, 'NO DUELS', '#3a2414')
+text(85, 82, 'BEFORE', '#3a2414'); put(110, 84, '#2b1d14')                   # a bullet hole through the corner
 # ("NOON" didn't fit beside BEFORE at this size, so it hangs on a little board underneath)
-rect(89, 89, 22, 7, '#946434'); text(91, 90, 'NOON', '#3a2414')
+rect(85, 89, 22, 7, '#946434'); text(87, 90, 'NOON', '#3a2414')
 
 # ---------------------------------------------------------------- the hitching post (left of the shack)
-rect(128, 88, 2, 15, '#6e4420'); rect(142, 88, 2, 15, '#6e4420'); rect(127, 88, 18, 2, '#8a5a2b')
-put(136, 90, '#c49a68'); put(136, 91, '#c49a68'); tuft(129, 104); tuft(143, 104)
+rect(118, 88, 2, 15, '#6e4420'); rect(132, 88, 2, 15, '#6e4420'); rect(117, 88, 18, 2, '#8a5a2b')
+put(126, 90, '#c49a68'); put(126, 91, '#c49a68'); tuft(119, 104); tuft(133, 104)
 
 # ---------------------------------------------------------------- the cactus, stones, tufts
 CG, CGD, CGL = '#4a8a4a', '#336633', '#6aaa5a'
@@ -276,7 +280,7 @@ for x, y, r in ((140, 110, 3), (154, 117, 2), (268, 127, 4), (20, 140, 4), (310,
             if xx * xx / (r + 1) ** 2 + yy * yy / r ** 2 <= 1:
                 put(x + xx, y + yy, '#a88a6a' if yy < -r // 2 else '#8a6e52')
 for _ in range(26):
-    tuft(rnd.randrange(4, W - 4), rnd.randrange(HY + 8, H - 2))
+    tuft(rnd.randrange(4, W - 4), rnd.randrange(HY + 44, H - 2))   # (below the props, so none lands on the board or the shack)
 
 # ---------------------------------------------------------------- duel hints in the yard
 # two worn standing spots, ten paces apart, scuffed into the dirt

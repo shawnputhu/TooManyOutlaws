@@ -1044,6 +1044,9 @@ GS_CAST={street:()=>STREET,startTrail:()=>{startGsIntro();if(GS)GS.trail=true},w
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish,
  /* gsArt: the scene's pictures, so the Review Hub's cutscene drafts can borrow the real shop art */
- gsArt:()=>({street:STREET,wall:BACK,right:RIGHT,left:LEFT,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss})});
+ gsArt:()=>({street:STREET,wall:BACK,right:RIGHT,left:LEFT,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss,spr:SPR,
+  /* the straight-on counter shot (stage 7) with nobody in it: back wall, floor, the back door shut, the safe; the
+     counter and register go in front of whoever stands behind them, so they come separately in spr */
+  counterBg:()=>{if(!TB_IMG)TB_IMG=BACK;L.clearRect(0,0,LW,LH);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,144);door7(0);L.drawImage(SPR.safe,238,92);const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);return c}})});
 
 })();

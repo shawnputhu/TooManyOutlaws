@@ -101,12 +101,72 @@ B.face, B.hat, B.pouch = face, hat, buckle
 B.guitar_on_back = lambda *a, **k: None
 B.guitar_left = lambda *a, **k: None
 
-FRAMES = [('front', 'stand', 1), ('q', 'stand', 1), ('side', 'stand', 1), ('back', 'stand', 1),
+FRAMES = [('front', 'stand', 1), ('front', 'grip', 1), ('q', 'stand', 1), ('side', 'stand', 1), ('back', 'stand', 1),
           ('qL', 'stand', 1), ('sideL', 'stand', 1), ('sideL', 'walk', 4), ('sideL', 'draw', 2), ('sideL', 'fire', 2), ('side', 'walk', 4), ('side', 'draw', 2), ('side', 'fire', 2)]
 
 # other shirt colours for generic outlaws in scenes (the opening duel's red and blue men); same face and hat
 VARIANTS = {'challenger': ('#7a4ab0', '#56338a', '#a27ad0'), 'red': ('#c0392b', '#8e2a20', '#e0645a'),
             'blue': ('#2f5fa8', '#21447a', '#5a86c8')}
+
+# ---- René Rondo (Dec 31): the tutorial's recurring outlaw, on the same rig as his brother the challenger ----
+# rene0 … rene4 = lessons 1–5. He starts in an orange shirt with a brown hat, brown gloves and boots; each return adds a
+# bandage; at the last one he's a mummy: black clothes, a black hat with a white band, wrapped head to toe with only his
+# eyes showing in a slit of shadow. The bandages are added by RECOLOURING pixels (not by fixed coordinates), so they stay
+# on his arms in every pose (standing, hand on the grip, drawing).
+RENE_BASE = dict(shirt='#e8862a', shirtD='#b8641a', shirtL='#f2a44a', pipe='#b8641a', hat='#6e4420', hatD='#4a2c14',
+                 hatL='#8a5a2b', band='#2b1d14', pants='#4a3b30', pantsD='#33281f', boot='#5a3a1c', bootD='#3e2812')
+RENE_MUMMY = dict(shirt='#1e1a18', shirtD='#141110', shirtL='#2e2824', pipe='#141110', hat='#1a1714', hatD='#0e0c0b',
+                  hatL='#2b2622', band='#efe8d8', pants='#1e1a18', pantsD='#141110', boot='#1a120c', bootD='#0e0a06')
+BW, BWS = (232, 226, 208, 255), (184, 176, 154, 255)                   # bandage white and its shadow
+RENE_FRAMES = [('front', 'stand', 1), ('front', 'grip', 1), ('front', 'fire2', 2), ('q', 'stand', 1)]
+
+
+def rene_dress(im, n):
+    """Bandages for return n (0–4) on a 32×40 frame. Works by colour: skin below the neck = his hands (gloves, or
+    wrapped); shirt colour outside his chest = his arms; and so on."""
+    px = im.load()
+    rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+    skin = {rgb(C['skin']), rgb(C['skinD']), rgb(STUBBLE)}
+    shirt = {rgb(C['shirt']), rgb(C['shirtD']), rgb(C['shirtL'])}
+    pants = {rgb(C['pants']), rgb(C['pantsD'])}
+    for y in range(40):
+        for x in range(32):
+            c = px[x, y]
+            if c[3] == 0: continue
+            k = c[:3]
+            if n < 4:
+                if k in skin and y >= 19: px[x, y] = (110, 68, 32, 255)                     # brown gloves
+                if n >= 1 and y in (7, 8) and 12 <= x <= 19 and k in skin: px[x, y] = BW if y == 7 else BWS   # 1: a band round his head
+                if n >= 2 and k in shirt and (x < 11 or x > 20) and y % 2 == 0: px[x, y] = BW   # 2: arms wrapped
+                if n >= 3 and k in skin and 12 <= y <= 14 and x >= 16: px[x, y] = BW        # 3: a cheek patch…
+                if n >= 3 and k in pants and y in (32, 34): px[x, y] = BW if y == 32 else BWS   # …and his legs
+            else:
+                if k in skin:                                                               # the mummy: all wrapped…
+                    px[x, y] = BWS if y % 3 == 0 else BW
+                    if 10 <= y <= 11 and 13 <= x <= 18: px[x, y] = (42, 34, 28, 255)       # …but a slit of shadow
+                elif k in shirt and (x + y) % 5 == 0: px[x, y] = BW                         # strips across his black clothes
+                elif k in pants and y % 3 == 1: px[x, y] = BWS
+    if 1 <= n < 4:                                                                          # the band's knot, sticking out
+        px[20, 7] = BW; px[21, 8] = BWS
+    if n == 4:                                                                              # his eyes, in the slit
+        for x in (14, 17):
+            if px[x, 10][3]: px[x, 10] = (216, 200, 144, 255)
+    return im
+
+
+def rene_frames(out):
+    n_out = 0
+    for n in range(5):
+        C.update(RENE_MUMMY if n == 4 else RENE_BASE); C['buckle'] = '#cfd6dc'   # the silver star: the family tell
+        for view, pose, k in RENE_FRAMES:
+            for fr in range(k):
+                name = f'{view}_{pose}{fr + 1}' if k > 1 else f'{view}_{pose}'
+                small = rene_dress(B.draw(view, pose, fr), n)
+                small.save(os.path.join(out, f'rene{n}_{name}.png'))
+                B.detail(small, 'aim' if pose in ('fire2', 'grip') else 'grin').save(os.path.join(out, f'rene{n}_big_{name}.png'))
+                n_out += 1
+    return n_out
+
 
 if __name__ == '__main__':
     for f in os.listdir(OUT):
@@ -123,4 +183,7 @@ if __name__ == '__main__':
                 B.draw(view, pose, fr).save(os.path.join(OUT, f'{who}_{name}.png'))
                 B.draw(view, pose, fr, 64).save(os.path.join(OUT, f'{who}_big_{name}.png'))
                 n += 1
+        # a narrowed-eyes front (the challenger's "their eyes" close-up)
+        B.draw('front', 'stand', 0, 64, expr='aim').save(os.path.join(OUT, f'{who}_big_front_squint.png'))
+    n += rene_frames(OUT)
     print(n, 'frames')

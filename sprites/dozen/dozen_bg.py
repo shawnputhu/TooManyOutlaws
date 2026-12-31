@@ -46,11 +46,17 @@ def quad(d, pts, fill):
     d.polygon([tuple(map(round, p)) for p in pts], fill=fill)
 
 
-def facade(d, X, z0, z1, hgt, kind, rnd):
+def facade(d, X, z0, z1, hgt, kind, rnd, shade=None):
     """One building front along the street at x = X (negative = left side), from depth z0 to z1, hgt metres tall.
     kind picks its look: 'saloon', 'gunsmith', 'bank', or a plain colour for the far row."""
     side = -1 if X < 0 else 1
     P = lambda y, z: proj(X, y, z)
+    # the building's END WALL at its near end (z0): it runs back from the street, away from us, so it shows in the
+    # alley before this building. Drawn first, in a darker shade (it faces away from the sun)
+    endc = {'saloon': '#6e4420', 'gunsmith': '#7a9468', 'bank': '#8e3e2a'}.get(kind)
+    if endc is None:
+        endc = '#%02x%02x%02x' % tuple(int(int(kind[i:i + 2], 16) * 0.72) for i in (1, 3, 5))
+    quad(d, [proj(X, 0, z0), proj(X, hgt, z0), proj(X - side * -8, hgt, z0), proj(X - side * -8, 0, z0)], endc)
     col, line = {'saloon': ('#8a5a2b', '#6e4420'), 'gunsmith': ('#9cb88a', '#7a9468'), 'bank': ('#b5553a', '#8e3e2a')}.get(kind, (kind, '#5a4030'))   # a far-row building: its colour, darker lines
     quad(d, [P(0, z0), P(hgt, z0), P(hgt, z1), P(0, z1)], col)
     # siding lines: planks / clapboard run along the building (they head for the vanishing point); bricks get a grid
@@ -81,8 +87,25 @@ def facade(d, X, z0, z1, hgt, kind, rnd):
     if kind == 'gunsmith':                                    # its red-and-white awning
         for i, zz in enumerate([z0 + k * 0.7 for k in range(int((z1 - z0) / 0.7))]):
             quad(d, [proj(X, 3.0, zz), proj(X - side * 1.0, 2.6, zz), proj(X - side * 1.0, 2.6, zz + 0.7), proj(X, 3.0, zz + 0.7)], '#c0392b' if i % 2 else '#efe8d8')
+    # a false front: the top of the wall steps up in the middle (the classic Western storefront)
+    zm0, zm1 = z0 + (z1 - z0) * 0.2, z0 + (z1 - z0) * 0.8
+    quad(d, [P(hgt, zm0), P(hgt + 0.8, zm0), P(hgt + 0.8, zm1), P(hgt, zm1)], col)
+    d.line([tuple(map(round, P(hgt + 0.8, zm0))), tuple(map(round, P(hgt + 0.8, zm1)))], fill='#3a2414', width=2)
     # the roof line: a dark cap along the top
-    d.line([tuple(map(round, P(hgt, z0))), tuple(map(round, P(hgt, z1)))], fill='#3a2414', width=2)
+    d.line([tuple(map(round, P(hgt, z0))), tuple(map(round, P(hgt, zm0)))], fill='#3a2414', width=2)
+    d.line([tuple(map(round, P(hgt, zm1))), tuple(map(round, P(hgt, z1)))], fill='#3a2414', width=2)
+    # the porch roof over the boardwalk: its underside (we're below it), the front edge, the posts holding it up, and the
+    # shade it throws on the wall (a see-through dark layer, so the planks still show through)
+    out = -side * 1.6
+    if shade is not None:
+        shade.polygon([tuple(map(round, p)) for p in (P(0, z0), P(2.9, z0), P(2.9, z1), P(0, z1))], fill=(20, 10, 5, 70))
+    quad(d, [P(2.9, z0), proj(X + out, 2.9, z0), proj(X + out, 2.9, z1), P(2.9, z1)], '#4a2e1a')
+    quad(d, [proj(X + out, 2.9, z0), proj(X + out, 2.6, z0), proj(X + out, 2.6, z1), proj(X + out, 2.9, z1)], '#7a4b22')
+    zz = z0 + 0.3
+    while zz < z1:
+        a_, b_ = proj(X + out * 0.94, 0.25, zz), proj(X + out * 0.94, 2.6, zz)
+        d.line([tuple(map(round, a_)), tuple(map(round, b_))], fill='#5a3a1c', width=max(1, round(F / zz / 10)))
+        zz += 3.0
     # the boardwalk in front of it
     quad(d, [proj(X, 0.25, z0), proj(X - side * 1.4, 0.25, z0), proj(X - side * 1.4, 0.25, z1), proj(X, 0.25, z1)], '#8a5a2b')
     quad(d, [proj(X - side * 1.4, 0.25, z0), proj(X - side * 1.4, 0.0, z0), proj(X - side * 1.4, 0.0, z1), proj(X - side * 1.4, 0.25, z1)], '#5a3a1c')
@@ -118,16 +141,18 @@ def street(view):
         for y in range(by - 20, by - 12, 2): d.line([(cx - 7, y), (cx + 7, y)], fill='#7a4b22')
     # the two rows of buildings, far ones first so near ones cover them
     if view == 'east':
-        near_row = [('saloon', 1.6, 9, 6.0), ('gunsmith', 9.5, 18, 5.0), ('bank', 18.5, 26, 5.0), ('#a88a5a', 27, 38, 4.0), ('#8a7a6a', 38.5, 52, 4.5)]
-        far_row = [('#b08a60', 2.5, 12, 5.5), ('#7a6a8a', 12.5, 24, 6.5), ('#c9a46a', 24.5, 36, 4.0), ('#9a7050', 36.5, 52, 4.5)]
+        near_row = [('saloon', 1.6, 9, 6.0), ('gunsmith', 10.5, 18, 5.0), ('bank', 19.5, 26, 5.0), ('#a88a5a', 28, 37, 4.0), ('#8a7a6a', 39, 52, 4.5)]
+        far_row = [('#b08a60', 2.5, 11, 5.5), ('#7a6a8a', 13, 23, 6.5), ('#c9a46a', 25, 35, 4.0), ('#9a7050', 37, 52, 4.5)]
         L, R = near_row, far_row
     else:
-        near_row = [('bank', 1.6, 9, 5.0), ('gunsmith', 9.5, 18, 5.0), ('saloon', 18.5, 26, 6.0), ('#a88a5a', 27, 38, 4.0), ('#8a7a6a', 38.5, 52, 4.5)]
-        far_row = [('#9a7050', 2.5, 12, 4.5), ('#c9a46a', 12.5, 24, 4.0), ('#7a6a8a', 24.5, 36, 6.5), ('#b08a60', 36.5, 52, 5.5)]
+        near_row = [('bank', 1.6, 9, 5.0), ('gunsmith', 10.5, 18, 5.0), ('saloon', 19.5, 26, 6.0), ('#a88a5a', 28, 37, 4.0), ('#8a7a6a', 39, 52, 4.5)]
+        far_row = [('#9a7050', 2.5, 11, 4.5), ('#c9a46a', 13, 23, 4.0), ('#7a6a8a', 25, 35, 6.5), ('#b08a60', 37, 52, 5.5)]
         L, R = far_row, near_row
     for row, X in ((L, -7.5), (R, 7.5)):
         for kind, z0, z1, h in reversed(row):
-            facade(d, X, z0, z1, h, kind, rnd)
+            sh = Image.new('RGBA', (W, H)); sd = ImageDraw.Draw(sh)      # this building's shade layer
+            facade(d, X, z0, z1, h, kind, rnd, sd)
+            im.paste(Image.alpha_composite(im.convert('RGBA'), sh).convert('RGB'))
     # a few hitching posts and a barrel along the boardwalks, for scale
     for X, Z in ((-5.8, 5), (5.8, 7), (-5.8, 14), (5.8, 20)):
         a, b = proj(X, 0, Z), proj(X, 1.0, Z)
@@ -139,8 +164,9 @@ def tower():
     """The clock tower close up: black bricks (offset rows, a few cracked), a stone frame round the clock face, the
     face with its twelve hour marks, and the dark belfry arch above (the bell itself is drawn by the page)."""
     im = Image.new('RGB', (W, H)); d = ImageDraw.Draw(im); rnd = random.Random(12)
-    for i, c in enumerate(['#3a3a58', '#4a4466', '#5a5070', '#6a5c78']):            # a dusky sky behind it
-        d.rectangle([0, i * 45, W, i * 45 + 45], fill=c)
+    # the same noon-blue sky as the street shot that shows the tower (your note), bands growing paler downwards
+    for i, c in enumerate(['#4f9ad0', '#62a9da', '#78b8e2', '#90c6e8', '#a9d3ec', '#c2e0ef']):
+        d.rectangle([0, i * 30, W, i * 30 + 30], fill=c)
     x0, x1 = 90, 230
     for row, y in enumerate(range(0, H, 6)):                                       # the bricks
         off = 0 if row % 2 else 7
