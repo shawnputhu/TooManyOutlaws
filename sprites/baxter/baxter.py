@@ -279,16 +279,31 @@ def holsters(p, view, left_full=True, right_full=True):
             p.rect(x, 28, 2, 2, C['pearl']); p.put(x + 1, 29, C['gunL'])
 
 
-def legs(p, view, wide=False):
+def legs(p, view, wide=False, step=None):
+    """step = None standing still, or 0–3 for the walk: 0 and 2 = the stride (feet apart), 1 and 3 = passing (the
+    back foot lifted as it swings through). The far leg is drawn darker so the two read apart."""
     if view == 'side':
-        p.thick(15, 31, 14, 37, 3, C['pantsD']); p.thick(16, 31, 17, 37, 3, C['pants'])    # far leg, near leg
-        p.rect(12, 37, 5, 2, C['bootD']); p.rect(15, 37, 6, 2, C['boot']); p.rect(15, 38, 6, 1, C['bootD'])
-        p.put(14, 38, C['spur'])
+        if step is None:
+            p.thick(15, 31, 14, 37, 3, C['pantsD']); p.thick(16, 31, 17, 37, 3, C['pants'])    # far leg, near leg
+            p.rect(12, 37, 5, 2, C['bootD']); p.rect(15, 37, 6, 2, C['boot']); p.rect(15, 38, 6, 1, C['bootD'])
+            p.put(14, 38, C['spur'])
+            return
+        # a long, confident stride: (foot x, lift) for the near leg and the far leg in each step
+        near, far = [((20, 0), (11, 0)), ((16, 1), (15, 0)), ((11, 0), (20, 0)), ((15, 0), (16, 1))][step]
+        for (fx, lift), pal in ((far, ('pantsD', 'bootD', 'bootD')), (near, ('pants', 'boot', 'bootD'))):
+            p.thick(15.5, 31, fx, 37 - lift, 3, C[pal[0]])
+            p.rect(fx - 2, 37 - lift, 6, 2, C[pal[1]]); p.rect(fx - 2, 38 - lift, 6, 1, C[pal[2]]); p.put(fx - 3, 38 - lift, C['spur'])
         return
     hipL, hipR = (13, 31), (18, 31)
     fL, fR = ((10.5, 38), (20.5, 38)) if wide else ((12.5, 38), (18.5, 38))
     if view == 'q':
         fL, fR = (fL[0] + 0.5, 38), (fR[0] + 1, 38)
+    if step is not None:
+        # walking towards / away from you: one foot lifts and comes in a little as it passes the other
+        lift = [(0, 0), (2, 0), (0, 0), (0, 2)][step]
+        fL = (fL[0] + (0.5 if lift[0] else 0), 38 - lift[0]); fR = (fR[0] - (0.5 if lift[1] else 0), 38 - lift[1])
+        if view == 'q':                                        # turned: the stride also shows a little side to side
+            dx = [-1, 0, 1, 0][step]; fL = (fL[0] + dx, fL[1]); fR = (fR[0] - dx, fR[1])
     for (hx, hy), (fx, fy) in ((hipL, fL), (hipR, fR)):
         p.thick(hx, hy, fx, fy - 1, 4, C['pants'], C['pantsD'])
         if view == 'back':
@@ -337,7 +352,8 @@ def mirror(p, x, y, glint):
 FRAMES = [
     ('front', 'stand', 1), ('q', 'stand', 1), ('side', 'stand', 1), ('back', 'stand', 1),
     ('side', 'draw', 2), ('side', 'fire', 2), ('front', 'fire2', 2),
-    ('q', 'mirror', 2), ('q', 'guitar', 3), ('side', 'twirl', 4), ('q', 'tip', 2)]
+    ('q', 'mirror', 2), ('q', 'guitar', 3), ('side', 'twirl', 4), ('q', 'tip', 2),
+    ('front', 'walk', 4), ('q', 'walk', 4), ('side', 'walk', 4), ('back', 'walk', 4)]
 
 
 def draw(view, pose, frame=0, size=32, expr=None):
@@ -347,7 +363,7 @@ def draw(view, pose, frame=0, size=32, expr=None):
     playing = pose == 'guitar'
     if not playing:
         guitar_on_back(p, view, 'behind')
-    legs(p, view, wide=pose == 'fire2')
+    legs(p, view, wide=pose == 'fire2', step=frame % 4 if pose == 'walk' else None)
     torso(p, view)
     inL = pose != 'fire2'
     inR = pose not in ('draw', 'fire', 'fire2', 'mirror', 'twirl') or (pose == 'draw' and frame == 0)
@@ -365,6 +381,15 @@ def draw(view, pose, frame=0, size=32, expr=None):
             arm(p, 11, 20, 10, 28); arm(p, 20, 20, 22, 28)
         else:
             arm(p, 10, 20, 8, 28); arm(p, 21, 20, 23, 28)
+    elif pose == 'walk':
+        # arms swing opposite to the legs (the hand on the side of the forward foot swings back)
+        sw = [2, 0, -2, 0][frame % 4]
+        if view == 'side':
+            arm(p, 16, 20, 17 - sw, 28)
+        elif view == 'q':
+            arm(p, 11, 20, 10, 28 + sw * 0.5); arm(p, 20, 20, 22, 28 - sw * 0.5)
+        else:
+            arm(p, 10, 20, 8, 28 + sw * 0.5); arm(p, 21, 20, 23, 28 - sw * 0.5)
     elif pose == 'draw':
         # side view: 0 = hand on the grip (gun still holstered), 1 = the gun out and coming up
         if frame == 0:
@@ -399,7 +424,12 @@ def draw(view, pose, frame=0, size=32, expr=None):
         # the arm bends at the elbow (out to the side) and the hand comes up to the hat brim
         up = [1, 3][frame % 2]
         arm(p, 11, 20, 10, 28); p.thick(20, 20, 24, 13, 3, C['shirt'], C['shirtD']); arm(p, 24, 13, 21, 6 - up)
-    return detail(p.im, e) if size == 64 else p.im
+    im = p.im
+    if pose == 'walk' and frame % 2 == 1:
+        # passing step: everything above the belt rises one pixel (the legs stay where they are)
+        # (row 29, the belt's lower edge, stays where it was, so there's no gap between the belt and the legs)
+        top = im.crop((0, 0, 32, 30)); im = im.copy(); im.paste((0, 0, 0, 0), (0, 0, 32, 29)); im.paste(top, (0, -1), top)
+    return detail(im, e) if size == 64 else im
 
 
 def detail(small, expr='grin'):
@@ -463,7 +493,8 @@ LABEL = {'front_stand': 'front', 'q_stand': 'three-quarter', 'side_stand': 'side
          'front_fire21': 'both guns', 'front_fire22': 'both guns · bang', 'q_mirror1': 'mirror',
          'q_mirror2': 'mirror · bang', 'q_guitar1': 'hum', 'q_guitar2': 'sing', 'q_guitar3': 'strum',
          'side_twirl1': 'twirl 1', 'side_twirl2': 'twirl 2', 'side_twirl3': 'twirl 3', 'side_twirl4': 'twirl 4',
-         'q_tip1': 'hat tip', 'q_tip2': 'hat tip · grin'}
+         'q_tip1': 'hat tip', 'q_tip2': 'hat tip · grin',
+         **{f'{v}_walk{i}': f'{n} walk {i}' for v, n in (('front', 'front'), ('q', '¾'), ('side', 'side'), ('back', 'back')) for i in range(1, 5)}}
 
 if __name__ == '__main__':
     for f in os.listdir(OUT):                                  # clear version 1's pictures
@@ -488,7 +519,8 @@ if __name__ == '__main__':
     except Exception:
         F = T = ImageFont.load_default()
     cols = 11; cw, chh = 120, 190
-    sh = Image.new('RGBA', (cols * cw + 20, 2 * chh + 70), (232, 207, 156, 255)); d = ImageDraw.Draw(sh)
+    rows = -(-len(names) // cols)                                 # as many rows as the frames need
+    sh = Image.new('RGBA', (cols * cw + 20, rows * chh + 70), (232, 207, 156, 255)); d = ImageDraw.Draw(sh)
     d.text((20, 14), 'Baxter Scruffs v2 · gameplay sprite, 32×40 (shown ×3)', font=T, fill=(58, 36, 20))
     for i, k in enumerate(names):
         im = Image.open(os.path.join(OUT, f'baxter_{k}.png')).resize((96, 120), Image.NEAREST)
