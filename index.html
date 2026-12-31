@@ -7349,7 +7349,7 @@ PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gs
 GS_CAST={street:()=>STREET,startTrail:()=>{startGsIntro();if(GS)GS.trail=true},wall:()=>BACK,smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish,
- gsArt:()=>({street:STREET,wall:BACK,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss})});
+ gsArt:()=>({street:STREET,wall:BACK,right:RIGHT,left:LEFT,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss})});
 })();
 const MENU_NEW={t0:performance.now(),toast:null};
 function mnUnlocked(){const S_=SAVE,dbg=DBG.unlocked,hi=S_.high||[];return{poker:dbg||(hi[0]||0)>0,noon:dbg||(hi[1]||0)>0,daily:dbg||(hi[2]||0)>0,hotel:dbg||(hi[3]||0)>0,rush:dbg||!!S_.won}}
@@ -8481,5 +8481,5 @@ HOTEL_HUD.add(new WarnEdgeWidget());
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOT_WARN, swShot });
 
 })();
-</script><script>window.DG_APP_VERSION='20261231-1041';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20261231-1229';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

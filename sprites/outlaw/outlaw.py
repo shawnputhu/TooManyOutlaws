@@ -3,7 +3,7 @@
 He's drawn on Baxter's rig (sprites/baxter/baxter.py: the same body, four views, walk, revolver template and large-
 sprite detail pass) with his own look swapped in:
   * colours: a purple shirt, black flat-crowned hat, dark trousers, black boots;
-  * his own face: a scowl (brows slanting down), stubble, a thick moustache, a flat mouth;
+  * his own face: a scowl (brows slanting down), sideburns, stubble, a thick moustache, a mad frown;
   * no guitar and no mirror pouch;
   * a SILVER STAR belt buckle: the family tell he shares with his secret brother, René Rondo.
 
@@ -72,8 +72,15 @@ def face(p, view, expr='grin'):
     p.rect(x0 + (4 if q else 3), 12, 2, 2, C['skinD'])                         # nose
     m0 = x0 + (2 if q else 1)
     p.rect(m0, 14, 6, 1, C['hair'])                                             # the thick moustache
-    p.rect(m0 + 2, 15, 2, 1, C['mouth'])                                        # a flat mouth under it
+    # a mad mouth: a short frown, its corners turned down a pixel (Dec 31, your note)
+    p.rect(m0 + 2, 15, 2, 1, C['mouth']); p.put(m0 + 1, 16, C['mouth']); p.put(m0 + 4, 16, C['mouth'])
+    # sideburns: dark hair down both sides of his face from under the hat to the jaw (the far one is hidden in ¾)
+    for y in range(8, 14):
+        p.put(x0, y, C['hair'])
+        if not q: p.put(x0 + 7, y, C['hair'])
+        else: p.put(x0 + 7, y, C['hair']) if y < 11 else None
     for x in range(x0 + 1, x0 + 7):                                             # stubble along the jaw
+        if x in (m0 + 1, m0 + 4): continue                                      # (not over the frown's corners)
         if x % 2 == 0: p.put(x, 16, STUBBLE)
         else: p.put(x, 17, STUBBLE)
 
