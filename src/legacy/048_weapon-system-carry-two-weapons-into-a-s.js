@@ -26,7 +26,7 @@ PIPES.dailyFor.around('048_weapon-system-carry-two-weapons-into-a-s#29',4829,fun
  const sets=[['six','shotgun'],['six','rifle'],['six','bow'],['shotgun','rifle'],['rifle','bow'],['shotgun','bow'],['shotgun'],['rifle'],['bow'],['six'],['six','gatling'],['six','daggers'],['gatling','daggers'],['rifle','daggers'],['shotgun','gatling']];d.weapons=wUnlocked()?sets[Math.floor(r()*sets.length)]:['six'];return d});
 
 /** Switches to the other weapon (or slot i): a short swap delay with a click; a drawn bow is let down. wReady: is the swap finished. */
-function wSwitch(i){const W=G&&G.W;if(!W||W.slots.length<2)return;i=i==null?1-W.cur:i;if(i===W.cur||!W.slots[i])return;if(W.bw.st==='draw')W.bw.st='ready';W.cur=i;W.swap=tune('wSwap');tone(500,0.04,'square',0.08);setTimeout(()=>tone(900,0.04,'square',0.08),90);hint(WDEF[curW()].short+' ready')}
+function wSwitch(i){const W=G&&G.W;if(!W||W.slots.length<2)return;i=i==null?1-W.cur:i;if(i===W.cur||!W.slots[i])return;if(W.bw.st==='draw')W.bw.st='ready';W.cur=i;W.swap=tune('wSwap');swapPopStart();tone(500,0.04,'square',0.08);setTimeout(()=>tone(900,0.04,'square',0.08),90);hint(WDEF[curW()].short+' ready')}
 function wReady(){return G.W.swap<=0}
 
 /* ---- firing ---- */
@@ -146,7 +146,7 @@ FPC.height=132;
 const FPG=FPC.getContext('2d');
 /** Draws the first-person long gun at the bottom of the screen (kicking when fired, lowered while swapping). */
 function fpView__core(g){const W=G.W,k=curW();if(k==='six')return;const S=WART;FPG.clearRect(0,0,200,132);if(typeof ARMREC!=='undefined')ARMREC.length=0;FPG.imageSmoothingEnabled=false;FPG.save();
- const kick=W.kick,sw=W.swap>0?Math.sin(Math.min(1,W.swap/tune('wSwap'))*Math.PI)*40:0,cv=fOn('coverView')?SS01(G.coverT||0):0,duck=(G.coverT||0)*12*(1-cv),t=performance.now()/1000,sa=fOn('sway')?fV('swayPx'):0;FPG.translate(-40+kick*4+Math.sin(t*1.3)*sa,-30-kick*3+sw+duck+Math.cos(t*0.9)*sa*0.7);
+ const kick=W.kick,sw=W.swap>0?(q=>110*Math.pow(q,2)*(1.9*q-0.9))(Math.min(1,W.swap/tune('wSwap'))):0/* the new gun comes up from below the screen and overshoots a little before it settles */,cv=fOn('coverView')?SS01(G.coverT||0):0,duck=(G.coverT||0)*12*(1-cv),t=performance.now()/1000,sa=fOn('sway')?fV('swayPx'):0;FPG.translate(-40+kick*4+Math.sin(t*1.3)*sa,-30-kick*3+sw+duck+Math.cos(t*0.9)*sa*0.7);
  if(k==='shotgun'){const s=W.sg;FPG.translate(0,0);if(kick>0){FPG.translate(150,96);FPG.rotate(-kick*0.12);FPG.translate(-150,-96)}S.fpShotF2(FPG,s.rel?0.15+s.p*1.8:0);}
  else if(k==='rifle'){const r=W.rf;if(kick>0){FPG.translate(170,100);FPG.rotate(-kick*0.08);FPG.translate(-170,-100)}if(r.rel)S.fpRifleF3(FPG,rfRelT(r.p*rfRelLen(r.need),r.need));else S.fpRifleD3(FPG,r.bolt>0?(1-r.bolt)*1.5:0);}
  else if(k==='bow'){const b=W.bw,br=bowAim(b);if(b.st==='nock')S.bowFP(FPG,b.t*1.15,null,br);else if(b.st==='ready')S.bowFP(FPG,1.15,0,br);else if(b.st==='draw')S.bowFP(FPG,1.4,b.charge,br);else S.bowFP(FPG,2.12+b.loose/0.4*0.53,null,br)}
@@ -164,10 +164,10 @@ function wHUD__core(g){if(!G||!G.W||!wLong())return false;const W=G.W,k=curW();f
  return true}
 /** The RELOADING bar, and the swap button (labelled with the weapon you'd switch to). */
 function relBar(g,p){const x=410,y=426,w=140;rr(g,x,y,w,10,5);g.fillStyle='rgba(20,10,4,0.6)';g.fill();g.fillStyle='#f2c94c';g.fillRect(x+2,y+2,(w-4)*Math.min(1,p),6);sans(g,'RELOADING',480,y-10,12,'#fff8ec','center',800)}
-function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fillStyle='rgba(255,248,236,0.9)';g.fill();g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
+function drawSlots(g){for(const s of slotRects()){const P=swapPop(),pcx=s.x+s.w/2,pcy=s.y+s.h/2;g.save();g.translate(pcx,pcy);g.scale(P.sx,P.sy);g.translate(-pcx,-pcy);/* squash and stretch on the press */rr(g,s.x,s.y,s.w,s.h,18);g.fillStyle='rgba(255,248,236,0.9)';g.fill();if(P.glow>0){g.fillStyle=`rgba(242,201,76,${0.85*P.glow})`;g.fill()}g.lineWidth=2.5;g.strokeStyle='#7a4b22';g.stroke();
  // two little arrows = swap
  const ax=s.x+18,ay=s.y+s.h/2;g.strokeStyle='#7a4b22';g.lineWidth=2.5;g.lineCap='round';g.beginPath();g.moveTo(ax-8,ay-4);g.lineTo(ax+8,ay-4);g.lineTo(ax+4,ay-8);g.moveTo(ax+8,ay+4);g.lineTo(ax-8,ay+4);g.lineTo(ax-4,ay+8);g.stroke();
- const lab=WDEF[s.k].short,tx=s.x+32+(s.w-38)/2;let fs=14;g.font='800 '+fs+'px system-ui,-apple-system,Segoe UI,sans-serif';while(fs>10&&g.measureText(lab).width>s.w-40){fs--;g.font='800 '+fs+'px system-ui,-apple-system,Segoe UI,sans-serif'}sans(g,lab,tx,s.y+s.h/2-(TOUCH?0:5),fs,'#4a2c14','center',800);if(!TOUCH)sans(g,'Q / wheel',tx,s.y+s.h/2+10,9,'#8a6a4a','center',700)}
+ const lab=WDEF[s.k].short,tx=s.x+32+(s.w-38)/2;let fs=14;g.font='800 '+fs+'px system-ui,-apple-system,Segoe UI,sans-serif';while(fs>10&&g.measureText(lab).width>s.w-40){fs--;g.font='800 '+fs+'px system-ui,-apple-system,Segoe UI,sans-serif'}sans(g,lab,tx,s.y+s.h/2-(TOUCH?0:5),fs,'#4a2c14','center',800);if(!TOUCH)sans(g,'Q / wheel',tx,s.y+s.h/2+10,9,'#8a6a4a','center',700);g.restore()}
 }
 // Draw the swap button on the HUD.
 PIPES.drawHUD.around('048_weapon-system-carry-two-weapons-into-a-s#38',4838,function(_h,g){_h(g);if(G&&G.W)drawSlots(g)});

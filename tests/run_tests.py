@@ -155,6 +155,24 @@ async def t_gunsmith(b, port):
             G.start('shot'); for (let i = 0; i < 150; i++) step(); G.pop(); for (let i = 0; i < 60; i++) { step(); X.render(); } return out; }""")
         ok, info = await shot(pg, 'gunsmith_aim_' + tag); bad = {k: v for k, v in r.items() if v is not True}
         record('gunsmith scene: ' + tag, not bad and ok and not pg.errs, f'{bad} {info} {pg.errs[:2]}'); await pg.context.close()
+async def t_early_press(b, port):
+    """A shot pressed a moment early is remembered: the rifle's bolt, the shotgun's reload, the six-shooters' first round, and during a swap; once only; dropped if you duck; a dull tick if far too early. Same in the Hotel. The swap button pops on the press, and Pop out counts just before its prompt."""
+    for touch in (False, True):
+        pg = await new_page(b, port, touch)
+        r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; X.startStage(0, true, true); window.__step(400); const G = X.get_G(); G.hp = 99;
+            const calm = () => { G.hp = 12; G.coverTarget = 0; G.coverT = 0; G.enemies.forEach(e => { e.timer = 99; e.tmax = 99; }); }, go = n => { for (let i = 0; i < n; i++) { calm(); window.__step(1); } };
+            G.W = X.makeW(['rifle', 'shotgun']); go(60); const W = G.W, rf = W.rf, sg = W.sg; X.setMX(480, 60);
+            const wait = f => { for (let i = 0; i < 400 && !f(); i++) go(1); }, E = X.EARLY, ready = (w, s) => X.WEAPONS.get(w).readyIn(X.SHOOTER_CTX, s);
+            X.wFire(); out.fires = rf.n === 4 && rf.bolt > 0; X.wFire(); out.farTooEarly = rf.n === 4 && !E.kept; wait(() => ready('rifle', rf) < 0.2); X.wFire(); X.wFire(); out.keptAtOnce = rf.n === 4 && !!E.kept; go(20); out.boltThenFires = rf.n === 3; wait(() => rf.bolt <= 0); go(30); out.onlyOnce = rf.n === 3;
+            X.wFire(); wait(() => ready('rifle', rf) < 0.2); X.wFire(); G.coverTarget = 1; window.__step(40); out.duckDrops = rf.n === 2 && !E.kept; go(60); out.duckDrops2 = rf.n === 2;
+            X.wSwitch(1); const p = X.swapPop(); out.popSameFrame = p.sy < 0.8 && p.sx > 1.1 && p.glow > 0.9; X.wFire(); out.swapKept = sg.shells === 2 && !!E.kept; X.render(); wait(() => W.swap <= 0); go(3); out.swapFires = sg.shells === 1;
+            go(60); X.wReload(); wait(() => ready('shotgun', sg) < 0.2); X.wFire(); out.reloadKept = !!E.kept; go(25); out.reloadFires = sg.shells === 1 && !sg.rel; window.__adv(600); out.popSettles = X.swapPop().sx === 1;
+            X.wSwitch(0); const n0 = rf.n; X.wFire(); X.wSwitch(1); go(60); out.swapAwayDrops = rf.n === n0;
+            G.W = X.makeW(['six']); G.L.mag = []; G.R.mag = []; go(5); const s0 = G.shots; X.reloadBoth(); window.__step(3); X.fireTouch(480, 60, true); out.sixKept = G.shots === s0 && !!E.kept; go(20); out.sixFires = G.shots > s0 && G.L.reloading;
+            X.startHotelRun(['rifle', 'six']); window.__step(30); const H = X.htGet(); H.intro = false; H.cover = H.coverTgt = 0; window.__step(60); const hr = H.W.rf, still = () => { H.hp = 12; H.over = null; window.__step(1); };
+            X.htShoot(false); const a = hr.n; for (let i = 0; i < 400 && X.WEAPONS.get('rifle').readyIn(X.SHOOTER_CTX, hr) > 0.2; i++) still(); X.htShoot(false); out.hotelKept = hr.n === a && !!E.kept; X.render(); for (let i = 0; i < 20; i++) still(); out.hotelFires = hr.n === a - 1;
+            const S = window.__GS2; S.start('shot'); const tick = n => { for (let i = 0; i < n; i++) { window.__adv(1000 / 60); X.update(1 / 60); } }; tick(60); X.onKey('KeyW'); const tooSoon = !!S.GS.sub.early; tick(30); X.onKey('KeyW'); out.gsEarly = !tooSoon && S.GS.sub.ph === 'open' && S.GS.sub.early; tick(30); out.gsPops = S.GS.sub.ph === 'pop' || S.GS.sub.ph === 'aim'; return out; }""")
+        bad = {k: v for k, v in r.items() if v is not True}; record('early press: ' + ('touch' if touch else 'pc'), not bad and not pg.errs, f'{bad} {pg.errs[:2]}'); await pg.context.close()
 async def t_deadeye_switch(b, port):
     """Dead-eye's master switch: off (the default) it's gone from the HUD, buttons, keys, power-ups, shop, lessons, Hotel and How to Shoot; on, it's all back."""
     for touch in (False, True):
@@ -444,7 +462,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

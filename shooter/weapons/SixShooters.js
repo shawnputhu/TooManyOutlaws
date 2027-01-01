@@ -93,6 +93,13 @@ export class SixShootersWeapon extends Weapon {
     if (any) ctx.reloadOpen();
   }
 
+  /** Seconds each round takes to go in, for this gun now (see update for the rules). @param {SixContext} ctx @param {object} gun */
+  perRound(ctx, gun) {
+    return (gun.clearing ? 0.4 : 1.6 / 6 * (ctx.modifier('rusty') ? 2 : 1))
+      / Math.max(0.05, ctx.tune('reload'))
+      / (1 + ctx.reloadPowerUps() * ctx.tune('clockR') / 100);
+  }
+
   /**
    * Every frame: loads rounds into reloading guns one at a time, and fades the flash and empty outlines.
    *
@@ -108,9 +115,7 @@ export class SixShootersWeapon extends Weapon {
   update(ctx, L, R, dt) {
     for (const gun of [L, R]) {
       if (gun.reloading) {
-        const per = (gun.clearing ? 0.4 : 1.6 / 6 * (ctx.modifier('rusty') ? 2 : 1))
-          / Math.max(0.05, ctx.tune('reload'))
-          / (1 + ctx.reloadPowerUps() * ctx.tune('clockR') / 100);
+        const per = this.perRound(ctx, gun);
         gun.rt += dt;
         while (gun.rt >= per && gun.mag.length < 6) { gun.rt -= per; gun.mag.push('silver'); ctx.roundIn(); }
         if (gun.mag.length >= 6) {                       // full: reloading is over

@@ -45,6 +45,12 @@ export class ShotgunWeapon extends Weapon {
     if (!s.shells) ctx.later(() => { if (ctx.isCurrent(W) && !s.shells && !s.rel) ctx.reload(); }, 350);
   }
 
+  /** Seconds until it can fire: the rest of the reload, or the pause after a shot. Empty and not reloading: Infinity. */
+  readyIn(ctx, s) {
+    if (s.rel) return Math.max(0.001, (1 - s.p) * 1.8 / (ctx.tune('sgRel') * ctx.reloadMul()));
+    return s.shells ? s.cd : Infinity;
+  }
+
   /** Starts a reload, unless it's already reloading or full. Remembers how many shells are going in. */
   reload(ctx, s, W) {
     if (s.rel || s.shells >= 2) return;
@@ -123,6 +129,12 @@ export class RifleWeapon extends Weapon {
     ctx.shotFx(hit, 1.6, 2);
     if (r.n > 0) { r.bolt = 1; ctx.later(() => ctx.sound('rifle', 'reload'), 180); }
     else ctx.later(() => { if (ctx.isCurrent(W) && !r.n && !r.rel) ctx.reload(); }, 400);
+  }
+
+  /** Seconds until it can fire: the rest of the reload, or of the bolt. Empty and not reloading: Infinity. */
+  readyIn(ctx, r) {
+    if (r.rel) return Math.max(0.001, (1 - r.p) * RifleWeapon.reloadLength(r.need) / (ctx.tune('rfRel') * ctx.reloadMul()));
+    return r.n ? r.bolt * 1.5 / ctx.tune('rfBolt') : Infinity;
   }
 
   /** Starts a reload (unless reloading or full). Reloading also finishes any bolt work. */

@@ -47,6 +47,10 @@ game through a **ShooterContext** (aim point, hit tests, sounds, hints, timers).
 another mode gives the same weapons its own context. The unit tests in `tests/engine/shooter.test.mjs` run the weapons with a
 tiny fake context, with no game at all.
 
+**Early presses** (`src/game/190_early_press.js`): one shot pressed a moment too soon is remembered and fired when the gun is
+ready. A weapon joins in by having `readyIn(ctx, state)` (seconds until it can fire). Dead-eye has one master switch,
+`deadEyeOn()` (tuner `deOn`, off by default): check it, or `GAME_MODES.uses('deadEye')`, anywhere Dead-eye shows or acts.
+
 Outlaws work the same way. `game/systems/OutlawBehaviours.js` is a state machine: one behaviour per state (appear, active,
 hide, hidden, flee, dying, jump, fall, airdie) plus overrides that take an outlaw over for a while (knock-back, the red
 outlaw's moves, window knock-outs, death animations), checked highest order first. Add a state with

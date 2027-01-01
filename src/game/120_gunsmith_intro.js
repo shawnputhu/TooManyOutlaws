@@ -590,7 +590,7 @@ function gsUpdateRest(dt){const S_=GS;S_.t+=dt;S_.clock+=dt;
   else if(sb.ph==='reloading'){const per=1.6/6;for(const gun of [S_.L,S_.R]){if(!gun.reloading)continue;gun.rt+=dt;while(gun.rt>=per&&gun.mag.length<6){gun.rt-=per;gun.mag.push('silver');if(gun===S_.L)gsCue('load')}if(gun.mag.length>=6){gun.reloading=false;gun.rt=0}}if(!S_.L.reloading&&!S_.R.reloading){gsCue('rclose');sb.ph='ready';sb.t=0}}
   else if(sb.ph==='ready'){if(sb.t>=1.0)gsGo('shot')}}
  else if(S_.st==='shot'){if(!S_.sub)S_.sub={ph:'open',t:0};const sb=S_.sub;sb.t+=dt;
-  if(sb.ph==='open'&&sb.t>=1.9){sb.ph='await';sb.t=0;gsCue('prompt')}
+  if(sb.ph==='open'&&sb.t>=1.9){if(sb.early)gsPopOut();else{sb.ph='await';sb.t=0;gsCue('prompt')}}
   else if(sb.ph==='hit'&&sb.t>=2.6)gsGo('gone')}
  else if(S_.st==='gone'){if(S_.t>=10.5)gsGo('sale')}
  else if(S_.st==='sale'){if(!S_.sub)S_.sub={li:0,lt:0,T:0,pT:null};const sb=S_.sub,hold=sb.li<D8.length?s8Hold(sb.li):(sb.li-1===6?D8[7][0]-0.12:T8.end-0.05);sb.pT=sb.T;if(sb.T<hold)sb.T=Math.min(hold,sb.T+dt);if(sb.li<D8.length&&sb.T>=D8[sb.li][0])sb.lt+=dt}}
@@ -601,13 +601,17 @@ function gsAdvance(){const sb=GS&&GS.sub;if(!GS||GS.st!=='sale'||!sb||sb.lt<2)re
 function gsReload(){const sb=GS.sub;if(GS.st==='barrel'&&sb&&sb.ph==='reload'){GS.L.reloading=GS.R.reloading=true;GS.L.rt=GS.R.rt=0;sb.ph='reloading';sb.t=0;gsCue('ropen')}}
 /** True if the click is on the pause button. */
 function gsPauseClick(){const p=pausePos();return Math.hypot(mx-p.x,my-p.y)<26}
+/** You come out from behind the barrel to shoot. */
+function gsPopOut(){GS.sub.ph='pop';GS.sub.t=0;gsCue('pop')}
+/** You pressed Pop out. In the last 0.6 s before its prompt the press counts too: it clicks at once and you pop out the moment you can. */
+function gsPopPress(){const sb=GS.sub;if(GS.st!=='shot'||!sb)return;if(sb.ph==='await')gsPopOut();else if(sb.ph==='open'&&sb.t>=1.3&&!sb.early){sb.early=true;SFX.click()}}
 // Hooks into the game while the scene is the screen ('gsintro'): its update, keys, clicks, right-clicks and finger tracking.
 PIPES.update.around('120_gunsmith_intro#1',12001,function(_u,rdt){if(MODE==='gsintro'){if(GS)gsUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)});
 PIPES.onKey.around('120_gunsmith_intro#2',12002,function(_k,code){if(MODE!=='gsintro'||!GS)return _k(code);if(SETT)return _k(code);
  if(code==='KeyP'||code==='Escape'){GS.paused=!GS.paused;SFX.click();return}if(code==='KeyM'){muted=!muted;return}if(GS.paused)return;
- if(gsAdvance())return;if(code==='KeyR')gsReload();if(code==='KeyW'&&GS.st==='shot'&&GS.sub&&GS.sub.ph==='await'){GS.sub.ph='pop';GS.sub.t=0;gsCue('pop')}});
+ if(gsAdvance())return;if(code==='KeyR')gsReload();if(code==='KeyW')gsPopPress()});
 PIPES.onLeft.around('120_gunsmith_intro#3',12003,function(_l){if(MODE!=='gsintro'||!GS)return _l();if(SETT||GS.paused)return _l();if(gsPauseClick()){GS.paused=true;SFX.click();return}
- if(gsAdvance())return;if(GS.st==='shot'&&GS.sub&&GS.sub.ph==='await'){if(gsPopHit()){GS.sub.ph='pop';GS.sub.t=0;gsCue('pop')}return}if(TOUCH){if(GS.st==='barrel'&&GS.sub&&GS.sub.ph==='reload'){gsReload();return}}gsFire()});
+ if(gsAdvance())return;if(GS.st==='shot'&&GS.sub&&(GS.sub.ph==='await'||GS.sub.ph==='open')){if(gsPopHit())gsPopPress();return}if(TOUCH){if(GS.st==='barrel'&&GS.sub&&GS.sub.ph==='reload'){gsReload();return}}gsFire()});
 PIPES.onRight.around('120_gunsmith_intro#4',12004,function(_r){if(MODE!=='gsintro'||!GS)return _r();if(!GS.paused&&!SETT){if(!gsAdvance())gsReload()}});
 addEventListener('pointerdown',e=>{if(GS&&MODE==='gsintro'&&TOUCH)GS.ptr=true});addEventListener('pointerup',()=>{if(GS)GS.ptr=false});addEventListener('pointercancel',()=>{if(GS)GS.ptr=false});
 // the skip row in Settings, only while the scene is playing

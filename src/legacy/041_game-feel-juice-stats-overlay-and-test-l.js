@@ -16,7 +16,7 @@ const FROWS=[
  ['casings','Casings fall out on reload','Reload',[['casN','Most casings',1,6,1,6,'']]],
  ['active','Active reload (tap reload again in the sweet spot)','Reload',[['arPos','Sweet spot position',0.15,0.8,0.05,0.45,''],['arSize','Sweet spot size',0.05,0.4,0.01,0.16,''],['arFumble','Fumble delay',0,1.5,0.05,0.45,'s']]],
  ['numJuice','Score count-up, heart shake, cylinder pop, combo wobble','UI',[['scoreRate','Count-up speed',1,20,1,9,'']]],
- ['buffer','Input buffering (early presses still count)','Input',[['bufMs','Window',0,300,10,150,'ms']]],
+ ['buffer','Input buffering (early presses still count)','Input',[['bufMs','Window',0,300,10,150,'ms'],['earlyMs','Before a reload or bolt is done',0,600,10,250,'ms']]],
  ['pad','Generous hit areas','Input',[['padPC','Mouse',0,16,1,3,'px'],['padTouch','Touch',0,24,1,10,'px']]],
  ['grace','Late-duck grace','Input',[['graceMs','Window',0,200,10,80,'ms']]],
  ['preload','Load the boss music while the stage plays','Input',[]],

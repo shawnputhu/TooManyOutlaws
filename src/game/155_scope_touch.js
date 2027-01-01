@@ -22,7 +22,7 @@ cv.addEventListener('touchstart',e=>{if(!TOUCH||RST.id!=null||!RS.on||!G||MODE!=
 // (so small finger movements cover the screen), kept 10 px inside the edges.
 cv.addEventListener('touchmove',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){const[x,y]=tPos(t);RST.moved+=Math.hypot(x-RST.lx,y-RST.ly);if(RS.on){RS.cx=clamp(RS.cx+(x-RST.lx)*1.6,10,W-10);RS.cy=clamp(RS.cy+(y-RST.ly)*1.6,10,H-10)}RST.lx=x;RST.ly=y}},{capture:true,passive:true});
 // Finger up: if it was a tap, fire if the rifle's ready; otherwise show "Wait for the bolt" above the crosshair.
-addEventListener('touchend',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){RST.id=null;if(RST.moved<14&&RS.on&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else{const r=G.W.rf;if(r&&r.bolt>0)pop(T('Wait for the bolt'),RS.cx,RS.cy-60,'#f2c94c',16)}}e.stopImmediatePropagation()}},true);
+addEventListener('touchend',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){RST.id=null;if(RST.moved<14&&RS.on&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else{const r=G.W.rf;wFire();/* a little early: remembered (190_early_press.js) */if(r&&r.bolt>0&&!EARLY.kept)pop(T('Wait for the bolt'),RS.cx,RS.cy-60,'#f2c94c',16)}}e.stopImmediatePropagation()}},true);
 // The system cancelled the touch (e.g. a notification came up): stop following it.
 addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===RST.id)RST.id=null},true);
 if(window.__TESTMODE)Object.assign(window.__DGX,{RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});

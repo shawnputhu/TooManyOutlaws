@@ -103,7 +103,7 @@ function hotelUpdate(dt){const H_=HT;if(!H_)return;if(H_.intro||H_.over){if(H_.o
  for(const p of H_.pops)p.t+=dt;H_.pops=H_.pops.filter(p=>p.t<1.3);for(const f of H_.fx)f.t+=dt;H_.fx=H_.fx.filter(f=>f.t<0.6);
  for(const p of H_.pickups){p.t+=dt}H_.pickups=H_.pickups.filter(p=>p.t<8&&!p.got)}
 // shooting
-function htShoot(both){const H_=HT;if(H_.over||H_.intro)return;if(H_.coverTgt){H_.coverTgt=0;return}if(htLong()){htFireLong();return}
+function htShoot(both){const H_=HT;if(H_.over||H_.intro)return;if(H_.coverTgt){H_.coverTgt=0;return}if(htEarly(both))return;if(htLong()){htFireLong();return}
  // which gun: A or D held picks it, both fire together, otherwise they take turns (the one with rounds left)
  const L=H_.gL,R=H_.gR;let guns;if(both||(keys.KeyA&&keys.KeyD))guns=[L,R];else{const first=keys.KeyA?L:keys.KeyD?R:((H_.next=1-H_.next)===0?L:R),other=first===L?R:L;guns=[first.mag.length||!other.mag.length?first:other]}
  if(dbgOn('ammo'))for(const q of guns){q.jam=false;if(!q.mag.length)q.mag.push('silver')}

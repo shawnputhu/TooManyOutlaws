@@ -49,6 +49,8 @@ export class Weapon {
   /** @param {any} g @param {number} x @param {number} y */ drawCrosshair(g, x, y) {}
   // ready — can it fire right now (not reloading, cooled down)?
   /** @returns {boolean} */ get ready() { return true; }
+  // readyIn (optional) — a weapon that can take an early press adds readyIn(ctx, state): the seconds until it can fire
+  // (0 = now, Infinity = not without doing something first, such as starting a reload). See 190_early_press.js.
 }
 
 /** WEAPON REGISTRY — the list of every weapon, looked up by its code name. */
