@@ -31,3 +31,6 @@ function currentModeId() {
 // Every frame, before the update runs, start the mode that fits (does nothing if it's already running).
 PIPES.update.around('modes_follow_state', 9990, function (next, rdt) { GAME_MODES.start(currentModeId()); return next(rdt); });
 if (window.__TESTMODE) Object.assign(window.__DGX, { GAME_MODES, BOSS_REGISTRY, currentModeId, currentBoss });
+
+// Dead-eye has its own master switch (deadEyeOn), on top of which modes use it: asking about 'deadEye' checks both.
+{ const uses0 = GAME_MODES.uses; GAME_MODES.uses = function (name) { return uses0.call(this, name) && (name !== 'deadEye' || deadEyeOn()); }; }

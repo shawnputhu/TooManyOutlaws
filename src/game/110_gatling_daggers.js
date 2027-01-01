@@ -704,7 +704,7 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
   if (k === 'daggers') return { name: 'Smoke & Daggers', sub: '5 daggers in each hand · Gunsmith $' + tune('wPrice'), lines: [
     ['Throw', `${tc ? 'Tap' : 'Click'} to throw a Spanish dagger, hands taking turns: it snaps to the head or body for 1 damage. Tougher outlaws are pinned: they can't move or hide, but still shoot.`],
     ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back, and every power-up on screen flies to you (in cover too). Pulled from an outlaw, a dagger can shake loose one more.`],
-    ['Smoke', `${tc ? 'The smoke button' : 'D or the smoke button'}: ${t(tune('smFuse'))} s fuse, then ${t(tune('smFreeze'))} s of frozen time behind the smoke. ${tc ? 'Tap' : 'Click'} where the outlaws were (up to 10 markers); the daggers fly when time runs again. Dead-eye works the same way.`],
+    ['Smoke', `${tc ? 'The smoke button' : 'D or the smoke button'}: ${t(tune('smFuse'))} s fuse, then ${t(tune('smFreeze'))} s of frozen time behind the smoke. ${tc ? 'Tap' : 'Click'} where the outlaws were (up to 10 markers); the daggers fly when time runs again.${deadEyeOn() ? ' Dead-eye works the same way.' : ''}`],
     ['Bombs', `${tune('smStart')} to start; buy more at the Gunsmith; up to ${tune('smMax')} per level. Smoke power-ups add one.`],
     ['Bosses', `Each dagger in a boss slows him ${tune('dgBossSlow')}%, up to ${tune('dgBossMax')}%.`]] };
   return jt0(k); }; }

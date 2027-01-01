@@ -181,8 +181,8 @@ function drawShop(g){g.fillStyle='#3a2414';g.fillRect(0,0,W,H);g.drawImage(SP.bl
  rr(g,170,60,620,440,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
  txt(g,'The 5 Cent Shop',480,100,36,'#4a2c14');sans(g,`Last bounty: +${fmt(RUSH.last||0)}   ·   Outlaws caught: ${RUSH.beaten} of 9`,480,134,14,'#7a5a3a');
  txt(g,`Your bounty: ${money(RUSH.wallet)}`,480,170,24,'#9a1f18');
- const items=[['health','Health','+2 hearts',RUSH.hp>=12,`You have ${RUSH.hp} / 12`],['deadeye','Dead-eye','+1 bar',RUN.deadeye>=5,`You have ×${Math.ceil(RUN.deadeye-1e-6)}`]];
- items.forEach(([k,n,d,maxed,have],j)=>{const x=210+j*280;rr(g,x,196,260,190,18);g.fillStyle='#f6e7c8';g.fill();const spr=SP.p[k];g.drawImage(spr,x+130-spr.width*4,212,spr.width*8,spr.height*8);txt(g,n,x+130,286,22,'#4a2c14');sans(g,`${d} · ${have}`,x+130,310,13,'#7a5a3a');
+ const items=[['health','Health','+2 hearts',RUSH.hp>=12,`You have ${RUSH.hp} / 12`],['deadeye','Dead-eye','+1 bar',RUN.deadeye>=5,`You have ×${Math.ceil(RUN.deadeye-1e-6)}`]].filter(i=>i[0]!=='deadeye'||deadEyeOn());
+ items.forEach(([k,n,d,maxed,have],j)=>{const x=(items.length>1?210:350)+j*280;rr(g,x,196,260,190,18);g.fillStyle='#f6e7c8';g.fill();const spr=SP.p[k];g.drawImage(spr,x+130-spr.width*4,212,spr.width*8,spr.height*8);txt(g,n,x+130,286,22,'#4a2c14');sans(g,`${d} · ${have}`,x+130,310,13,'#7a5a3a');
   const price=RUSH.price[k],can=!maxed&&RUSH.wallet>=price;button(g,x+30,326,200,46,maxed?'Maxed out':`Buy · ${fmt(price)}`,()=>{RUSH.wallet-=price;RUSH.price[k]+=250;if(k==='health')RUSH.hp=Math.min(12,RUSH.hp+2);else RUN.deadeye=Math.min(DE_MAX,RUN.deadeye+1);SFX.coin()},{disabled:!can,fill:'#f2c94c',size:17})});
  sans(g,'Prices go up by 250 every time you buy.',480,404,13,'#7a5a3a');
  button(g,330,424,300,52,`Next: ${BOSSDEF[RUSH.i+1].name}`,()=>{RUSH.i++;rushBoss()},{size:18,fill:'#f2c94c'})}
@@ -198,7 +198,7 @@ function drawRushRes(g){const r=RUSHRES,info=r.won?null:failInfo(r.reason,r.dmg,
 /** Draws the pause menu: the controls page, or the button list for the current mode (from PAUSE_MENU). */
 function drawPauseMenu__core(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);
  if(PAUSEVIEW==='controls'){rr(g,200,70,560,400,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Controls',480,108,30,'#4a2c14');
-  const rows=TOUCH?TOUCHROWS:[['Mouse','Aim'],['Hold A + left-click','Fire left gun'],['Hold D + left-click','Fire right gun'],['A + D + left-click','Fire both, double damage'],['A or D + right-click','Reload that gun (Casual Pilgrim: R reloads both)'],['W','Pop out of cover or duck back in / speed up the horse'],['S','Pop out with Dead-eye on / dodge on the horse'],['Hold Space','Dead-eye slow motion'],['P or Esc','Pause'],['M','Mute']];
+  const rows=TOUCH?TOUCHROWS:[['Mouse','Aim'],['Hold A + left-click','Fire left gun'],['Hold D + left-click','Fire right gun'],['A + D + left-click','Fire both, double damage'],['A or D + right-click','Reload that gun (Casual Pilgrim: R reloads both)'],['W','Pop out of cover or duck back in / speed up the horse'],...(deadEyeOn()?[['S','Pop out with Dead-eye on / dodge on the horse'],['Hold Space','Dead-eye slow motion']]:[['S','Dodge on the horse']]),['P or Esc','Pause'],['M','Mute']];
   rows.forEach((r,k)=>{sans(g,r[0],240,146+k*26,14,'#4a2c14','left',700);sans(g,r[1],480,146+k*26,14,'#7a5a3a','left')});button(g,380,412,200,44,'Back',()=>{PAUSEVIEW='main'},{fill:'#f2c94c'});return}
  const items=(PAUSE_MENU[MODE]||campaignPauseItems)();drawPausePanel(g,items)}
 /** Pause menus by mode: PAUSE_MENU.myMode = () => [[label, callback], ...]. Modes not listed use the campaign's list. */

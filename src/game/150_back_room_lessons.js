@@ -48,6 +48,9 @@ const LES_SAY={
  a_de:'You already did the Dead-eye. Did you get how that works?',a_cover:'You already used your cover. Did you get how that works?',a_pu:'You already shot the power-ups. Did you get what they do?',
  x_flip:'Each gun does 1 damage; fire both together for 2. Six shots in each.',
  x_rs:'Reloading puts bullets back one at a time, and both guns can reload together. Swap to carry two weapons into a fight.',
+ // the same lines without Dead-eye (_nd = no Dead-eye), used while it's switched off; each has its own, shorter clip
+ t_cover_pc_nd:'Cover next. W ducks behind the wall, W again pops you out.',t_cover_tc_nd:'Cover next. Tap Hide to duck, Pop out to come back up.',
+ x_cover_nd:'In cover nothing can hit you, but you can\u2019t shoot.',x_pu_nd:'Golden bullets hit for 3, the star\u2019s extra score, the clock speeds reloads, the heart heals.',
  x_de:'Dead-eye slows the world down. It burns the blue bar, so line up your shots fast.',
  x_cover:'In cover nothing can hit you, but you can\u2019t shoot. Pop out in Dead-eye to get the jump on \u2019em.',
  x_pu:'Golden bullets hit for 3, Dead-eye gives you a bar, the star\u2019s extra score, the clock speeds reloads, the heart heals.'};
@@ -116,6 +119,8 @@ const LES_DEF={
    t_gspin_tc:'Hold your finger down. She takes a couple of seconds to spin up, then she don\u2019t stop. Flip one.',
    t_gsweep:'Now keep holding and sweep across the rails. Flip three in one burst. The gold ring follows your aim, a touch behind.',
    t_gcool:'Watch the heat bar. Fire till it\u2019s past halfway, then let go and let her cool. Ten seconds straight and she locks up.',
+   t_cover_pc_nd:'Cover next. She won\u2019t let you duck while she\u2019s firing, so let go first. W ducks, W pops you out.',
+   t_cover_tc_nd:'Cover next. She won\u2019t let you duck while she\u2019s firing, so lift first. Tap Hide to duck, Pop out to come up.',
    t_cover_pc:'Cover next. She won\u2019t let you duck while she\u2019s firing, so let go first. W ducks, W pops you out, S pops out in Dead-eye.',
    t_cover_tc:'Cover next. She won\u2019t let you duck while she\u2019s firing, so lift first. Tap Hide to duck, Pop out to come up, Dead-eye pops you out slow.',
    over:'Overheated! Now you wait till she cools all the way. Let go sooner next time.',
@@ -214,6 +219,8 @@ function lesRoom(L_,st){const g=LES_LC.getContext('2d'),R=lesR(g),th=st.th;g.cle
   for(const c of P.C){const y=c.y+k*c.v,x=c.x+Math.sin(k*3+c.ph)*5;if(y>182||y<-2)continue;R(Math.round(x),Math.round(y),Math.abs(Math.sin(k*6+c.ph))>0.5?2:1,1,c.c)}}
  L_.save();L_.imageSmoothingEnabled=false;L_.drawImage(LES_LC,0,0,960,540);L_.restore()}
 // ---- state ----
+/** A lesson with Dead-eye taken out while it's switched off: no Dead-eye tasks, a shorter cover task, and no Dead-eye power-up. */
+function lesNoDeadEye(D){if(deadEyeOn())return D;return Object.assign({},D,{tasks:D.tasks.filter(x=>x.k!=='de'&&x.k!=='dde').map(x=>x.k==='cover'?{k:'cover',t:'Cover: duck, then pop out'}:x),tok:D.tok.filter(t=>t!=='deadeye')})}
 /**
  * Starts a lesson for weapon k. o.back = what to do when you leave (default: back to Smitty's counter).
  *  - Loads the counter's sounds and the range's pictures; gives you 3 Dead-eye bars; stops the music.
@@ -227,9 +234,9 @@ function lesRoom(L_,st){const g=LES_LC.getContext('2d'),R=lesR(g),th=st.th;g.cle
 function startLesson(k,o){o=o||{};if(typeof ctrSndLoad==='function')ctrSndLoad();rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:[]};RUN.deadeye=3;musicStop(0.8);
  G={i:-1,st:{name:'Back room',type:'range'},range:null,enemies:[],civs:[],cows:[],pickups:[],proj:[],crows:[],fx:[],pops:[],tracers:[],props:[],
   hp:12,score:0,kills:0,shots:0,hits:0,coverT:0,coverTarget:0,L:newGun(),R:newGun(),boss:null,phase:'range',shake:0,hurtT:0,hint:'',hintT:0,t:0,forceOut:false,chase:null,slow:false,smokes:null};
- const D=LES_DEF[k]||LES_DEF.six;const loaner=WLONG.find(w=>w!==k&&wOwned(w)&&wUnlocked())||'shotgun';G.W=makeW([D.slots[0],D.slots[1]||loaner]);G.W.cur=0;
+ const D=lesNoDeadEye(LES_DEF[k]||LES_DEF.six);const loaner=WLONG.find(w=>w!==k&&wOwned(w)&&wUnlocked())||'shotgun';G.W=makeW([D.slots[0],D.slots[1]||loaner]);G.W.cur=0;
  G.range={mode:'lesson',bottles:[],empty:[],hands:[],cans:[],mult:0,shards:[],lesson:-1,lt:0,deT:0,lives:3,time:60,cd:0,cdn:0,over:null,spitT:0,best:0,
-  les:{k,back:o.back||(()=>openCounter({from:'menu'})),th:0,t:0,flip:[0,0,0,0,0,0],ft:[0,0,0,0,0,0],tok:[0,0,0,0,0],shield:0,shT:0,shN:0,
+  les:{k,back:o.back||(()=>openCounter({from:'menu'})),th:0,t:0,flip:[0,0,0,0,0,0],ft:[0,0,0,0,0,0],tok:D.tok.map(()=>0),shield:0,shT:0,shN:0,
    def:D,tasks:D.tasks.map(x=>({k:x.k,done:false,ok:false,sub:{}})),daisy:{f:0,ft:0,ph:2.2},ptr:-1,say:null,sayAt:0,face:'n',queue:[[D.say.intro||LES_SAY.intro,'smile'],[LES_SAY.list,'talk']],ask:null,card:null,resetAt:null,deSet:null,wasCover:0,lastCover:0,swapFrom:null,complete:null,saidUntil:0}};
  if(k==='daggers')G.smokeN=9;
  MODE='play';PAUSED=false}
@@ -248,7 +255,7 @@ function lesShout(S,t){if(S.cont||S.ask!=null){pop(t,(234+34)*3,(92-4)*3,'#fff1b
  * Finds the line for a key, most specific first: this lesson's computer/touch version, this lesson's line, then the
  * general computer/touch version, then the general line.
  */
-function lesLine(k){const d=G&&G.range&&G.range.les?G.range.les.def.say:{};return d[k+(TOUCH?'_tc':'_pc')]||d[k]||LES_SAY[k+(TOUCH?'_tc':'_pc')]||LES_SAY[k]}
+function lesLine(k){const d=G&&G.range&&G.range.les?G.range.les.def.say:{};const q=k+(TOUCH?'_tc':'_pc'),nd=!deadEyeOn(),of=o=>(nd&&(o[q+'_nd']||o[k+'_nd']))||o[q]||o[k];return of(d)||of(LES_SAY)}
 /** The checklist pointer: the first task not yet finished-and-confirmed (or -1 when everything's done). */
 function lesPtr(S){return S.tasks.findIndex(x=>!(x.done&&x.ok))}
 /** Stands every cutout back up. Unless quiet (or none were down), it plays a two-note chime and shows "Flip back!". clean = no hostage hit since. */
@@ -260,7 +267,7 @@ function lesNeedsTargets(k){return k==='dthrow'||k==='dret'||k==='dsmoke'||k==='
  * If it was the task Smitty was on (ok), it plays a rising chime and he praises you; if you did it early, he'll ask
  * about it when the pointer reaches it.
  */
-function lesMark(S,k,sub){const T=S.tasks.find(x=>x.k===k);if(!T)return;if(sub)T.sub[sub]=true;const full=k==='rs'?T.sub.reload&&T.sub.swap:k==='cover'?T.sub.pop&&T.sub.depop:true;if(full&&!T.done){T.done=true;const cur=S.tasks[lesPtr(S)];T.ok=cur===T||lesPtr(S)===S.tasks.indexOf(T);if(T.ok){tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90);if(lesPtr(S)>=0&&S.tasks[S.ptr]===T&&!S.complete){const N=LES_SAY.nice;S.waitNext=true;lesSay(N[(S.niceI=(S.niceI||0)+1)%N.length],'smile',false,'Next task',true)}}else tone(880,0.06,'triangle',0.05)}}
+function lesMark(S,k,sub){const T=S.tasks.find(x=>x.k===k);if(!T)return;if(sub)T.sub[sub]=true;const full=k==='rs'?T.sub.reload&&T.sub.swap:k==='cover'?T.sub.pop&&(T.sub.depop||!deadEyeOn()):true;if(full&&!T.done){T.done=true;const cur=S.tasks[lesPtr(S)];T.ok=cur===T||lesPtr(S)===S.tasks.indexOf(T);if(T.ok){tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90);if(lesPtr(S)>=0&&S.tasks[S.ptr]===T&&!S.complete){const N=LES_SAY.nice;S.waitNext=true;lesSay(N[(S.niceI=(S.niceI||0)+1)%N.length],'smile',false,'Next task',true)}}else tone(880,0.06,'triangle',0.05)}}
 // what Smitty does when the pointer moves: explain the task, or ask about one done early
 function lesWalk(S){const p=lesPtr(S);if(p===S.ptr)return;S.ptr=p;if(p<0){lesFinish(S);return}const T=S.tasks[p];S.ask=null;
  if(T.done&&!T.ok){S.ask=p;lesSay(lesLine('a_'+T.k),'smile');return}
@@ -386,8 +393,8 @@ function lesPierce(x,y){const S=G.range.les;LES_TOK=S.def.tok;const scoped=S.sco
 {const old=pierceAt;pierceAt=function(x,y,d){if(G&&G.range&&G.range.les)return lesPierce(x,y);return old(x,y,d)}}
 // ---- drawing: the room, then the game's own HUD pieces, the checklist and Smitty's bubble ----
 /** Works out each checklist row: its wrapped text, its counter ("2/3"), any sub-step note, and its height. */
-function lesTaskRows(g,S){const x=640,w=258;g.font='12px '+RYE;const rows=S.tasks.map((T,i)=>{const hasN=T.k==='dthrow'||T.k==='rf3'||T.k==='flip'||T.k==='hostage'||T.k==='pu';const L_=lesWrap(g,S.def.tasks[i].t,w-58-(hasN?30:0));let sub=null;if(T.k==='rs')sub=(T.sub.reload?'\u2713 Reload':'\u25cb Reload')+'   '+(T.sub.swap?'\u2713 Swap':'\u25cb Swap');if(T.k==='cover')sub=(T.sub.pop?'\u2713 Duck, pop out':'\u25cb Duck, pop out')+'   '+(T.sub.depop?'\u2713 Dead-eye pop':'\u25cb Dead-eye pop');
-  const n=T.k==='dthrow'?Math.min(3,T.done?3:(S.dHits||0))+'/3':T.k==='rf3'?Math.min(3,T.done?3:(S.rfHits||0))+'/3':T.k==='flip'||T.k==='hostage'?(T.done?6:S.ft.filter(v=>v>=1).length)+'/6':T.k==='pu'?S.tok.filter(Boolean).length+'/5':null;return{T,L_,sub,n,h:6+L_.length*15+(sub?14:0)}});return{x,w,rows}}
+function lesTaskRows(g,S){const x=640,w=258;g.font='12px '+RYE;const rows=S.tasks.map((T,i)=>{const hasN=T.k==='dthrow'||T.k==='rf3'||T.k==='flip'||T.k==='hostage'||T.k==='pu';const L_=lesWrap(g,S.def.tasks[i].t,w-58-(hasN?30:0));let sub=null;if(T.k==='rs')sub=(T.sub.reload?'\u2713 Reload':'\u25cb Reload')+'   '+(T.sub.swap?'\u2713 Swap':'\u25cb Swap');if(T.k==='cover')sub=(T.sub.pop?'\u2713 Duck, pop out':'\u25cb Duck, pop out')+(deadEyeOn()?'   '+(T.sub.depop?'\u2713 Dead-eye pop':'\u25cb Dead-eye pop'):'');
+  const n=T.k==='dthrow'?Math.min(3,T.done?3:(S.dHits||0))+'/3':T.k==='rf3'?Math.min(3,T.done?3:(S.rfHits||0))+'/3':T.k==='flip'||T.k==='hostage'?(T.done?6:S.ft.filter(v=>v>=1).length)+'/6':T.k==='pu'?S.tok.filter(Boolean).length+'/'+S.tok.length:null;return{T,L_,sub,n,h:6+L_.length*15+(sub?14:0)}});return{x,w,rows}}
 /** Splits text into lines that fit `mw` pixels in the current font. */
 function lesWrap(g,t,mw){const o=[];let c='';for(const w of String(t).split(' ')){const n=c?c+' '+w:w;if(g.measureText(n).width>mw&&c){o.push(c);c=w}else c=n}if(c)o.push(c);return o}
 /**
@@ -428,7 +435,7 @@ function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=n
  if(cur.k==='dsmoke')t=frz?'Time frozen: '+(tc?'tap':'click')+' three cutouts to mark them ('+dgm+'/3)':G.smoke?'The fuse is burning\u2026':tc?'Tap the bomb button, then tap three cutouts while time is frozen':'Press D or click the bomb button, then mark three cutouts while time is frozen';
  else if(cur.k==='dde')t=G.slow?'Mark three cutouts ('+dgm+'/3): they fly when Dead-eye ends':tc?'Tap Dead-eye, then tap three cutouts to mark them':'Hold Space for Dead-eye, then click three cutouts to mark them';
  else if(cur.k==='bcov')t=G.coverT<0.6&&!drawing?(tc?'Tap Hide to duck into cover':'Press W to duck into cover'):!drawing?(tc?'Hold your finger down to draw behind the wall':'Hold the mouse button to draw behind the wall'):G.coverT>0.3?(tc?'Keep holding, tap Pop out, then lift':'Keep holding, press W to pop out, then let go'):(tc?'Now lift to fire!':'Now let go to fire!');
- else if(G.coverT>0.6)t=tc?'In cover \u00b7 tap Pop out, or Dead-eye':'In cover \u00b7 press W to pop out, or S for Dead-eye';
+ else if(G.coverT>0.6)t=!deadEyeOn()?(tc?'In cover \u00b7 tap Pop out':'In cover \u00b7 press W to pop out'):tc?'In cover \u00b7 tap Pop out, or Dead-eye':'In cover \u00b7 press W to pop out, or S for Dead-eye';
  else if(G.slow)t='Dead-eye! Flip them all before the bar runs out';
  else if(cur.k==='flip')t=tc?'Tap to fire (taps take turns). Two-finger tap fires both guns':'Click to fire. Hold A or D to pick a gun; both fire for double damage';
  else if(cur.k==='rs')t=!cur.sub.reload?(tc?'Tap the reload panel to reload':'Right-click to reload, one bullet at a time'):(tc?'Tap the swap button, then swap back':'Swap weapons with Q or the mouse wheel, then swap back');
@@ -479,8 +486,8 @@ function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.s
  if(G.slow){g.fillStyle='rgba(63,114,192,0.14)';g.fillRect(0,0,W,H);const gr=g.createRadialGradient(480,270,180,480,270,560);gr.addColorStop(0,'rgba(36,64,110,0)');gr.addColorStop(1,'rgba(36,64,110,0.55)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
  // HUD: the same Dead-eye panel and gun HUD the range uses
  panel(g,10,10,262,58);txt(g,'Lesson',141,32,20,'#4a2c14');sans(g,'Free \u00b7 no damage here',141,52,12,'#7a5a3a','center',600);
- panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
- txt(g,G.slow?'Dead-eye!':TOUCH?'Dead-eye \u00b7 tap':'Dead-eye',56,88,15,'#2f5a94','left');const[n,fr]=deVals(RUN.deadeye);rr(g,56,100,150,11,5.5);g.fillStyle='#c9d6ea';g.fill();if(fr>0){g.save();rr(g,56,100,150,11,5.5);g.clip();g.fillStyle='#3f72c0';g.fillRect(56,100,150*fr,11);g.restore()}rr(g,214,84,48,26,13);g.fillStyle=n>0?'#3f72c0':'#9fb8dc';g.fill();txt(g,'\u00d7'+Math.max(0,n),238,98,16,'#ffffff');
+ if(deadEyeOn()){panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
+ txt(g,G.slow?'Dead-eye!':TOUCH?'Dead-eye \u00b7 tap':'Dead-eye',56,88,15,'#2f5a94','left');const[n,fr]=deVals(RUN.deadeye);rr(g,56,100,150,11,5.5);g.fillStyle='#c9d6ea';g.fill();if(fr>0){g.save();rr(g,56,100,150,11,5.5);g.clip();g.fillStyle='#3f72c0';g.fillRect(56,100,150*fr,11);g.restore()}rr(g,214,84,48,26,13);g.fillStyle=n>0?'#3f72c0':'#9fb8dc';g.fill();txt(g,'\u00d7'+Math.max(0,n),238,98,16,'#ffffff')}
  if(typeof wHUD==='function'&&wHUD(g)){}else if(TOUCH&&!isPortrait())drawTouchGuns(g);else{panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl(g,58,482,G.L,'A',!!keys.KeyA,-1);drawCyl(g,902,482,G.R,'D',!!keys.KeyD,1)}
  if(G.W&&G.W.slots.length>1)drawSlots(g);
  if(G.W&&curW()==='daggers'&&typeof smokeBtnDraw==='function'){smokeBtnDraw(g);const b=SMOKE_BTN;if(!G.smoke)BTNS.push({x:b.x,y:b.y,w:b.w,h:b.h,quiet:true,cb:()=>throwSmoke()})}

@@ -7,14 +7,12 @@
 
 /** HOWTO: the screen. Its adapter hands over this game's outlaws, hostages, power-up pictures and Western font. */
 const HOWTO = new HowToCards({ art: { outlaw: (tier, pose) => SP.enemy[tier][pose], hostage: () => SP.civ[0], powerup: k => SP.p[k] }, font: RYE });
-/** Is Dead-eye on right now? The cards only mention it if it is. (The tuner's Dead-eye switch will plug in here.) */
-const howtoDeadEye = () => !dmod('nodeadeye');
 /** The weapons you're carrying, in whichever mode you're in. */
 function howtoWeapons() { const W = MODE === 'hotel' && HT ? HT.W : G ? G.W : null; return W && W.slots && W.slots.length ? W.slots.filter(Boolean) : wLoadout(); }
 
 /** Opens the cards. from = where from; weapons = which cards (what you're carrying, if left out); cur = the one to start on. */
 CTRLS.open = (from, weapons, cur) => { const ws = weapons && weapons.length ? weapons : howtoWeapons(); CTRL = { from, swipe: null, prev: HOWTO_PREV, marked: [] }; HOWTO_PREV = null;
-  HOWTO.open(ws, { touch: TOUCH, deadeye: howtoDeadEye(), cur, sign: from === 'pause' ? 'Shoot to resume!' : from === 'counter' ? 'Got it!' : 'Shoot to ride!' }); };
+  HOWTO.open(ws, { touch: TOUCH, deadeye: deadEyeOn(), cur, sign: from === 'pause' ? 'Shoot to resume!' : from === 'counter' ? 'Got it!' : 'Shoot to ride!' }); };
 /** HOWTO_PREV: how to go back to the screen before the one that's about to open the cards (Smitty's counter sets it at Ride!). */
 let HOWTO_PREV = null;
 /**
@@ -55,4 +53,4 @@ PIPES.startStage.around('186_howto_screen#first', 18600, function (next, ...a) {
 PIPES.startRange.around('186_howto_screen#range', 18600, function (next, ...a) { const r = next(...a); if (!(G && G.range && G.range.les)) howtoFirstTime(); return r; });
 { const hotel0 = startHotelRun; startHotelRun = function (...a) { const r = hotel0.apply(this, a); howtoFirstTime(); return r; }; if (window.__TESTMODE && window.__DGX) window.__DGX.startHotelRun = startHotelRun; }
 
-if (window.__TESTMODE) Object.assign(window.__DGX, { HOWTO, CTRLS, closeControls, HC_CARDS, HC_PANELS, danSmokeShadows, howtoFirstTime, getCTRL: () => CTRL });
+if (window.__TESTMODE) Object.assign(window.__DGX, { HOWTO, CTRLS, closeControls, HC_CARDS, HC_PANELS, danSmokeShadows, howtoFirstTime, getCTRL: () => CTRL, GAME_HUD, pickReward: () => pickReward(), deadEyeOn });

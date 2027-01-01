@@ -12,7 +12,6 @@ The game you play is `index.html`. It is **built** from the source in `src/`; ne
 | `src/legacy/` | The game code, one file per section, loaded in file-name order (000 first) |
 | `build/build.mjs` | Joins `src/` into `index.html` (comments stripped) and stamps the version into `index.html` and `sw.js` |
 | `tests/run_tests.py` | Automated tests: every stage, every mode, key mechanics, touch, and screenshot comparisons |
-| `drafts/` | Playable drafts for the Review Hub only. `node drafts/build_gunsmith2.mjs <Hub folder>` builds the whole game with the draft added (`gs2.html`) |
 | `tests/baseline/` | The screenshots the tests compare against |
 
 ## Everyday commands

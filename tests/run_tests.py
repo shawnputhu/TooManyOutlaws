@@ -140,6 +140,34 @@ async def t_ring_heat(b, port):
         const e = G.enemies.find(q => q.state === 'active'); if (!e) return { found: false }; const n = f => { e.tmax = 5; e.timer = 5 * f; X.render(); return X.RING_MEM.get(e); };
         out.calm = n(0.95).n === 0; out.warm = n(0.5).n >= 1; out.hot = n(0.08).n === 3; out.sameTimer = Math.abs(e.timer - 0.4) < 1e-9; e.held = true; X.render(); out.heldNone = !X.RING_MEM.get(e); e.held = false; n(0.3); return out; }""")
     record('rings: heat highlight', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}'); await pg.context.close()
+async def t_gunsmith(b, port):
+    """The Gunsmith scene: holding all the way through a stretch always gets you caught, a careful player always gets through, the close-up comes after the second hiding spot, hitting Cecil only makes him flinch, and it plays from the street to the counter with no Dead-eye in it."""
+    for touch in (False, True):
+        pg = await new_page(b, port, touch); tag = 'touch' if touch else 'pc'
+        r = await pg.evaluate("""() => { const X = window.__DGX, G = window.__GS2, out = {}; const step = f => { __adv(1000 / 60); if (f) f(G.GS); X.update(1 / 60); }, safe = S => { const W = S.watch; S.ptr = !!(W && !S.spot && (W.ph === 'busy' || (W.ph === 'ring' && W.left > 0.45 && !W.glancing))); };
+            for (const b of ['door', 'cover0', 'cover1', 'barrel']) { const left = () => !G.GS || G.GS.st !== b || (b === 'barrel' && G.GS.sub && G.GS.sub.ph !== 'reach'); let caught = 0, through = 0;
+                for (let n = 0; n < 12; n++) { G.start(b); for (let i = 0; i < 720 && !left(); i++) { step(S => { S.ptr = true; }); if (G.GS.spot) { caught++; break; } } G.start(b); let c = 0; for (let i = 0; i < 2400 && !left(); i++) { step(safe); if (G.GS.spot) c = 1; } if (left() && !c) through++; }
+                out['hold_' + b] = caught === 12; out['careful_' + b] = through === 12; }
+            // the whole thing, drawn, by a careful player who hits Cecil once by mistake
+            G.start(); const seen = []; let flinched = false; for (let i = 0; i < 60 * 120 && G.GS && X.MODE === 'gsintro'; i++) { const S = G.GS; if (seen[seen.length - 1] !== S.st) seen.push(S.st); step(safe); if (i % 2) X.render(); const Q = G.GS; if (!Q) break; const sb = Q.sub;
+                if (Q.st === 'barrel' && sb && sb.ph === 'reload') G.reload(); if (Q.st === 'shot' && sb) { if (sb.ph === 'await' && sb.t > 0.5) G.pop(); if (sb.ph === 'aim' && sb.t > 0.5 && Q.boxes) { const B = Q.boxes; if (!flinched) { X.setMX((B.body.x + B.body.w * 0.3) * 3, (B.body.y + B.body.h * 0.5) * 3); G.fire(); flinched = Q.flinch > 0 && sb.ph === 'aim'; } else if (!(Q.flinch > 0)) { X.setMX(B.cx * 3 + 30, B.cy * 3 + 20); G.fire(); } } } if (Q.st === 'sale') G.next(); }
+            out.order = seen.join() === 'street,door,crawl0,cover0,dash0,close1,cover1,dash1,barrel,shot,gone,sale'; out.flinch = flinched; out.toCounter = X.MODE === 'loadout'; if (!out.order) out.seen = seen.join();
+            G.start('shot'); for (let i = 0; i < 150; i++) step(); G.pop(); for (let i = 0; i < 60; i++) { step(); X.render(); } return out; }""")
+        ok, info = await shot(pg, 'gunsmith_aim_' + tag); bad = {k: v for k, v in r.items() if v is not True}
+        record('gunsmith scene: ' + tag, not bad and ok and not pg.errs, f'{bad} {info} {pg.errs[:2]}'); await pg.context.close()
+async def t_deadeye_switch(b, port):
+    """Dead-eye's master switch: off (the default) it's gone from the HUD, buttons, keys, power-ups, shop, lessons, Hotel and How to Shoot; on, it's all back."""
+    for touch in (False, True):
+        pg = await new_page(b, port, touch)
+        r = await pg.evaluate("""touch => { const X = window.__DGX, D = window.__DG, out = {}; X.DBG.unlocked = true; const T = X.TUNE, K = D.keys;
+            for (const on of [0, 1]) { T.deOn = on; const is = v => v === !!on, k = on ? 'on_' : 'off_'; X.startStage(0, true, true); window.__step(400); const G = X.get_G(); G.coverTarget = 1; window.__step(40); G.hp = 9; X.render();
+                out[k + 'hud'] = is(X.GAME_HUD.get('deadeye').enabled); out[k + 'btns'] = !touch || (is(X.touchBtns().some(b => b.id === 'de')) && is(X.touchBtns().some(b => b.id === 'dep')));
+                X.onKey('KeyS'); window.__step(4); out[k + 'popsOut'] = G.coverTarget === 0; window.__step(20); out[k + 'slow'] = is(!!G.slow); G.coverTarget = 0; window.__step(30); K.Space = true; window.__step(10); out[k + 'space'] = is(!!X.get_G().slow); K.Space = false; window.__step(5);
+                let n = 0; for (let i = 0; i < 400; i++) if (X.pickReward() === 'deadeye') n++; out[k + 'drops'] = is(n > 0);
+                for (const w of ['six', 'daggers', 'gatling']) { X.startLesson(w); window.__step(5); const L = X.get_G().range.les; out[k + 'lesson_' + w] = is(L.def.tok.includes('deadeye')) && is(L.def.tasks.some(t => /Dead-eye/.test(t.t))) && L.tok.length === L.def.tok.length; X.render(); }
+                X.startHotelRun(['six']); window.__step(30); X.htGet().intro = false; X.htGet().coverTgt = 0; window.__step(40); K.Space = true; window.__step(10); out[k + 'hotel'] = is(!!X.htGet().slow); K.Space = false; X.render(); }
+            T.deOn = 0; return out; }""", touch)
+        bad = {k: v for k, v in r.items() if v is not True}; record('dead-eye switch: ' + ('touch' if touch else 'pc'), not bad and not pg.errs, f'{bad} {pg.errs[:2]}'); await pg.context.close()
 async def t_noon(b, port):
     """High Noon: a Gunslinger duel to the end, its replay plays back identically; Buckaroo can't hurt you; the High Noon tuners reach the engine; the debug page and generator work."""
     pg = await new_page(b, port)
@@ -367,9 +395,9 @@ async def t_mode_traces(b, port):
         X.startHotelRun(['shotgun', 'rifle']); const H = X.htGet(); H.intro = false; H.cover = H.coverTgt = 0; window.__step(240);
         const a = H.rooms.find(q => q.who === 'outlaw' && !q.dead); a.tgt = 1; a.open = 1; a.hatOn = false; let p = rc(a.i); X.setMX(p.x, p.y + 4); X.htShoot(false); window.__step(10); out.shotgun = a.dead || a.hp < 3;
         X.htSwitch(); window.__step(60); const b = H.rooms.find(q => q.who === 'outlaw' && !q.dead); b.tgt = 1; b.open = 1; b.hatOn = false; p = rc(b.i); X.setMX(p.x, p.y + 4); const n = H.W.rf.n; X.htShoot(false); window.__step(30); out.rifle = H.W.rf.n === n - 1;
-        keys.Space = true; window.__step(30); out.deadeye = H.slow && H.deadeye < 1; keys.Space = false; window.__step(5);
+        const dbg0 = X.DBG.unlocked; X.DBG.unlocked = true; X.TUNE.deOn = 1; /* this part checks Dead-eye itself (tuning only counts with Debug unlocked) */ keys.Space = true; window.__step(30); out.deadeye = H.slow && H.deadeye < 1; keys.Space = false; window.__step(5);
         H.hp = 5; for (const k of ['health', 'time', 'gold', 'deadeye', 'star']) H.pickups.push({ k, x: 300, y: 300, t: 0 }); const t0 = H.time, d0 = H.deadeye;
-        for (let i = 0; i < 5; i++) X.htHitAt(300, 300, 1); out.powerUps = H.hp === 6 && H.time > t0 + 9 && H.gL.mag.every(b => b === 'gold') && H.gR.mag.length === 6 && H.deadeye > d0 + 0.9 && H.stars === 1;
+        for (let i = 0; i < 5; i++) X.htHitAt(300, 300, 1); out.powerUps = H.hp === 6 && H.time > t0 + 9 && H.gL.mag.every(b => b === 'gold') && H.gR.mag.length === 6 && H.deadeye > d0 + 0.9 && H.stars === 1; X.TUNE.deOn = 0; X.DBG.unlocked = dbg0;
         out.entity = X.HOTEL_PLAYER.player > 0 && X.GAME_MODES.id === 'hotel'; return out; }""")
     record('hotel: weapons, Dead-eye and power-ups work', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
@@ -416,7 +444,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

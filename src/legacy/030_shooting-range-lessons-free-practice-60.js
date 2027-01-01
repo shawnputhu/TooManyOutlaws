@@ -8,7 +8,7 @@ const RLESSONS=[
  {k:'ls4',d:'Hold A or D and right-click to reload that gun. Reload one now.',t:'Tap a cylinder at the bottom to reload both guns.'},
  {k:'ls5',d:'Hold Space for Dead-eye slow motion. It uses up the blue bar.',t:'Tap Dead-eye (top left) for slow motion.'},
  {k:'ls6',d:'Press W again to duck into cover. You can\'t shoot while ducked.',t:'Tap Hide to duck into cover. You can\'t shoot while ducked.'},
- {k:'ls7',d:'Press W to pop back out, or S to pop out straight into Dead-eye.',t:'Tap Pop out to come back out, or Dead-eye to pop out in slow motion.'},
+ {k:'ls7',get d(){return deadEyeOn()?'Press W to pop back out, or S to pop out straight into Dead-eye.':'Press W to pop back out.'},get t(){return deadEyeOn()?'Tap Pop out to come back out, or Dead-eye to pop out in slow motion.':'Tap Pop out to come back out.'}},
  {k:'ls8',d:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!',t:'Shoot the tin can on the post, then keep it in the air for a bigger multiplier!'},
  {k:'ls9',d:'Careful! Don\'t shoot the hand that sets up new bottles.',t:'Careful! Don\'t shoot the hand that sets up new bottles.'},
  {k:'ls10',d:'Shoot the spittoon to start a 60-second trial. Hit it with both guns to restart.',t:'Shoot the spittoon to start a 60-second trial. Two-finger tap it to restart.'}];
@@ -26,7 +26,7 @@ function rangeSprites(){trampSprites();if(SP.rBottle)return;
   rr(g,24,214,150,40,8);g.fillStyle='#8a5a2b';g.fill();g.fillStyle='#6e4420';g.fillRect(44,254,8,30);g.fillRect(146,254,8,30);txt(g,'Shooting Range',99,234,15,'#fff1b0');
   return c})()}
 /** Power-ups that can appear at the range. */
-const RPU=['deadeye','gold','star','time'];
+const RPU=()=>deadEyeOn()?['deadeye','gold','star','time']:['gold','star','time'];
 /** A new bottle on the fence. It holds no data: only whether a slot has a bottle matters (null = empty). */
 function newRangeBottle(){return{}}
 /** Opens the range: the fence with bottles, two cans on posts, practice mode, and the lessons the first time. */
@@ -46,7 +46,7 @@ function rangeTrial(){const R=G.range;G.goT=0;R.mode='count';R.cd=3;R.cdn=0;R.br
 function rangeEnd(why){const R=G.range;R.mode='over';G.goT=0;G.slow=false;const dr=G.daily?dailyRecord(G.score,R.lives>0):null;const wk=wCombo(),RB=SAVE.rangeBestW=SAVE.rangeBestW||{};if(!RB.six&&SAVE.rangeBest)RB.six=SAVE.rangeBest;const nb=!G.daily&&!tuned()&&G.score>(RB[wk]||0);if(nb){RB[wk]=G.score;if(G.score>(SAVE.rangeBest||0))SAVE.rangeBest=G.score;persist()}R.best=RB[wk]||0;
  R.over={why,score:dr?dr.final:G.score,acc:G.shots?Math.round(G.hits/G.shots*100):0,nb,t:0,daily:dr};G.pickups=[];musicStop(1.5);SFX.whistle&&SFX.whistle();if(nb)setTimeout(yeeHaw,400)}
 /** Moves to the next lesson (or finishes them all, remembered so they don't show again). */
-function rangeLessonDone(all){const R=G.range;if(all||R.lesson>=RLESSONS.length-1){R.lesson=-1;SAVE.rangeSeen=true;persist();return}R.lesson++;R.lt=0;R.deT=0;R.sawRel=false;
+function rangeLessonDone(all){const R=G.range;if(all||R.lesson>=RLESSONS.length-1){R.lesson=-1;SAVE.rangeSeen=true;persist();return}R.lesson++;if(R.lesson===4&&!deadEyeOn())R.lesson++;R.lt=0;R.deT=0;R.sawRel=false;   // (lesson 5 is Dead-eye: skipped while it's off)
  tone(990,0.08,'square',0.06);setTimeout(()=>tone(1320,0.12,'square',0.06),90);
  if(R.lesson===4)RUN.deadeye=Math.max(RUN.deadeye,1)}
 /** Checks whether something you did (ev) completes the current lesson. */
@@ -80,7 +80,7 @@ function rangeHit(x,y,dmg,both){const R=G.range;if(!R||R.over)return false;if(R.
    if(c.state==='post'){c.state='air';c.vx=c.post===RPOST?rand(-300,-170):rand(170,300);c.vy=-600;R.mult=flying?R.mult+(sw?2:1):1}else{R.mult+=sw?2:1;c.vy=-540;c.vx=clamp((480-c.x)*0.7+rand(-140,140),-320,320)}R.lastCan=c;
    const pts=25*R.mult*cm();G.score+=pts;tone(1400+R.mult*90,0.07,'square',0.06);SFX.ping();pop((sw?'Juggle! ':'')+(R.mult>1?`×${R.mult}  +${pts}`:`+${pts}`),c.x,c.y-50,sw?'#7fe09a':R.mult>1?'#f2c94c':'#fff1b0',18+Math.min(14,R.mult*2));if(R.mult>=2)rangeLesson('combo');return true}}
  for(const h of R.hands){if(h.up>0.35&&inR(x,y,handRect(h))){h.phase='down';h.hit=true;G.cbk=true;comboBreak();grunt(120,1);G.hurtT=0.45;G.shake=6;if(R.mode==='trial'){R.lives--;pop(R.lives>0?'Ouch! −1 life':'Ouch!',RSLOTS[h.slot],RFT-80,'#d6332a',22);if(R.lives<=0)rangeEnd('Out of lives!')}else{R.handHits=(R.handHits||0)+1;if(R.handHits>=3&&!R.fbreak&&R.mode==='practice'){chicoStart();return true}pop(R.handHits===2?'Hey! One more and you\'ll be sorry!':'Ouch! Watch the hand!',RSLOTS[h.slot],RFT-80,'#d6332a',20)}return true}}
- for(let i=0;i<RSLOTS.length;i++){const b=R.bottles[i];if(!b)continue;if(inR(x,y,{x:RSLOTS[i]-13,y:RFT-58,w:26,h:58})){R.bottles[i]=null;R.empty[i]=0;const bp=10*cm();G.score+=bp;shatter(RSLOTS[i],RFT-24);pop('+$'+bp,RSLOTS[i],RFT-70,'#fff1b0',18);if(R.mode==='trial'){R.broke++;if(R.broke%2===0){G.pickups.push({type:RPU[R.puN%4],x:RSLOTS[i],y:RFT-70,t:0,life:6});R.puN++}}rangeLesson('bottle');return true}}
+ for(let i=0;i<RSLOTS.length;i++){const b=R.bottles[i];if(!b)continue;if(inR(x,y,{x:RSLOTS[i]-13,y:RFT-58,w:26,h:58})){R.bottles[i]=null;R.empty[i]=0;const bp=10*cm();G.score+=bp;shatter(RSLOTS[i],RFT-24);pop('+$'+bp,RSLOTS[i],RFT-70,'#fff1b0',18);if(R.mode==='trial'){R.broke++;if(R.broke%2===0){G.pickups.push({type:RPU()[R.puN%RPU().length],x:RSLOTS[i],y:RFT-70,t:0,life:6});R.puN++}}rangeLesson('bottle');return true}}
  if(inR(x,y,{x:RSPIT.x-30,y:RSPIT.y-46,w:60,h:48})){R.spitT=0.3;tone(520,0.35,'triangle',0.16,330);tone(260,0.3,'square',0.06,200);if((R.mode==='trial'||R.mode==='count')&&!both){pop('Fire both guns to restart',RSPIT.x,RSPIT.y-70,'#fff8ec',18);return true}if(R.mode==='practice'||R.mode==='over'){pop('Trial starting!',RSPIT.x,RSPIT.y-70,'#f2c94c',22)}else pop('Restart!',RSPIT.x,RSPIT.y-70,'#f2c94c',22);rangeTrial();return true}
  if(fenceHit(x,y))return false
  return false}
@@ -149,14 +149,14 @@ function drawRange__core(g){const R=G.range;g.save();if(G.shake>0.5)g.translate(
 /** The range's HUD: score, time and lives in the trial, the multiplier, the lesson box, buttons, and the result. */
 function drawRangeHUD__core(g){const R=G.range,trial=R.mode==='trial'||R.mode==='count';
  panel(g,10,10,262,58);if(trial)healthBar(g,R.lives,3);else if(R.chico)healthBar(g,R.chico.php,CH_HEARTS);else{txt(g,'Practice',141,32,20,'#4a2c14');sans(g,'Take your time',141,52,12,'#7a5a3a','center',600)}
- panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
+ if(deadEyeOn()){panel(g,10,74,262,46,G.slow?'#24406e':'#3f72c0');g.beginPath();g.arc(36,97,11,0,7);g.lineWidth=2.5;g.strokeStyle='#3f72c0';g.stroke();g.beginPath();g.arc(36,97,4.5,0,7);g.fillStyle='#3f72c0';g.fill();
  txt(g,G.slow?'Dead-eye!':TOUCH?'Dead-eye · tap':'Dead-eye',56,88,15,'#2f5a94','left');const[n,fr]=deVals(RUN.deadeye);
- rr(g,56,100,150,11,5.5);g.fillStyle='#c9d6ea';g.fill();if(fr>0){g.save();rr(g,56,100,150,11,5.5);g.clip();g.fillStyle='#3f72c0';g.fillRect(56,100,150*fr,11);g.restore()}rr(g,214,84,48,26,13);g.fillStyle=n>0?'#3f72c0':'#9fb8dc';g.fill();txt(g,'×'+Math.max(0,n),238,98,16,'#ffffff');
+ rr(g,56,100,150,11,5.5);g.fillStyle='#c9d6ea';g.fill();if(fr>0){g.save();rr(g,56,100,150,11,5.5);g.clip();g.fillStyle='#3f72c0';g.fillRect(56,100,150*fr,11);g.restore()}rr(g,214,84,48,26,13);g.fillStyle=n>0?'#3f72c0':'#9fb8dc';g.fill();txt(g,'×'+Math.max(0,n),238,98,16,'#ffffff')}
  if(trial){const tl=Math.max(0,Math.ceil(R.mode==='count'?60:R.time)),low=tl<=10&&R.mode==='trial';panel(g,594,10,128,50,low?'#d6332a':'#7a4b22');txt(g,`${Math.floor(tl/60)}:${String(tl%60).padStart(2,'0')}`,658,36,low&&(G.t*2%2<1)?30:28,low?'#d6332a':'#4a2c14')}
  panel(g,732,10,162,50);txt(g,money(Math.max(0,G.score)),813,30,G.score>=10000?15:17,'#4a2c14');sans(g,(G.W&&G.W.slots.length>1?`Best · ${wComboName(wCombo())}: `:'Best trial: ')+money(rangeBestNow()),813,49,G.W&&G.W.slots.length>1?10:11,'#7a5a3a','center',700);
  drawComboBadge(g,813,82);// range buttons sit in the free strip along the top, clear of the bow gauge, the timer and the combo badge
  if(!R.chico)[[RBTN.les,'Lessons'],[RBTN.exit,'Exit']].forEach(([x,l])=>{const y=RBTN.y,hov=!TOUCH&&mx>=x&&mx<=x+RBTN.w&&my>=y&&my<=y+RBTN.h;rr(g,x,y,RBTN.w,RBTN.h,16);g.fillStyle=hov?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();txt(g,l,x+RBTN.w/2,y+RBTN.h/2,15,'#4a2c14')});
- if(R.lesson>=0&&!R.cans.some(c=>c.state==='air')){const ls=RLESSONS[R.lesson];rr(g,180,126,600,66,18);g.fillStyle='rgba(255,248,236,0.96)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,`Lesson ${R.lesson+1} of ${RLESSONS.length}`,200,144,13,'#9a1f18','left');sans(g,TOUCH?ls.t:ls.d,480,168,15,'#4a2c14','center',700);
+ if(R.lesson>=0&&!R.cans.some(c=>c.state==='air')){const ls=RLESSONS[R.lesson];rr(g,180,126,600,66,18);g.fillStyle='rgba(255,248,236,0.96)';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,`Lesson ${R.lesson+1-(!deadEyeOn()&&R.lesson>4?1:0)} of ${RLESSONS.length-(deadEyeOn()?0:1)}`,200,144,13,'#9a1f18','left');sans(g,TOUCH?ls.t:ls.d,480,168,15,'#4a2c14','center',700);
   rr(g,676,134,96,22,11);g.fillStyle='#e7dcc8';g.fill();sans(g,'Skip lessons',724,145,11,'#4a2c14','center',700)}
  if(typeof wHUD==='function'&&wHUD(g)){}else if(TOUCH&&!isPortrait())drawTouchGuns(g);else{panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl(g,58,482,G.L,'A',!!keys.KeyA,-1);drawCyl(g,902,482,G.R,'D',!!keys.KeyD,1)}
  if(G.coverT>0.6)outlined(g,T('In cover · press W to pop out'),480,410,17,'#fff8ec');

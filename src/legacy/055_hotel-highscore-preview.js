@@ -38,7 +38,7 @@ function startHotelRun(slots){const N=HTL.W*HTL.F,rooms=[];const tiers=['red','g
  // 14 outlaws, 4 hostages, the rest empty; Hampton goes behind one empty closed room
  const kinds=[];for(let k=0;k<14;k++)kinds.push('outlaw');for(let k=0;k<4;k++)kinds.push('hostage');while(kinds.length<N)kinds.push('empty');
  for(let k=kinds.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[kinds[k],kinds[j]]=[kinds[j],kinds[k]]}
- const pw=['health','time','gold','deadeye','star'];let pwi=0; // the campaign's power-ups through the shared power-up system
+ const pw=['health','time','gold',...(deadEyeOn()?['deadeye']:[]),'star'];let pwi=0; // the campaign's power-ups through the shared power-up system
  for(let i=0;i<N;i++){const who=kinds[i],r={i,who,open:0,tgt:0,ring:0,rmax:0,dead:false,hit:0,holes:[]};
   if(who==='outlaw'){r.tier=tiers[i%5];r.oid=++oid;r.look=htRandLook(r.tier);r.hp=1;if(Math.random()<0.3)r.power=pw[pwi++%pw.length]} // one hit each in the Hotel; hats and bandoliers are only looks
   if(who==='hostage'){r.pal=['#c0392b','#3f72c0','#e8862a','#f2c94c'][i%4];r.civ=i%SP.civ.length}
@@ -181,7 +181,7 @@ function drawHotel(g){const H_=HT;if(!H_){MODE='menu';return}g.save();if(H_.shak
    '• Shoot only the Wanted men. Anyone else pays $0, and the Wanted men (and Hampton, if out) fire at you.',
    '• A Wanted man or Hampton fires as he leaves if you are too slow. Cover blocks it.',
    '• Hit Hampton and every curtain opens for 7 s (his shuts): grab both Wanted men. Shooting a curtain opens it; a guest\'s room calls Hampton out. Guests cost $300.',
-   TOUCH?'• Tap to shoot · Duck and Reload buttons · tap the Dead-eye panel':'• Click: shoot · R: reload · W: duck / pop out · hold Space: Dead-eye · Q: weapon'];
+   TOUCH?'• Tap to shoot · Duck and Reload buttons'+(deadEyeOn()?' · tap the Dead-eye panel':''):'• Click: shoot · R: reload · W: duck / pop out'+(deadEyeOn()?' · hold Space: Dead-eye':'')+' · Q: weapon'];
   let y=150;for(const l of L){if(l.h){sans(g,l.h,290,y+8,14,'#9a1f18','left',800);y+=20}else y=para(g,l,290,y,510,12,'#3a2414')+3}
   button(g,380,428,200,46,'Check in',()=>{HT.intro=false},{size:20,fill:'#f2c94c'});button(g,600,434,120,34,'Back',()=>{HT=null;MODE='menu'},{size:14})}
  if(H_.over){g.fillStyle='rgba(20,10,4,0.7)';g.fillRect(0,0,W,H);rr(g,250,120,460,300,22);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();

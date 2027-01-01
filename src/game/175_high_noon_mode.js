@@ -151,7 +151,7 @@ PIPES.onKey.around('175_noon_keys',7801,function(_k,code){if(MODE!=='noon'||!NOO
  if(N.mode==='intro'){if(d>=0){N.inp.style=SO_KEYS[d];sim.style=N.inp.style}else if(code==='Space'||code==='Enter')noonPlay();return}
  if(d>=0){if(sim.ph==='tension')N.inp.style=SO_KEYS[d]}
  else if(code==='Space'||code==='KeyA'){if(sim.ph==='tension'){if(sim.D.gaze)N.inp.draw=true}else if(sim.ph==='done'&&sim.pt>0.8)noonRetry()}
- else if(code==='KeyE')N.inp.de=true;else if(code==='KeyR'&&sim.ph==='done')noonRetry();else if(code==='KeyW'&&sim.ph==='done'){const r=noonStore.get()[0];if(r)noonWatch(r)}});
+ else if(code==='KeyE')N.inp.de=deadEyeOn();else if(code==='KeyR'&&sim.ph==='done')noonRetry();else if(code==='KeyW'&&sim.ph==='done'){const r=noonStore.get()[0];if(r)noonWatch(r)}});
 
 // ================= High Noon's page in the debug menu =================
 // Debug › High Noon: play the level on any difficulty · the generator · redo · the duel code (copy / paste: the seed

@@ -235,7 +235,7 @@ const FAILTIP={
  trample:['The stampede',()=>TOUCH?'When the cows charge, tap Hide and wait for them to pass.':'When the cows charge, press W to duck and wait for them to pass.'],
  card:['Lily\'s cards',()=>TOUCH?'Shoot her cards out of the air, or tap Hide when she throws.':'Shoot her cards out of the air, or duck (S) when she throws.'],
  dyn:['Dynamite blasts',()=>'Shoot the lit sticks in the air. Every blast that lands breaks a piece of your cover.'],
- time:['The clock',()=>TOUCH?'Fire both guns together for double damage, and use dead-eye to clear groups fast.':'Fire both guns (A + D + click) for double damage, and hold Space for dead-eye.'],
+ time:['The clock',()=>TOUCH?'Fire both guns together for double damage'+(deadEyeOn()?', and use dead-eye to clear groups fast.':'.'):'Fire both guns (A + D + click) for double damage'+(deadEyeOn()?', and hold Space for dead-eye.':'.')],
  train:['Falling behind the train',()=>TOUCH?'In the Conductor fight, hold Speed up the whole way, and never let go when the whistle blows.':'In the Conductor fight, hold W the whole way, and never let go when the whistle blows.']};
 /** Works out what hurt you most this stage (from the damage counts) and returns the headline, its tip, and the other causes. */
 function failInfo(reason,dmg,bi){const nm=k=>k==='boss'&&BOSSDEF[bi]?BOSSDEF[bi].name+'\'s shots':FAILTIP[k][0];const d=dmg||{},keys=Object.keys(d).sort((a,b)=>d[b]-d[a]),top=keys[0];

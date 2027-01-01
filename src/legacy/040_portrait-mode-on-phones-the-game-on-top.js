@@ -30,7 +30,7 @@ function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||M
  else{const rb=PAD.b('rel');if(rb._gt){rb._gt=false;rb.style.border='';rb.style.background=''}const jam=G.L.jam||G.R.jam,rel=G.L.reloading||G.R.reloading,emp=!G.L.mag.length&&!G.R.mag.length;set('rel',jam?'Unjam':rel?'Reloading':'Reload',jam?'A gun is jammed!':`Both guns · ${G.L.mag.length} | ${G.R.mag.length}`,jam||emp?'on':rel?'off':'')}
  let lab,sub='';if(G.chase&&chaseDust()){lab=G.dustT>0?'Hidden':G.dustM<1?'Recharging':'Kick up dust';sub='Freezes their aim'}else if(G.chase){lab='Speed up';sub='Hold'}else{lab=G.coverTarget>0.5?'Pop out':'Hide';sub=G.coverTarget>0.5?'Shoot from cover':'Duck behind cover'}
  set('act',lab,sub,'act'+(G.chase&&G.dustT>0?' on':''));const n=Math.max(0,Math.ceil(RUN.deadeye-1e-6));set('de','Dead-eye',G.deRun>0?'Tap to stop':`×${n} · slow motion`,'de'+(G.deRun>0?' on':n<=0&&RUN.deadeye<0.02?' off':''));
- const dg=PAD.b('dodge');dg.style.visibility=G.chase?'visible':'hidden'}
+ PAD.b('de').style.display=deadEyeOn()?'':'none';const dg=PAD.b('dodge');dg.style.visibility=G.chase?'visible':'hidden'}
 // Re-arrange when the phone turns; set it up at start; keep the labels up to date.
 addEventListener('resize',()=>setTimeout(padLayout,50));
 setTimeout(padLayout,0);

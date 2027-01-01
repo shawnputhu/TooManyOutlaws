@@ -11,7 +11,7 @@
  *    the room ("billboards", bb), drawn far-to-near so nearer things cover farther ones.
  *  - The scene is a series of "beats", one after another: street (riding into town) → door → cover0 (first cover,
  *    lean out while Cecil's back is turned) → crawl0 / dash0 (moving between cover) → cover1 → dash1 → barrel
- *    (reaching for the ammo) → shot (Dead-eye pop-out on Cecil) → gone (he runs; the back door slams) → sale (Smitty's
+ *    (reaching for the ammo) → shot (pop out and shoot the gun from Cecil's hand) → gone (he runs; the back door slams) → sale (Smitty's
  *    counter and the hero shots). GS.st = the current beat, GS.t = seconds into it.
  *  - Sounds are cued by an event log (E): "at 2.5 s into this beat, play the slam". Because drawing happens every
  *    frame, E remembers the last time it checked (GSB.prev) and fires an event only when its moment is crossed, so
@@ -257,7 +257,8 @@ function scene(){renderRoom();if(S.afterRoom)S.afterRoom();   // S.afterRoom: dr
  if(!S.ending){   // S.ending: the Dozen ending draws its own solid 3D props instead of these flat ones
  add(dist(2,23.2),()=>{S.safeR=S.safeOpen?bb(SPR.safeOpen,4.8,23.6,3.6):bb(SPR.safe,4.3,23.6,3.6)});
  if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip,lift:S.smitty.lift||0})});
- if(S.cecil&&!S.cecil.gone)add(dist(S.cecil.x,S.cecil.z),()=>{S.ceR=bb(S.cecil.img,S.cecil.x,S.cecil.z,5.9,{lift:S.cecil.lift||0,flip:S.cecil.flip})});
+ if(S.cecil&&!S.cecil.gone)add(dist(S.cecil.x,S.cecil.z),()=>{S.ceR=bb(S.cecil.img,S.cecil.x,S.cecil.z,5.9,{lift:S.cecil.lift||0,flip:S.cecil.flip});if(S.ceR)S.ceR.x-=S.ceR.w/2});   // (bb gives his middle; his box needs his left edge)
+
  add(dist(3,19.6),()=>{bb(SPR.counter,3,19.6,3.7);bb(SPR.register,5.6,19.7,1.1,{lift:3.7})});
  add(dist(8.6,19),()=>bb(SPR.bench,8.4,19.5,2.9));
  add(dist(2,18),()=>{const p=proj(2,8.8,18.6);if(p){const w=Math.max(3,0.9*p.k),h=w*26/14;L.drawImage(SPR.lamp,Math.round(p.x-w/2),Math.round(p.y),Math.round(w),Math.round(h))}});
@@ -282,10 +283,6 @@ function scene(){renderRoom();if(S.afterRoom)S.afterRoom();   // S.afterRoom: dr
 let OG=null;
 /** Scales the small canvas up 3× onto the real screen, keeping pixels sharp. */
 function up(g){g.save();g.imageSmoothingEnabled=false;g.drawImage(LR,0,0,960,540);g.restore()}
-/** The Campaign Trail's HUD during the scene (hearts, Dead-eye, the six-shooters' cylinders), using the game's own widgets. */
-function hudGuns(g,n,slow,frac){const GL=GS.L,GR=GS.R;try{const v={hp:12,slow:!!slow,touch:TOUCH,deadEyeBars:deVals(frac==null?1:frac)};for(const w of GAME_HUD.widgets)if(w instanceof HealthBar||w instanceof DeadEyeBar)w.draw(g,v,UI_KIT)}catch(e){}
- panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl__core(g,58,482,GL,'A',!!keys.KeyA,-1);drawCyl__core(g,902,482,GR,'D',!!keys.KeyD,1);
-}
 /** A speech bubble (the game's shared bubble), with the continue arrow if `next`. */
 function bubble(g,x,y,w,h,tx,ty,lines,size,next){speechBubble(g,x,y,w,h,tx,ty,lines,size,{next})}
 /** Splits text into lines that fit `mw` pixels in the current font. */
@@ -295,12 +292,10 @@ function prompt(g,t,col){g.font='800 15px system-ui';const L_=wrapPx(g,t,350);co
  if(gg!=null){const bx=480-w/2+22,bw=w-44,by=18+h-22;rr(g,bx,by,bw,12,6);g.fillStyle='rgba(255,248,236,0.18)';g.fill();const f=Math.max(0,Math.min(1,gg));if(f>0){rr(g,bx,by,Math.max(12,bw*f),12,6);g.fillStyle=f>=1?'#9fd06a':'#e08a2b';g.fill();rr(g,bx,by,Math.max(12,bw*f),4,2);g.fillStyle='rgba(255,255,255,0.28)';g.fill()}for(let k=1;k<4;k++){g.fillStyle='rgba(30,18,8,0.5)';g.fillRect(bx+bw*k/4,by+2,1,8)}sans(g,GSB.gaugeLab||'',bx+bw/2,by+6,9,'#2b1d14','center',900)}GSB.gauge=null}
 /** Sets the lean-out meter shown in the prompt: v = how far out you're leaning (0–1); "Out!" at 1. */
 function leanMeter(g,v){GSB.gauge=v;GSB.gaugeLab=v>=1?'Out!':'Lean out'}
-/** The Campaign Trail's red ring over a person (R = their box on the small canvas), showing a countdown. */
-function ringAt(g,R,frac,num){if(!R)return;const x=(R.x+R.w/2)*3,y=Math.max(150,R.y*3-24);ring(g,x,y,16,frac,Math.max(1,num),false)}
 /** ease: smooth in-and-out curve (0 → 1). cl: keep a value between a and b. */
 const ease=f=>f<0.5?2*f*f:1-Math.pow(-2*f+2,2)/2,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 /** The cover spots you move between: where you crouch (x, z), your eye height (e) and how far you lean out sideways (lean). */
-const COVER=[{x:-5.0,z:3.3,e:2.2,lean:1.6},{x:-3.1,z:9.2,e:2.4,lean:1.9},{x:-1.8,z:12.6,e:2.4,lean:1.5}];const BX=-0.9,BZ=16.2;
+const COVER=[{x:-5.0,z:3.3,e:2.2,lean:2.5},{x:-3.8,z:9.2,e:2.4,lean:2.6},{x:-1.8,z:12.6,e:2.4,lean:1.5}];const BX=-0.9,BZ=16.2;
 /** Puts the camera at cover spot i, leaning out by `lean` (0 = hidden, 1 = fully out). */
 function atCover(i,lean){const c=COVER[i];CAM.x=c.x+lean*c.lean;CAM.z=c.z;CAM.e=c.e+lean*0.35;CAM.yaw=0.12-lean*0.05;CAM.roll=-lean*0.09;CAM.bob=0}
 /** The camera during a quick crawl from cover i to i+1 (f = progress 0–1): low, bobbing, hands pushing along the floor. */
@@ -457,11 +452,6 @@ function stage7(t){const R=mkR(L);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,1
  L.drawImage(SPR.counter,92,114);L.drawImage(SPR.register,200,94);L.drawImage(SPR.gunFloor,128,170);slamDust(t)}
 /** The back wall as a ready picture for the straight-on shot (made when first needed). */
 let TB_IMG=null;
-// ---------- Dead-eye, exactly as on the Campaign Trail ----------
-/** The Dead-eye blue tint, the same one the Hotel and the campaign use. */
-function deadEyeFx(g){htSlowTint(g)}
-/** A prompt with a key badge (e.g. [W] Lean out). */
-function keyPrompt(g,key,t,col){g.font='800 15px system-ui';const L_=wrapPx(g,t,290);const w=Math.min(396,Math.max(...L_.map(l=>g.measureText(l).width))+100),h=Math.max(44,18+L_.length*20);rr(g,480-w/2,18,w,h,16);g.fillStyle='rgba(30,18,8,0.8)';g.fill();g.lineWidth=2;g.strokeStyle=col||'#f2c94c';g.stroke();rr(g,480-w/2+14,18+h/2-15,30,30,6);g.fillStyle='#fff8ec';g.fill();sans(g,key,480-w/2+29,18+h/2,16,'#3a2414','center',900);L_.forEach((l,i)=>sans(g,l,480-w/2+56,18+h/2-(L_.length-1)*10+i*20,15,col||'#fff1b0','left',800))}
 // Cecil's lines: bubble beside him, tail to his head
 /** Finds a spot for a speech bubble of size w × h near (tx, ty) that doesn't overlap the HUD's corners and panels. */
 function freeSpot(w,h,tx,ty){const bad=[[0,0,282,128],[0,420,282,120],[680,420,280,120],[268,10,424,96],[0,488,960,52]];if(S.ceR)bad.push([(S.ceR.x+S.ceR.w/2)*3-24,Math.max(150,S.ceR.y*3-24)-24,48,48]);if(S.boxR&&!S.hideBox)bad.push([S.boxR.x*3-10,S.boxR.y*3-10,S.boxR.w*3+20,S.boxR.h*3+20]);
@@ -503,9 +493,6 @@ function cecBack(o){o=o||{};const pose=o.walk===1?'walk1':o.walk===2?'walk2':'st
  return c}
 /** Cecil's ready-made pictures: taunting (4 arm heights), running, squinting... */
 const CECB={taunt:[0,0.33,0.66,1].map(a=>cecBack({arm:a})),run:[1,0,2,0].map((w,i)=>cecBack({walk:w,pump:i%2?0:(i===0?1:-1),empty:true})),kick:cecBack({kick:true,pump:1,empty:true}),squint:cecFront({sq:true,gun:true}),turn:cecFront({gun:true,lookL:true}),front:cecFront({gun:true})};
-/** Cecil's taunt at time t: his gun hand swinging up and down (picks one of the 4 arm heights). */
-function ceTaunt(t){const ph=(Math.sin(t*5)+1)/2;return CECB.taunt[Math.min(3,Math.floor(ph*4))]}
-
 // ===== Smitty W. Jensen: boss style, matching Cecil (16x20 shapes at 2x, 1-px details) =====
 /** Smitty's colours in the bosses' style, matching Cecil. */
 const SM2={skin:'#f0b090',skinD:'#d08a6a',skinL:'#fbd0b0',hair:'#ecebe4',hairD:'#bdb8ac',shirt:'#f2eee4',shirtD:'#cfc8b8',ap:'#3e804a',apD:'#2f6a3a',apL:'#8ac08a',pants:'#242226',shoe:'#141214',nose:'#d6604a',noseL:'#f09080',rim:'#6a6256',eye:'#3a8a8a',cheek:'#f09a80',brass:'#e0b33a'};
@@ -594,37 +581,16 @@ const CYC=4.6,CL_LINES=['Hurry up!','Open that safe or you\u2019ll get it!','The
  * distracts him and you try again). Beats move on when their goal is met (reached the next cover, got the ammo, shot
  * Cecil...). Paused or in Settings: nothing moves.
  */
-function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;S_.t+=dt;S_.clock+=dt;const hold=gsHold();
- const leanStep=()=>{S_.lean=cl(S_.lean+dt*(hold?0.5:-1.4),0,1)};
+function gsUpdateRest(dt){const S_=GS;S_.t+=dt;S_.clock+=dt;
  if(S_.st==='street'){if(S_.t>=7)gsGo('door')}
- else if(S_.st==='door'){if(!S_.sub)S_.sub={ph:'attempt',t:0};const sb=S_.sub;sb.t+=dt;const D=5;
-  if(sb.ph==='attempt'){leanStep();if(S_.lean>=1){S_.lean=0;gsGo('crawl0');return}if(sb.t>=1.2){sb.ph='ring';sb.t=0}}
-  else if(sb.ph==='ring'){leanStep();if(S_.lean>=1){S_.lean=0;gsGo('crawl0');return}if(sb.t>=D){if(S_.lean>0.15){sb.ph='spotted';sb.t=0;gsCue('spotted')}else{sb.ph='look';sb.t=0;gsCue('turn')}}}
-  else if(sb.ph==='look'){S_.lean=cl(S_.lean-dt*1.4,0,1);if(hold&&S_.lean>0.15){sb.ph='spotted';sb.t=0;gsCue('spotted')}else if(sb.t>=1.2){sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}
-  else if(sb.ph==='spotted'){S_.lean=cl(S_.lean-dt*0.8,0,1);if(sb.t>=3.0){S_.lean=0;sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}}
  else if(S_.st==='crawl0'){if(S_.t>=0.6)gsGo('cover0')}
- else if(S_.st==='cover0'||S_.st==='cover1'){const k=S_.st==='cover0'?0:1,D=k?4:5;if(!S_.sub)S_.sub={ph:'attempt',t:0};const sb=S_.sub;sb.t+=dt;
-  if(sb.ph==='attempt'){leanStep();if(sb.t>=1.2){sb.ph='ring';sb.t=0}}
-  else if(sb.ph==='ring'){leanStep();if(S_.lean>=1){S_.lean=0;gsGo(k?'dash1':'dash0');return}if(sb.t>=D){if(S_.lean>0.15){sb.ph='spotted';sb.t=0;gsCue('spotted')}else{sb.ph='look';sb.t=0;gsCue('turn')}}}
-  else if(sb.ph==='look'){S_.lean=cl(S_.lean-dt*1.4,0,1);if(sb.t>=1.2){sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}
-  else if(sb.ph==='spotted'){S_.lean=cl(S_.lean-dt*0.8,0,1);if(sb.t>=3.0){S_.lean=0;sb.ph='attempt';sb.t=0;S_.smN=(S_.smN||0)+1}}}
- else if(S_.st==='dash0'||S_.st==='dash1'){if(S_.t>=0.6)gsGo(S_.st==='dash0'?'cover1':'barrel')}
+ else if(S_.st==='dash0'||S_.st==='dash1'){if(S_.t>=0.6)gsGo(S_.st==='dash0'?'close1':'barrel')}
  else if(S_.st==='barrel'){if(!S_.sub)S_.sub={ph:'reach',t:0};const sb=S_.sub;sb.t+=dt;
-  // Cecil's look cycle runs beside the reach: attempt -> ring (D s) -> he turns. Reaching when he turns, or while he looks, gets you spotted.
-  // Let go in the last moments before the turn, or while he looks, and your hand freezes where it is.
-  if(sb.ph==='reach'){if(!S_.lk)S_.lk={ph:'attempt',t:0};const lk=S_.lk,D=5;lk.t+=dt;const freeze=(lk.ph==='ring'&&lk.t>=D-1.5)||lk.ph==='look';
-   if(lk.ph==='spotted'){S_.h=Math.max(0,S_.h-dt*3);if(lk.t>=3.0){lk.ph='attempt';lk.t=0;S_.smN=(S_.smN||0)+1}}
-   else{const h0=S_.h;if(hold)S_.h=Math.min(1,S_.h+dt*(0.35+0.9*(1-S_.h)));else if(!freeze)S_.h=Math.max(0,S_.h-dt*5);if(h0>0.3&&S_.h<h0&&!hold&&!S_.snapped){S_.snapped=true;gsCue('snap')}if(hold)S_.snapped=false;
-    if(lk.ph==='attempt'&&lk.t>=1.2){lk.ph='ring';lk.t=0}
-    else if(lk.ph==='ring'&&lk.t>=D){if(hold&&S_.h>0.02){lk.ph='spotted';lk.t=0;gsCue('spotted')}else{lk.ph='look';lk.t=0;gsCue('turn')}}
-    else if(lk.ph==='look'){if(hold){lk.ph='spotted';lk.t=0;gsCue('spotted')}else if(lk.t>=1.2){lk.ph='attempt';lk.t=0;S_.smN=(S_.smN||0)+1}}
-    if(S_.h>=0.995&&lk.ph!=='spotted'){sb.ph='got';sb.t=0;gsCue('grab')}}}
-  else if(sb.ph==='got'){S_.h=Math.max(0,1-sb.t/0.35);if(sb.t>=0.4){sb.ph='reload';sb.t=0}}
+  if(sb.ph==='got'){S_.h=Math.max(0,1-sb.t/0.35);if(sb.t>=0.4){sb.ph='reload';sb.t=0}}
   else if(sb.ph==='reloading'){const per=1.6/6;for(const gun of [S_.L,S_.R]){if(!gun.reloading)continue;gun.rt+=dt;while(gun.rt>=per&&gun.mag.length<6){gun.rt-=per;gun.mag.push('silver');if(gun===S_.L)gsCue('load')}if(gun.mag.length>=6){gun.reloading=false;gun.rt=0}}if(!S_.L.reloading&&!S_.R.reloading){gsCue('rclose');sb.ph='ready';sb.t=0}}
   else if(sb.ph==='ready'){if(sb.t>=1.0)gsGo('shot')}}
  else if(S_.st==='shot'){if(!S_.sub)S_.sub={ph:'open',t:0};const sb=S_.sub;sb.t+=dt;
   if(sb.ph==='open'&&sb.t>=1.9){sb.ph='await';sb.t=0;gsCue('prompt')}
-  else if(sb.ph==='pop'&&sb.t>=0.35){sb.ph='aim';sb.t=0;gsCue('dein')}
   else if(sb.ph==='hit'&&sb.t>=2.6)gsGo('gone')}
  else if(S_.st==='gone'){if(S_.t>=10.5)gsGo('sale')}
  else if(S_.st==='sale'){if(!S_.sub)S_.sub={li:0,lt:0,T:0,pT:null};const sb=S_.sub,hold=sb.li<D8.length?s8Hold(sb.li):(sb.li-1===6?D8[7][0]-0.12:T8.end-0.05);sb.pT=sb.T;if(sb.T<hold)sb.T=Math.min(hold,sb.T+dt);if(sb.li<D8.length&&sb.T>=D8[sb.li][0])sb.lt+=dt}}
@@ -633,34 +599,15 @@ function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;S_.t+=dt;S_.clo
 function gsAdvance(){const sb=GS&&GS.sub;if(!GS||GS.st!=='sale'||!sb||sb.lt<2)return false;gsCue('next');if(sb.li>=D8.length-1){gsFinish(true);return true}sb.li++;sb.lt=0;return true}
 /** Reloading in the barrel beat (after you've grabbed the ammo): both guns start loading. */
 function gsReload(){const sb=GS.sub;if(GS.st==='barrel'&&sb&&sb.ph==='reload'){GS.L.reloading=GS.R.reloading=true;GS.L.rt=GS.R.rt=0;sb.ph='reloading';sb.t=0;gsCue('ropen')}}
-/** Firing in the shot beat (aiming at Cecil in Dead-eye): uses a round, and a hit on Cecil moves the story on. */
-function gsFire(){const sb=GS.sub;if(GS.st!=='shot'||!sb||sb.ph!=='aim'||!GS.aim)return;const L_=GS.L,R_=GS.R;let gun=keys.KeyA&&L_.mag.length?L_:keys.KeyD&&R_.mag.length?R_:(L_.mag.length>=R_.mag.length?L_:R_);if(!gun.mag.length)return;gun.mag.pop();gsCue('shot');
- const left=L_.mag.length+R_.mag.length,last=left===0,A=GS.aim;let px=mx/3,py=my/3;if(last){px=A.gun.x;py=A.gun.y}
- const inR_=(r)=>px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h;
- if(last||inR_(A.body)||inR_(A.gunR)){sb.ph='hit';sb.t=0;GS.flash=0.12;gsCue('deout')}else{GS.holes.push({x:px,y:py,t:0});GS.missT=1.2;gsCue('miss')}}
-// the Campaign Trail's Dead-eye button ("Pop out in slow motion"), right side (left if lefty), clear of the gun HUDs. The only way out here, so you see the mechanic used
-/** The Dead-eye pop-out button's x: right side, or left for left-handed players. */
-function gsBtnX(){return SAVE.settings&&SAVE.settings.lefty?10:698}
-/** The Dead-eye button's rectangle (in the same spot as on the Campaign Trail). */
-function gsDeRects(){const x=gsBtnX();return{de:{x,y:342,w:252,h:64}}}
-/** Draws the Dead-eye pop-out button, pulsing to draw your eye. */
-function gsDeBtn(g,t){const R=gsDeRects(),k=0.5+0.5*Math.sin(t*6),d=R.de;
- g.save();g.shadowColor=`rgba(242,201,76,${0.6+0.4*k})`;g.shadowBlur=16+10*k;rr(g,d.x-3,d.y-3,d.w+6,d.h+6,20);g.lineWidth=4;g.strokeStyle=`rgba(242,201,76,${0.7+0.3*k})`;g.stroke();g.restore();
- rr(g,d.x,d.y,d.w,d.h,18);g.fillStyle='#9fd0e8';g.fill();g.lineWidth=3;g.strokeStyle='#24406e';g.stroke();
- g.beginPath();g.arc(d.x+28,d.y+d.h/2,11,0,7);g.strokeStyle='#24406e';g.lineWidth=2.5;g.stroke();g.beginPath();g.arc(d.x+28,d.y+d.h/2,3.5,0,7);g.fillStyle='#24406e';g.fill();
- txt(g,'Dead-eye',d.x+d.w/2+10,d.y+d.h/2-7,20,'#24406e');sans(g,'Pop out in slow motion',d.x+d.w/2+10,d.y+d.h/2+14,11,'#24406e','center',700);
- const ax=d.x+d.w/2,ay=d.y-10-Math.round(k*6);g.fillStyle='#f2c94c';g.beginPath();g.moveTo(ax,ay);g.lineTo(ax-11,ay-16);g.lineTo(ax+11,ay-16);g.closePath();g.fill();g.strokeStyle='#7a4b22';g.lineWidth=2;g.stroke()}
-/** True if the click/tap is on the Dead-eye button (with a little leeway). */
-function gsDeHit(){const R=gsDeRects();return[R.de].some(b=>mx>=b.x-6&&mx<=b.x+b.w+6&&my>=b.y-6&&my<=b.y+b.h+6)}
 /** True if the click is on the pause button. */
 function gsPauseClick(){const p=pausePos();return Math.hypot(mx-p.x,my-p.y)<26}
 // Hooks into the game while the scene is the screen ('gsintro'): its update, keys, clicks, right-clicks and finger tracking.
 PIPES.update.around('120_gunsmith_intro#1',12001,function(_u,rdt){if(MODE==='gsintro'){if(GS)gsUpdate(Math.min(0.05,rdt||0.016));return}return _u(rdt)});
 PIPES.onKey.around('120_gunsmith_intro#2',12002,function(_k,code){if(MODE!=='gsintro'||!GS)return _k(code);if(SETT)return _k(code);
  if(code==='KeyP'||code==='Escape'){GS.paused=!GS.paused;SFX.click();return}if(code==='KeyM'){muted=!muted;return}if(GS.paused)return;
- if(gsAdvance())return;if(code==='KeyR')gsReload();if(code==='KeyS'&&GS.st==='shot'&&GS.sub&&GS.sub.ph==='await'){GS.sub.ph='pop';GS.sub.t=0;gsCue('pop')}});
+ if(gsAdvance())return;if(code==='KeyR')gsReload();if(code==='KeyW'&&GS.st==='shot'&&GS.sub&&GS.sub.ph==='await'){GS.sub.ph='pop';GS.sub.t=0;gsCue('pop')}});
 PIPES.onLeft.around('120_gunsmith_intro#3',12003,function(_l){if(MODE!=='gsintro'||!GS)return _l();if(SETT||GS.paused)return _l();if(gsPauseClick()){GS.paused=true;SFX.click();return}
- if(gsAdvance())return;if(GS.st==='shot'&&GS.sub&&GS.sub.ph==='await'){if(gsDeHit()){GS.sub.ph='pop';GS.sub.t=0;gsCue('pop')}return}if(TOUCH){if(GS.st==='barrel'&&GS.sub&&GS.sub.ph==='reload'){gsReload();return}}gsFire()});
+ if(gsAdvance())return;if(GS.st==='shot'&&GS.sub&&GS.sub.ph==='await'){if(gsPopHit()){GS.sub.ph='pop';GS.sub.t=0;gsCue('pop')}return}if(TOUCH){if(GS.st==='barrel'&&GS.sub&&GS.sub.ph==='reload'){gsReload();return}}gsFire()});
 PIPES.onRight.around('120_gunsmith_intro#4',12004,function(_r){if(MODE!=='gsintro'||!GS)return _r();if(!GS.paused&&!SETT){if(!gsAdvance())gsReload()}});
 addEventListener('pointerdown',e=>{if(GS&&MODE==='gsintro'&&TOUCH)GS.ptr=true});addEventListener('pointerup',()=>{if(GS)GS.ptr=false});addEventListener('pointercancel',()=>{if(GS)GS.ptr=false});
 // the skip row in Settings, only while the scene is playing
@@ -677,53 +624,27 @@ function gsTiming(){GSB.prev=(GS.lastSt===GS.st&&GS.lastDrawT!=null&&GS.lastDraw
 function gsCycleTiming(c,prevC){GSB.prev=(prevC!=null&&prevC<=c)?prevC:-0.001;GSB.cur=c}
 /**
  * Draws a frame of the scene: picks the current beat and draws it (the street, the shop from your cover with Cecil and
- * Smitty, the reach for the ammo, the Dead-eye shot, the door slam, the sale), then the HUD, prompts, bubbles, the
- * Dead-eye tint, and the pause overlay.
+ * Smitty, the reach for the ammo, the shot, the door slam, the sale), then the HUD, prompts, bubbles and the
+ * pause overlay. (drawGsIntro handles the sneaking beats and the close-up, and hands the others here.)
  */
-function drawGsIntro(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTransform(K,0,0,K,0,0);g.textAlign='left';gsTiming();const st=S_.st;
+function drawGsRest(g){if(!GS){MODE='menu';return}const S_=GS;g.save();g.setTransform(K,0,0,K,0,0);g.textAlign='left';gsTiming();const st=S_.st;
  if(st==='street'){streetFrame(g,S_.t)}
- else if(st==='door'){const sb=S_.sub||{ph:'attempt',t:0},sp=sb.ph==='spotted';
-  const smImg=(sb.ph==='attempt'&&sb.t<1.0)?SMS.backDial:((S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial);
-  S={smitty:{x:3.8,z:22.6,img:smImg},cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},door:0,hands:null};GSB.glow=[-6.3,5,3];
-  if(sp&&sb.t>=0.6&&sb.t<2.9)gsSpotCloseUp(g,S_,sb.t);
-  else{S_.lastSpT=sp?S_.lastSpT:null;if(sp||sb.ph==='look')S.cecil.img=gsCecilLook(sb.ph,sb.t);
-   CAM.x=0;CAM.z=-1.2;CAM.e=2.4;CAM.yaw=0.05;CAM.roll=0;CAM.bob=0;scene();const gap=Math.round(16+S_.lean*234);
-   if(sp&&sb.t>=0.3)gsSpotZoom(sb.t);else{L.fillStyle='#2b1d14';L.fillRect(0,0,160-gap/2,LH);L.fillRect(160+gap/2,0,LW,LH);L.fillStyle='#7a4b22';L.fillRect(160+gap/2,0,10,LH);L.fillRect(160-gap/2-10,0,10,LH)}
-   up(g);hudGuns(g,0);if(S_.lean>0.02&&S_.t<0.1)gsCue('creak');
-   if(!(sp&&sb.t>=0.3)){leanMeter(g,S_.lean);prompt(g,sp?'Too slow! He turns\u2026':sb.ph==='look'?'He turns to look\u2026 stay hidden!':(TOUCH?'His back is turned. Lean out (hold a finger down)':'His back is turned. Lean out (hold W)'),sp||sb.ph==='look'?'#ff7a5a':null)}
-   if(sb.ph==='ring'&&S.ceR&&Math.abs((S.ceR.x+S.ceR.w/2)-160)<gap/2){const fr=cl(1-sb.t/5,0,1);ringAt(g,S.ceR,fr,Math.ceil(fr*5))}
-   if(sb.ph==='ring'&&Math.floor(sb.t)!==Math.floor(sb.t-0.017)&&sb.t>0.1)gsCue('tick');
-   gsSmAttempt(g,S_,sb.ph,sb.t);const cc=S_.clock%7;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[4.2,CL_LINES[Math.floor(S_.clock/7)%5]]]);S_.lastCc=cc}}
  else if(st==='crawl0'){const cyc=S_.clock%CYC,pc=S_.lastCyc;const n=Math.floor(S_.clock/CYC);
   S={smitty:{x:3.8,z:22.6,img:smPose(cyc,0.8)},cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},door:0,hands:null};GSB.glow=[-6.3,5,3];
   const sinceReset=((cyc-1.8)%CYC+CYC)%CYC,rfrac=cl(1-sinceReset/5,0,1);
-  {const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');CAM.x=COVER[0].x*ease(f);CAM.z=-1.2+(COVER[0].z+1.2)*ease(f);CAM.e=1.6;CAM.bob=Math.sin(f*Math.PI*6)*3;CAM.roll=Math.sin(f*Math.PI*3)*0.05;scene();up(g);hudGuns(g,0)}
+  {const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');CAM.x=COVER[0].x*ease(f);CAM.z=-1.2+(COVER[0].z+1.2)*ease(f);CAM.e=1.6;CAM.bob=Math.sin(f*Math.PI*6)*3;CAM.roll=Math.sin(f*Math.PI*3)*0.05;scene();up(g);hudGuns(g)}
   gsCycleTiming(cyc,pc);const P=SM_PAIRS[n%SM_PAIRS.length];smAttempt(g,cyc,0.8,P[0],P[1]);ceSay(g,cyc,[[3.4,CL_LINES[n%3]]]);S_.lastCyc=cyc}
- else if(st==='cover0'||st==='cover1'||st==='dash0'||st==='dash1'){const k=(st==='cover1'||st==='dash1')?1:0,sb=S_.sub||{ph:'attempt',t:0};
-  const smImg=(sb.ph==='attempt'&&sb.t<1.0)?SMS.backDial:((S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial);
-  S={cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:smImg},door:0};SB_glow(k);
-  if(st==='dash0'||st==='dash1'){const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');if(f>=0.97&&!S_.bumped){S_.bumped=true;gsCue('bump')}dash(k,f);scene();up(g);hudGuns(g,0)}
-  else{S_.bumped=false;const sp=sb.ph==='spotted';
-   if(sp&&sb.t>=0.6&&sb.t<2.9)gsSpotCloseUp(g,S_,sb.t);
-   else{S_.lastSpT=sp?S_.lastSpT:null;if(sp||sb.ph==='look')S.cecil.img=(sp&&sb.t>0.3)||(sb.ph==='look'&&sb.t>0.2&&sb.t<1.0)?CECB.squint:CECB.turn;atCover(k,S_.lean);scene();
-    if(sp&&sb.t>=0.3&&sb.t<0.6&&S.ceR){const z=1+((sb.t-0.3)/0.3)*5,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.25;const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,fx-160/z,fy-90/z,320/z,180/z,0,0,320,180)}
-    up(g);hudGuns(g,0);if(!(sp&&sb.t>=0.3)){leanMeter(g,S_.lean);prompt(g,sp?'Too slow! He turns\u2026':sb.ph==='look'?'He turns to look\u2026 stay hidden!':(k?'Lean all the way out to reach the barrel':'Smitty has his attention. Lean all the way out before the ring runs out'),sp||sb.ph==='look'?'#ff7a5a':null)}
-    if(sb.ph==='ring'){const D=k?4:5,fr=cl(1-sb.t/D,0,1);ringAt(g,S.ceR,fr,Math.ceil(fr*D));if(Math.floor(sb.t)!==Math.floor(sb.t-0.017)&&sb.t>0.1)gsCue('tick')}
-    gsSmAttempt(g,S_,sb.ph,sb.t);
-    const cc=S_.clock%7;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[4.2,CL_LINES[(Math.floor(S_.clock/7)+k*2)%5]]]);S_.lastCc=cc}}}
- else if(st==='barrel'){const sb=S_.sub||{ph:'reach',t:0},lk=sb.ph==='reach'?(S_.lk||{ph:'attempt',t:0}):{ph:'none',t:0},lsp=lk.ph==='spotted';
-  if(lsp&&lk.t>=0.6&&lk.t<2.9)gsSpotCloseUp(g,S_,lk.t);else{S_.lastSpT=lsp?S_.lastSpT:null;
-  S={cecil:{x:2.6,z:21.2,img:(lsp||lk.ph==='look')?gsCecilLook(lk.ph,lk.t):ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:(lk.ph==='attempt'&&lk.t<1.0)?SMS.backDial:((S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial)},door:0};GSB.glow=null;atCover(2,0);CAM.e=2.4;CAM.yaw=0.04;
-  const got=sb.ph!=='reach';S.hideBox=got;const h=S_.h;S.hands=()=>{if(S.boxR&&!got)GSB.lastBox=Object.assign({},S.boxR);const B=(got?GSB.lastBox:S.boxR)||GSB.lastBox||{x:120,y:60,w:16,h:12},tx=B.x+B.w*0.5,ty=B.y+B.h+10,hx=Math.round(tx),hy=Math.round(200+(ty-200)*h);if(h>0.01||sb.ph==='got')armReach(hx,hy,!got,got);if(got&&sb.ph==='got')L.drawImage(SPR.box,Math.round(hx-B.w/2),Math.round(hy-8-B.h),Math.round(B.w),Math.round(B.h))};
-  scene();if(lsp)gsSpotZoom(lk.t);up(g);hudGuns(g,0);const full=S_.L.mag.length>=6&&S_.R.mag.length>=6;
-  if(sb.ph==='reach'){const fz=(lk.ph==='ring'&&lk.t>=3.5)||lk.ph==='look';if(gsHold()||S_.h>0.01){GSB.gauge=S_.h;GSB.gaugeLab=fz&&!gsHold()?'Frozen':'Reach'}
-   if(!(lsp&&lk.t>=0.3))prompt(g,lsp?'Too slow! He turns\u2026':lk.ph==='look'?(S_.h>0.01?'He turns to look\u2026 freeze! Keep still':'He turns to look\u2026 stay hidden!'):gsHold()?(TOUCH?'Holding on: reaching up\u2026':'Holding W: reaching up\u2026'):fz&&S_.h>0.01?'Hand frozen. Reach again once he turns back':(TOUCH?'Hold a finger down to reach for the box':'Hold W to reach for the box'),lsp||lk.ph==='look'?'#ff7a5a':null);
-   if(lk.ph==='ring'){const fr=cl(1-lk.t/5,0,1);ringAt(g,S.ceR,fr,Math.ceil(fr*5));if(Math.floor(lk.t)!==Math.floor(lk.t-0.017)&&lk.t>0.1)gsCue('tick')}
-   gsSmAttempt(g,S_,lk.ph,lk.t)}else if(sb.ph==='got'||sb.ph==='reload')prompt(g,TOUCH?'Got the box! Tap to reload both guns':'Got the box! Right-click or R to reload both guns');else if(sb.ph==='reloading'){GSB.gauge=(S_.L.mag.length+S_.L.rt/(1.6/6))/6;GSB.gaugeLab='Reloading';prompt(g,'Reloading both guns\u2026')}else prompt(g,'Loaded. Six and six');
-  const cc=S_.clock%6;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[1.0,'FASTER!']]);S_.lastCc=cc}}
+ else if(st==='dash0'||st==='dash1'){const k=st==='dash1'?1:0;S={cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:(S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial},door:0};SB_glow(k);
+  const f=cl(S_.t/0.6,0,1);if(S_.t<0.02)gsCue('dash');if(S_.t<0.3)S_.bumped=false;if(f>=0.97&&!S_.bumped){S_.bumped=true;gsCue('bump')}dash(k,f);scene();up(g);hudGuns(g)}
+ else if(st==='barrel'){const sb=S_.sub;   // (the reach itself is a sneaking beat: see drawGsIntro)
+  S={cecil:{x:2.6,z:21.2,img:ceTaunt(S_.clock)},smitty:{x:3.8,z:22.6,img:(S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial},door:0,hideBox:true};GSB.glow=null;atCover(2,0);CAM.e=2.4;CAM.yaw=0.04;
+  const h=S_.h;S.hands=()=>{const B=GSB.lastBox||{x:120,y:60,w:16,h:12},tx=B.x+B.w*0.5,ty=B.y+B.h+10,hx=Math.round(tx),hy=Math.round(200+(ty-200)*h);if(h>0.01||sb.ph==='got')armReach(hx,hy,false,true);if(sb.ph==='got')L.drawImage(SPR.box,Math.round(hx-B.w/2),Math.round(hy-8-B.h),Math.round(B.w),Math.round(B.h))};
+  scene();up(g);hudGuns(g);
+  if(sb.ph==='got'||sb.ph==='reload')prompt(g,TOUCH?'Got the box! Tap to reload both guns':'Got the box! Right-click or R to reload both guns');else if(sb.ph==='reloading'){GSB.gauge=(S_.L.mag.length+S_.L.rt/(1.6/6))/6;GSB.gaugeLab='Reloading';prompt(g,'Reloading both guns\u2026')}else prompt(g,'Loaded. Six and six');
+  const cc=S_.clock%6;gsCycleTiming(cc,S_.lastCc);ceSay(g,cc,[[1.0,'FASTER!']]);S_.lastCc=cc}
  else if(st==='shot'){drawShot(g)}
  else if(st==='gone'){if(!TB_IMG)TB_IMG=BACK;S={};stage7(S_.t);E(0.05,'vc','Hrrgh!');E(0.95,'kick');E(SLAM7,'slam');E(SLAM7+0.22,'step',0.5);const ks=SLAM7,sh=S_.t>0.95&&S_.t<1.25?Math.sin(S_.t*90)*(1-(S_.t-0.95)/0.3)*3:0,sl=S_.t>ks&&S_.t<ks+0.4?(1-(S_.t-ks)/0.4):0,shx=sh+Math.sin(S_.t*110)*sl*5,shy=Math.cos(S_.t*97)*sl*4;g.save();g.translate(Math.round(shx*3)/3*3,Math.round(shy*3)/3*3);up(g);g.restore();
-  if(sl>0.6){g.fillStyle=`rgba(255,241,208,${(sl-0.6)*0.5})`;g.fillRect(0,0,W,H)}hudGuns(g,0);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
+  if(sl>0.6){g.fillStyle=`rgba(255,241,208,${(sl-0.6)*0.5})`;g.fillRect(0,0,W,H)}hudGuns(g);if(S_.t>0.95&&S_.t<1.6)outlined(g,'BANG!',190,170,30,'#fff1b0');
   if(S_.t>ks&&S_.t<ks+0.75){const k=S_.t-ks,sc=k<0.08?0.6+k/0.08*0.7:k<0.16?1.3-(k-0.08)/0.08*0.3:1;g.save();g.translate(170,250);g.rotate(-0.08);g.scale(sc,sc);g.globalAlpha=k>0.55?Math.max(0,1-(k-0.55)/0.2):1;outlined(g,'SLAM!',0,0,34,'#fff1b0');g.restore()}
   E(6.3,'vs','He got out fast.');E(8.4,'vs','Thanks for the help.');const L2=S_.t>=8.4?'Thanks for the help.':S_.t>=6.3?'He got out fast.':null;if(L2){g.font='15px '+RYE;const w=g.measureText(L2).width+44;bubble(g,500,96,w,48,S.smR7.x*3,S.smR7.y*3+24,[L2],15)}}
  else if(st==='sale'){const sb=S_.sub||{li:0,lt:0,T:0,pT:null};GSB.cur=sb.T;GSB.prev=sb.pT;GSB.T=S_.t;SAY8_NEXT=sb.lt>=2;SAY8_LI=sb.li;g.save();gsSale7(g,sb.T);g.restore()}
@@ -1020,38 +941,222 @@ GSB.glow=null;CAM.roll=0;
 // the spotted close-up (Cecil's squint), then Smitty's save: shared by the door, the cover beats and the reach
 /** Being spotted: Cecil's eye close-up, then Smitty's save (shared by the door, the cover beats and the barrel). */
 function gsSpotCloseUp(g,S_,t){closeUp(t-0.6);up(g);GSB.prev=S_.lastSpT!=null&&S_.lastSpT<=t?S_.lastSpT:null;GSB.cur=t;E(1.3,'vs','WAIT! I remember now\u2026');E(1.42,'dart');if(t>1.3)bubble(g,640,380,300,60,null,null,['WAIT!','I remember now\u2026'],16);S_.lastSpT=t}
-/** The quick zoom onto Cecil's face just before the close-up. */
-function gsSpotZoom(t){if(t>=0.3&&t<0.6&&S.ceR){const z=1+((t-0.3)/0.3)*5,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.25;const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,fx-160/z,fy-90/z,320/z,180/z,0,0,320,180)}}
-/** Cecil's picture while turning to look (squinting when he spots you or looks round), otherwise his taunt. */
-function gsCecilLook(ph,t){return (ph==='spotted'&&t>0.3)||(ph==='look'&&t>0.2&&t<1.0)?CECB.squint:CECB.turn}
 /** Draws Smitty's try at the safe during the attempt phase. */
 function gsSmAttempt(g,S_,ph,t){const at=ph==='attempt'?t:99;GSB.prev=S_.lastAt!=null&&S_.lastAt<=at?S_.lastAt:null;GSB.cur=at;const P=smPair(S_);smAttempt(g,at,0,P[0],P[1]);S_.lastAt=at}
 /** Moves the soft highlight onto the ammo barrel (k true) or elsewhere. */
 function SB_glow(k){GSB.glow=k?[BX,BZ,3]:[-2.6,11,3.2]}
-/** The Dead-eye shot beat: popping out in slow motion, aiming at Cecil, the ring, the shot. */
-function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;const open=ph!=='open'||t>1.0,hit=ph==='hit';
- const cimg=hit?cecBack({arm:0,empty:true}):(open?CECB.taunt[3]:ceTaunt(S_.clock));
- S={cecil:{x:2.6,z:21.2,img:cimg},smitty:{x:3.6,z:22.6,img:open?SMS.cheer:SMS.backDial},door:0,safeOpen:open,hideBox:true};
- const pop=ph==='open'||ph==='await'?0:ph==='pop'?cl(t/0.35,0,1):1;atCover(2,0);CAM.e=2.4+pop*2.8;CAM.x=COVER[2].x+pop*1.2;CAM.yaw=0.04;
- let sh=hit&&t<0.5?Math.sin(t*80)*(1-t/0.5)*3:0;if(S_.missT>1.05)sh=Math.sin(S_.clock*90)*1.5;CAM.roll=sh*0.01;
- if(hit&&t>0.15){const k=t-0.15;S.cecil.lift=-Math.min(6,k*k*20);if(k<1.45)S.flyGun={x:3.0-k*0.5,y:6.4+k*4.2-k*k*6.0,z:21-k*3.6,r:k*14};else S.flyGun={x:2.15,y:0.05,z:15.8,r:0.4};if(k>1.45&&!S_.clat){S_.clat=true;gsCue('clatter')}}
- scene();g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();
- // aim boxes in low-res pixels, frozen while Dead-eye is on
- if(S.ceR&&ph==='aim'){const R=S.ceR;S_.aim={body:{x:R.x,y:R.y,w:R.w,h:R.h},gunR:{x:R.x+R.w*0.6,y:R.y-R.h*0.05,w:R.w*0.35,h:R.h*0.35},gun:{x:R.x+R.w*0.75,y:R.y+R.h*0.12}}}
- for(const hl of S_.holes){const hx=hl.x*3,hy=hl.y*3;g.fillStyle='#5a3a1c';g.fillRect(hx-6,hy-6,12,12);g.fillStyle='#1a120c';g.fillRect(hx-3,hy-3,6,6)}
- const deOn=ph==='aim';if(deOn)deadEyeFx(g);
- const total=S_.L.mag.length+S_.R.mag.length;hudGuns(g,0,deOn,deOn?Math.max(0.25,1-t*0.05):(hit?0.4:1));
- GSB.prev=S_.lastShT!=null&&S_.lastShT<=t&&S_.lastShPh===ph?S_.lastShT:null;GSB.cur=t;
- if(ph==='open'){E(0,'dialspin',0.45);E(0.5,'vs','Got it! It\u2019s open!');E(1.0,'safe');E(1.4,'vc','Heh heh!');smSay(g,t,0.5,1.1,['Got it! It\u2019s open!']);if(t>1.4&&S.ceR){const [x,y]=freeSpot(150,48,(S.ceR.x+S.ceR.w/2)*3,S.ceR.y*3);bubble(g,x,y,150,48,(S.ceR.x+S.ceR.w/2)*3,S.ceR.y*3+10,['Heh heh!'],15)}}
- if(ph==='await'){gsDeBtn(g,S_.clock);keyPrompt(g,TOUCH?'\u261d':'S',TOUCH?'He\u2019s looking at the safe: tap Dead-eye to pop out in slow motion!':'He\u2019s looking at the safe: click Dead-eye (or press S) to pop out in slow motion!')}
- if(ph==='aim'){if(S_.missT>0){S_.missT-=1/60;prompt(g,TOUCH?'Missed! Tap on Cecil or his gun':'Missed! Aim at Cecil or his gun','#ff7a5a')}else prompt(g,total<=1?(TOUCH?'Last bullet: tap anywhere, it\u2019s locked on his gun':'Last bullet: it\u2019s locked on his gun'):(TOUCH?'Tap on Cecil or the gun in his hand':'Click on Cecil or the gun in his hand'));
-  if(total<=1&&S_.aim){const gx=S_.aim.gun.x*3,gy=S_.aim.gun.y*3,p=1+Math.sin(S_.clock*8)*0.15;g.strokeStyle='#ff4a3a';g.lineWidth=3;g.beginPath();g.arc(gx,gy,20*p,0,7);g.stroke();g.beginPath();g.moveTo(gx-30,gy);g.lineTo(gx-12,gy);g.moveTo(gx+12,gy);g.lineTo(gx+30,gy);g.moveTo(gx,gy-30);g.lineTo(gx,gy-12);g.moveTo(gx,gy+12);g.lineTo(gx,gy+30);g.stroke()}}
- if(hit){if(t<0.1){g.fillStyle='rgba(255,241,176,0.55)';g.fillRect(0,0,960,540)}smSay(g,t,0.8,1.4,['Whoa!'])}
- S_.lastShT=t;S_.lastShPh=ph}
 /** The scene's pause menu (Resume, Settings, Skip the scene...). */
 function drawGsPause(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);rr(g,322,28,316,486,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Paused',480,70,34,'#4a2c14');
  const it=[['Resume','#f2c94c',null,()=>{GS.paused=false}],['Skip the Gunsmith scene','#e08a2b','Replay it any time in the Journal',()=>gsFinish()]];if(typeof FSOK!=='undefined'&&FSOK)it.push([fsLabel(),null,null,fsToggle]);it.push(['How to shoot','#ffe9c2',null,()=>openControls('pause',['six'])],['Settings',null,null,()=>openSettings()],[muted?'Sound: Off':'Sound: On',null,null,()=>{muted=!muted}],['Quit to main menu',null,null,()=>{GS=null;MODE='menu'}]);
  let y=104;for(const [l,f,sub,cb] of it){const h=sub?54:40;button(g,360,y,240,h,l,cb,{size:16,fill:f||'#fff8ec',sub});y+=h+10}}
+/* ======================================== version 2 (approved Jan 1, 2027): sneaking, the wave, the shot ======================================== */
+/* ---------------------------------------------- the revolver, pixel by pixel ---------------------------------------------- */
+/** Its colours: k black, g→G→s→S→T steel from dark to light, b→w→W walnut from dark to light. */
+const GUN_PAL={k:'#14110f',g:'#33383f',G:'#59616b',s:'#7f8893',S:'#b4bcc6',T:'#e4e9ee',b:'#4a2a16',w:'#7a4b22',W:'#a06a35'};
+/** Two hand-placed views: barrel level to the right, and raised at 45 degrees. The other six are exact quarter turns and mirrors. */
+const GUN_ART={
+ level:['...gg.........T','..gGGSSSSSSSSST','..GsGsGGGGGGGGG','..GkSkSgggggggg','.bGsGsGGk......','.wWGkskg.......','bwW.ggk.k......','bwWb.k..k......','bwb...kk.......','.bb............'],
+ diag:['..........TT.','.........SGG.','........SGg..','.......SGg...','..gg..SGg....','..gGsSGg.....','...GkSsG.....','..bGSkSg.....','.bwWGsG.k....','bwWb.gk.k....','bwb...kk.....','.b...........']};
+/** gunSprite(dir): the revolver pointing one of 8 ways: 0 right, 1 up-right, 2 up, 3 up-left, 4 left ... 7 down-right. */
+const GUN_SPR=[];
+function gunSprite(dir){dir=((dir%8)+8)%8;if(GUN_SPR[dir])return GUN_SPR[dir];
+ const art=GUN_ART[dir%2?'diag':'level'],w0=Math.max(...art.map(r=>r.length)),h0=art.length,q=dir>>1,px=[];
+ art.forEach((r,y)=>[...r].forEach((c,x)=>{if(GUN_PAL[c])px.push([x,y,GUN_PAL[c]])}));
+ // q quarter turns to the left: each pixel moves to an exact new cell, so nothing is ever smeared
+ let w=w0,h=h0,P=px;for(let i=0;i<q;i++){P=P.map(([x,y,c])=>[y,w-1-x,c]);[w,h]=[h,w]}
+ // pointing left, she'd be upside down after two turns: mirror the right-pointing one instead
+ if(dir===4||dir===3){const s=gunSprite(dir===4?0:1),c=document.createElement('canvas');c.width=s.width;c.height=s.height;const g=c.getContext('2d');g.translate(s.width,0);g.scale(-1,1);g.drawImage(s,0,0);return GUN_SPR[dir]=c}
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');P.forEach(([x,y,col])=>{g.fillStyle=col;g.fillRect(x,y,1,1)});return GUN_SPR[dir]=c}
+/** Where the grip (the hand) and the muzzle are on each view he uses: [grip x, grip y, muzzle x, muzzle y]. */
+const GUN_AT={0:[1,7,14,1],1:[2,9,11,0],2:[7,13,1,0],3:[10,9,1,0]};
+
+/* ------------------------------------------------ Cecil, with that gun ------------------------------------------------ */
+/** His pictures are 64 wide now (32 before), with him in the middle, so the gun has room to swing. CEC_X = his left edge. */
+const CEC_X=16;
+/** Starts a 64 x 40 picture with `img` (one of his old 32 or 36-wide pictures) in the middle; returns [canvas, pen]. */
+function cecWide(img){const c=document.createElement('canvas');c.width=64;c.height=40;const g=c.getContext('2d');g.imageSmoothingEnabled=false;if(img)g.drawImage(img,CEC_X,0);return[c,(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(CEC_X+x,y,w,h)},g]}
+/** Puts the gun in his fist at (hx, hy), pointing dir; notes where the muzzle and the gun's box are (c.gun) for aiming and the glint. */
+function cecGun(c,g,hx,hy,dir){const s=gunSprite(dir),A=GUN_AT[dir],x=CEC_X+hx-A[0],y=hy-A[1];g.drawImage(s,x,y);g.fillStyle=CEC2.skin;g.fillRect(CEC_X+hx-1,hy-1,4,3);g.fillStyle=CEC2.skinD;g.fillRect(CEC_X+hx+2,hy-1,1,3);c.gun={x,y,w:s.width,h:s.height,mx:x+A[2],my:y+A[3]}}
+/** His right arm from the shoulder to the fist: a thick purple sleeve with a lit top and a dark underside. */
+function cecArm(R,hx,hy){const n=12;for(let i=0;i<=n;i++){const k=i/n,x=Math.round(21+(hx-21)*k),y=Math.round(22+(hy+1-22)*k-Math.sin(k*Math.PI)*1.5);R(x,y,4,4,CEC2.coatD);R(x,y,4,3,CEC2.coat);R(x,y,3,1,CEC2.coatL)}}
+/**
+ * The wave, from behind: 5 poses. up (gun at the ceiling) → tilt → out (arm flung wide) and back; `jab` shakes it up high,
+ * and `smear` is the fast middle of the swing, drawn as streaks.
+ */
+function cecWave(p){const base=cecBack({}),[c,R,g]=cecWide(base);g.clearRect(CEC_X+22,20,4,13);R(21,20,3,9,CEC2.coatD);
+ const H={up:[34,16,2],jab:[35,13,2],tilt:[34,15,1],out:[36,16,0],low:[35,18,0]}[p==='smear'?'tilt':p];cecArm(R,H[0],H[1]);
+ if(p==='smear')for(let i=0;i<5;i++){g.globalAlpha=0.55-i*0.09;g.fillStyle=i%2?CEC2.gunL:CEC2.gun;g.fillRect(CEC_X+38-i*3,3+i,7-i,2);g.fillRect(CEC_X+42-i*2,8+i,5,1)}g.globalAlpha=1;
+ cecGun(c,g,H[0],H[1],H[2]);return c}
+/** Facing us, gun held up by his shoulder (the turn, the look and the squint). */
+function cecFrontGun(o){const [c,R,g]=cecWide(cecFront(Object.assign({},o,{gun:false})));g.clearRect(CEC_X+22,20,4,13);R(21,20,3,8,CEC2.coatD);cecArm(R,34,17);cecGun(c,g,34,17,2);return c}
+/** The half-turn glance: still facing the safe, but his head turns until his good eye shows over his shoulder. */
+function cecGlance(){const c=cecWave('up'),g=c.getContext('2d'),R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(CEC_X+x,y,w,h)};
+ R(10,10,12,8,CEC2.hair);R(9,10,8,8,CEC2.skin);R(9,16,8,2,CEC2.skinS);R(8,13,1,2,CEC2.skin);R(16,10,1,8,CEC2.skinD);R(8,8,14,2,CEC2.hat);R(6,8,3,2,CEC2.hat);
+ R(10,11,4,1,'#3a2414');R(10,12,3,2,'#f6f0e4');R(10,12,1,2,'#1a1a1a');R(11,10,1,1,CEC2.scar);R(11,15,1,2,CEC2.scar);R(13,13,2,1,CEC2.scar);R(9,17,4,1,'#7a4a30');return c}
+/** Shot in the back of the coat by a rubber-nosed bullet: he arches, arms flung out, hat jumping (he keeps hold of the gun). */
+function cecFlinch(k){const src=cecWave('low'),[c,,g]=cecWide(null);for(let y=39;y>=0;y--){const l=Math.round((1-y/40)*(k?4:7)*-1);g.drawImage(src,0,y,64,1,l,y-(y<10?(k?1:3):0),64,1)}c.gun=Object.assign({},src.gun,{x:src.gun.x-3});return c}
+const CEC_W={up:cecWave('up'),jab:cecWave('jab'),tilt:cecWave('tilt'),out:cecWave('out'),low:cecWave('low'),smear:cecWave('smear'),glance:cecGlance(),flinch:[cecFlinch(0),cecFlinch(1)],empty:cecWide(cecBack({arm:0,empty:true}))[0]};
+/**
+ * Disarmed: he turns to face you with an empty, stinging hand. look = 'shock' (eye wide, mouth open, hand still up where
+ * the gun was), 'hand' (he looks at it, shaking it: `k` swaps its two positions) or 'mad' (he glares at you, fist clenched).
+ * sx = how squashed he is partway through the spin (1 = not at all): whole pixel columns are dropped, so nothing blurs.
+ */
+function cecDisarmed(look,k,sx=1){const [c,R,g]=cecWide(cecFront({sq:look==='mad',lookL:look==='hand'}));g.clearRect(CEC_X+22,20,4,13);R(21,20,3,8,CEC2.coatD);
+ const [hx,hy]=look==='mad'?[28,25]:[29+(k?1:0),12+(k?2:0)];cecArm(R,hx,hy);R(hx,hy-1,4,4,CEC2.skin);R(hx+3,hy-1,1,4,CEC2.skinD);
+ if(look!=='mad'){R(hx,hy-3,1,2,CEC2.skin);R(hx+2,hy-4,1,3,CEC2.skin);R(hx+4,hy-2,1,2,CEC2.skin);R(hx-2,hy-4,1,2,'#fff1b0');R(hx+6,hy-4,1,2,'#fff1b0');R(hx+2,hy-7,1,2,'#fff1b0')}   // spread fingers, and the sting
+ if(look==='shock'){R(17,11,4,4,'#f6f0e4');R(18,12,2,2,'#1a1a1a');R(17,9,4,1,'#3a2414');R(15,16,4,3,'#5a1f1a');R(15,16,4,1,'#3a1410')}
+ if(sx>=1)return c;const [o,,q]=cecWide(null),w=Math.round(64*sx);for(let x=0;x<w;x++)q.drawImage(c,Math.floor(x/sx),0,1,40,Math.round(32-w/2)+x,0,1,40);return o}
+/** The spin after the gun's knocked away: [picture, until (s)]. Jolt, a fast turn (over the shoulder, edge-on, round), shock, his hand, then you. */
+const DISARM=(()=>{const back=cecWide(cecBack({arm:1,empty:true}))[0];return[[back,0.1],[cecGlanceEmpty(),0.17],[cecDisarmed('shock',0,0.45),0.23],[cecDisarmed('shock',0,0.8),0.28],[cecDisarmed('shock',0),0.95],...[0,1,0,1,0,1].map((k,i)=>[cecDisarmed('hand',k),0.95+(i+1)*0.1]),[cecDisarmed('mad',0),9]]})();
+function cecGlanceEmpty(){const a=cecGlance(),[c,R,g]=cecWide(null);g.drawImage(a,0,0);g.clearRect(CEC_X+24,0,24,24);cecArm(R,32,15);R(32,14,4,4,CEC2.skin);return c}
+CECB.squint=cecFrontGun({sq:true});CECB.turn=cecFrontGun({lookL:true});CECB.front=cecFrontGun({});
+/** The wave's timing: [pose, until (s)]. He winds up, flings the gun out, shakes it, and swings it back: holds and snaps, not a pendulum. */
+const WAVE=[['up',0.3],['jab',0.38],['up',0.46],['jab',0.54],['up',0.66],['smear',0.72],['out',0.86],['low',0.96],['out',1.3],['tilt',1.38],['smear',1.43]];
+function waveAt(t){const u=((t%1.43)+1.43)%1.43;return CEC_W[WAVE.find(w=>u<w[1])[0]]}
+CECB.taunt=[CEC_W.up,CEC_W.jab,CEC_W.tilt,CEC_W.out];
+/** Cecil's taunt at time t (every beat uses it). */
+function ceTaunt(t){return waveAt(t)}
+
+/** The quick zoom onto his face before the close-up, kept inside the picture (it used to run off the edge and draw him twice). */
+function gsSpotZoom(t){if(!(t>=0.3&&t<0.6&&S.ceR))return;const z=1+((t-0.3)/0.3)*5,w=320/z,h=180/z,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.3,c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,cl(fx-w/2,0,LW-w),cl(fy-h/2,0,LH-h),w,h,0,0,LW,LH)};
+
+/* ------------------------------------------------ Cecil's look cycle ------------------------------------------------ */
+/** The sneaking and aiming settings: seconds to sneak each stretch, ring lengths, how often he glances. */
+const GS2={sneak:{door:4.5,cover0:6,cover1:6.5,barrel:6},busy:0.9,ring:[1.6,3.4],look:[1,1.6],grace:0.2,glance:0.4,glanceT:0.75,glanceWarn:0.35,caughtLoss:0.35,tug:150,tugK:0.45};
+/**
+ * GuardWatch: a guard who looks round now and then. It knows nothing about this scene, so other stealth scenes can use it.
+ *   ph     'busy' (somebody has his full attention), 'ring' (counting down to a look), 'look' (facing you)
+ *   t, len seconds into the phase, and how long it lasts (rings are never the same length twice running)
+ *   glance null, or {at, t}: partway through some rings he half turns. Move then and his ring is cut short
+ * step(dt, moving) returns what just happened: 'ring', 'glance', 'hurry', 'look', 'caught', 'busy' or null.
+ */
+class GuardWatch{
+ constructor(o,rnd=Math.random){this.o=o;this.rnd=rnd;this.round=0;this.last=0;this.go('busy')}
+ between([a,b]){return a+(b-a)*this.rnd()}
+ go(ph){this.ph=ph;this.t=0;this.glance=null;if(ph==='busy')this.len=this.o.busy;
+  if(ph==='look')this.len=this.between(this.o.look);
+  if(ph==='ring'){do this.len=this.between(this.o.ring);while(Math.abs(this.len-this.last)<0.35);this.last=this.len;
+   if(this.round++>0&&this.len>2.2&&this.rnd()<this.o.glance)this.glance={at:this.len*(0.3+this.rnd()*0.25),t:-1}}}
+ get left(){return this.len-this.t}
+ /** Is he half turned now? warn = it's only the start of it (his shoulder twitches): time to let go. */
+ get glancing(){const G=this.glance;return !!G&&G.t>=0&&G.t<this.o.glanceT}
+ get glanceSees(){return this.glancing&&this.glance.t>=this.o.glanceWarn}
+ step(dt,moving){this.t+=dt;const G=this.glance;let ev=null;
+  if(this.ph==='ring'&&G){if(G.t<0&&this.t>=G.at){G.t=0;ev='glance'}else if(G.t>=0)G.t+=dt;if(this.glanceSees&&moving&&!G.cut){G.cut=true;this.t=Math.max(this.t,this.len-0.5);ev='hurry'}}
+  if(this.ph==='look'&&moving&&this.t>this.o.grace)return 'caught';
+  if(this.t>=this.len){const n={busy:'ring',ring:'look',look:'busy'}[this.ph];this.go(n);ev=n}return ev}}
+
+/* ------------------------------------------------ the rules of each beat ------------------------------------------------ */
+/** The beats where you sneak, and what comes next. */
+const SNEAK_NEXT={door:'crawl0',cover0:'dash0',cover1:'dash1'};
+/** Caught: Cecil's close-up and Smitty's save, then you carry on from a bit further back. */
+function gsCaught(S_){S_.spot=1e-6;gsCue('spotted')}
+/** One step of sneaking (shared by the door, both hiding spots and the reach). Returns true once you've made it. */
+function sneakStep(S_,dt,hold,secs){const W_=S_.watch||(S_.watch=new GuardWatch(GS2));
+ if(S_.spot){S_.spot+=dt;S_.exp=Math.max(0,S_.exp-dt*4);if(S_.spot>=3){S_.spot=0;S_.prog=Math.max(0,S_.prog-GS2.caughtLoss);W_.go('busy');S_.smN=(S_.smN||0)+1}return false}
+ // you come out on the very frame you press, and duck just as fast
+ const was=S_.moving;S_.moving=hold;if(hold){S_.prog=Math.min(1,S_.prog+dt/secs);S_.stepT=(S_.stepT||0)+dt;if(!was||S_.stepT>0.42){S_.stepT=0;gsCue('step',0.28)}}else if(was)gsCue('snap');
+ const want=hold?0.72+0.28*S_.prog:0;S_.exp+=(want-S_.exp)*Math.min(1,dt*(hold?16:20));
+ const ev=W_.step(dt,hold);if(ev==='look'){gsCue('turn')}else if(ev==='glance')gsCue('dart');else if(ev==='busy')S_.smN=(S_.smN||0)+1;else if(ev==='caught')gsCaught(S_);
+ if(W_.ph==='ring'&&Math.ceil(W_.left)!==Math.ceil(W_.left+dt))gsCue('tick');
+ return S_.prog>=1&&!S_.spot}
+/**
+ * Every frame of the scene. The sneaking beats, the close-up, the reach and the aim have their rules here; the other beats are
+ * in gsUpdateRest. Paused or in Settings: nothing moves.
+ */
+function gsUpdate(dt){const S_=GS;if(!S_||S_.paused||SETT)return;const hold=gsHold(),st=S_.st;if(S_.beat!==st){S_.beat=st;S_.prog=0;S_.exp=0;S_.watch=null;S_.spot=0;S_.moving=false}
+ const tick=()=>{S_.t+=dt;S_.clock+=dt};
+ if(SNEAK_NEXT[st]){tick();if(sneakStep(S_,dt,hold,GS2.sneak[st])){S_.lean=0;gsGo(SNEAK_NEXT[st])}return}
+ // reaching the second hiding spot: you bump it, he swings round, his close-up, and Smitty pulls him back (Shawn's call)
+ if(st==='close1'){tick();S_.exp=0.8;   // (caught halfway into hiding, so you see him swing round)
+  if(S_.t>=3.0){gsGo('cover1');S_.smN=1}return}
+ if(st==='barrel'){if(!S_.sub)S_.sub={ph:'reach',t:0};if(S_.sub.ph==='reach'){tick();S_.sub.t+=dt;const done=sneakStep(S_,dt,hold,GS2.sneak.barrel);S_.h=S_.prog;if(done){S_.sub.ph='got';S_.sub.t=0;gsCue('grab')}return}}
+ if(st==='shot'){if(!S_.sub)S_.sub={ph:'open',t:0};const sb=S_.sub;if(S_.flinch>0)S_.flinch-=dt;if(sb.ph==='aim'||sb.ph==='pop'){tick();sb.t+=dt;if(sb.ph==='pop'&&sb.t>=0.3){sb.ph='aim';sb.t=0}S_.wave=(S_.wave||0)+(S_.flinch>0?0:dt);
+   // the glint: a sparkle and a tiny chime every 1.3 s, sooner right after you pop out
+   if(sb.ph==='aim'){S_.gl=(S_.gl==null?1.0:S_.gl)+dt;if(S_.gl>=1.3){S_.gl=0;tone(2400,0.12,'sine',0.05,3100)}}return}}
+ gsUpdateRest(dt)};
+
+/* ------------------------------------------------ the shot ------------------------------------------------ */
+/** The gun's box and middle on the small canvas this frame (from Cecil's picture), and his body's. */
+function shotBoxes(){const R=S.ceR,img=S.cecil&&S.cecil.img;if(!R||!img||!img.gun)return null;const k=R.w/64,q=img.gun;return{k,gun:{x:R.x+q.x*k,y:R.y+q.y*k,w:q.w*k,h:q.h*k},mx:R.x+q.mx*k,my:R.y+q.my*k,cx:R.x+(q.x+q.w/2)*k,cy:R.y+(q.y+q.h/2)*k,body:{x:R.x+(CEC_X+7)*k,y:R.y+3*k,w:18*k,h:36*k}}}
+/** Where your aim really is: near the gun it's drawn in gently (stronger the closer you are), so a near miss becomes a hit. */
+function tugAim(){const B=GS&&GS.boxes;if(!B||!GS.sub||GS.sub.ph!=='aim')return[mx,my];const gx=B.cx*3,gy=B.cy*3,d=Math.hypot(gx-mx,gy-my),f=Math.max(0,1-d/GS2.tug)*GS2.tugK;return[mx+(gx-mx)*f,my+(gy-my)*f]}
+/** Firing in the shot beat: a hit on the gun (a generous one) moves the story on, a hit on Cecil makes him flinch. */
+function gsFire(){const S_=GS,sb=S_.sub;if(S_.st!=='shot'||!sb||sb.ph!=='aim'||!S_.boxes)return;const L_=S_.L,R_=S_.R;let gun=keys.KeyA&&L_.mag.length?L_:keys.KeyD&&R_.mag.length?R_:(L_.mag.length>=R_.mag.length?L_:R_);if(!gun.mag.length)return;gun.mag.pop();gsCue('shot');S_.kick=1;
+ const B=S_.boxes,last=!L_.mag.length&&!R_.mag.length,[ax,ay]=tugAim(),px=last?B.cx:ax/3,py=last?B.cy:ay/3,pad=TOUCH?16:9,inB=(r,p)=>px>=r.x-p&&px<=r.x+r.w+p&&py>=r.y-p&&py<=r.y+r.h+p;S_.flash=0.1;
+ if(last||inB(B.gun,pad)){sb.ph='hit';sb.t=0;gsCue('deout');S_.spark={x:B.cx,y:B.cy,t:0};return}
+ if(inB(B.body,2)){S_.flinch=0.7;S_.hitMan=2.2;gsCue('vc','Hrrgh!');gsCue('bump');return}
+ S_.holes.push({x:px,y:py,t:0});S_.missT=1.2;gsCue('miss')};
+// the crosshair shows the tugged aim, so you can feel it being drawn to the gun
+PIPES.drawCrosshair.around('120_gunsmith_intro#tug',12020,function(_c,g){if(MODE!=='gsintro'||!GS||GS.st!=='shot'||!GS.sub||GS.sub.ph!=='aim')return _c(g);const a=mx,b=my;[mx,my]=tugAim();try{return _c(g)}finally{mx=a;my=b}});
+
+/* ------------------------------------------------ the HUD and buttons ------------------------------------------------ */
+/** Hearts and guns only: no Dead-eye bar. On touch the guns share the right corner and the left corner is your button, as in the game. */
+function hudGuns(g){const S_=GS;try{const v={hp:12,slow:false,touch:TOUCH,deadEyeBars:[0,0]};for(const w of GAME_HUD.widgets)if(w instanceof HealthBar)w.draw(g,v,UI_KIT)}catch(e){}
+ if(TOUCH){const G0=G;G={L:S_.L,R:S_.R};try{drawTouchGuns(g)}catch(e){}finally{G=G0}gsActBtn(g)}
+ else{panel(g,10,434,252,96);panel(g,698,434,252,96);drawCyl__core(g,58,482,S_.L,'A',!!keys.KeyA,-1);drawCyl__core(g,902,482,S_.R,'D',!!keys.KeyD,1)}};
+/** The action button: Sneak while you're hiding (hold it, or anywhere), Pop out when it's time. Same look and corner as the game's. */
+const gsActRect=()=>{const l=SAVE.settings&&SAVE.settings.lefty;return TOUCH?{x:l?698:10,y:434,w:252,h:96}:{x:354,y:452,w:252,h:72}};
+function gsActBtn(g){const S_=GS,st=S_.st,pop=st==='shot'&&S_.sub&&S_.sub.ph==='await',sneak=SNEAK_NEXT[st]||(st==='barrel'&&(!S_.sub||S_.sub.ph==='reach')),load=st==='barrel'&&S_.sub&&S_.sub.ph==='reload';if(!pop&&!(TOUCH&&(sneak||load)))return;
+ const r=gsActRect(),on=sneak&&gsHold(),k=pop?0.5+0.5*Math.sin(S_.clock*7):0,d=on?3:0;if(pop){g.save();g.shadowColor='rgba(242,201,76,'+(0.6+0.4*k)+')';g.shadowBlur=14+12*k;rr(g,r.x-3,r.y-3,r.w+6,r.h+6,24);g.lineWidth=4;g.strokeStyle='#f2c94c';g.stroke();g.restore()}
+ rr(g,r.x,r.y+d,r.w,r.h-d,22);g.fillStyle=pop||on||load?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();
+ txt(g,pop?'Pop out':load?'Reload':st==='barrel'?'Reach':'Sneak',r.x+r.w/2,r.y+r.h/2-9+d,26,'#4a2c14');sans(g,pop?(TOUCH?'Shoot from cover':'Press W or click'):load?'Tap to load both guns':on?'Let go to hide':'Hold to move, let go to hide',r.x+r.w/2,r.y+r.h/2+19+d,13,'#7a5a3a','center',700)}
+/** True if a click is on the Pop out button. */
+function gsPopHit(){const b=gsActRect();return mx>=b.x-6&&mx<=b.x+b.w+6&&my>=b.y-6&&my<=b.y+b.h+6}
+/** Cecil's ring: big, right above his hat, heating up like the Campaign Trail's. */
+function cecRing(g,W_){if(W_.ph!=='ring'||!S.ceR)return;const r=27,x=(S.ceR.x+S.ceR.w/2)*3,y=Math.max(r+10,(S.ceR.y+S.ceR.h*0.08)*3-r-20);heatRing(g,W_,x,y,r,W_.left,W_.len,()=>ring(g,x,y,r,W_.left/W_.len,Math.max(1,Math.ceil(W_.left)),false));
+ if(W_.glancing){const k=Math.min(1,W_.glance.t/0.12);outlined(g,'?',x+r+16,y-4-8*k,Math.round(20+14*k),'#f2c94c')}}
+/** The prompt for a sneaking beat, and its progress bar. */
+function sneakPrompt(g,S_,go){const W_=S_.watch,key=TOUCH?'Hold Sneak':'Hold W';GSB.gauge=S_.prog;GSB.gaugeLab=S_.moving?'Moving':S_.prog>0?'Hidden (kept)':'Hidden';
+ const bad=S_.spot||W_&&(W_.ph==='look'||W_.glanceSees),t=S_.spot?'He saw you!':W_&&W_.ph==='look'?'He’s looking! Stay still':W_&&W_.glancing?'He’s glancing round… let go!':S_.moving?(W_&&W_.ph==='ring'&&W_.left<0.9?'Let go! He’s about to turn':go):key+' to '+go.toLowerCase();prompt(g,t,bad||(W_&&W_.ph==='ring'&&W_.left<0.9&&S_.moving)?'#ff7a5a':null)}
+
+/* ------------------------------------------------ drawing each beat ------------------------------------------------ */
+/** Cecil's picture for the look cycle: waving, glancing over his shoulder, turning, or looking straight at you. */
+function cecLook(S_){const W_=S_.watch;if(S_.spot)return S_.spot>0.25?CECB.squint:CECB.turn;if(!W_)return waveAt(S_.clock);if(W_.ph==='look')return W_.t<0.14?CEC_W.glance:W_.t<0.28||W_.left<0.15?CECB.turn:CECB.squint;return W_.glancing?CEC_W.glance:waveAt(S_.clock)}
+/** Smitty at the safe: at the dial, or hands up while Cecil shouts. */
+const smAtSafe=S_=>!S_.watch||(S_.watch.ph==='busy'&&S_.watch.t<0.8)?SMS.backDial:((S_.clock%2.4)<1.2?SMS.backUp:SMS.backDial);
+/** The pixel sparkle at the gun's muzzle: it opens, holds and closes in five steps. */
+function gunGlint(S_,B){const t=S_.gl;if(t==null||t>0.3||!B)return;const n=[2,5,7,5,2][Math.min(4,Math.floor(t/0.06))],R=mkR(L),x=Math.round(B.mx),y=Math.round(B.my);R(x-n,y,n*2+1,1,'#fff8d8');R(x,y-n,1,n*2+1,'#fff8d8');R(x-1,y-1,3,3,'#ffffff');if(n>4){R(x-2,y-2,1,1,'#ffe9a0');R(x+2,y-2,1,1,'#ffe9a0');R(x-2,y+2,1,1,'#ffe9a0');R(x+2,y+2,1,1,'#ffe9a0')}}
+/** Four gold corners round the gun: this is the target. They breathe, and close in when your aim is near. */
+function gunMark(g,S_,B){const p=1+Math.sin(S_.clock*6)*0.5,near=Math.hypot(B.cx*3-mx,B.cy*3-my)<GS2.tug*0.6&&!TOUCH?-4:0,x0=B.gun.x*3-12-p*4-near,y0=B.gun.y*3-12-p*4-near,x1=(B.gun.x+B.gun.w)*3+12+p*4+near,y1=(B.gun.y+B.gun.h)*3+12+p*4+near;
+ for(const [col,lw] of [['#2b1d14',8],['#f2c94c',4]]){g.strokeStyle=col;g.lineWidth=lw;g.beginPath();for(const [x,y,a,b] of [[x0,y0,1,1],[x1,y0,-1,1],[x0,y1,1,-1],[x1,y1,-1,-1]]){g.moveTo(x+a*18,y);g.lineTo(x,y);g.lineTo(x,y+b*18)}g.stroke()}}
+/** The shot: he waves the gun at Smitty; pop out, aim, fire. Real time, nothing slowed down. */
+function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph,open=ph!=='open'||t>1.0,hit=ph==='hit';
+ const fl=S_.flinch>0?CEC_W.flinch[S_.flinch>0.5?0:1]:null;// once the safe opens he steps back to gloat, clear of the cash register, so the whole swing of the gun can be seen
+ const cxm=2.6-2.1*(ph==='open'?ease(cl((t-1.0)/0.6,0,1)):1);S={cecil:{x:cxm,z:21.2,img:hit?DISARM.find(d=>t<d[1])[0]:fl||waveAt(ph==='aim'||ph==='pop'?S_.wave||0:S_.clock)},smitty:{x:4.9,z:22.6,img:open?SMS.cheer:SMS.backDial},door:0,safeOpen:open,hideBox:true,extra:[]};
+ const pop=ph==='open'||ph==='await'?0:ph==='pop'?hcBack(t/0.3):1;atCover(2,0);CAM.e=2.4+pop*2.8;CAM.x=COVER[2].x+pop*2.4;CAM.z=COVER[2].z+pop*1.6;CAM.yaw=0.04+pop*0.03;
+ if(S_.kick>0)S_.kick=Math.max(0,S_.kick-0.08);let sh=hit&&t<0.5?Math.sin(t*80)*(1-t/0.5)*3:(S_.kick||0)*Math.sin(S_.clock*90)*2;CAM.roll=sh*0.01;
+ // the gun knocked out of his hand: it spins through the air in clean eighth-turns, clatters, and lies on the floor
+ if(hit&&t>0.06){const k=t-0.06,dn=k>=1.45,q=dn?{x:1.6,y:0.3,z:18.2}:{x:2.8-k*0.8,y:5.2+k*4.6-k*k*5.4,z:21-k*1.95},d=dn?4:Math.floor(k*15)%8,im=gunSprite(d);S.cecil.lift=k<0.22?Math.sin(k/0.22*Math.PI)*0.5+0.35*(k/0.22):t<0.95?0.35:Math.max(0,0.35-(t-0.95)*2);   // a hop as he spins, up on his toes in shock, then he sinks back down
+  S.extra.push({x:q.x,z:q.z,draw:()=>{const p=proj(q.x,Math.max(0.05,q.y),q.z);if(!p)return;const s=p.k*5.9/40;L.imageSmoothingEnabled=false;L.drawImage(im,Math.round(p.x-im.width*s/2),Math.round(p.y-im.height*s/2),Math.round(im.width*s),Math.round(im.height*s))}});if(dn&&!S_.clat){S_.clat=true;gsCue('clatter')}}
+ scene();const B=S_.boxes=shotBoxes();if(ph==='aim'&&!fl)gunGlint(S_,B);
+ if(S_.spark){const q=S_.spark,k=hit?t:1;if(k<0.25){const R=mkR(L);for(let i=0;i<10;i++){const a=i*0.63,r=3+k*80;R(q.x+Math.cos(a)*r,q.y+Math.sin(a)*r,i%2?2:3,2,i%3?'#ffe08a':'#fff8d8')}}}
+ g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();
+ for(const hl of S_.holes){const hx=hl.x*3,hy=hl.y*3;g.fillStyle='#5a3a1c';g.fillRect(hx-6,hy-6,12,12);g.fillStyle='#1a120c';g.fillRect(hx-3,hy-3,6,6)}
+ if(S_.flash>0){S_.flash-=1/60;g.fillStyle='rgba(255,241,176,0.35)';g.fillRect(0,0,W,H)}
+ hudGuns(g);GSB.prev=S_.lastShT!=null&&S_.lastShT<=t&&S_.lastShPh===ph?S_.lastShT:null;GSB.cur=t;const cx=S.ceR?(S.ceR.x+S.ceR.w/2)*3:480,cy=S.ceR?S.ceR.y*3:200;
+ if(ph==='open'){E(0,'dialspin',0.45);E(0.5,'vs','Got it! It’s open!');E(1.0,'safe');E(1.4,'vc','Heh heh!');smSay(g,t,0.5,1.1,['Got it! It’s open!']);if(t>1.4){const [x,y]=freeSpot(150,48,cx,cy);bubble(g,x,y,150,48,cx,cy+10,['Heh heh!'],15)}}
+ if(ph==='await'){if(!TOUCH)gsActBtn(g);prompt(g,TOUCH?'He’s busy with the safe. Tap Pop out!':'He’s busy with the safe. Press W to pop out!')}
+ if(ph==='aim'){if(S_.missT>0)S_.missT-=1/60;if(S_.hitMan>0)S_.hitMan-=1/60;if(B&&!fl)gunMark(g,S_,B);const left=S_.L.mag.length+S_.R.mag.length;
+  prompt(g,S_.hitMan>0?'That only made him mad. Shoot the gun!':S_.missT>0?'Missed! Shoot the gun in his hand':left<=1?'Last bullet: it can’t miss. Fire!':TOUCH?'Tap the gun in his hand!':'Shoot the gun out of his hand!',S_.hitMan>0||S_.missT>0?'#ff7a5a':null)}
+ if(hit){if(t<0.1){g.fillStyle='rgba(255,241,176,0.55)';g.fillRect(0,0,960,540)}smSay(g,t,0.8,1.4,['Whoa!'])}S_.lastShT=t;S_.lastShPh=ph};
+/** The sneaking beats and the close-up; every other beat is drawn as before. */
+function drawGsIntro(g){const S_=GS,st=S_&&S_.st;if(!S_||!(SNEAK_NEXT[st]||st==='close1'||(st==='barrel'&&(!S_.sub||S_.sub.ph==='reach'))))return drawGsRest(g);
+ g.save();g.setTransform(K,0,0,K,0,0);g.textAlign='left';gsTiming();const spot=st==='close1'?S_.t:S_.spot,k=st==='door'?-1:st==='cover0'?0:1;
+ if(spot>=0.6&&spot<2.9)gsSpotCloseUp(g,S_,spot);
+ else{if(!(spot>0))S_.lastSpT=null;
+  S={cecil:{x:2.6,z:21.2,img:st==='close1'?(spot<0.15?CEC_W.glance:CECB.squint):cecLook(S_)},smitty:{x:3.8,z:22.6,img:smAtSafe(S_)},door:0,hands:null};
+  if(st==='door'){GSB.glow=[-6.3,5,3];CAM.x=0;CAM.z=-1.2;CAM.e=2.4;CAM.yaw=0.05;CAM.roll=0;CAM.bob=S_.moving?Math.sin(S_.clock*11)*0.7:0}
+  else if(st==='barrel'){GSB.glow=null;atCover(2,0);CAM.e=2.4;CAM.yaw=0.04;const h=S_.h||0;S.hands=()=>{const B=S.boxR||{x:120,y:60,w:16,h:12},tx=B.x+B.w*0.5,ty=B.y+B.h+10,sk=S_.moving?0:0;if(h>0.005)armReach(Math.round(tx)+sk,Math.round(200+(ty-200)*h),true,false)};if(S.boxR)GSB.lastBox=Object.assign({},S.boxR)}
+  else{SB_glow(k);atCover(k,S_.exp);CAM.bob=S_.moving?Math.sin(S_.clock*11)*0.8:0}
+  scene();if(st==='barrel'&&S.boxR)GSB.lastBox=Object.assign({},S.boxR);
+  if(spot>=0.3)gsSpotZoom(spot);else if(st==='door'){const gap=Math.round(14+S_.exp*236);L.fillStyle='#2b1d14';L.fillRect(0,0,160-gap/2,LH);L.fillRect(160+gap/2,0,LW,LH);L.fillStyle='#7a4b22';L.fillRect(160+gap/2,0,10,LH);L.fillRect(160-gap/2-10,0,10,LH)}
+  up(g);hudGuns(g);if(st==='door'&&S_.moving&&S_.exp<0.1)gsCue('creak');
+  if(!(spot>=0.3)){if(st!=='close1'){sneakPrompt(g,S_,st==='barrel'?'Reach for the box':st==='door'?'Sneak inside':st==='cover0'?'Creep to the crates':'Creep to the barrel');if(S_.watch&&!S_.spot&&(st!=='door'||S_.exp>0.05||S.ceR&&Math.abs(S.ceR.x+S.ceR.w/2-160)<8))cecRing(g,S_.watch)}else prompt(g,'He heard that!','#ff7a5a')}
+  if(st!=='close1'){const W_=S_.watch;gsSmAttempt(g,S_,W_&&W_.ph==='busy'&&!S_.spot?'attempt':'x',W_?W_.t:0);const cc=S_.clock%7;gsCycleTiming(cc,S_.lastCc);if(!S_.spot&&!(W_&&(W_.ph==='look'||W_.glancing)))ceSay(g,cc,[[4.2,CL_LINES[(Math.floor(S_.clock/7)+(k+1)*2)%5]]]);S_.lastCc=cc}}
+ drawPauseBtn(g);if(S_.paused)drawGsPause(g);S_.lastDrawT=S_.t;S_.lastSt=st;g.restore()};
+
+
 // The 'gsintro' screen draws the scene.
 SCREEN_DRAW.gsintro=g=>drawGsIntro(g);
 // no music during the scene for now (its own track comes later)
@@ -1059,7 +1164,7 @@ PIPES.screenTrack.around('120_gunsmith_intro#8',12008,function(_t){if(MODE==='gs
 // sprites other screens use (Journal, credits): Smitty, and Cecil at the bosses' 16x20 size with his new face
 /** Shares the scene's pictures and entry points with the rest of the game (see the note at the top). */
 GS_CAST={resume:()=>{if(GS)GS.paused=false},street:()=>STREET,startTrail:()=>{startGsIntro();if(GS)GS.trail=true},wall:()=>BACK,smitty:()=>SMS.front,smFace:(f,arms)=>{const k=(f||'n')+(arms||'');GS_CAST._f=GS_CAST._f||{};return GS_CAST._f[k]||(GS_CAST._f[k]=smBoss({face:f,arms}))},cecilBig:()=>CECB.front,cecil:()=>{if(!GS_CAST._c)GS_CAST._c=mkS(16,20,R=>{ch(R,{hat:'#1a1a1a',band:'#5e2a72',shirt:'#2a1a2e',coat:'#5e2a72',pants:'#2b2b30',boots:'#111',brow:0,skin:'#d89a6a',gun:false},'stand',2,2);R(6,5,5,4,'#d89a6a');R(6,8,5,1,'#b87a52');R(6,5,2,2,'#141010');R(5,4,1,1,'#141010');R(8,4,3,1,'#141010');R(9,6,1,1,'#1a1a1a');R(9,5,1,1,'#d0302a');R(9,7,1,1,'#d0302a');R(10,6,1,1,'#d0302a');R(8,6,1,1,'#e8a888');R(7,8,3,1,'#8a5a3a')});return GS_CAST._c},start:()=>startGsIntro()};
-// the crosshair only shows while you aim in Dead-eye
+// the crosshair only shows while you aim
 // (Hides the crosshair the rest of the time; the scene is driven by holding W and the prompts.)
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
 /* =====================================================================================================================
@@ -1229,4 +1334,5 @@ if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsG
      counter and register go in front of whoever stands behind them, so they come separately in spr */
   counterBg:()=>{if(!TB_IMG)TB_IMG=BACK;L.clearRect(0,0,LW,LH);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,144);door7(0);L.drawImage(SPR.safe,238,92);const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);return c}})});
 
+if(window.__TESTMODE)window.__GS2={start:b=>{startGsIntro();if(b){GS.clock=2;gsGo(b);if(b==='shot')for(const q of[GS.L,GS.R])q.mag=Array(6).fill('silver')}},get GS(){return GS},GuardWatch,gunSprite,CEC_W,CECB,DISARM,waveAt,tugAim,GS2,reload:()=>gsReload(),pop:()=>{GS.sub.ph='pop';GS.sub.t=0},next:()=>gsAdvance(),fire:()=>gsFire()};
 })();

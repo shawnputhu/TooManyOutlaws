@@ -25,7 +25,7 @@ const DMODS=[
  {id:'tough',name:'Tough Hides',desc:'Outlaws take one extra hit.',on:['stage']}];
 /** Works out the day's challenge from its key: the mode (stage run 4 times as likely as the range), the stage, and 2 twists (shuffled with the same seeded numbers). */
 function dailyFor__core(key){const r=seeded(hashStr('drygulch-'+key)),tot=DMODES.reduce((a,m)=>a+m.w,0);let x=r()*tot,mode=DMODES[0];for(const m of DMODES){if((x-=m.w)<0){mode=m;break}}
- const stage=Math.floor(r()*9),pool=DMODS.filter(m=>m.on.includes(mode.id));for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ const stage=Math.floor(r()*9),pool=DMODS.filter(m=>m.on.includes(mode.id)&&(m.id!=='nodeadeye'||tune('deOn')>0));for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
  return{key,mode:mode.id,stage,mods:pool.slice(0,2).map(m=>m.id)}}
 /** Is twist id on in this Daily? */
 function dmod(id){return !!(G&&G.daily&&G.daily.mods.includes(id))}

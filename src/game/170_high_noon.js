@@ -433,7 +433,7 @@ function arDrawBars(g,sim,opt){g.fillStyle='rgba(20,16,12,0.9)';g.fillRect(0,484
   if(sim.D.gaze){g.fillStyle=opt.dHeld?'#f2c94c':'#5a4a3a';soRR(g,400,492,120,40,10);g.fill();a2t(g,'Hand (hold D)',460,512,12,opt.dHeld?'#2b1d14':'#e8d8b0','system-ui');
    g.fillStyle='#a8402e';soRR(g,540,492,120,40,10);g.fill();a2t(g,'DRAW (Space)',600,512,13,'#fff8ec','system-ui')}
   else a2t(g,sim.D.kid?'Wait for the flash…':'Read their eyes and rings: wait for the break',560,512,13,'#e8d8b0','system-ui')}
- g.fillStyle='#5a4a3a';g.fillRect(24,504,160,14);g.fillStyle='#f2c94c';g.fillRect(24,504,160*sim.you.de,14);g.strokeStyle='#e8d8b0';g.lineWidth=1.5;g.strokeRect(24,504,160,14);a2t(g,sim.you.de>=1?'Dead-eye ready (E)':'Dead-eye',104,528,11,'#e8d8b0','system-ui');
+ if(deadEyeOn()){g.fillStyle='#5a4a3a';g.fillRect(24,504,160,14);g.fillStyle='#f2c94c';g.fillRect(24,504,160*sim.you.de,14);g.strokeStyle='#e8d8b0';g.lineWidth=1.5;g.strokeRect(24,504,160,14);a2t(g,sim.you.de>=1?'Dead-eye ready (E)':'Dead-eye',104,528,11,'#e8d8b0','system-ui')}
  // the top-left pills: difficulty, and REPLAY while one plays
  g.fillStyle='rgba(20,16,12,0.8)';soRR(g,10,10,118,24,8);g.fill();a2t(g,sim.D.name.toUpperCase(),69,22,12,sim.D.kid?'#9fd0e8':sim.D.gaze?'#f2c94c':'#e8d8b0','system-ui');
  if(opt.replay){g.fillStyle='rgba(20,16,12,0.8)';soRR(g,136,10,170,24,8);g.fill();a2t(g,'REPLAY · '+opt.replay,146,22,12,'#9fd0e8','system-ui','left')}}

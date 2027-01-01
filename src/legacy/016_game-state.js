@@ -72,7 +72,7 @@ function startStage__core(i,fresh,skipTitle){
   boss:null,phase:'clear',waitT:0,doneT:0,shake:0,hurtT:0,hint:'',hintT:0,pickCD:i===2?rand(5,8):rand(14,20),t:0,forceOut:false,broken:null,chase:null,slow:false,tumble:null,tumbleCD:rand(6,12)};G.clocks=RUN.clocks||0; // reload upgrades carry through a run; a retry starts from what you had when the stage began
 
  if(st.type==='chase'){G.chase={gap:0.3,camProg:0,scroll:0,scen:[],scenCD:0,whistle:0,bob:0};G.coverT=0;G.coverTarget=0;G.spawns=chaseSpawns();G.dustM=1;G.dustT=0;G.dustDur=0;G.dust0=-9;G.skid=0;hint('Tap W to kick up dust and hide. Press S to dodge!')}
- else{G.bg=renderBg(st,true);if(st.type==='interior')tvInit();G.spawns=buildSpawns(st,i);hint('Press W to pop out and shoot, W again to duck. S pops out in Dead-eye.')}
+ else{G.bg=renderBg(st,true);if(st.type==='interior')tvInit();G.spawns=buildSpawns(st,i);hint(deadEyeOn()?'Press W to pop out and shoot, W again to duck. S pops out in Dead-eye.':'Press W to pop out and shoot, W again to duck.')}
  G.props=(st.props||[]).slice();
  for(let k=0;k<(st.cows||0);k++)G.cows.push(newCow());
  PAUSED=false;if(skipTitle)startCountdown();else{MODE='title';TITLE={t:0}}

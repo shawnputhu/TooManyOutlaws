@@ -23,7 +23,7 @@ function update__core(rdt){rdt*=tune('speed');
  // Dead-eye: works out whether it's on this frame (holding Space, or a pop-out run) and slows time to match (ts).
  // dt = game time this step (slowed in Dead-eye); rdt stays real time for things that shouldn't slow down.
  let ts=1;G.slow=false;
- if(TOUCH&&G.chase&&G.phase!=='done'){keys.KeyW=TB.speed}const deCov=!G.chase&&G.coverTarget>0.5;ENGINE.player.sync(G,RUN);if(stepDeadEye(ENGINE.player.get(DeadEye),{held:!!keys.Space,inCover:deCov,allowed:G.phase!=='done'&&!dmod('nodeadeye'),drain:tune('deDrain'),dt:rdt})){G.slow=true;ts=tune('deFrz')?0:tune('deSlow')}else if(G.deWas)deSnap();if(G.slow&&!G.deWas)stat('deadeyeUses');if(G.slow)stat('deadeyeSecs',rdt);G.deWas=G.slow;
+ if(TOUCH&&G.chase&&G.phase!=='done'){keys.KeyW=TB.speed}const deCov=!G.chase&&G.coverTarget>0.5;ENGINE.player.sync(G,RUN);if(stepDeadEye(ENGINE.player.get(DeadEye),{held:!!keys.Space,inCover:deCov,allowed:G.phase!=='done'&&deadEyeOn(),drain:tune('deDrain'),dt:rdt})){G.slow=true;ts=tune('deFrz')?0:tune('deSlow')}else if(G.deWas)deSnap();if(G.slow&&!G.deWas)stat('deadeyeUses');if(G.slow)stat('deadeyeSecs',rdt);G.deWas=G.slow;
  if(dbgOn('de'))RUN.deadeye=Math.max(RUN.deadeye,1);
  const dt=rdt*ts;G.t+=dt;
  // Cover slides towards where you're heading; the guns' reloads tick (in real time); the range has its own update.

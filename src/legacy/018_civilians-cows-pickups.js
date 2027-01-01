@@ -3,7 +3,7 @@
  * Picks which power-up drops, by weighted chance: golden bullets 2, Dead-eye 2, star 1.2, clock 1.2, and a heart when
  * you're hurt (much likelier below 7 hearts). E.g. gold is 2 out of the total, so picked about 2/6.4 of the time at full health.
  */
-function pickReward(){const opts=[['gold',2],['deadeye',2],['star',1.2],['time',1.2]];if(G.hp<12)opts.push(['health',G.hp<7?4:2.5]);let tot=opts.reduce((a,o)=>a+o[1],0),r=Math.random()*tot;for(const o of opts){r-=o[1];if(r<=0)return o[0]}return'star'}
+function pickReward(){const opts=[['gold',2],['star',1.2],['time',1.2]];if(deadEyeOn())opts.push(['deadeye',2]);if(G.hp<12)opts.push(['health',G.hp<7?4:2.5]);let tot=opts.reduce((a,o)=>a+o[1],0),r=Math.random()*tot;for(const o of opts){r-=o[1];if(r<=0)return o[0]}return'star'}
 /** The top of a townsperson's head (or a cow's back) on screen. */
 function civTop(c){return c.cow?c.footY-10*c.s:c.footY-18*c.s}
 /** You shot a hostage (or the cow): the combo breaks, -$300, and the hostage falls (the cow bolts). */

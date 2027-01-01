@@ -14,7 +14,7 @@ const TROWS=[
  ['jumpF','Jumper frequency',0,6,0.25,1,6,'1in'],
  ['reload','Reload speed',0.3,3,0.05,1],
  ['dmg','Damage taken',0,3,0.25,1],
- ['deDrain','Dead-eye drain',0,3,0.05,1],
+ ['deOn','Dead-eye: on or off (everywhere)',0,1,1,0,0,'on'],['deDrain','Dead-eye drain',0,3,0.05,1],
  ['deRech','Dead-eye recharge',0,3,0.05,1],
  ['dustCD','Kickup Dust cooldown',0,3,0.05,1,3,'s'],
  ['dodge','Dodge window',0.3,3,0.05,1,0.55,'s'],
@@ -84,7 +84,7 @@ function tuneLabel(r){const v=TUNE[r[0]];if(r[7]==='v'||r[7]==='')return String(
 // ---- sections: the sidebar on the left; each row belongs to exactly one (rows not listed land in 'Other')
 const TSECT=[
  {id:'game',n:'Game',k:'speed dmg maxOn spawn doorS ring proj projHit can'},
- {id:'player',n:'Player',k:'reload deDrain deRech deFrz deSlow dustCD dodge'},
+ {id:'player',n:'Player',k:'reload deOn deDrain deRech deFrz deSlow dustCD dodge'},
  {id:'score',n:'Combo, score & money',k:'cHits ptsK clockT clockR starP bankKeep'},
  {id:'pow',n:'Power-ups',k:'drop life p3 hat'},
  {id:'wpn',n:'Weapons',k:'wSwap wStack wPrice amFee'},
@@ -101,7 +101,7 @@ const TSECT=[
 (function(){const seen=new Set();TSECT.forEach(s=>{s.keys=s.k.split(' ').filter(k=>TDEF[k]!==undefined);s.keys.forEach(k=>seen.add(k))});const rest=TROWS.filter(r=>!seen.has(r[0])).map(r=>r[0]);if(rest.length)TSECT.push({id:'other',n:'Other',keys:rest})})();
 // short names inside a section (the full name still shows in search results and the type-in box)
 const TSHORT={wStack:'Reload boost per power-up',wPrice:'Gunsmith price per weapon',bankKeep:'Money kept on a loss',amFee:'Shootout fee on auto-buys',
- amStartS:'Starting shells',amStartR:'Starting rounds',amStartA:'Starting arrows',amBoxS:'Shells per box',amBoxR:'Rounds per box',amBoxA:'Arrows per quiver',amPriceS:'Box price',amPriceR:'Box price',amPriceA:'Quiver price',amStartG:'Starting rounds',amBoxG:'Rounds per belt',amPriceG:'Belt price',deFrz:'Dead-eye: freeze or slow',deSlow:'Dead-eye slow speed',ptsK:'Outlaw & hat points ×',gtHeat:'Fire time to overheat',gtCool:'Cool-down near max',gtLock:'Locked after overheat',gtCurMax:'Cursor top speed',gtOverPts:'Points per round past 0',gtOverMax:'Paid rounds past 0',gtPerCombo:'Hits per combo hit',gtBoss:'Damage to bosses',dgPU:'Power-up on retract',dgBossSlow:'Boss slow per dagger',smStart:'Bombs you start with',smMax:'Most bombs per level',smPrice:'Smoke bomb price',
+ amStartS:'Starting shells',amStartR:'Starting rounds',amStartA:'Starting arrows',amBoxS:'Shells per box',amBoxR:'Rounds per box',amBoxA:'Arrows per quiver',amPriceS:'Box price',amPriceR:'Box price',amPriceA:'Quiver price',amStartG:'Starting rounds',amBoxG:'Rounds per belt',amPriceG:'Belt price',deOn:'Dead-eye: on / off',deFrz:'Dead-eye: freeze or slow',deSlow:'Dead-eye slow speed',ptsK:'Outlaw & hat points ×',gtHeat:'Fire time to overheat',gtCool:'Cool-down near max',gtLock:'Locked after overheat',gtCurMax:'Cursor top speed',gtOverPts:'Points per round past 0',gtOverMax:'Paid rounds past 0',gtPerCombo:'Hits per combo hit',gtBoss:'Damage to bosses',dgPU:'Power-up on retract',dgBossSlow:'Boss slow per dagger',smStart:'Bombs you start with',smMax:'Most bombs per level',smPrice:'Smoke bomb price',
  bwStack:'Charge boost per power-up',bwNock:'Nock anim speed',bwNockP:'Nock speed ± % (tap)',bwDmg:'Damage of a ×1 shot',bwStun2:'×2 shot freeze time',bwStun3:'×3 shot freeze time',
  dthAll:'All knock-outs speed',caRing:'Aim rings longer by',jumpF:'Jumper frequency'};
 /** A setting's name: the short one when it has one, else its label (with "Shotgun:" etc. removed when its section already says so). */

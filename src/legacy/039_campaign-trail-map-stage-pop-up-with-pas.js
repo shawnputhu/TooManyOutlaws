@@ -90,7 +90,7 @@ function drawMenu__core(g){
  const br=SAVE.bestRun;sans(g,br?`Best full run: ${money(br.total)} · ${br.acc}% accuracy · ${br.saved} civilians saved`:'Clear all 9 stages in one run to record a best run',480,372,13,'#f6e7c8');
  if(TOUCH){rr(g,90,392,780,78,16);g.fillStyle='rgba(255,248,236,0.94)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();TOUCHROWS.slice(0,8).forEach((r,k)=>{const col=k<4?0:1,row=k%4;sans(g,r[0],110+col*390,408+row*17,12,'#4a2c14','left',700);sans(g,r[1],230+col*390,408+row*17,12,'#7a5a3a','left')});return}
  rr(g,90,392,780,78,16);g.fillStyle='rgba(255,248,236,0.94)';g.fill();g.lineWidth=2;g.strokeStyle='#7a4b22';g.stroke();
- const C=[['Mouse','Aim'],['Hold A + click','Fire left gun'],['Hold D + click','Fire right gun'],['A + D + click','Both guns, 2x damage'],['A / D + right-click','Reload (Pilgrim: R too)'],['S / W','Duck / pop out'],['Hold Space','Dead-eye slow-mo'],['P · M','Pause · Mute']];
+ const C=[['Mouse','Aim'],['Hold A + click','Fire left gun'],['Hold D + click','Fire right gun'],['A + D + click','Both guns, 2x damage'],['A / D + right-click','Reload (Pilgrim: R too)'],...(deadEyeOn()?[['S / W','Duck / pop out'],['Hold Space','Dead-eye slow-mo']]:[['W','Pop out / duck'],['Q','Swap weapons']]),['P · M','Pause · Mute']];
  C.forEach((r,k)=>{const col=k<4?0:1,row=k%4;sans(g,r[0],110+col*390,408+row*17,12,'#4a2c14','left',700);sans(g,r[1],250+col*390,408+row*17,12,'#7a5a3a','left')})}
 
 /* ---- account: optional email sign-in with a one-tap login link (no password) ---- */
