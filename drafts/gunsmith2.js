@@ -58,6 +58,19 @@ function cecGlance(){const c=cecWave('up'),g=c.getContext('2d'),R=(x,y,w,h,col)=
 /** Shot in the back of the coat by a rubber-nosed bullet: he arches, arms flung out, hat jumping (he keeps hold of the gun). */
 function cecFlinch(k){const src=cecWave('low'),[c,,g]=cecWide(null);for(let y=39;y>=0;y--){const l=Math.round((1-y/40)*(k?4:7)*-1);g.drawImage(src,0,y,64,1,l,y-(y<10?(k?1:3):0),64,1)}c.gun=Object.assign({},src.gun,{x:src.gun.x-3});return c}
 const CEC_W={up:cecWave('up'),jab:cecWave('jab'),tilt:cecWave('tilt'),out:cecWave('out'),low:cecWave('low'),smear:cecWave('smear'),glance:cecGlance(),flinch:[cecFlinch(0),cecFlinch(1)],empty:cecWide(cecBack({arm:0,empty:true}))[0]};
+/**
+ * Disarmed: he turns to face you with an empty, stinging hand. look = 'shock' (eye wide, mouth open, hand still up where
+ * the gun was), 'hand' (he looks at it, shaking it: `k` swaps its two positions) or 'mad' (he glares at you, fist clenched).
+ * sx = how squashed he is partway through the spin (1 = not at all): whole pixel columns are dropped, so nothing blurs.
+ */
+function cecDisarmed(look,k,sx=1){const [c,R,g]=cecWide(cecFront({sq:look==='mad',lookL:look==='hand'}));g.clearRect(CEC_X+22,20,4,13);R(21,20,3,8,CEC2.coatD);
+ const [hx,hy]=look==='mad'?[28,25]:[29+(k?1:0),12+(k?2:0)];cecArm(R,hx,hy);R(hx,hy-1,4,4,CEC2.skin);R(hx+3,hy-1,1,4,CEC2.skinD);
+ if(look!=='mad'){R(hx,hy-3,1,2,CEC2.skin);R(hx+2,hy-4,1,3,CEC2.skin);R(hx+4,hy-2,1,2,CEC2.skin);R(hx-2,hy-4,1,2,'#fff1b0');R(hx+6,hy-4,1,2,'#fff1b0');R(hx+2,hy-7,1,2,'#fff1b0')}   // spread fingers, and the sting
+ if(look==='shock'){R(17,11,4,4,'#f6f0e4');R(18,12,2,2,'#1a1a1a');R(17,9,4,1,'#3a2414');R(15,16,4,3,'#5a1f1a');R(15,16,4,1,'#3a1410')}
+ if(sx>=1)return c;const [o,,q]=cecWide(null),w=Math.round(64*sx);for(let x=0;x<w;x++)q.drawImage(c,Math.floor(x/sx),0,1,40,Math.round(32-w/2)+x,0,1,40);return o}
+/** The spin after the gun's knocked away: [picture, until (s)]. Jolt, a fast turn (over the shoulder, edge-on, round), shock, his hand, then you. */
+const DISARM=(()=>{const back=cecWide(cecBack({arm:1,empty:true}))[0];return[[back,0.1],[cecGlanceEmpty(),0.17],[cecDisarmed('shock',0,0.45),0.23],[cecDisarmed('shock',0,0.8),0.28],[cecDisarmed('shock',0),0.95],...[0,1,0,1,0,1].map((k,i)=>[cecDisarmed('hand',k),0.95+(i+1)*0.1]),[cecDisarmed('mad',0),9]]})();
+function cecGlanceEmpty(){const a=cecGlance(),[c,R,g]=cecWide(null);g.drawImage(a,0,0);g.clearRect(CEC_X+24,0,24,24);cecArm(R,32,15);R(32,14,4,4,CEC2.skin);return c}
 CECB.squint=cecFrontGun({sq:true});CECB.turn=cecFrontGun({lookL:true});CECB.front=cecFrontGun({});
 /** The wave's timing: [pose, until (s)]. He winds up, flings the gun out, shakes it, and swings it back: holds and snaps, not a pendulum. */
 const WAVE=[['up',0.3],['jab',0.38],['up',0.46],['jab',0.54],['up',0.66],['smear',0.72],['out',0.86],['low',0.96],['out',1.3],['tilt',1.38],['smear',1.43]];
@@ -172,11 +185,12 @@ function gunMark(g,S_,B){const p=1+Math.sin(S_.clock*6)*0.5,near=Math.hypot(B.cx
 /** The shot: he waves the gun at Smitty; pop out, aim, fire. Real time, nothing slowed down. */
 drawShot=function(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph,open=ph!=='open'||t>1.0,hit=ph==='hit';
  const fl=S_.flinch>0?CEC_W.flinch[S_.flinch>0.5?0:1]:null;// once the safe opens he steps back to gloat, clear of the cash register, so the whole swing of the gun can be seen
- const cxm=2.6-1.5*(ph==='open'?ease(cl((t-1.0)/0.6,0,1)):1);S={cecil:{x:cxm,z:21.2,img:hit?CEC_W.empty:fl||waveAt(ph==='aim'||ph==='pop'?S_.wave||0:S_.clock)},smitty:{x:4.9,z:22.6,img:open?SMS.cheer:SMS.backDial},door:0,safeOpen:open,hideBox:true,extra:[]};
+ const cxm=2.6-2.1*(ph==='open'?ease(cl((t-1.0)/0.6,0,1)):1);S={cecil:{x:cxm,z:21.2,img:hit?DISARM.find(d=>t<d[1])[0]:fl||waveAt(ph==='aim'||ph==='pop'?S_.wave||0:S_.clock)},smitty:{x:4.9,z:22.6,img:open?SMS.cheer:SMS.backDial},door:0,safeOpen:open,hideBox:true,extra:[]};
  const pop=ph==='open'||ph==='await'?0:ph==='pop'?hcBack(t/0.3):1;atCover(2,0);CAM.e=2.4+pop*2.8;CAM.x=COVER[2].x+pop*2.4;CAM.z=COVER[2].z+pop*1.6;CAM.yaw=0.04+pop*0.03;
  if(S_.kick>0)S_.kick=Math.max(0,S_.kick-0.08);let sh=hit&&t<0.5?Math.sin(t*80)*(1-t/0.5)*3:(S_.kick||0)*Math.sin(S_.clock*90)*2;CAM.roll=sh*0.01;
  // the gun knocked out of his hand: it spins through the air in clean eighth-turns, clatters, and lies on the floor
- if(hit&&t>0.06){const k=t-0.06,dn=k>=1.45,q=dn?{x:1.6,y:0.3,z:18.2}:{x:3.3-k*1.15,y:5.2+k*4.6-k*k*5.4,z:21-k*1.95},d=dn?4:Math.floor(k*15)%8,im=gunSprite(d);S.cecil.lift=k<0.5?-Math.min(0.5,k):0;S.extra.push({x:q.x,z:q.z,draw:()=>{const p=proj(q.x,Math.max(0.05,q.y),q.z);if(!p)return;const s=p.k*5.9/40;L.imageSmoothingEnabled=false;L.drawImage(im,Math.round(p.x-im.width*s/2),Math.round(p.y-im.height*s/2),Math.round(im.width*s),Math.round(im.height*s))}});if(dn&&!S_.clat){S_.clat=true;gsCue('clatter')}}
+ if(hit&&t>0.06){const k=t-0.06,dn=k>=1.45,q=dn?{x:1.6,y:0.3,z:18.2}:{x:2.8-k*0.8,y:5.2+k*4.6-k*k*5.4,z:21-k*1.95},d=dn?4:Math.floor(k*15)%8,im=gunSprite(d);S.cecil.lift=k<0.22?Math.sin(k/0.22*Math.PI)*0.5+0.35*(k/0.22):t<0.95?0.35:Math.max(0,0.35-(t-0.95)*2);   // a hop as he spins, up on his toes in shock, then he sinks back down
+  S.extra.push({x:q.x,z:q.z,draw:()=>{const p=proj(q.x,Math.max(0.05,q.y),q.z);if(!p)return;const s=p.k*5.9/40;L.imageSmoothingEnabled=false;L.drawImage(im,Math.round(p.x-im.width*s/2),Math.round(p.y-im.height*s/2),Math.round(im.width*s),Math.round(im.height*s))}});if(dn&&!S_.clat){S_.clat=true;gsCue('clatter')}}
  scene();const B=S_.boxes=shotBoxes();if(ph==='aim'&&!fl)gunGlint(S_,B);
  if(S_.spark){const q=S_.spark,k=hit?t:1;if(k<0.25){const R=mkR(L);for(let i=0;i<10;i++){const a=i*0.63,r=3+k*80;R(q.x+Math.cos(a)*r,q.y+Math.sin(a)*r,i%2?2:3,2,i%3?'#ffe08a':'#fff8d8')}}}
  g.save();g.translate(Math.round(sh*3),0);up(g);g.restore();
@@ -213,5 +227,5 @@ function gsDraftStart(beat){beat=beat||GS_Q.get('beat');startGsIntro();if(beat&&
 function gsBot(){const S_=GS;if(!S_||!GS_Q.get('auto'))return;const W_=S_.watch,sb=S_.sub;S_.ptr=!!(W_&&!S_.spot&&(W_.ph==='busy'||(W_.ph==='ring'&&W_.left>0.45&&!W_.glancing)));
  if(S_.st==='barrel'&&sb&&sb.ph==='reload'&&sb.t>0.6)gsReload();if(S_.st==='shot'&&sb){if(sb.ph==='await'&&sb.t>0.8){sb.ph='pop';sb.t=0;gsCue('pop')}if(sb.ph==='aim'&&S_.boxes){const B=S_.boxes,f=Math.min(1,sb.t/2.2);mx=300+(B.cx*3-300)*f;my=420+(B.cy*3-420)*f;if(sb.t>2.6)gsFire()}}if(S_.st==='sale')gsAdvance()}
 PIPES.update.around('draft_gunsmith2_bot',12022,function(_u,dt){if(MODE==='gsintro')gsBot();return _u(dt)});
-if(window.__TESTMODE)window.__GS2={start:gsDraftStart,get GS(){return GS},GuardWatch,gunSprite,CEC_W,CECB,waveAt,tugAim,GS2,fire:()=>gsFire()};
+if(window.__TESTMODE)window.__GS2={start:gsDraftStart,get GS(){return GS},GuardWatch,gunSprite,CEC_W,CECB,DISARM,waveAt,tugAim,GS2,fire:()=>gsFire()};
 else if(!GS_Q.has('hold'))setTimeout(()=>gsDraftStart(),60);
