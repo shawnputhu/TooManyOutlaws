@@ -203,8 +203,8 @@ function drawPauseMenu__core(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,
  const items=(PAUSE_MENU[MODE]||campaignPauseItems)();drawPausePanel(g,items)}
 /** Pause menus by mode: PAUSE_MENU.myMode = () => [[label, callback], ...]. Modes not listed use the campaign's list. */
 const PAUSE_MENU={};
-/** Fullscreen, Controls, Settings and Sound: in every pause menu. */
-function pauseCommonItems(){const a=[];if(FSOK)a.push([fsLabel(),fsToggle]);a.push(['Controls',()=>openControls('pause')],['Settings',()=>openSettings()],[muted?'Sound: Off':'Sound: On',()=>{muted=!muted}]);return a}
+/** Fullscreen, How to shoot, Settings and Sound: in every pause menu. */
+function pauseCommonItems(){const a=[];if(FSOK)a.push([fsLabel(),fsToggle]);a.push(['How to shoot',()=>openControls('pause')],['Settings',()=>openSettings()],[muted?'Sound: Off':'Sound: On',()=>{muted=!muted}]);return a}
 /** The campaign's pause buttons: Resume, Restart (stage or range), the common ones, then Quit (to the map, to the Daily, or to the menu). Risky ones ask "are you sure?" first. */
 function campaignPauseItems(){const rush=G&&G.rush,rng=G&&G.range,items=[['Resume',()=>{PAUSED=false}]];
  if(G&&G.daily){}

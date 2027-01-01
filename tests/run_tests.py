@@ -94,6 +94,29 @@ async def t_newweapons(b, port):
         sr(200); out.volley = G.W.dg.marks.length === 0 && G.W.dg.list.length >= 3; return out; }""")
     ok, info = await shot(pg, 'newweapons'); record('weapons: Gatling and Smoke & Daggers', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
+async def t_howto(b, port):
+    """How to Shoot cards: shown once per weapon, tabs and keys turn them, the sign closes them; retract pulls in every power-up from cover; daggers show shadows in Dirty Dan's smoke; a pin outlasts a swap."""
+    for touch in (False, True):
+        pg = await new_page(b, port, touch); tag = 'touch' if touch else 'pc'
+        r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; window.__HOWTO_TEST = true; X.DBG.unlocked = true; const S = D.SAVE(); S.howto = {}; S.loadout = ['gatling', 'daggers'];
+            X.startStage(0, true); const C = () => X.getCTRL(); const sr = n => { for (let i = 0; i < n; i++) { window.__adv(1000 / 60); X.render(); } };
+            out.opens = !!C() && X.HOWTO.ws.join() === 'gatling,daggers'; sr(40); X.onKey('KeyQ'); out.q = X.HOWTO.cur === 1; X.onKey('Digit1'); out.one = X.HOWTO.cur === 0; sr(30);
+            X.CTRLS.press(590, 84, 0); out.tab = X.HOWTO.cur === 1; out.keepsShut = !!C(); sr(40); X.CTRLS.press(480, 495, 0); out.signWaits = !!C(); sr(80); out.closes = !C();
+            X.startStage(0, true); out.once = !C(); S.loadout = ['gatling', 'bow']; X.startStage(0, true); out.newOne = !!C() && X.HOWTO.cur === 1; X.onKey('Escape'); out.esc = !C();
+            for (const w in X.HC_CARDS) { X.CTRLS.open('t', [w, w === 'six' ? 'bow' : 'six']); out['six_' + w] = X.HOWTO.panels(w, false).length === 6; } X.CTRLS.open('t', ['bow', 'daggers'], 1); sr(90); return out; }""")
+        ok, info = await shot(pg, 'howto_' + tag); record('how to shoot cards: ' + tag, all(r.values()) and ok and not pg.errs, f'{ {k: v for k, v in r.items() if not v} } {info} {pg.errs[:2]}')
+        await pg.context.close()
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; X.DBG.unlocked = true; X.startStage(0, true, true); window.__step(400); const G = X.get_G(); G.W = X.makeW(['daggers', 'six']); G.coverTarget = 0;
+        const st = n => { for (let i = 0; i < n; i++) { window.__step(1); G.hp = 9; X.render(); } }; st(40); let e = null; for (let i = 0; i < 1500 && !e; i++) { st(1); e = G.enemies.find(q => q.state === 'active' && q.kind === 'ground' && q.x > 60 && q.x < 900); }
+        e.hp = 5; X.setMX(e.x, e.footY - 9 * e.s); X.onLeft(); st(20); const x0 = e.x; X.wSwitch(1); st(120); out.pinLasts = e.pinned > 0 && Math.abs(e.x - x0) < 0.01; X.wSwitch(0); st(40);
+        G.pickups = [{ type: 'time', x: 200, y: 200, t: 0, life: 7 }, { type: 'star', x: 700, y: 180, t: 5.5, life: 7 }, { type: 'health', x: 480, y: 160, t: 0, life: 99, float: true }]; const c0 = G.clocks || 0, s0 = G.stars || 0;
+        G.coverTarget = 1; st(20); G.pickups.forEach(p => { p.t = 0; }); X.onKey('KeyR'); st(16); out.flying = G.pickups.length > 0; st(60); out.inCover = G.coverT > 0.5; out.gotAll = !G.pickups.length; out.clock = (G.clocks || 0) === c0 + 1; out.star = (G.stars || 0) >= s0 + 1; out.freed = !e.pinned;
+        G.pickups = [{ type: 'time', x: 200, y: 200, t: 0, life: 7 }]; X.onKey('KeyR'); st(60); out.needsADagger = G.pickups.length === 1;
+        G.coverTarget = 0; G.pickups = []; G.enemies.forEach(q => { q.stun = 9; }); const q = e; G.smokes = [{ x: q.x, y: q.footY - 9 * q.s, r: 150, R: 150, t: 2, life: 9, vx: 0 }]; delete q.smShd; st(20); out.shadow = !!(q.smShd && q.smShd.S === G.smokes[0]);
+        delete q.smShd; X.wSwitch(1); st(20); out.noShadowSix = !q.smShd; X.wSwitch(0); st(40); return out; }""")
+    ok, info = await shot(pg, 'dan_smoke_shadows'); record('daggers: pull, pin after a swap, Dan\'s smoke', all(r.values()) and ok and not pg.errs, f'{ {k: v for k, v in r.items() if not v} } {info} {pg.errs[:2]}')
+    await pg.context.close()
 async def t_noon(b, port):
     """High Noon: a Gunslinger duel to the end, its replay plays back identically; Buckaroo can't hurt you; the High Noon tuners reach the engine; the debug page and generator work."""
     pg = await new_page(b, port)
@@ -370,7 +393,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

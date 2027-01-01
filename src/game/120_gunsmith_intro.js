@@ -1050,7 +1050,7 @@ function drawShot(g){const S_=GS,sb=S_.sub||{ph:'open',t:0},t=sb.t,ph=sb.ph;cons
  S_.lastShT=t;S_.lastShPh=ph}
 /** The scene's pause menu (Resume, Settings, Skip the scene...). */
 function drawGsPause(g){g.fillStyle='rgba(30,18,10,0.6)';g.fillRect(0,0,W,H);rr(g,322,28,316,486,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Paused',480,70,34,'#4a2c14');
- const it=[['Resume','#f2c94c',null,()=>{GS.paused=false}],['Skip the Gunsmith scene','#e08a2b','Replay it any time in the Journal',()=>gsFinish()]];if(typeof FSOK!=='undefined'&&FSOK)it.push([fsLabel(),null,null,fsToggle]);it.push(['Controls','#ffe9c2',null,()=>openControls('pause')],['Settings',null,null,()=>openSettings()],[muted?'Sound: Off':'Sound: On',null,null,()=>{muted=!muted}],['Quit to main menu',null,null,()=>{GS=null;MODE='menu'}]);
+ const it=[['Resume','#f2c94c',null,()=>{GS.paused=false}],['Skip the Gunsmith scene','#e08a2b','Replay it any time in the Journal',()=>gsFinish()]];if(typeof FSOK!=='undefined'&&FSOK)it.push([fsLabel(),null,null,fsToggle]);it.push(['How to shoot','#ffe9c2',null,()=>openControls('pause',['six'])],['Settings',null,null,()=>openSettings()],[muted?'Sound: Off':'Sound: On',null,null,()=>{muted=!muted}],['Quit to main menu',null,null,()=>{GS=null;MODE='menu'}]);
  let y=104;for(const [l,f,sub,cb] of it){const h=sub?54:40;button(g,360,y,240,h,l,cb,{size:16,fill:f||'#fff8ec',sub});y+=h+10}}
 // The 'gsintro' screen draws the scene.
 SCREEN_DRAW.gsintro=g=>drawGsIntro(g);

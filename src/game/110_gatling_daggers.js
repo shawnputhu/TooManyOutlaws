@@ -286,7 +286,7 @@ class DaggersWeapon extends Weapon {
     dThrow(st, side, x, y, st.seq % 8 < 4 ? 'cross' : 'zen'); st.seq++; st.next = -side; st.cd = 1 / Math.max(0.5, tune('dgRate'));
   }
   reload(ctx, st) { dRetract(ctx, st); }
-  update(ctx, st, dt) { if (!dt || !st) return; const now = st.clock = (st.clock || 0) + dt; st.cd = Math.max(0, st.cd - dt);
+  update(ctx, st, dt) { if (!dt || !st) return; const now = st.clock = (st.clock || 0) + dt; st.cd = Math.max(0, st.cd - dt); dPullStep(st, dt);
     for (const d of st.list) {
       if (d.st === 'fly') { d.t += dt; if (d.t >= d.T) { d.st = 'stuck'; dResolve(ctx, st, d); } }
       else if (d.st === 'back') { d.t += dt; }
@@ -349,13 +349,54 @@ function dFall(d, x, y, land) { const f = land || (typeof arrowFar === 'function
  * (the hands are lowered there, so the catch plays lowered).
  * Retracting out of outlaws sometimes shakes a power-up loose (dgPU percent). Pinned outlaws are freed.
  */
-function dRetract(ctx, st) { if (st.ret) return; const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
+function dRetract(ctx, st) { if (st.ret) return; /* (the power-ups are pulled in at the end, so one just shaken loose comes too) */ const out = st.list.length + 0; if (!out) { if (st.hand[-1] + st.hand[1] < 10) { st.hand[-1] = 5; st.hand[1] = 5; } return; }
   st.ret = { f: 0, caught: false, x0: { [-1]: st.pose ? st.pose[-1][0] : DSIDE[-1], [1]: st.pose ? st.pose[1][0] : DSIDE[1] } }; st.marks = [];
   for (const d of st.list) { d.st = 'back'; d.t = 0; d.bx0 = d.x; d.by0 = d.y; }
   // retracting out of outlaws can shake loose a power-up (on top of the normal drops)
   if (MODE === 'play' && G && G.pickups) { const inO = st.list.filter(d => d.tgt && d.tgt !== 'boss' && d.hit); if (inO.length && Math.random() < tune('dgPU') / 100) { const d = inO[0]; G.pickups.push({ type: pickReward(), x: d.x, y: Math.max(150, d.y - 20), t: 0, life: 7 }); } }
+  dPullStart(st);
   for (const e of (G.enemies || [])) if (e.pinned) e.pinned = 0;
   try { noise(0.12, 900, 0.06); tone(400, 0.12, 'sawtooth', 0.05, 900); } catch (e) {} }
+/**
+ * THE POWER-UP PULL (Jan 1, 2027): a retract brings in every power-up on screen, even while you're in cover.
+ * st.pull = the ones on their way: { p: the power-up, t: seconds (below 0 = still waiting its turn), x0, y0: where it
+ * started, side: the hand it flies to, n: its place in line }. They leave 0.07 s apart, so several feel like a handful
+ * being gathered rather than one blink. They only count when they land, each with its own sound and text.
+ */
+const PULL_T = 0.34, PULL_GAP = 0.07;   // seconds one takes to fly in, and the gap between them
+/** The list of power-ups on screen in this mode (the Hotel keeps its own). */
+const dPickups = () => MODE === 'hotel' && typeof HT !== 'undefined' && HT ? HT.pickups : G && G.pickups;
+/** Starts the pull. A crow carrying a power-up loses it: it caws and flaps off. */
+function dPullStart(st) { const L = dPickups(); if (!L || !L.length) return; st.pull = st.pull || [];
+  for (const p of L) { if (p.pulled || p.got) continue; const c = p.crow;
+    if (c && c.p === p) { c.p = null; c.state = 'scatter'; c.vy = -200; c.vx = (c.vx || 0) * 0.4; try { caw(); } catch (e) {} }
+    // held stops it floating off, blinking or timing out; the crow mark stops another crow coming for it
+    p.pulled = true; p.held = true; p.crow = p.crow || {}; p.t = 0;
+    const n = st.pull.length; st.pull.push({ p, t: -0.12 - n * PULL_GAP, x0: p.x, y0: p.y, side: n % 2 ? 1 : -1, n }); } }
+/** Moves them: a small hop away first (anticipation), then faster and faster to your hand, where each one is collected. */
+function dPullStep(st, dt) { if (!st.pull || !st.pull.length) return; const L = dPickups() || [];
+  st.pull = st.pull.filter(q => { const p = q.p; if (!L.includes(p) || p.got) return false; q.t += dt;
+    const k = clamp(q.t / PULL_T, 0, 1), e = k * k, tx = 480 + q.side * 110, ty = 500;
+    if (q.t < 0) { p.x = q.x0; p.y = q.y0 - Math.sin(clamp(1 + q.t / 0.12, 0, 1) * Math.PI) * 10; return true; }
+    p.x = q.x0 + (tx - q.x0) * e; p.y = q.y0 + (ty - q.y0) * e - Math.sin(k * Math.PI) * 40; if (k < 1) return true;
+    const px = 480 + q.side * 130, py = 400 - Math.floor(q.n / 2) * 26 % 130;   // each text has its own spot, so they don't pile up
+    if (MODE === 'hotel') { p.got = true; htPowerUp(p.k, px, py); } else { G.pickups = G.pickups.filter(o => o !== p); applyPickup(p.type, px, py); }
+    return false; }); }
+/**
+ * Notes where a power-up really is on the canvas. In cover the whole street is drawn shifted, so a power-up's x and y
+ * aren't quite where you see it; the pull needs the true spot, or it would jump when it starts to fly (see dPullDraw).
+ */
+function pickupSpot(g, p) { const m = g.getTransform(); p.cvx = m.a * p.x + m.c * p.y + m.e; p.cvy = m.b * p.x + m.d * p.y + m.f; }
+/** A short gold streak behind each power-up while it flies (a smear, so the speed reads). */
+function dPullDraw(g, st) { for (const q of (st && st.pull) || []) { if (q.t <= 0) continue; const k = clamp(q.t / PULL_T, 0, 1);
+  // from here on it's drawn by us (air): the shift it had on the street fades out as it nears your hand
+  if (!q.p.air) { const m = g.getTransform().inverse(); q.ox = q.p.cvx == null ? 0 : m.a * q.p.cvx + m.c * q.p.cvy + m.e - q.p.x; q.oy = q.p.cvx == null ? 0 : m.b * q.p.cvx + m.d * q.p.cvy + m.f - q.p.y; q.p.air = true; }
+  g.save(); g.translate(Math.round(q.ox * (1 - k)), Math.round(q.oy * (1 - k)));
+  const dx = (480 + q.side * 110 - q.x0) * 0.1 * k, dy = (500 - q.y0) * 0.1 * k;
+  for (let i = 1; i < 5; i++) { g.globalAlpha = 0.5 - i * 0.1; g.fillStyle = '#fff1b0'; const z = 15 - i * 3; g.fillRect(Math.round((q.p.x - dx * i) / 3) * 3 - z / 2, Math.round((q.p.y - dy * i) / 3) * 3 - z / 2, z, z); } g.globalAlpha = 1;
+  // the power-up itself again, on top: from cover, the wall would hide it on its way to you
+  const type = { heart: 'health', clock: 'time' }[q.p.k] || q.p.k || q.p.type, sp = SP.p[type], z = (sp.width > 10 ? 3 : 5), x = Math.round(q.p.x), y = Math.round(q.p.y);
+  g.beginPath(); g.arc(x, y, 26, 0, 7); g.fillStyle = 'rgba(255,248,236,0.9)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#f2c94c'; g.stroke(); g.drawImage(sp, x - sp.width * z / 2, y - sp.height * z / 2, sp.width * z, sp.height * z); g.restore(); } g.globalAlpha = 1; }
 // pinned outlaws stop moving and can't hide (they still shoot); riddled ones are held by the Gatling
 /*
  * Pinned outlaws (a dagger in them): held in place, so no walking, sliding or ducking away, and they can't run off.
@@ -471,14 +512,21 @@ function smokeDrawCloud(g, S) { if (S.ph !== 'freeze' && S.ph !== 'fade') return
  */
 function smokeShadows(g, S, a) {
   if (!G) return;
-  const t = performance.now() / 1000, err = 1 - tune('smShAcc') / 100, drift = tune('smShDrift');
+  for (const b of smokeBodies()) smokeShadowOf(g, b, S, a);
+}
+/** Everything that casts a shadow in smoke right now. */
+function smokeBodies() {
   // Dec 30: every body casts one: outlaws, the boss, hostages and townsfolk, and animals (cows).
   // Each entry: the thing (for its random error), its centre x, its feet y, its size, and its shape (w, h, head or not).
   const bodies = [];
   for (const e of G.enemies || []) { if (e.state === 'dying' || !e.s || (e.rise != null && e.rise < 0.3)) continue; bodies.push([e, e.x, e.footY, e.s, e.prone ? 'prone' : 'man']); }
   for (const c of G.civs || []) { if (!c.s || c.state === 'gone' || c.state === 'lost') continue; bodies.push([c, c.x, c.footY, c.s, c.cow ? 'cow' : 'man']); }
   const B = G.boss; if (B && !B.dead && B.state !== 'hiding' && B.s) bodies.push([B, B.x, B.footY + (B.dy || 0), B.s, 'man']);
-  for (const [o, x, footY, s, kind] of bodies) {
+  return bodies;
+}
+/** One body's shadow in the smoke S (your bomb, or one of Dirty Dan's clouds), a = how thick the smoke is (0–1). */
+function smokeShadowOf(g, [o, x, footY, s, kind], S, a) {
+    const t = performance.now() / 1000, err = 1 - tune('smShAcc') / 100, drift = tune('smShDrift');
     // this bomb's random error for this body (made the first time it's needed, so it stays put apart from the drift)
     if (!o.smShd || o.smShd.S !== S) o.smShd = { S, ang: Math.random() * Math.PI * 2, mag: err * (0.5 + Math.random()) * 18 * s, ph: Math.random() * 6.28 };
     const d = o.smShd, ang = d.ang + t * 0.35 * drift, mag = d.mag * (1 + 0.25 * Math.sin(t * 0.8 * drift + d.ph));
@@ -486,8 +534,16 @@ function smokeShadows(g, S, a) {
     // shape parts in game pixels, relative to his feet: [x, y, half-width, half-height]
     const parts = kind === 'cow' ? [[0, -5, 8, 3.6], [8.5, -7, 2.6, 2.4]] : kind === 'prone' ? [[0, -2.5, 9, 2.6], [-10, -3, 2.6, 2.4]] : [[0, -7.5, 5, 7.5], [0, -16, 3.2, 3.2]];
     for (const [px, py, hw, hh] of parts) smokeDither(g, cx + px * s, cy + py * s, hw * s * 1.25, hh * s * 1.25, a);
-  }
 }
+/**
+ * DIRTY DAN'S SMOKE (Jan 1, 2027): with the daggers in your hands you can make out whoever is inside his clouds, as the
+ * same rough dithered shadows your own smoke bomb shows. Each is drawn only inside the cloud, and fades with it.
+ */
+function danSmokeShadows(g) { if (!G || !G.smokes || !G.smokes.length || (G.smoke && G.smoke.ph === 'freeze')) return;   // (your own bomb already shows everyone)
+  const B = smokeBodies();
+  for (const c of G.smokes) { const a = Math.min(1, c.t / 0.5) * Math.min(1, (c.life - c.t) / 1.5); if (a <= 0) continue;
+    const inside = B.filter(b => Math.hypot(b[1] - c.x, b[2] - 9 * b[3] - c.y) < c.r * 0.95); if (!inside.length) continue;
+    g.save(); g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.clip(); for (const b of inside) smokeShadowOf(g, b, c, a * 0.9); g.restore(); } }
 /**
  * One dithered blob: an oval filled with square dark dots on a 3-pixel grid, dense in the middle and thinning out to
  * nothing at the edge (an ordered "Bayer" pattern decides which dots show at each density, so it looks like old
@@ -530,7 +586,7 @@ PIPES.startStage.around('110_gatling_daggers#start', 9100, function (_ss, ...a) 
 /** Daggers still stuck in outlaws after you've swapped weapons: their ropes run down to your hands below the screen. */
 function dDrawAway(g, st) { if (!st || !st.list.length) return; const p0 = st.pose; st.pose = { [-1]: [DSIDE[-1], 215], [1]: [DSIDE[1], 215] }; try { dDrawWorld(g, st); } finally { st.pose = p0; } }
 // The first-person view: the Gatling or the daggers when they're in your hands (and stray dagger ropes otherwise).
-PIPES.fpView.around('110_gatling_daggers#fp', 9100, function (_fp, g) { const k = curW(); if (k !== 'daggers' && G.W && G.W.dg) dDrawAway(g, G.W.dg); if (k === 'gatling') return gatView(g, G.W); if (k === 'daggers') return dView(g, G.W); return _fp(g); });
+PIPES.fpView.around('110_gatling_daggers#fp', 9100, function (_fp, g) { const k = curW(); if (k === 'daggers') danSmokeShadows(g); if (G.W && G.W.dg) dPullDraw(g, G.W.dg); if (k !== 'daggers' && G.W && G.W.dg) dDrawAway(g, G.W.dg); if (k === 'gatling') return gatView(g, G.W); if (k === 'daggers') return dView(g, G.W); return _fp(g); });
 // the HUD: heat gauge (Gatling), smoke button (daggers), smoke and frozen-time overlays
 // The HUD extras: the smoke cloud (under the HUD), then the bomb, the frozen-time bar, the daggers during frozen time,
 // the smoke button, and a Dead-eye tip for marking with the daggers.
@@ -578,7 +634,7 @@ PIPES.update.around('110_gatling_daggers#tick', 9990, function (next, rdt) {
     if (G.smokeFlash > 0) G.smokeFlash -= rdt;
     gatSound(W.gt, k === 'gatling');
     if (G.berserkT > 0) G.berserkT -= rdt;
-    if (k !== 'daggers' && W.dg && (W.dg.list.length || W.dg.ret)) DaggersWeapon.prototype.update.call(null, {}, W.dg, rdt);
+    if (k !== 'daggers' && W.dg && (W.dg.list.length || W.dg.ret || (W.dg.pull && W.dg.pull.length))) DaggersWeapon.prototype.update.call(null, {}, W.dg, rdt);
     const frozen = smokeTick(rdt); if (frozen) { W.dg.clock = (W.dg.clock || 0) + rdt;
       // the stage is stopped, but your pop-out still plays (in real time, about 0.2 s) so the burst brings you out
       if (G.coverTarget != null && G.coverT != null && G.coverT !== G.coverTarget) G.coverT = G.coverTarget < G.coverT ? Math.max(G.coverTarget, G.coverT - rdt / 0.2) : Math.min(G.coverTarget, G.coverT + rdt / 0.2);
@@ -647,7 +703,7 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
     ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt.`]] };
   if (k === 'daggers') return { name: 'Smoke & Daggers', sub: '5 daggers in each hand · Gunsmith $' + tune('wPrice'), lines: [
     ['Throw', `${tc ? 'Tap' : 'Click'} to throw a Spanish dagger, hands taking turns: it snaps to the head or body for 1 damage. Tougher outlaws are pinned: they can't move or hide, but still shoot.`],
-    ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back (in cover too), sometimes shaking loose a power-up.`],
+    ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back, and every power-up on screen flies to you (in cover too). Pulled from an outlaw, a dagger can shake loose one more.`],
     ['Smoke', `${tc ? 'The smoke button' : 'D or the smoke button'}: ${t(tune('smFuse'))} s fuse, then ${t(tune('smFreeze'))} s of frozen time behind the smoke. ${tc ? 'Tap' : 'Click'} where the outlaws were (up to 10 markers); the daggers fly when time runs again. Dead-eye works the same way.`],
     ['Bombs', `${tune('smStart')} to start; buy more at the Gunsmith; up to ${tune('smMax')} per level. Smoke power-ups add one.`],
     ['Bosses', `Each dagger in a boss slows him ${tune('dgBossSlow')}%, up to ${tune('dgBossMax')}%.`]] };

@@ -168,7 +168,7 @@ function ctrLessonPanel(g){rr(g,560,182,360,206,16);g.fillStyle='rgba(255,248,23
  *  Then the bottom row of buttons.
  */
 function drawCounter(g){const t=(performance.now()-LO.t0)/1000;
- if(LO.view==='cover'){ctrWall(g,true);ctrSmitty(g,480-16*6,48,6,102);ctrCards(g);rr(g,40,8,500,52,14);g.fillStyle='rgba(43,29,20,0.88)';g.fill();g.lineWidth=2;g.strokeStyle='#a8743f';g.stroke();outlined(g,'Choose your weapons',290,34,30,'#f6e7c8');drawBank(g,W-206,14,192);
+ if(LO.view==='cover'){ctrWall(g,true);ctrSmitty(g,480-16*6,48,6,102);ctrCards(g);rr(g,40,8,500,52,14);g.fillStyle='rgba(43,29,20,0.88)';g.fill();g.lineWidth=2;g.strokeStyle='#a8743f';g.stroke();outlined(g,'Choose your weapons',290,34,30,'#f6e7c8');drawBank(g,W-206,14,192);ctrPill(g,552,12,190,46,'How to shoot',null,'#fff1b0',()=>openControls('counter',LO.pick.slice()));   // the cards for the weapons you've picked
   if(LO.say)ctrBubble(g,560,76,380,548,118,LO.say,15)}
  else{ctrBehind(g);if(LO.topic==='outlaws'&&LO.sel!=null)ctrPosterHeld(g,LO.sel);drawBank(g,W-206,14,192);ctrBubble(g,500,76,420,336,196,LO.say||'',16);ctrTopics(g,LO.topic==='outlaws'||LO.topic==='lessons');
   if(LO.topic==='outlaws')ctrOutlawPanel(g);else if(LO.topic==='lessons')ctrLessonPanel(g)}

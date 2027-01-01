@@ -36,7 +36,7 @@ function startRange__core(){rangeSprites();if(!RUN)RUN={deadeye:1,total:0,stats:
   hp:12,score:0,kills:0,shots:0,hits:0,coverT:0,coverTarget:0,L:newGun(),R:newGun(),boss:null,phase:'range',shake:0,hurtT:0,hint:'',hintT:0,t:0,forceOut:false,chase:null,slow:false,smokes:null};
  G.range={mode:'practice',bottles:RSLOTS.map(()=>newRangeBottle(false)),empty:RSLOTS.map(()=>0),hands:[],cans:newCans(),mult:0,
   shards:[],lesson:first?0:-1,lt:0,deT:0,lives:3,time:60,cd:0,cdn:0,over:null,spitT:0,best:SAVE.rangeBest||0};
- MODE='play';PAUSED=false;if(!first)hint('Shoot the spittoon to start a 60-second trial');openControls('range')}
+ MODE='play';PAUSED=false;if(!first)hint('Shoot the spittoon to start a 60-second trial')}
 /** Starts the 60-second trial: a 3-2-1 countdown, 3 lives, score and combo reset; hands start popping up. */
 function rangeTrial(){const R=G.range;G.goT=0;R.mode='count';R.cd=3;R.cdn=0;R.broke=0;R.puN=0;R.lives=3;R.time=60;G.combo=0;R.over=null;G.score=0;G.shots=0;G.hits=0;R.mult=0;R.hands=[];
  R.bottles=RSLOTS.map(()=>newRangeBottle(true));R.empty=RSLOTS.map(()=>0);R.cans=newCans();G.pickups=[];RUN.deadeye=3;

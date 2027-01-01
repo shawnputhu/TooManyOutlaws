@@ -76,8 +76,7 @@ function startStage__core(i,fresh,skipTitle){
  G.props=(st.props||[]).slice();
  for(let k=0;k<(st.cows||0);k++)G.cows.push(newCow());
  PAUSED=false;if(skipTitle)startCountdown();else{MODE='title';TITLE={t:0}}
- if(!CTRLSEEN)openControls('session')
-;statBase()}
+ statBase()}
 /** Starts the 3-2-1 countdown and the stage's music. */
 function startCountdown(){MODE='countdown';CD=3.0;CDN=4;musicPlay(MUSIC_STAGE[G.i])}
 /** A cow wandering the street: random spot and direction, sized for its distance (gs), turning every 2–5 s. */

@@ -73,9 +73,5 @@ const WCTRL_MB=[['Tap','Shotgun / rifle: fire'],['Press, then lift','Bow: draw, 
 // home screen: a weapons strip under the controls card
 PIPES.drawMenu.around('049_money-the-bank-the-gunsmith-and-the-load#43',4943,function(_dm,g){_dm(g);if(!wControlsOn())return;const L=TOUCH?WCTRL_MB:WCTRL_PC;rr(g,90,476,780,TOUCH?40:56,14);g.fillStyle='rgba(43,29,20,0.88)';g.fill();sans(g,'WEAPONS',108,TOUCH?496:490,11,'#f2c94c','left',900);
  L.forEach((r,k)=>{const col=k%2,row=Math.floor(k/2),x=190+col*340,y=(TOUCH?490:487)+row*16;sans(g,r[0],x,y,11,'#f6e7c8','left',800);sans(g,r[1],x+118,y,11,'#e7d6bc','left',600)})});
-// pause menu: a Weapon controls page
-PIPES.drawPauseMenu.around('049_money-the-bank-the-gunsmith-and-the-load#44',4944,function(_pm,g){if(PAUSEVIEW==='wctrl'){g.fillStyle='rgba(30,18,10,0.55)';g.fillRect(0,0,W,H);rr(g,180,90,600,360,24);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();txt(g,'Weapon controls',480,128,28,'#4a2c14');
- (TOUCH?WCTRL_MB:WCTRL_PC).forEach((r,k)=>{sans(g,r[0],210,176+k*34,15,'#4a2c14','left',800);sans(g,r[1],400,176+k*34,15,'#7a5a3a','left')});sans(g,'Six-shooters work as before: hold A / D to pick the gun.',480,370,13,'#7a5a3a','center',700);
- button(g,380,392,200,44,'Back',()=>{PAUSEVIEW='main'},{fill:'#f2c94c'});return}
- _pm(g);if(PAUSEVIEW==='main'&&wControlsOn()&&MODE==='play')button(g,380,490,200,40,'Weapon controls',()=>{PAUSEVIEW='wctrl'},{size:15,fill:'#c9a46a'})});
+// (The pause menu's old Weapon controls page was here. Its "How to shoot" button now opens the animated cards: 186_howto_screen.js.)
 

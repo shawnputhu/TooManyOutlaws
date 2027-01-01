@@ -137,7 +137,7 @@ function renderPlay__core(g){
  if(G.tumble){const t=G.tumble;g.save();g.translate(t.x,t.y);g.rotate(t.r);g.drawImage(SP.p.tumble,-16,-16,32,32);g.restore()}
  if(G.chase)drawChaseFront(g);
  // Pickups: bobbing in a circle, blinking in their last 2 seconds.
- for(const p of G.pickups){const bob=Math.sin(p.t*4)*6,bl=!p.held&&p.life*tune('life')-p.t<2&&(p.t*8%2<1);if(bl)continue;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const s=p.type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[p.type],z=s.width>10?3:5;g.drawImage(s,p.x-s.width*z/2,p.y+bob-s.height*z/2,s.width*z,s.height*z)}
+ for(const p of G.pickups){pickupSpot(g,p);if(p.air)continue;const bob=Math.sin(p.t*4)*6,bl=!p.held&&p.life*tune('life')-p.t<2&&(p.t*8%2<1);if(bl)continue;g.beginPath();g.arc(p.x,p.y+bob,26,0,7);g.fillStyle='rgba(255,248,236,0.85)';g.fill();g.lineWidth=3;g.strokeStyle='#f2c94c';g.stroke();const s=p.type==='time'&&SP.p.timeF?SP.p.timeF[Math.floor(p.t*2)%8]:SP.p[p.type],z=s.width>10?3:5;g.drawImage(s,p.x-s.width*z/2,p.y+bob-s.height*z/2,s.width*z,s.height*z)}
  // Thrown bottles, dynamite and other projectiles; the thieves and crows; the inspector.
  for(const p of G.proj)p.draw(g);
  drawThieves(g);for(const c of G.crows){const s=(c.fr*8%2<1)?SP.p.crowA:SP.p.crowB;g.save();if(c.vx<0){g.translate(c.x*2,0);g.scale(-1,1)}g.drawImage(s,c.x-20,c.y-12,40,25);g.restore()}

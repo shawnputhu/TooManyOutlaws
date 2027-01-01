@@ -108,7 +108,7 @@ const LES_DEF={
    x_b3:'A full \u00d73 is triple damage. It pierces everybody lined up behind your aim, and freezes \u2019em too.',
    x_bcov:'Behind cover nothing can hit you, so draw there. Pop out with the arrow already back and let it fly.',
    x_pu:'The quiver puts more arrows in your bank. The rest work like with your six-shooters.'}},
- gatling:{name:'Gatling gun',facts:'10 rounds a second \u00b7 hold to spin up (2 s) \u00b7 overheats after 10 s of fire \u00b7 no cover while firing',
+ gatling:{name:'Gatling gun',facts:'10 rounds a second \u00b7 hold to spin up (1 s) \u00b7 overheats after 10 s of fire \u00b7 no cover while firing',
   tasks:[{k:'gspin',t:'Hold to spin up, then flip one'},{k:'gsweep',t:'Sweep: flip three in one burst'},{k:'gcool',t:'Heat past halfway, then let go to cool'},{k:'swap',t:'Swap weapons, then swap back'},{k:'cover',t:'Cover: duck, pop out, Dead-eye pop'},{k:'pu',t:'Shoot each power-up'}],
   tok:['berserk','deadeye','star','time','health'],slots:['gatling','six'],
   say:{intro:'Gatling lesson, on the house. She eats outlaws for breakfast, if you mind her temper.',done:'That\u2019s the Gatling. Short bursts, cool head. Here\u2019s your certificate.',
