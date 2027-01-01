@@ -45,6 +45,13 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   patched poncho. His 8-direction × 4-poncho-state walk set is in `sprites/hunter/hunter.py`.
 - **New UI never overlaps other UI.** Speech bubbles never cover a face or important action, and have no faint line
   where the pointer joins the bubble. All speech text uses the Western font.
+- **The speech-bubble rule** (every scene): anchor on the speaker's mouth, kept inside the screen (if he walks off,
+  the bubble parks at that edge, pointing the way he went). Try spots right, left, above and below, at a short fixed
+  gap just past his head. Score each by what it covers (faces, marked action, buttons, song words), how long the
+  pointer would be, the shot's preferred side, and a bonus for staying on its current side. The bubble glides to the
+  best spot, following a moving speaker. Pointers stay short (18–52 px at 960 wide) and are never stretched.
+- **Check uploads:** before updating the Review Hub artifact, run `tools/check_assets.py` (in the Hub folder) against
+  the artifact's file list and upload anything it lists. A file that was never uploaded silently draws as nothing.
 - **3D rooms:** in the raycast Gunsmith room, anything the camera turns past must be a solid box (`tbox`), not a
   billboard, or it looks like it swings round with the camera. Only round things (barrels, lamps) and people stay billboards.
 
