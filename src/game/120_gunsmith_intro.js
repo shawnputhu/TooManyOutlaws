@@ -253,7 +253,8 @@ let S={};
 /** Draws one frame of the shop: the room, then every prop and person sorted far to near (items), so nearer ones are drawn on top. */
 function scene(){renderRoom();if(S.afterRoom)S.afterRoom();   // S.afterRoom: drawn straight after the walls (the ending's mirror and doorway)
  const items=[];const add=(d,f)=>items.push({d,f});const dist=(x,z)=>{const p=proj(x,0,z);return p?p.d:-1};
- if(S.extra)for(const e of S.extra)add(dist(e.x,e.z),()=>{if(e.clip){L.save();e.clip();}if(e.alpha!=null)L.globalAlpha=e.alpha;bb(e.img,e.x,e.z,e.h,{flip:e.flip,lift:e.lift||0});L.globalAlpha=1;if(e.clip)L.restore()});   // S.extra: more billboards {x,z,img,h}
+ if(S.extra)for(const e of S.extra)add(dist(e.x,e.z),e.draw||(()=>{if(e.clip){L.save();e.clip();}if(e.alpha!=null)L.globalAlpha=e.alpha;bb(e.img,e.x,e.z,e.h,{flip:e.flip,lift:e.lift||0});L.globalAlpha=1;if(e.clip)L.restore()}));   // S.extra: more billboards {x,z,img,h}, or anything with its own draw()
+ if(!S.ending){   // S.ending: the Dozen ending draws its own solid 3D props instead of these flat ones
  add(dist(2,23.2),()=>{S.safeR=S.safeOpen?bb(SPR.safeOpen,4.8,23.6,3.6):bb(SPR.safe,4.3,23.6,3.6)});
  if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip,lift:S.smitty.lift||0})});
  if(S.cecil&&!S.cecil.gone)add(dist(S.cecil.x,S.cecil.z),()=>{S.ceR=bb(S.cecil.img,S.cecil.x,S.cecil.z,5.9,{lift:S.cecil.lift||0,flip:S.cecil.flip})});
@@ -269,6 +270,7 @@ function scene(){renderRoom();if(S.afterRoom)S.afterRoom();   // S.afterRoom: dr
  if(S.boxes3d){const shelfY=1.375;add(dist(-9.6,14)+0.5,()=>cuboid(-10,-9.0,shelfY-0.15,shelfY,9.8,18.2,'#8a5a2b','#6e4420','#5a3a1c'));
   const B=[];for(let i=0;i<6;i++)B.push([10.3+i*1.25,0]);for(let i=0;i<4;i++)B.push([10.9+i*1.25,1]);for(let i=0;i<2;i++)B.push([11.5+i*1.25,2]);
   for(const [z0,row] of B){const y0=shelfY+row*0.56,x0=-9.95,x1=-9.3;add(dist((x0+x1)/2,z0+0.5),()=>{const f=cuboid(x0,x1,y0,y0+0.55,z0,z0+1.05,C.blue,C.blueL,'#173078');if(f&&f.w>=17)txt3(mkR(L),'AMMO',Math.round(f.cx-7),Math.round(f.cy-2),'#ffffff')})}}
+ }   // end of the usual props (skipped for S.ending)
  items.sort((a,b)=>b.d-a.d);for(const it of items)if(it.d>0)it.f();
  if(S.boxes3d){const pulse=Math.round(Math.sin(GSB.T*6)*1.5);const arc=(p0,p1,bul)=>{if(!p0||!p1)return;const mx=(p0.x+p1.x)/2+bul,my=Math.min(p0.y,p1.y)-14;let last=null;for(let i=0;i<=40;i++){const u=i/40,x=(1-u)*(1-u)*p0.x+2*u*(1-u)*mx+u*u*p1.x,y=(1-u)*(1-u)*p0.y+2*u*(1-u)*my+u*u*p1.y+pulse*u;L.fillStyle='#8a1010';L.fillRect(Math.round(x)-2,Math.round(y)-2,5,5);last=[x,y]}for(let i=0;i<=40;i++){const u=i/40,x=(1-u)*(1-u)*p0.x+2*u*(1-u)*mx+u*u*p1.x,y=(1-u)*(1-u)*p0.y+2*u*(1-u)*my+u*u*p1.y+pulse*u;L.fillStyle='#ff2a1a';L.fillRect(Math.round(x)-1,Math.round(y)-1,3,3)}
    const u=0.97,dx=p1.x-((1-u)*(1-u)*p0.x+2*u*(1-u)*mx+u*u*p1.x),dy=p1.y+pulse-((1-u)*(1-u)*p0.y+2*u*(1-u)*my+u*u*p1.y+pulse*u),d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;const hx=p1.x,hy=p1.y+pulse;polyFill([{x:hx+ux*6,y:hy+uy*6},{x:hx-ux*6-uy*7,y:hy-uy*6+ux*7},{x:hx-ux*6+uy*7,y:hy-uy*6-ux*7}],'#8a1010');polyFill([{x:hx+ux*4,y:hy+uy*4},{x:hx-ux*4-uy*5,y:hy-uy*4+ux*5},{x:hx-ux*4+uy*5,y:hy-uy*4-ux*5}],'#ff2a1a')};
@@ -910,8 +912,8 @@ function guns8x(){const H=HC8;
  for(let y=0;y<4;y++)for(let x=0;x<2;x++)q8([[60+x*3+y%2,92+y*3],[61+x*3+y%2,92+y*3],[61+x*3+y%2,93+y*3],[60+x*3+y%2,93+y*3]],'#5a3416')}
 
 // the squint close-up, drawn at full pixel detail (not scaled up)
-/** The squint close-up at full pixel detail (sq = how squinted). */
-function squint8v2(t,sq){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};bg8(t,0);const H=HC8,w=k=>Math.sin(t*5.2+k)*1.5;
+/** The squint close-up at full pixel detail (sq = how squinted). bg: optional function that draws a different background (else the golden gradient). */
+function squint8v2(t,sq,bg){X8={k:1,ox:0,oy:0,r:0,cx:0,cy:0};if(bg)bg();else bg8(t,0);const H=HC8,w=k=>Math.sin(t*5.2+k)*1.5;
  // poncho on the shoulders with its yellow V border, the jacket collar between
  q8([[0,150+w(0)],[60,138],[120,132],[200,132],[262,138],[320,148+w(1)],[320,180],[0,180]],H.red);q8([[0,150+w(0)],[60,138],[120,132],[120,134],[60,141],[0,153+w(0)]],H.redL);
  q8([[0,166],[70,152],[118,146],[118,149],[70,156],[0,170]],H.yel);q8([[320,164],[250,150],[202,146],[202,149],[250,154],[320,168]],H.yel);
@@ -1073,19 +1075,28 @@ PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==
 // The camera stands in the front half of the shop (x −4.5, z 8.5) and turns from Smitty at the counter (yaw 0.50)
 // round to the right wall, the mirror on the left of the picture and the entrance on the right (yaw 2.29): a 103° turn.
 // He walks in from just behind the camera (out of shot on the left), so he isn't suddenly there.
-const DZE={T:9.4,cam:{x:-4.5,z:8.5,e:5.0},yaw0:0.50,yaw1:2.29,
- path:[[0,15,1.9],[7.2,4.6,4.4],[0,-1.6,5.9],[0,-3.6,6.4]]};   // his route: [x, z, time he reaches it] (counter → the mirror → the door → out)
+const DZE={T:10.2,cam:{x:-4.5,z:8.5,e:5.0},yaw0:0.50,yaw1:2.29,
+ // his route: [x, z, time he reaches it]. Two points the same = standing still there (the stop at the mirror).
+ path:[[0,15,1.9],[7.0,4.6,4.4],[7.0,4.6,5.4],[0,-1.6,7.0],[0,-3.6,7.5]],
+ glance:[4.55,5.2],   // while he stands at the mirror, only his head turns to it (start, end)
+ doorAt:6.2,          // the front door starts to swing open
+ RL:6.0,RG:6.5,RW:7.6,// the reflection: stops copying him (6.0), golden eyes (6.5), walks on, late (7.6)
+ fade:8.9};           // fade to black from here (1 s)
 const dzeSm=q=>{q=Math.max(0,Math.min(1,q));return q*q*(3-2*q)};   // smooth start and stop (0…1 → 0…1)
 /** dzeWalker(t): where he is and which way he faces at t: {x, z, a (body angle), h (head angle), dist walked, walking}. */
 function dzeWalker(t){const P=DZE.path;if(t<P[0][2])return null;let i=0;while(i<P.length-2&&t>P[i+1][2])i++;
  const A=P[i],B=P[i+1],q=Math.max(0,Math.min(1,(t-A[2])/(B[2]-A[2])));const x=A[0]+(B[0]-A[0])*q,z=A[1]+(B[1]-A[1])*q;
- // distance walked so far (for the step frames) and his heading, easing round the corner over 0.35 s
- let dist=0;for(let k=0;k<i;k++)dist+=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);dist+=Math.hypot(x-A[0],z-A[1]);
- const ang=k=>Math.atan2(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);let a=ang(i);
- if(i>0&&t-A[2]<0.35){const a0=ang(i-1);let d=a-a0;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;a=a0+d*dzeSm((t-A[2])/0.35)}
- // the glance: 4.1–4.8 s, only his head turns, towards the mirror
- let h=a;if(t>4.1&&t<4.8){const am=Math.atan2(MIRROR.x-x,(MIRROR.z0+MIRROR.z1)/2-z);let d=am-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;h=a+d*Math.min(1,Math.min(t-4.1,4.8-t)/0.15)}
- return{x,z,a,h,dist,walking:t<P[P.length-1][2]}}
+ const len=k=>Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);
+ // distance walked so far (it picks the step frame)
+ let dist=0;for(let k=0;k<i;k++)dist+=len(k);dist+=Math.hypot(x-A[0],z-A[1]);
+ // heading of leg k; a standing-still leg (length 0) keeps the heading of the leg before it
+ const ang=k=>{while(k>0&&len(k)<1e-6)k--;return Math.atan2(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1])};
+ const still=len(i)<1e-6;let a=ang(i);
+ // turning onto a new leg: ease from the old heading to the new one over 0.35 s
+ if(i>0&&!still&&t-A[2]<0.35){const a0=ang(i-1);let d=a-a0;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;a=a0+d*dzeSm((t-A[2])/0.35)}
+ // the glance at the mirror while he stands there: only his head turns, then turns back
+ let h=a;const G=DZE.glance;if(t>G[0]&&t<G[1]){const am=Math.atan2(MIRROR.x-x,(MIRROR.z0+MIRROR.z1)/2-z);let d=am-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;h=a+Math.max(-1.75,Math.min(1.75,d*1.6))*Math.min(1,Math.min(t-G[0],G[1]-t)/0.15)}   // turned a little past the mirror (×1.6) so it reads as a clear profile from behind, not a barely-changed back of the head
+ return{x,z,a,h,dist,walking:!still&&t<P[P.length-1][2]}}
 /** dzeDir: which of the 8 sprite directions an angle is, seen from a camera turned yaw (0 = walking away from it). */
 function dzeDir(ang,yaw){let r=ang-yaw;while(r>Math.PI)r-=2*Math.PI;while(r<-Math.PI)r+=2*Math.PI;return['N','NE','E','SE','S','SW','W','NW'][((Math.round(r/(Math.PI/4))%8)+8)%8]}
 /**
@@ -1097,38 +1108,123 @@ function dzeSprite(H,w,yaw,gold){const bd=dzeDir(w.a,yaw),hd=dzeDir(w.h,yaw),fr=
  if(hd!==bd){const hi=H(hd,fr);if(hi){g.clearRect(0,0,48,21);g.drawImage(hi,0,0,48,25,0,0,48,25)}}
  if(gold){const d=g.getImageData(0,0,48,70);for(let i=0;i<d.data.length;i+=4)if(d.data[i]===246&&d.data[i+1]===240&&d.data[i+2]===224){d.data[i]=255;d.data[i+1]=206;d.data[i+2]=40}g.putImageData(d,0,0)}
  return c}
+/* ---------- solid 3D props for the ending ----------
+   The shop's usual props are flat pictures that always face the camera (billboards). That's fine while the camera
+   only sways, but in the ending it turns over 100°, and flat pictures would seem to swing round with it. So here
+   the counter, safe, workbench, display case, crates and the door are real boxes with pictures on their faces.
+   Round things (the barrel, the hanging lamp) and people stay billboards: from any side they look the same. */
+/** dzeRnd: a fixed "random" number 0…1 for a pixel (same every frame, so wood grain doesn't flicker). */
+const dzeRnd=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)};
+/** DZT: the ending's face pictures, made once and kept. */
+const DZT={};
+/** dzeWood(w, h): a w × h ft picture of dark shop planks (upright boards, seams, grain) at 16 pixels a foot. */
+function dzeWood(w,h,base){const k='w'+w+'x'+h+(base||'');return DZT[k]||(DZT[k]=mk(Math.round(w*PXF),Math.round(h*PXF),R=>{const W=Math.round(w*PXF),H=Math.round(h*PXF),b=base||'#7a4b22';R(0,0,W,H,b);
+ for(let x=0;x<W;x++)for(let y=0;y<H;y++){const r=dzeRnd(x,y);if(r<0.06)R(x,y,1,1,'#6a4020');else if(r>0.96)R(x,y,1,1,'#8a5a2b')}
+ for(let x=0;x<W;x+=10){R(x,0,1,H,'#4a2e1a');R(x+1,0,1,H,'#8a5a2b')}R(0,0,W,1,'#9a6a3a');R(0,H-1,W,1,'#4a2e1a')}))}
+/** dzeCrate(w, h, word): a crate side: pale boards, a dark frame, a diagonal brace, brass nails and a stencilled word. */
+function dzeCrate(w,h,word){const k='c'+w+'x'+h+(word||'');return DZT[k]||(DZT[k]=mk(Math.round(w*PXF),Math.round(h*PXF),R=>{const W=Math.round(w*PXF),H=Math.round(h*PXF);R(0,0,W,H,'#b88a4e');
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const r=dzeRnd(x+w,y+h);if(r<0.05)R(x,y,1,1,'#a87a40');else if(r>0.97)R(x,y,1,1,'#c89a5c')}
+ for(let y=7;y<H;y+=7)R(0,y,W,1,'#9a6c38');                                              // the boards
+ for(let t=0;t<Math.max(W,H);t++){const x=Math.round(3+t*(W-6)/H),y=H-3-t;if(y<3)break;R(x-2,y,5,1,'#c89a5c');R(x+3,y,1,1,'#7a4f24')}   // the diagonal brace
+ R(0,0,W,3,'#8a5a2b');R(0,H-3,W,3,'#8a5a2b');R(0,0,3,H,'#8a5a2b');R(W-3,0,3,H,'#8a5a2b');R(0,0,W,1,'#d0a466');   // the frame
+ [[1,1],[W-2,1],[1,H-2],[W-2,H-2]].forEach(([x,y])=>R(x,y,1,1,C.brass));
+ if(word&&W>=28)txt3(R,word,Math.round(W/2-w3(word)/2),Math.round(H/2-2),'#6a3a1a')}))}
+/** dzeFlat(col): a 1-pixel picture of one colour (for plain box sides). */
+function dzeFlat(col){const k='f'+col;return DZT[k]||(DZT[k]=mk(1,1,R=>R(0,0,1,1,col)))}
+/** dzeCrop(img, x, y, w, h): part of a picture, as its own picture. */
+function dzeCrop(img,x,y,w,h){const k='k'+x+','+y+','+w+','+h+img.width;return DZT[k]||(DZT[k]=mk(w,h,(R,g)=>g.drawImage(img,x,y,w,h,0,0,w,h)))}
+/**
+ * tface: paints picture tex onto an upright rectangle in the room, from floor corner A (ax, az) to B (bx, bz), y0…y1
+ * feet high. It goes in thin upright strips, one per picture column: an upright edge in the room stays upright on the
+ * screen, so each strip is placed exactly in perspective (the picture narrows properly as the face turns away).
+ * shade 0…1 darkens the face (box sides are a bit darker than their fronts, as if lit from the windows).
+ */
+function tface(tex,ax,az,bx,bz,y0,y1,shade){const n=tex.width;L.save();L.imageSmoothingEnabled=false;
+ for(let i=0;i<n;i++){const u0=i/n,u1=(i+1)/n,xA=ax+(bx-ax)*u0,zA=az+(bz-az)*u0,xB=ax+(bx-ax)*u1,zB=az+(bz-az)*u1;
+  const t0=proj(xA,y1,zA),b0=proj(xA,y0,zA),t1=proj(xB,y1,zB),b1=proj(xB,y0,zB);if(!t0||!b0||!t1||!b1)continue;
+  const xa=Math.round(Math.min(t0.x,t1.x)),xb=Math.round(Math.max(t0.x,t1.x));if(xb<=xa)continue;   // narrower than a pixel: the next strip covers it
+  const yt=Math.round((t0.y+t1.y)/2),yb=Math.round((b0.y+b1.y)/2);if(yb>yt)L.drawImage(tex,i,0,1,tex.height,xa,yt,xb-xa,yb-yt)}
+ L.restore();if(shade)polyFill([proj(ax,y0,az),proj(bx,y0,bz),proj(bx,y1,bz),proj(ax,y1,az)],'rgba(20,10,4,'+shade+')')}
+/**
+ * tbox: a solid box in the room, x0…x1 × y0…y1 × z0…z1 feet. Only the faces turned towards the camera are drawn (a box
+ * can't show more than three), so no face hides another wrongly. o.zn / zp / xn / xp = the picture for the face looking
+ * towards −z / +z / −x / +x (default: planks), o.top = the lid's colour, o.front = which face is lit (others shaded).
+ */
+function tbox(o){const W=(w,h)=>o.side?o.side:dzeWood(w,h,o.wood),sh=f=>f===o.front?0:0.28,dx=o.x1-o.x0,dz=o.z1-o.z0,dy=o.y1-o.y0;
+ if(CAM.z<o.z0)tface(o.zn||W(dx,dy),o.x0,o.z0,o.x1,o.z0,o.y0,o.y1,sh('zn'));
+ if(CAM.z>o.z1)tface(o.zp||W(dx,dy),o.x1,o.z1,o.x0,o.z1,o.y0,o.y1,sh('zp'));
+ if(CAM.x<o.x0)tface(o.xn||W(dz,dy),o.x0,o.z1,o.x0,o.z0,o.y0,o.y1,sh('xn'));
+ if(CAM.x>o.x1)tface(o.xp||W(dz,dy),o.x1,o.z0,o.x1,o.z1,o.y0,o.y1,sh('xp'));
+ if(CAM.e>o.y1)polyFill([proj(o.x0,o.y1,o.z0),proj(o.x1,o.y1,o.z0),proj(o.x1,o.y1,o.z1),proj(o.x0,o.y1,o.z1)],o.top||'#8a5a2b')}
+/** dzeBoxes: the ending's solid props (room coordinates in feet; the right wall is x = 10, the entrance wall z = −2). */
+function dzeBoxes(){const cr=(x0,z0,s,y0,word,top)=>({x0,x1:x0+s,z0,z1:z0+s,y0,y1:y0+s,zn:dzeCrate(s,s,word),xn:dzeCrate(s,s),xp:dzeCrate(s,s),zp:dzeCrate(s,s),side:dzeCrate(s,s),top:top||'#c49454',front:'zn'});
+ return[
+  // the counter: its picture (glass, revolvers, panels) on the front, planks on the ends, a wooden top
+  {x0:-2,x1:7,z0:19.6,z1:22,y0:0,y1:3.7,zn:SPR.counter,top:'#8a5a2b',front:'zn'},
+  // the cash register on the counter: a brass base with its keys, and the little price window on top
+  {x0:4.6,x1:6.3,z0:20.0,z1:21.1,y0:3.7,y1:4.45,zn:dzeCrop(SPR.register,2,9,24,13),side:dzeFlat(C.brassD),top:C.brass,front:'zn'},
+  {x0:5.0,x1:5.9,z0:20.3,z1:20.8,y0:4.45,y1:5.0,zn:dzeCrop(SPR.register,6,1,16,8),side:dzeFlat(C.brassD),top:'#f6d870',front:'zn'},
+  // the safe against the back wall
+  {x0:2.8,x1:5.8,z0:22.2,z1:23.95,y0:0,y1:3.6,zn:SPR.safe,side:dzeFlat('#1e3a2c'),top:'#2a4a3a',front:'zn'},
+  // the workbench by the right wall: a thick top on four legs, a vise on it
+  {x0:7.8,x1:9.95,z0:16.4,z1:20.8,y0:2.4,y1:2.85,top:'#8a5a2b',front:'xn'},
+  ...[[7.9,16.5],[9.6,16.5],[7.9,20.4],[9.6,20.4]].map(([x,z])=>({x0:x,x1:x+0.3,z0:z,z1:z+0.3,y0:0,y1:2.4,wood:'#6e4420',front:'xn'})),
+  {x0:8.3,x1:8.9,z0:17.0,z1:17.7,y0:2.85,y1:3.4,side:dzeFlat(C.iron),top:'#8a9098',front:'xn'},
+  // the glass-topped gun case along the right wall (its picture faces into the room), clear of the mirror
+  {x0:8.4,x1:10,z0:9.3,z1:15.5,y0:0,y1:3.5,xn:SPR.case,top:'#9fc8d8',front:'xn'},
+  // crates: a stack in the middle of the floor (clear of his walk), another by the left wall near the counter
+  cr(3.8,13.0,2.4,0,'COLT'),cr(4.1,13.3,1.8,2.4),
+  cr(-7.5,14.5,2.4,0,'AMMO'),cr(-4.9,15.0,1.6,0),cr(-7.2,14.8,1.9,2.4,'RIFLES')]}
+/**
+ * dzeCut2(t, sq): "A Dozen 'Til You Drop" cut 2: the hunter's squint close-up (the sale's own angry-triangle squint,
+ * squint8v2) with the inside of the shop behind him, seen from the front door (he stands just inside it, looking
+ * out at the street; Smitty is at the window, out of shot). The shop is dimmed a touch so his face stands out.
+ */
+function dzeCut2(t,sq){squint8v2(t,sq,()=>{Object.assign(CAM,{x:0.4,z:-1.2,e:5.4,yaw:0.05,roll:0,bob:0});
+ S={ending:true,extra:dzeBoxes().map(b=>({x:Math.max(b.x0,Math.min(b.x1,CAM.x)),z:Math.max(b.z0,Math.min(b.z1,CAM.z)),draw:()=>tbox(b)})).concat([{x:8.9,z:8.1,img:SPR.barrel,h:3.0},{x:-2.8,z:17.6,img:SPR.barrel,h:3.0}]),door:0};
+ scene();L.fillStyle='rgba(30,16,8,0.28)';L.fillRect(0,0,LW,LH)})}
 /** dzeFrame(t, H): draws the ending at t seconds onto the small canvas. */
 function dzeFrame(t,H){const yaw=DZE.yaw0+(DZE.yaw1-DZE.yaw0)*dzeSm((t-0.6)/2.2);
  const real=dzeWalker(t);
- // the reflection's own timeline: exactly his until the last moment (5.3 s: his back is to the mirror, heading out,
- // about to leave the glass); then it stops and turns its head to look out of the mirror, golden-eyed from 5.8 s;
- // at 6.9 s it walks on, 1.6 s late, and out of the glass
- const RL=5.3,tr=t<RL?t:t<6.9?RL:t-1.6,refl=dzeWalker(tr);if(refl&&t>=RL&&t<6.9){refl.walking=false;refl.h=Math.atan2(MIRROR.x-refl.x,(MIRROR.z0+MIRROR.z1)/2-refl.z)}
- const props=[{x:9.0,z:10.5,img:SPR.case,h:3.5},{x:8.8,z:8.0,img:SPR.barrel,h:3.0},{x:7.6,z:13.0,img:SPR.crates,h:4.4}];   // a gun case and a barrel along the wall, crates further back (clear of the mirror and his path)
- const door=t<5.4?0:Math.min(1,(t-5.4)/0.5);                                   // the front door swings open as he reaches it
- const smitty={x:2.4,z:21.0,img:SMS.front,lift:1.0};
+ // the reflection's own timeline: exactly his until the last moment (RL: his back to the mirror, heading out, still
+ // in the glass); then it stops and turns its head to look out of the mirror, golden-eyed from RG; at RW it walks on,
+ // late, and out of the glass
+ const RL=DZE.RL,lag=DZE.RW-DZE.RL,tr=t<RL?t:t<DZE.RW?RL:t-lag,refl=dzeWalker(tr);if(refl&&t>=RL&&t<DZE.RW){refl.walking=false;refl.h=Math.atan2(MIRROR.x-refl.x,(MIRROR.z0+MIRROR.z1)/2-refl.z)}
+ // the front door: 4.25 ft wide in the entrance (x −2.125 … 2.125, 7 ft high), hinged at x −2.125 (the knob is on the
+ // other side), swinging OUT onto the street as he reaches it, so it never blocks the camera's view or his way out;
+ // being outside, it's only ever seen through the doorway
+ const D={x0:-2.125,x1:2.125,z:-2,h:7},open=t<DZE.doorAt?0:dzeSm((t-DZE.doorAt)/0.6),an=open*1.35;
+ const lx=D.x0+4.25*Math.cos(an),lz=D.z-4.25*Math.sin(an);   // the door's free edge, as it swings out
+ const leafTex=dzeCrop(FRONT,126,32,68,112);
+ const quad=(y0,y1)=>[proj(D.x0,y0,D.z),proj(D.x1,y0,D.z),proj(D.x1,y1,D.z),proj(D.x0,y1,D.z)];
+ const clipDoorway=()=>{const q=quad(0,D.h);if(q.some(p=>!p))return false;L.beginPath();q.forEach((p,i)=>i?L.lineTo(p.x,p.y):L.moveTo(p.x,p.y));L.closePath();L.clip();return true};
+ const doorway=()=>{if(open<=0)return;polyFill(quad(0,D.h),'#fff1c8');polyFill(quad(0,1.3),'#e8c070');   // daylight in the doorway, the sunny street at the bottom
+  L.save();if(clipDoorway())tface(leafTex,D.x0,D.z,lx,lz,0,D.h,0.2);L.restore();                         // the door itself, swung out, seen through the doorway
+  L.save();L.globalAlpha=0.22*open;polyFill([proj(D.x0,0,-1.95),proj(D.x1,0,-1.95),proj(D.x1+1.2,0,2.4),proj(D.x0+0.4,0,2.4)],'#fff1c8');L.restore()};   // light spilling in across the floor
+ const smitty={x:2.4,z:21.0,img:SMS.front,h:5.2,lift:1.0};
  const person=(w,yw,gold)=>{if(!w)return null;const img=dzeSprite(H,w,yw,gold);if(!img)return null;const e={x:w.x,z:w.z,img,h:6.0};
-  if(w.z<-1.9){e.alpha=Math.max(0,1-(-1.9-w.z)/1.4);e.clip=()=>{const a=proj(-2,7,-2),b=proj(2,0,-2);if(a&&b){L.beginPath();L.rect(a.x,a.y,b.x-a.x,b.y-a.y);L.clip()}}}   // stepping out: only inside the doorway, fading into the daylight
+  if(w.z<-1.9){e.alpha=Math.max(0,1-(-1.9-w.z)/1.4);e.clip=clipDoorway}   // stepping out: seen only through the doorway, fading into the daylight
   return e};
- const doorway=()=>{const p0=proj(-2,0,-2),p1=proj(2,7,-2);if(!p0||!p1)return;const o=door;if(o<=0)return;
-  L.fillStyle='#fff1c8';L.fillRect(Math.round(p1.x<p0.x?p1.x:p0.x),Math.round(p1.y),Math.round(Math.abs(p1.x-p0.x)),Math.round(p0.y-p1.y));   // daylight in the doorway
-  const an=o*1.3,hx=2,hz=-2,ex=hx-4*Math.cos(an),ez=hz+4*Math.sin(an);polyFill([proj(hx,0,hz),proj(hx,7,hz),proj(ex,7,ez),proj(ex,0,ez)],'#5a3a1c');   // the door, swung inwards on its hinge
-  const f0=proj(-2,0,-1.9),f1=proj(2,0,-1.9),f2=proj(3.2,0,2.2),f3=proj(-2.6,0,2.2);if(f0&&f1&&f2&&f3){L.save();L.globalAlpha=0.22*o;polyFill([f0,f1,f2,f3],'#fff1c8');L.restore()}};   // light spilling across the floor
- // 1) the reflection: the camera moved to its mirror image behind the right wall (x → 20 − x) and turned the mirror way
+ const near=(v,a,b)=>Math.max(a,Math.min(b,v));   // a box is sorted by its point nearest the camera, not its middle
+ const props=()=>[...dzeBoxes().map(b=>({x:near(CAM.x,b.x0,b.x1),z:near(CAM.z,b.z0,b.z1),draw:()=>tbox(b)})),
+  {x:8.9,z:8.1,img:SPR.barrel,h:3.0},{x:-2.8,z:17.6,img:SPR.barrel,h:3.0},smitty,
+  {x:2,z:18.6,draw:()=>{const p=proj(2,8.8,18.6);if(p){const w=Math.max(3,0.9*p.k),h=w*26/14;L.drawImage(SPR.lamp,Math.round(p.x-w/2),Math.round(p.y),Math.round(w),Math.round(h))}}}];   // the hanging lamp
+ // 1) the reflection: the camera moved to its mirror image behind the right wall (x → 20 − x) and turned the mirror
+ //    way; that picture, flipped left to right, is exactly what the mirror shows from the real camera
  const cam={x:DZE.cam.x,z:DZE.cam.z,e:DZE.cam.e,yaw};
  Object.assign(CAM,{x:20-cam.x,z:cam.z,e:cam.e,yaw:-cam.yaw,roll:0,bob:0});
- S={smitty,extra:[...props,person(refl,-cam.yaw,t>=5.8)].filter(Boolean),afterRoom:doorway,door:0};scene();
+ S={ending:true,extra:[...props(),person(refl,-cam.yaw,t>=DZE.RG)].filter(Boolean),afterRoom:doorway,door:0};scene();
  const rc=dzeFrame.rc||(dzeFrame.rc=document.createElement('canvas'));rc.width=LW;rc.height=LH;const rg=rc.getContext('2d');rg.clearRect(0,0,LW,LH);rg.save();rg.translate(LW,0);rg.scale(-1,1);rg.drawImage(LR,0,0);rg.restore();
- // 2) the real view; the reflection goes into the glass straight after the walls, so anyone in front of the mirror covers it
+ // 2) the real view; the reflection goes into the glass straight after the walls, so anything in front of the mirror covers it
  Object.assign(CAM,{x:cam.x,z:cam.z,e:cam.e,yaw:cam.yaw,roll:0,bob:0});
  const glass=()=>{doorway();const M=MIRROR,q=[proj(M.x,M.y0,M.z0),proj(M.x,M.y1,M.z0),proj(M.x,M.y1,M.z1),proj(M.x,M.y0,M.z1)];if(q.some(p=>!p))return;
   L.save();L.beginPath();q.forEach((p,i)=>i?L.lineTo(p.x,p.y):L.moveTo(p.x,p.y));L.closePath();L.clip();L.drawImage(rc,0,0);
-  L.fillStyle='rgba(200,222,235,0.14)';L.fillRect(0,0,LW,LH);L.restore()};   // a faint silver tint over it, so it reads as glass
- S={smitty,extra:[...props,person(real,cam.yaw,false)].filter(Boolean),afterRoom:glass,door:0};scene();
- if(t>8.2){L.fillStyle='rgba(0,0,0,'+Math.min(1,(t-8.2)/1.0)+')';L.fillRect(0,0,LW,LH)}}
+  L.fillStyle='rgba(200,222,235,0.12)';L.fillRect(0,0,LW,LH);L.restore()};   // a faint silver tint over it, so it reads as glass
+ S={ending:true,extra:[...props(),person(real,cam.yaw,false)].filter(Boolean),afterRoom:glass,door:0};scene();
+ if(t>DZE.fade){L.fillStyle='rgba(0,0,0,'+Math.min(1,(t-DZE.fade)/1.0)+')';L.fillRect(0,0,LW,LH)}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish,
  /* gsArt: the scene's pictures, so the Review Hub's cutscene drafts can borrow the real shop art */
- dzeFrame,DZE,gsLR:()=>LR,gsArt:()=>({street:STREET,wall:BACK,right:RIGHT,left:LEFT,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss,spr:SPR,
+ dzeFrame,dzeCut2,DZE,gsLR:()=>LR,gsArt:()=>({street:STREET,wall:BACK,right:RIGHT,left:LEFT,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss,spr:SPR,
   /* the straight-on counter shot (stage 7) with nobody in it: back wall, floor, the back door shut, the safe; the
      counter and register go in front of whoever stands behind them, so they come separately in spr */
   counterBg:()=>{if(!TB_IMG)TB_IMG=BACK;L.clearRect(0,0,LW,LH);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,144);door7(0);L.drawImage(SPR.safe,238,92);const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);return c}})});
