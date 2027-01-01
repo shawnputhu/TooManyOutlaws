@@ -183,7 +183,7 @@ const SO_STY={
 };
 const SO_KEYS=['fan','roll','cock'];
 function soRand(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
-const AR_VER=7;
+const AR_VER=8;   // 8 (Jan 1, 2027): watching a man no longer makes him look back at you. Replays from older rules can't play
 const AR_STEP=1/60;
 const SO_EYES={angry:{name:'Angry',col:'#c23b22',rule:'stares at his grudge and shoots him first',short:'shoots his grudge'},
  sad:{name:'Sad',col:'#4a90c8',rule:'shoots whoever he is looking at when it breaks',short:'shoots who he looks at'},
@@ -210,7 +210,7 @@ const AR_MAN_T=[['start','Starting nerve',0,0.9,0.01,0.1],['stare','Nerve: while
 const arManDefaults=e=>({...Object.fromEntries(AR_MAN_T.map(r=>[r[0],r[5]])),...(HN_TUNE.get().man||{})});
 const AR_YOU_T=[['hold','Hand: creeps to the grip while held (/s)',0.05,1,0.01,0.32],['slow','Hand: the last fifth (/s)',0.02,1,0.01,0.16],['drain','Hand: drifts back when let go (/s)',0,0.5,0.01,0.03],
  ['twitch','Twitch: eyes stay on you (s)',0.1,2,0.05,0.6],['push','Your moving hand pushes their nerve (×)',0,1.5,0.05,0.35],['drawRest','Your draw, hand at rest (s)',0.03,0.4,0.01,0.15],
- ['drawFull','Your draw, hand on the grip (s)',0.02,0.4,0.01,0.06],['eyeDelay','Eye contact after (s)',0,1.5,0.05,0.35],['deStart','Dead-eye bar at start',0,1,0.05,0]];
+ ['drawFull','Your draw, hand on the grip (s)',0.02,0.4,0.01,0.06],['deStart','Dead-eye bar at start',0,1,0.05,0]];
 const AR_G_T=[['tension','Tension length (s)',3,15,0.5,8],['tellAt','Warning starts at nerve',0.6,0.98,0.01,0.9],['tellMin','Warning lasts at least (s)',0,1,0.05,0.45],
  ['freeze','Freeze when someone touches (s)',0,0.6,0.02,0.2],['cut','Whip-cut (s)',0.05,0.4,0.01,0.14],['notch','One notch (s)',0.1,1,0.05,0.5],['lead','Every ring: extra wait before the notches start (s)',0,1.5,0.05,0]/* was 0.5 s; 0 since Dec 29, so a shot is just 0.5 s × the empty notches */];
 const AR_K_T=[
@@ -234,10 +234,10 @@ function arFromCode(c){return {diff:c.df||'gunslinger',seed:c.seed,g:{...arDefau
  men:c.m.map(x=>({spot:x.p,e:x.e,sp:x.sp||'yellow',grudge:x.gr??null,t:{...arManDefaults(x.e),...x.t}}))}}
 function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S.k={...arDefaults(AR_K_T),...(S.k||{})};const K=S.k;AR_GZ=K.gz;
  // m = one outlaw. eye = who he's looking at (an index, or AR_YOU); eyeT = time until his eyes move on;
- // gazeT = how long you've been looking at him; flick = 1 → 0 just after his eyes jump (the cue); grudge = Angry's target;
+ // flick = 1 → 0 just after his eyes jump (the cue); grudge = Angry's target;
  // downT = when he went down (for the fall); mf = when he last fired (muzzle flash)
  const men=S.men.map((d,i)=>{const sp=AR_SPOTS[d.spot],sc=SO_SPD[d.sp]?d.sp:'yellow';return {i,d,sp,x:sp.x,foot:sp.foot,s:sp.s,e:d.e,t:d.t,spd:sc,climb:1/K['f_'+sc],refill:K['r_'+sc],nerve:d.t.start,prev:d.t.start,alive:true,dis:false,ko:false,
-  eye:AR_YOU,eyeT:0.4+R()*0.8,gazeT:0,twitch:0,flick:0,grudge:null,downT:null,mf:null}});
+  eye:AR_YOU,eyeT:0.4+R()*0.8,twitch:0,flick:0,grudge:null,downT:null,mf:null}});
  men.forEach(m=>{const others=men.filter(x=>x!==m).map(x=>x.i);
   if(m.e==='angry'){const gd=m.d.grudge;m.grudge=(gd===AR_YOU||(gd!=null&&men[gd]&&gd!==m.i))?gd:[AR_YOU,...others][Math.floor(R()*(others.length+1))];m.eye=m.grudge}
   else m.eye=[AR_YOU,...others][Math.floor(R()*(others.length+1))];
@@ -309,13 +309,14 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
     if(inp.draw||y.yn>=1){sim.doBreak(AR_YOU);return}}
    men.forEach(m=>m.prev=m.nerve);
    men.forEach(m=>{const others=[AR_YOU,...men.filter(x=>x!==m).map(x=>x.i)];
-    // eyes: an Angry man never takes his eyes off his grudge; the rest look back at you if you hold your gaze on them
-    // (or twitch, or reach for your gun), otherwise they wander (a Squint's dart about much faster)
-    m.gazeT=y.look===m.i?m.gazeT+dt:0;m.eyeT-=dt;let want=m.eye;
-    const lk=m.e==='wide'?[...(y.look===m.i?[AR_YOU]:[]),...men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i)].sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]:null;
+    // eyes: an Angry man never takes his eyes off his grudge; a Wide looks at whichever outlaw is watching him; the rest
+    // wander (a Squint's dart about much faster). Watching a man never makes him turn on you (Jan 1, 2027: Shawn's call;
+    // it still raises his nerve). Only a twitch or reaching for your gun pulls their eyes to you.
+    m.eyeT-=dt;let want=m.eye;
+    const lk=m.e==='wide'?men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i).sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]:null;
     if(m.e==='angry')want=m.grudge;
     else if(lk!=null)want=lk;
-    else if(D.gaze&&(m.gazeT>S.y.eyeDelay||y.twitch>0||(inp.d&&y.yn>0.3)))want=AR_YOU;
+    else if(D.gaze&&(y.twitch>0||(inp.d&&y.yn>0.3)))want=AR_YOU;
     else if(m.eyeT<0){want=others[Math.floor(R()*others.length)];m.eyeT=(m.e==='squint'?m.t.eyeSq:m.t.eyeEvery)*(0.7+0.6*R())}
     if(want!==m.eye){m.flick=1;sim.fx.push(['flick',m.i]);if(want===AR_YOU){sim.edge[m.x<480?'L':'R']=1;sim.fx.push(['look'])}}m.eye=want;
     // nerve. Gunslinger: watched = cracks faster (you looking = the big push, each outlaw watching = a small one),

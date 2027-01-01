@@ -101,7 +101,7 @@ class GatlingWeapon extends Weapon {
     g.save(); ui.rr(g, px + 3, py + 3, pw - 6, ph - 6, 23); g.clip(); const ph0 = (st.ang / (Math.PI / 3)) % 1;
     for (let i = -1; i < 12; i++) { const x = px + 12 + (i + ph0) * 12; if (i >= Math.min(12, left)) continue; g.fillStyle = '#8a7a5a'; g.fillRect(x - 6, py + 34, 12, 5); g.fillStyle = '#d8b040'; g.fillRect(x - 2, py + 12, 5, 22); g.fillStyle = '#f2d070'; g.fillRect(x - 2, py + 12, 2, 22); g.fillStyle = '#b87a3a'; g.fillRect(x - 1.5, py + 7, 4, 6); }
     g.restore(); ui.sans(g, st.hot ? 'OVERHEATED' : st.held && st.w < 1 ? 'Spinning up…' : st.w > 0 && !st.held ? 'Spinning down' : 'Hold to fire', px + pw / 2, py - 10, 12, st.hot ? '#ff7a5a' : '#fff8ec', 'center', 800); }
-  drawCrosshair(g, ctx, W, mx, my) { const st = W.gt; drawCrosshair__core.call(null, g); gatCursorDraw(g, st.gx, st.gy, mx, my); }
+  drawCrosshair(g, ctx, W, mx, my) { const st = W.gt; const T0 = TOUCH; TOUCH = false; /* touch normally hides the crosshair; the Gatling needs it, since your finger only aims */ try { drawCrosshair__core.call(null, g); } finally { TOUCH = T0; } gatCursorDraw(g, st.gx, st.gy, mx, my); }
 }
 
 /**
@@ -697,8 +697,8 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
 { const jt0 = jWText; jWText = function (k) { const tc = TOUCH, t = v => (+v).toFixed(1).replace(/\.0$/, '');
   if (k === 'gatling') return { name: 'Gatling gun', sub: 'Belts of ' + ammoBox('gatling') + ' · Gunsmith $' + tune('wPrice'), lines: [
     ['Ammo', `Feeds from your banked rounds (${tune('amStartG')} to start). Run dry and the Gunsmith sells you a belt on the spot, plus a shootout fee. Never reloads.`],
-    ['Fire', `${tc ? 'Hold your finger down' : 'Hold the mouse button'}: ${t(tune('gtSpin'))} s to spin up, then ${t(tune('gtRate'))} rounds a second. Let go and it stops; the barrels spin down over ${t(tune('gtDown'))} s.`],
-    ['Aim', `The rounds go to the brass ring, which chases your ${tc ? 'finger' : 'cursor'}; its triangle points where you're aiming.`],
+    ['Fire', `${tc ? 'Hold the FIRE button (its ring fills as she spins up)' : 'Hold the mouse button'}: ${t(tune('gtSpin'))} s to spin up, then ${t(tune('gtRate'))} rounds a second. Let go and it stops; the barrels spin down over ${t(tune('gtDown'))} s.`],
+    ['Aim', `The rounds go to the brass ring, which chases your crosshair${tc ? ' (tap or drag to place it)' : ''}; its triangle points where you're aiming.`],
     ['Heat', `${t(tune('gtHeat'))} s of firing overheats it and it locks for ${t(tune('gtLock'))} s. Short of that it cools by itself.`],
     ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt.`]] };
   if (k === 'daggers') return { name: 'Smoke & Daggers', sub: '5 daggers in each hand · Gunsmith $' + tune('wPrice'), lines: [
@@ -719,58 +719,84 @@ if (window.__TESTMODE) { Object.assign(window.__DGX, { throwSmoke, gatState, dag
  * as you drag (absolute), so lifting the finger shows exactly where you're aiming. Holding the FIRE button fires.
  * Two fingers work together: one aims, the other holds FIRE. Only for the Gatling; every other weapon is unchanged.
  */
-const GT_FIRE = { x: 560, y: 440, w: 128, h: 88 };   // the FIRE button: bottom middle, clear of Pop out, Reload, the heat gauge and the chase Dodge button
+/**
+ * The FIRE button: a round one in the bottom corner where Reload is for other guns (the Gatling never reloads), so your
+ * thumb rests on it and nothing else is under it. It swaps sides in left-handed mode. (Until Jan 1, 2027 it sat bottom
+ * middle, on top of the swap button: pressing FIRE swapped your weapon.) cx, cy, r = the circle; x, y, w, h = its touch area.
+ */
+const GT_FIRE = { r: 54, get cx() { return SAVE.settings && SAVE.settings.lefty ? 78 : 882; }, cy: 458, w: 168, h: 156, get x() { return this.cx < 480 ? 0 : 792; }, y: 384 };
 // GTF = the scheme's state: ids = the fingers holding FIRE; ax, ay = where the aim finger last put the crosshair
-const GTF = { ids: new Set(), ax: null, ay: null };
+// pad = the portrait pad's FIRE is held; full = seconds since the barrels reached full speed (for the button's flash)
+const GTF = { ids: new Set(), ax: null, ay: null, pad: false, full: 9 };
 // the debug switch (kept on this device; on unless it has been switched off)
 DBG.gtBtn = (() => { try { return localStorage.getItem('dryGulch_gtBtn') !== '0'; } catch (e) { return true; } })();
 /** Is the scheme in use right now? (Touch screen, switched on, and the Gatling is in your hands, in play or the Hotel.) */
 function gtBtnOn() {
   if (!TOUCH || !DBG.gtBtn) return false;
-  if (MODE === 'play') return !!(G && G.W && !G.range && typeof curW === 'function' && curW() === 'gatling');
+  if (MODE === 'play') return !!(G && G.W && typeof curW === 'function' && curW() === 'gatling');
   if (MODE === 'hotel') return typeof HT !== 'undefined' && !!HT && !!HT.W && typeof htWeapon === 'function' && htWeapon() === 'gatling';
   return false;
 }
-const inGtFire = (x, y) => x >= GT_FIRE.x && x <= GT_FIRE.x + GT_FIRE.w && y >= GT_FIRE.y && y <= GT_FIRE.y + GT_FIRE.h;
+const inGtFire = (x, y) => !gtOnPad() && x >= GT_FIRE.x && x <= GT_FIRE.x + GT_FIRE.w && y >= GT_FIRE.y && y <= GT_FIRE.y + GT_FIRE.h;
+/** Is FIRE on the portrait button pad right now, instead of on the game? (The pad shows during stages, phone held upright.) */
+const gtOnPad = () => isPortrait() && MODE === 'play' && !(G && G.range && !G.range.chico);
+/** FIRE goes down or comes up: starts or stops the barrels, with a click on the same frame. */
+function gtHold(on) { if (!gtBtnOn()) return; const st = gtSt(); if (on && !st.held) { st.holdT = performance.now(); tone(st.hot ? 160 : 320, 0.05, 'square', 0.09, st.hot ? 120 : 520); } st.held = on; }
 /** The Gatling's state, whichever mode you're in. */
 const gtSt = () => MODE === 'play' ? G.W.gt : HT.W.gt;
 // Fingers down: a finger on FIRE starts firing; any other finger (not on another button) moves the aim.
 // This runs before the game's own touch handling (capture), so the aim is already in place when it looks.
 cv.addEventListener('touchstart', e => {
-  if (!gtBtnOn()) return;
+  if (!gtBtnOn() || PAUSED || CTRL || SETT) return;
   for (const t of e.changedTouches) {
     const [x, y] = tPos(t);
-    if (inGtFire(x, y)) { GTF.ids.add(t.identifier); const st = gtSt(); st.held = true; st.holdT = performance.now(); }
+    if (inGtFire(x, y)) { GTF.ids.add(t.identifier); gtHold(true); }
     else if (!touchBtns().some(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h)) { GTF.ax = x; GTF.ay = y; }
   }
 }, { passive: false, capture: true });
 // Dragging the aim finger moves the crosshair (the FIRE finger never moves the aim).
 cv.addEventListener('touchmove', e => { if (!gtBtnOn()) return; for (const t of e.changedTouches) if (!GTF.ids.has(t.identifier)) { const [x, y] = tPos(t); GTF.ax = x; GTF.ay = y; } }, { passive: false });
 // Lifting the FIRE finger stops firing, even while the aim finger stays down.
-const gtUp = e => { let lifted = false; for (const t of e.changedTouches) if (GTF.ids.delete(t.identifier)) lifted = true; if (lifted && !GTF.ids.size && gtBtnOn()) gtSt().held = false; };
+const gtUp = e => { let lifted = false; for (const t of e.changedTouches) if (GTF.ids.delete(t.identifier)) lifted = true; if (lifted && !GTF.ids.size) gtHold(false); };
 cv.addEventListener('touchend', gtUp, { passive: false }); cv.addEventListener('touchcancel', gtUp, { passive: false });
 // Every frame, the aim is wherever the aim finger put it (so a tap on FIRE never drags the crosshair onto the button).
 PIPES.update.around('110_gatling_daggers#gtaim', 9160, function (_u, ...a) {
-  if (gtBtnOn()) { if (GTF.ax == null) { GTF.ax = mx; GTF.ay = my; } mx = GTF.ax; my = GTF.ay; } else GTF.ax = null;
+  if (gtBtnOn()) { if (GTF.ax == null) { GTF.ax = 480; GTF.ay = 270; const st = gtSt(); st.gx = 480; st.gy = 270; } /* the crosshair starts in the middle, where you'll see it */ mx = GTF.ax; my = GTF.ay;
+    const st = gtSt(); GTF.full = st.w >= 1 ? GTF.full + a[0] : 0; if (st.held && GTF.full > 0 && GTF.full <= a[0] * 1.5 && !st.hot) tone(980, 0.06, 'triangle', 0.1, 1400); } else { GTF.ax = null; GTF.full = 0; }
   return _u.apply(this, a);
 });
 // A tap on the scene only aims: in play it must not fire...
-PIPES.fireTouch.around('110_gatling_daggers#gtft', 9150, function (_ft, x, y, both) { if (gtBtnOn()) return; return _ft(x, y, both); });
+PIPES.fireTouch.around('110_gatling_daggers#gtft', 9150, function (_ft, x, y, both) { if (gtBtnOn()) { if (G && G.range) rangeClick(x, y); /* the range's own buttons still work */ return; } return _ft(x, y, both); });
 // ...and in the Hotel, which turns touches into clicks, the scene doesn't fire either (its buttons still work)
 PIPES.onLeft.around('110_gatling_daggers#gtol', 9150, function (_l) {
   if (MODE === 'hotel' && gtBtnOn() && !PAUSED && HT && !HT.intro && !HT.over) { const [x, y] = [mx, my]; if (inGtFire(x, y)) return; if (!htTouchAt(x, y)) return; }
   return _l();
 });
 // The FIRE button counts as a touch button (so a press there is never taken as a shot or an aim)...
-PIPES.touchBtns.around('110_gatling_daggers#gtfb', 9150, function (_tb) { const r = _tb(); if (gtBtnOn()) r.push({ id: 'gtfire', ...GT_FIRE }); return r; });
+PIPES.touchBtns.around('110_gatling_daggers#gtfb', 9150, function (_tb) { const r = _tb(); if (!gtBtnOn()) return r; if (!gtOnPad()) r.unshift({ id: 'gtfire', x: GT_FIRE.x, y: GT_FIRE.y, w: GT_FIRE.w, h: GT_FIRE.h }); return r.filter(b => b.id !== 'rel'); });   // (no Reload: she never reloads, and FIRE has its corner)
 PIPES.touchBtn.around('110_gatling_daggers#gtfbn', 9150, function (_tn, id, ident) { if (id === 'gtfire') return; /* already handled when the finger came down */ return _tn(id, ident); });
-// ...and is drawn on top of everything while the scheme is on: a round-cornered dark button, gold while held.
+/**
+ * What the FIRE button shows, for the button on the game and the one on the portrait pad.
+ * The ring round it: orange, filling clockwise as the barrels spin up; the moment it's full it turns gold, flashes, and
+ * bullets start. Let go and it runs back down with the barrels. Overheated, it's red and empties as she cools.
+ * @returns {{k: number, col: string, label: string, sub: string}} k = how full the ring is (0–1)
+ */
+function gtFireLook() { const st = gtSt(), firing = st.held && st.w >= 1 && !st.hot;
+  if (st.hot) return { k: st.heat, col: '#e0402e', label: 'HOT', sub: 'cooling', firing };
+  return { k: st.w, col: st.w >= 1 ? '#f2c94c' : '#f08a2a', label: 'FIRE', sub: firing ? 'firing!' : st.held ? 'spinning up' : 'hold', firing }; }
+/** Draws the round FIRE button with its ring (it sinks a little while held, and shakes with the gun). */
+function gtFireDraw(g) { const b = GT_FIRE, L = gtFireLook(), on = gtSt().held, sh = L.firing ? Math.sin(performance.now() / 14) * 1.5 : 0, x = b.cx + sh, y = b.cy, r = b.r - (on ? 3 : 0), R2 = b.r + 9;
+  g.save(); g.lineCap = 'butt';
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = on ? L.col : 'rgba(43,29,20,0.86)'; g.fill();
+  g.beginPath(); g.arc(x, y, R2, 0, 7); g.lineWidth = 13; g.strokeStyle = '#2b1d14'; g.stroke(); g.lineWidth = 8; g.strokeStyle = '#8a7458'; g.stroke();   // the empty ring
+  if (L.k > 0.005) { g.beginPath(); g.arc(x, y, R2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, L.k)); g.lineWidth = 8; g.strokeStyle = L.col; g.stroke(); }
+  if (GTF.full > 0 && GTF.full < 0.25 && !gtSt().hot) { const k = GTF.full / 0.25; g.globalAlpha = 1 - k; g.beginPath(); g.arc(x, y, R2 + k * 22, 0, 7); g.lineWidth = 6 * (1 - k) + 1; g.strokeStyle = '#fff1b0'; g.stroke(); g.globalAlpha = 1; }   // the flash as the first bullet goes
+  sans(g, L.label, x, y - 6, 25, on ? '#2b1d14' : '#fff8ec', 'center', 800); sans(g, L.sub, x, y + 17, 12, on ? '#2b1d14' : '#e8d8b0', 'center', 800); g.restore(); }
+// Drawn on top of everything while the scheme is on. Held upright, the pad's Reload button becomes FIRE instead.
 PIPES.render.after('110_gatling_daggers#gtfdraw', 9150, function () {
-  if (!gtBtnOn() || PAUSED) return; const g = ctx, b = GT_FIRE, on = GTF.ids.size > 0;
-  rr(g, b.x, b.y, b.w, b.h, 22); g.fillStyle = on ? 'rgba(242,201,76,0.92)' : 'rgba(43,29,20,0.82)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#f2c94c'; g.stroke();
-  sans(g, 'FIRE', b.x + b.w / 2, b.y + b.h / 2 - 6, 24, on ? '#2b1d14' : '#fff8ec', 'center', 800);
-  sans(g, 'hold', b.x + b.w / 2, b.y + b.h / 2 + 18, 12, on ? '#2b1d14' : '#e8d8b0', 'center', 700);
-});
+  if (!gtBtnOn() || PAUSED || CTRL || SETT || (MODE === 'hotel' && (HT.intro || HT.over))) return; if (!gtOnPad()) gtFireDraw(ctx);
+  else if (PAD) { const L = gtFireLook(), el = PAD.b('rel'), h = L.label + '<small>' + L.sub + '</small>'; if (el._h !== h) { el.innerHTML = h; el._h = h; }
+    const fill = gtSt().held ? '#f2dca0' : '#fff8ec'; el.style.border = '7px solid transparent'; el.style.background = `linear-gradient(${fill},${fill}) padding-box, conic-gradient(${L.col} ${Math.round(L.k * 100)}%, #7a4b22 0) border-box`; el._gt = true; } });
 // The debug switch, under Debug › Overlay & lab (saved on this device on its own key, so the other debug switches are untouched).
 PIPES.drawDebug.around('110_gatling_daggers#gtdbg', 9150, function (_dd, g) {
   _dd(g); if (DBG.page !== 'ovl') return;

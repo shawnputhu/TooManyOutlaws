@@ -193,7 +193,7 @@ function htSlots(g) { if (HT && HT.W && HT.W.slots.length > 1 && !HT.intro && !H
 // The crosshair: with a long gun out, its own aiming mark. On touch most guns show no crosshair (your finger is the
 // aim), except the bow while drawing and the Gatling while firing.
 PIPES.drawCrosshair.around('hotel_weapon_crosshair', 5590, function (_c, g) {
-  if (!(MODE === 'hotel' && HT && !HT.intro && !HT.over && !HT.paused && htLong()) || TOUCH && htWeapon() !== 'bow' && !(htWeapon() === 'gatling' && HT.W.gt.held)) return _c(g);
+  if (!(MODE === 'hotel' && HT && !HT.intro && !HT.over && !HT.paused && htLong()) || TOUCH && htWeapon() !== 'bow' && htWeapon() !== 'gatling') return _c(g);
   g.save(); g.lineCap = 'round'; withHost(() => WEAPONS.get(htWeapon()).drawCrosshair(g, HOTEL_CTX, HT.W, mx, my)); g.restore();
 });
 

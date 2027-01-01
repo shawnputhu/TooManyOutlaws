@@ -102,7 +102,7 @@ async def t_howto(b, port):
             X.startStage(0, true); const C = () => X.getCTRL(); const sr = n => { for (let i = 0; i < n; i++) { window.__adv(1000 / 60); X.render(); } };
             out.opens = !!C() && X.HOWTO.ws.join() === 'gatling,daggers'; sr(40); X.onKey('KeyQ'); out.q = X.HOWTO.cur === 1; X.onKey('Digit1'); out.one = X.HOWTO.cur === 0; sr(30);
             X.CTRLS.press(590, 84, 0); out.tab = X.HOWTO.cur === 1; out.keepsShut = !!C(); sr(40); X.CTRLS.press(480, 495, 0); out.signWaits = !!C(); sr(80); out.closes = !C();
-            X.startStage(0, true); out.once = !C(); S.loadout = ['gatling', 'bow']; X.startStage(0, true); out.newOne = !!C() && X.HOWTO.cur === 1; X.onKey('Escape'); out.esc = !C();
+            X.startStage(0, true); out.once = !C(); S.loadout = ['gatling', 'bow']; X.startStage(0, true); out.newOne = !!C() && X.HOWTO.cur === 1; X.onKey('Escape'); out.esc = !C(); out.backForgets = !S.howto.bow; out.toMap = X.MODE === 'trail'; X.startStage(0, true); sr(20); out.again = !!C(); X.CTRLS.press(112, 496, 0); out.backBtn = !C();
             for (const w in X.HC_CARDS) { X.CTRLS.open('t', [w, w === 'six' ? 'bow' : 'six']); out['six_' + w] = X.HOWTO.panels(w, false).length === 6; } X.CTRLS.open('t', ['bow', 'daggers'], 1); sr(90); return out; }""")
         ok, info = await shot(pg, 'howto_' + tag); record('how to shoot cards: ' + tag, all(r.values()) and ok and not pg.errs, f'{ {k: v for k, v in r.items() if not v} } {info} {pg.errs[:2]}')
         await pg.context.close()
@@ -117,6 +117,22 @@ async def t_howto(b, port):
         delete q.smShd; X.wSwitch(1); st(20); out.noShadowSix = !q.smShd; X.wSwitch(0); st(40); return out; }""")
     ok, info = await shot(pg, 'dan_smoke_shadows'); record('daggers: pull, pin after a swap, Dan\'s smoke', all(r.values()) and ok and not pg.errs, f'{ {k: v for k, v in r.items() if not v} } {info} {pg.errs[:2]}')
     await pg.context.close()
+async def t_gatling_touch(b, port):
+    """Gatling on a touch screen: the aim finger moves the crosshair and the ring follows; FIRE (bottom corner) spins and fires without swapping; the same in the range, the Hotel and left-handed; two weapons carried."""
+    for mode, lefty in (('play', False), ('play', True), ('range', False), ('hotel', False)):
+        pg = await new_page(b, port, True)
+        r = await pg.evaluate("""([mode, lefty]) => { const X = window.__DGX, D = window.__DG, out = {}; X.DBG.unlocked = true; const S = D.SAVE(); S.loadout = ['gatling', 'six']; S.settings = Object.assign({}, S.settings, { lefty });
+            if (mode === 'play') { X.startStage(0, true, true); window.__step(400); } else if (mode === 'range') { (X.startRange || D.startRange)(); window.__step(60); } else { X.startHotelRun(['gatling', 'six']); window.__step(30); X.htGet().intro = false; }
+            const cv = document.getElementById('game'), q = cv.getBoundingClientRect(), T = (id, x, y) => new Touch({ identifier: id, target: cv, clientX: q.left + x / 960 * q.width, clientY: q.top + y / 540 * q.height });
+            const held = new Map(), ev = (type, id, x, y) => { const t = T(id, x, y); if (type === 'touchend') held.delete(id); else held.set(id, t); cv.dispatchEvent(new TouchEvent(type, { changedTouches: [t], touches: [...held.values()], targetTouches: [...held.values()], bubbles: true, cancelable: true })); };
+            const W = () => mode === 'hotel' ? X.htGet().W : X.get_G().W, st = n => { for (let i = 0; i < n; i++) { window.__step(1); const G = X.get_G(); if (G) G.hp = 12; X.render(); } }, F = X.GT_FIRE;
+            ev('touchstart', 1, 300, 250); st(60); out.ringFollows = Math.abs(W().gt.gx - 300) < 3 && !W().gt.held; ev('touchmove', 1, 640, 240); st(5); out.ringChases = W().gt.gx > 300 && W().gt.gx < 640; st(60); out.ringSettles = Math.abs(W().gt.gx - 640) < 3;
+            ev('touchstart', 2, F.cx, F.cy); out.sameFrame = W().gt.held; st(30); out.spinning = W().gt.w > 0.3 && W().gt.w < 1; const a0 = S.ammo.gatling; st(70); out.noSwap = W().slots[W().cur] === 'gatling'; out.fires = S.ammo.gatling < a0 && W().gt.heat > 0; out.aimStays = Math.abs(W().gt.gx - 640) < 3;
+            out.clear = !X.touchBtns().some(b => b.id !== 'gtfire' && b.id !== 'dodge' && b.x < F.x + F.w && b.x + b.w > F.x && b.y < F.y + F.h && b.y + b.h > F.y); window.__PIC = 1; return out; }""", [mode, lefty])
+        nm = 'gatling_touch_' + mode + ('_left' if lefty else ''); ok, info = await shot(pg, nm)
+        r2 = await pg.evaluate("""mode => { const X = window.__DGX, W = mode === 'hotel' ? X.htGet().W : X.get_G().W, cv = document.getElementById('game'), F = X.GT_FIRE, q = cv.getBoundingClientRect(), t = new Touch({ identifier: 2, target: cv, clientX: q.left + F.cx / 960 * q.width, clientY: q.top + F.cy / 540 * q.height }); cv.dispatchEvent(new TouchEvent('touchend', { changedTouches: [t], touches: [], bubbles: true, cancelable: true })); return { stops: !W.gt.held }; }""", mode)
+        r.update(r2); record('gatling touch: ' + nm[14:], all(r.values()) and ok and not pg.errs, f'{ {k: v for k, v in r.items() if not v} } {info} {pg.errs[:2]}')
+        await pg.context.close()
 async def t_noon(b, port):
     """High Noon: a Gunslinger duel to the end, its replay plays back identically; Buckaroo can't hurt you; the High Noon tuners reach the engine; the debug page and generator work."""
     pg = await new_page(b, port)
@@ -393,7 +409,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

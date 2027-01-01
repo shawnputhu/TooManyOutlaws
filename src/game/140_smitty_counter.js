@@ -54,7 +54,7 @@ function ctrPop(){if(!LO)return;LO.view=LO.view==='cover'?'talk':'cover';ctrPlay
 /** Back: saves the weapons you picked and returns where you came from (the range, the map, or the main menu). */
 function ctrBack(){const L=LO;if(L){SAVE.loadout=L.pick.slice();persist()}LO=null;if(L&&L.from==='range'&&G&&G.range){MODE='play';return}MODE=L&&L.from==='title'&&G?'title':'menu'}
 /** Ride!: saves the weapons, closes the counter, and carries on (the waiting action, or the Campaign Trail map). */
-function ctrRide(){const L=LO;SAVE.loadout=L.pick.slice();persist();LO=null;if(L.cb)L.cb();else openTrail()}
+function ctrRide(){const L=LO;SAVE.loadout=L.pick.slice();persist();LO=null;HOWTO_PREV=()=>openCounter({from:L.from,cb:L.cb});try{if(L.cb)L.cb();else openTrail()}finally{HOWTO_PREV=null}}   // (HOWTO_PREV: if a weapon's first How to Shoot card opens, its Back button returns here)
 // the room: plank wall, gun racks with boxes
 /**
  * The back wall: the Gunsmith scene's wall art scaled 3× (skipSign = leave off the shop sign at the top, for the
@@ -96,13 +96,17 @@ function ctrKey(g,x,y,k){if(TOUCH)return;rr(g,x,y,20,18,4);g.fillStyle='#fff8ec'
 // bottom row: the cover button where the game's Hide / Pop out lives, then Back/Exit, Lessons, Gunsmith, Ride!
 // While talking: just the cover button, plus Back (to the outlaw list, or to the topics) when a topic is open.
 // Coming straight from the Gunsmith scene, Back is a glowing "Exit to the main menu".
-function ctrBottom(g,t){const talk=LO.view==='talk';
- ctrPill(g,16,470,236,54,talk?'Duck \u00b7 the guns':'Pop out \u00b7 talk',talk?'back to the counter':(TOUCH?'tap to talk to Smitty':'to Smitty'),talk?'#f2c94c':'#9fd0e8',ctrPop);ctrKey(g,226,462,'W');
- if(talk){if(LO.topic)ctrPill(g,268,470,156,54,'Back',LO.sel!=null?'to the list':'to the topics','#fff8ec',()=>{if(LO.sel!=null){LO.sel=null;ctrSay(CTR_SAY.outlaws,'smile')}else{LO.topic=null;ctrSay(CTR_SAY.more,'smile')}});return}
- if(LO.from==='gs')ctrPill(g,268,470,156,54,'Exit','to the main menu','#fff1b0',ctrBack,{glow:0.5+0.4*Math.sin(t*6)});else ctrPill(g,268,470,156,54,'Back',null,'#fff8ec',ctrBack);
- ctrPill(g,432,470,170,54,'Lessons',lessonDoneCount()+'/'+LESSON_ORDER.length+' certificates','#e7d6b8',()=>{if(LO.view!=='talk')ctrPop();LO.topic='lessons';ctrSay(CTR_SAY.lessons,'smile')});
- ctrPill(g,610,470,156,54,'Gunsmith','guns & ammo','#c9a46a',openGunsmith);
- ctrPill(g,774,470,170,54,'Ride!',LO.pick.map(k=>CTR_NAME[k]).join(' + '),'#f2c94c',ctrRide)}
+function ctrBottom(g,t){const talk=LO.view==='talk',deep=talk&&LO.topic;
+ // 1. Back: always the bottom left corner, always one step back. Talking, that's the topics list, then your weapons
+ if(deep)ctrPill(g,16,470,156,54,'Back',LO.sel!=null?'to the list':'to the topics','#fff8ec',()=>{if(LO.sel!=null){LO.sel=null;ctrSay(CTR_SAY.outlaws,'smile')}else{LO.topic=null;ctrSay(CTR_SAY.more,'smile')}});
+ else if(talk){ctrPill(g,16,470,156,54,'Back','to your weapons','#fff8ec',ctrPop);if(!TOUCH)ctrKey(g,146,462,'W')}
+ else if(LO.from==='gs')ctrPill(g,16,470,156,54,'Back','to the main menu','#fff1b0',ctrBack,{glow:0.5+0.4*Math.sin(t*6)});
+ else ctrPill(g,16,470,156,54,'Back',null,'#fff8ec',ctrBack);
+ // 2. beside it: between your weapons and Smitty (the same spot both ways)
+ if(!talk){ctrPill(g,188,470,300,54,'Talk to Smitty','lessons, guns & ammo','#9fd0e8',ctrPop);if(!TOUCH)ctrKey(g,462,462,'W')}
+ else if(deep){ctrPill(g,188,470,200,54,'Your weapons','back to the counter','#f2c94c',ctrPop);if(!TOUCH)ctrKey(g,362,462,'W')}
+ // 3. the way forward: bottom right
+ if(!talk)ctrPill(g,664,470,280,54,'Ride!',LO.pick.map(k=>CTR_NAME[k]).join(' + '),'#f2c94c',ctrRide)}
 /** How many lessons you've passed. */
 function lessonDoneCount(){const c=SAVE.lessons||{};return LESSON_ORDER.filter(k=>c[k]&&c[k].done).length}
 // the counter top with the six cards laid on it
@@ -126,11 +130,11 @@ function ctrCards(g){g.fillStyle='#8a5a2b';g.fillRect(0,150,W,310);for(let y=170
 function ctrBehind(g){ctrWall(g);ctrShelf(g);ctrSmitty(g,96,104,10,296);g.fillStyle='#8a5a2b';g.fillRect(0,400,W,140);g.fillStyle='#6e4420';g.fillRect(0,400,W,14);g.fillStyle='#a8743f';g.fillRect(0,400,W,3);
  }
 /**
- * The three talk topics as pills: Lessons, About Dry Gulch, The outlaws. row = laid out in a row along the bottom
+ * The four talk topics as pills: Lessons, Guns & ammo (opens the shop), About Dry Gulch, The outlaws. row = laid out in a row along the bottom
  * (when a topic's panel is open), otherwise stacked on the right. Clicking one opens it and Smitty answers.
  */
-function ctrTopics(g,row){const T=[['lessons','Lessons',lessonDoneCount()+'/6 certificates'],['town','About Dry Gulch'],['outlaws','The outlaws']];
- T.forEach(([k,t,s],i)=>{const x=row?560+i*122:560,y=row?400:236+i*54,w=row?114:360,h=row?44:44;ctrPill(g,x,y,w,h,t,row?null:(s||null),LO.topic===k?'#f2c94c':'#fff8ec',()=>{LO.topic=k;LO.sel=null;if(k==='town')ctrSay(CTR_SAY.town,'worried');else if(k==='outlaws')ctrSay(ctrMet().length?CTR_SAY.outlaws:CTR_SAY.none,'smile');else ctrSay(CTR_SAY.lessons,'smile')})})}
+function ctrTopics(g,row){const T=[['lessons','Lessons',lessonDoneCount()+'/6 certificates'],['guns','Guns & ammo','buy weapons and bullets'],['town','About Dry Gulch'],['outlaws','The outlaws']];
+ T.forEach(([k,t,s],i)=>{const x=row?476+i*111:560,y=row?400:190+i*52,w=row?106:360,h=row?44:46;ctrPill(g,x,y,w,h,t,row?null:(s||null),LO.topic===k?'#f2c94c':'#fff8ec',()=>{if(k==='guns'){openGunsmith();return}LO.topic=k;LO.sel=null;if(k==='town')ctrSay(CTR_SAY.town,'worried');else if(k==='outlaws')ctrSay(ctrMet().length?CTR_SAY.outlaws:CTR_SAY.none,'smile');else ctrSay(CTR_SAY.lessons,'smile')})})}
 /** The bosses you've met: the stages you've cleared (or all of them in debug mode). JSTN = the Journal's stage list. */
 function ctrMet(){const hi=SAVE.high||[],L=[];JSTN.forEach((s,i)=>{if((hi[i]||0)>0||DBG.unlocked)L.push(i)});return L}
 /**

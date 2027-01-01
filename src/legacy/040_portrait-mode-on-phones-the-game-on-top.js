@@ -13,8 +13,8 @@ function padBuild(){if(PAD)return PAD;const css=document.createElement('style');
 #pad .msg{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:#f6e7c8;font:400 20px 'Rye',Georgia,serif;padding:0 20px;line-height:1.4}`;document.head.appendChild(css);
  const d=document.createElement('div');d.id='pad';d.innerHTML=`<div class="r"><button data-id="act" class="act">Pop out<small></small></button><button data-id="rel">Reload<small>Both guns</small></button></div>
  <div class="r"><button data-id="de" class="de">Dead-eye<small></small></button><button data-id="dodge">Dodge<small>Swerve away</small></button><button data-id="pause">Pause<small>Menu</small></button></div><div class="msg">Turn your phone sideways for a bigger view.</div>`;document.body.appendChild(d);
- d.querySelectorAll('button').forEach(b=>{const id=b.dataset.id;b.addEventListener('pointerdown',e=>{e.preventDefault();audio();if(!G||MODE!=='play')return;if(id==='act'&&G.chase&&!chaseDust()){TB.speed=true;return}touchBtn(id)});
-  const up=e=>{if(id==='act')TB.speed=false};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
+ d.querySelectorAll('button').forEach(b=>{const id=b.dataset.id;b.addEventListener('pointerdown',e=>{e.preventDefault();audio();if(!G||MODE!=='play')return;if(id==='rel'&&gtBtnOn()){if(!PAUSED)gtHold(true);return}if(id==='act'&&G.chase&&!chaseDust()){TB.speed=true;return}touchBtn(id)});
+  const up=e=>{if(id==='act')TB.speed=false;if(id==='rel'&&gtBtnOn())gtHold(false)};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
  PAD={d,b:id=>d.querySelector(`[data-id=${id}]`),msg:d.querySelector('.msg'),rows:d.querySelectorAll('.r'),last:''};padOrder();return PAD}
 /** Puts the action and reload buttons on the sides that suit left- or right-handed players. */
 function padOrder(){if(!PAD)return;const L=!!(SAVE.settings&&SAVE.settings.lefty);PAD.b('act').style.order=L?2:1;PAD.b('rel').style.order=L?1:2}
@@ -26,7 +26,8 @@ function padTick(){if(!PAD||!isPortrait())return;const play=G&&(MODE==='play'||M
  if(key!==PAD.last){PAD.last=key;PAD.rows.forEach(r=>r.style.display=play?'flex':'none');PAD.msg.style.display=play?'none':'flex'}
  if(!play)return;const set=(id,a,b,cls)=>{const el=PAD.b(id);const h=a+'<small>'+b+'</small>';if(el._h!==h){el.innerHTML=h;el._h=h}el.className=cls||''};
  const gun=(q,s)=>q.jam?['Unjam',s+' gun jammed!','on']:q.reloading?['Reloading',s+' gun','off']:['Reload',`${s} gun · ${q.mag.length}/6`,q.mag.length===0?'on':''];
- {const jam=G.L.jam||G.R.jam,rel=G.L.reloading||G.R.reloading,emp=!G.L.mag.length&&!G.R.mag.length;set('rel',jam?'Unjam':rel?'Reloading':'Reload',jam?'A gun is jammed!':`Both guns · ${G.L.mag.length} | ${G.R.mag.length}`,jam||emp?'on':rel?'off':'')}
+ if(typeof gtBtnOn==='function'&&gtBtnOn()){}   // with the Gatling this button is FIRE, drawn by 110_gatling_daggers.js
+ else{const rb=PAD.b('rel');if(rb._gt){rb._gt=false;rb.style.border='';rb.style.background=''}const jam=G.L.jam||G.R.jam,rel=G.L.reloading||G.R.reloading,emp=!G.L.mag.length&&!G.R.mag.length;set('rel',jam?'Unjam':rel?'Reloading':'Reload',jam?'A gun is jammed!':`Both guns · ${G.L.mag.length} | ${G.R.mag.length}`,jam||emp?'on':rel?'off':'')}
  let lab,sub='';if(G.chase&&chaseDust()){lab=G.dustT>0?'Hidden':G.dustM<1?'Recharging':'Kick up dust';sub='Freezes their aim'}else if(G.chase){lab='Speed up';sub='Hold'}else{lab=G.coverTarget>0.5?'Pop out':'Hide';sub=G.coverTarget>0.5?'Shoot from cover':'Duck behind cover'}
  set('act',lab,sub,'act'+(G.chase&&G.dustT>0?' on':''));const n=Math.max(0,Math.ceil(RUN.deadeye-1e-6));set('de','Dead-eye',G.deRun>0?'Tap to stop':`×${n} · slow motion`,'de'+(G.deRun>0?' on':n<=0&&RUN.deadeye<0.02?' off':''));
  const dg=PAD.b('dodge');dg.style.visibility=G.chase?'visible':'hidden'}

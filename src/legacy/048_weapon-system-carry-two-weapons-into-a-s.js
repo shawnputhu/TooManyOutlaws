@@ -172,7 +172,7 @@ function drawSlots(g){for(const s of slotRects()){rr(g,s.x,s.y,s.w,s.h,18);g.fil
 // Draw the swap button on the HUD.
 PIPES.drawHUD.around('048_weapon-system-carry-two-weapons-into-a-s#38',4838,function(_h,g){_h(g);if(G&&G.W)drawSlots(g)});
 // the crosshair changes with the weapon
-PIPES.drawCrosshair.around('048_weapon-system-carry-two-weapons-into-a-s#39',4839,function(_c,g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow'&&!(curW()==='gatling'&&G.W.gt.held))return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
+PIPES.drawCrosshair.around('048_weapon-system-carry-two-weapons-into-a-s#39',4839,function(_c,g){if(!(MODE==='play'&&G&&G.W&&wLong()&&!PAUSED)||TOUCH&&curW()!=='bow'&&curW()!=='gatling')return _c(g);const k=curW(),W=G.W;g.save();g.lineCap='round';
  WEAPONS.get(k).drawCrosshair(g,SHOOTER_CTX,W,mx,my);
  g.restore()});
 // touch has no cursor, so draw the bow ring at the finger while drawing

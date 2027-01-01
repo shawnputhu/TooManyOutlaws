@@ -42,7 +42,7 @@ let yy=y+144;for(const s of WSTATS[k]){for(const ln of wrapLines(s,19)){sans(g,l
   else if(own){rr(g,x+16,y+h-52,cw-32,38,19);g.fillStyle='#efdcb8';g.fill();sans(g,k==='six'?'Yours':'Owned ✓',x+cw/2,y+h-33,15,'#3f7a3a','center',800)}
   else button(g,x+12,y+h-54,cw-24,42,'Buy '+money(price),()=>{if(bank()<price){GS.msg={s:`You need ${money(price-bank())} more. Clear stages to earn bounties.`,t:0};SFX.empty();return}SAVE.bank=bank()-price;SAVE.weapons=SAVE.weapons||{};SAVE.weapons[k]=true;persist();GS.msg={s:`${WDEF[k].short} bought! Pick it before your next stage.`,t:0};tone(1200,0.08,'triangle',0.15);setTimeout(()=>tone(1600,0.12,'triangle',0.15),90)},{size:15,fill:bank()>=price?'#f2c94c':'#e7c9a0'})});
  if(GS.msg){GS.msg.t+=1/60;const a=Math.min(1,3-GS.msg.t);if(a<=0)GS.msg=null;else{g.globalAlpha=a;rr(g,240,452,480,30,15);g.fillStyle='#2b1d14';g.fill();sans(g,GS.msg.s,480,467,13,'#f2c94c','center',800);g.globalAlpha=1}}
- button(g,380,490,200,42,'Back',()=>{MODE=GS&&GS.from==='loadout'?'loadout':'menu'},{size:17})}
+ button(g,16,476,156,48,'Back',()=>{MODE=GS&&GS.from==='loadout'?'loadout':'menu'},{size:17})}
 
 /* ---- loadout: pick up to 2 weapons before a stage ---- */
 let LO=null;

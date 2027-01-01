@@ -112,8 +112,12 @@ class HcStage{
   if(k!=null&&k>=0&&k<0.4)s.ring(x,y,2+k*18,'#fff8ec');s.spr('finger',x-3,y+(down?0:3))}
  /** btn: one of the game's round on-screen buttons; lit when pressed. */
  btn(lab,x,y,w,down){const s=this,h=12,d=down?1:0;s.px(x+2,y+d,w-4,h,'#7a4b22');s.px(x+1,y+1+d,w-2,h-2,'#7a4b22');s.px(x,y+3+d,w,h-6,'#7a4b22');const c=down?'#f2c94c':'#fff8ec';s.px(x+3,y+1+d,w-6,h-2,c);s.px(x+2,y+2+d,w-4,h-4,c);s.px(x+1,y+4+d,w-2,h-8,c);s.word(lab,x+w/2,y+6.3+d,12.5,'#4a2c14',{big:1})}
- /** fireBtn: the Gatling's FIRE button on a touch screen (bottom middle), with a finger on it while it's held. */
- fireBtn(down,k){this.btn('FIRE',48,41,26,down);if(down)this.tap(61,49,true,k)}
+ /**
+  * fireBtn: the Gatling's round FIRE button on a touch screen, in the bottom right corner, with a finger on it while held.
+  * w (0-1) = how far the barrels have spun up: the ring round it fills clockwise, orange, then gold when the bullets start.
+  */
+ fireBtn(down,k,w=down?1:0){const s=this,x=105,y=42;for(let q=-8;q<=8;q++){const e=Math.round(Math.sqrt(66-q*q)||0);s.px(x-e,y+q,e*2+1,1,down?'#f2c94c':'#2b1d14')}s.ring(x,y,10,'#2b1d14');s.ring(x,y,11,'#8a7458');s.ring(x,y,12,'#8a7458');
+  if(w>0.02){const c=w>=1?'#ffd84a':'#f08a2a';s.ring(x,y,11,c,{to:w});s.ring(x,y,12,c,{to:w})}if(w>=1&&Math.floor(k*14)%2)s.ring(x,y,13,'#fff1b0');s.word('FIRE',x,y+0.5,10,down?'#2b1d14':'#fff8ec');if(down)s.tap(x+3,y+5,true,k)}
  /** stars: three yellow stars circling a stunned man's hat, as in the game. x, y = his hat; t = seconds. */
  stars(x,y,t){for(let i=0;i<3;i++){const a=t*5+i*2.1,sx=x+Math.cos(a)*8,sy=y+Math.sin(a)*2.4;this.px(sx-1,sy,3,1,'#f2c94c');this.px(sx,sy-1,1,3,'#f2c94c');this.px(sx,sy,1,1,'#fff1b0')}}
  /** gatRing: the Gatling's gold ring at (x, y); its little arrow points to your crosshair at (ax, ay) until it gets there. */
@@ -240,19 +244,19 @@ const HC_PANELS={
   const hold=t>H0&&f<0,dn=t>P-0.1&&t<P+0.15;if(o.touch){s.btn(t<P?'Pop out':'Hide',3,3,38,dn);if(hold)s.tap(72,16,true,t-H0);if(t>1.9&&t<P+0.4)s.tap(24,12,dn,t-P+0.1)}else{s.key('W',4,3,dn);s.mouse(21,3,'L',hold)}
   s.note(t<H0?'In cover':t<P?'1. Draw':f<0?'2. Pop out':'3. Let go!',f>0?'#f2c94c':'#fff8ec')}},
  /* ---- Gatling gun ---- */
- gtPop:{T:5.4,draw(s,t,o){const P=0.6,L=2.6,D=3.3,out=t<P?0:t<D?hcBack((t-P)/0.25):1-hcSm((t-D)/0.18),fire=t>1&&t<L,E=4.2;s.street();s.outlaw(96,42,{tier:'red',ring:t>1.4&&t<E?(t-1.4)/(E-1.4):null});if(t>=E&&t<E+0.08)s.spr('flash',82,31,{flip:true});hcGun(s,'gatling',fire?0.4+0.4*(Math.floor(t*20)%2):0,out,{ang:fire?t*40:t*6*(t<D?1:0)});
+ gtPop:{T:5.4,draw(s,t,o){const X=o.touch?-16:0,P=0.6,L=2.6,D=3.3,out=t<P?0:t<D?hcBack((t-P)/0.25):1-hcSm((t-D)/0.18),fire=t>1&&t<L,E=4.2;s.street();s.outlaw(96+X,42,{tier:'red',ring:t>1.4&&t<E?(t-1.4)/(E-1.4):null});if(t>=E&&t<E+0.08)s.spr('flash',82+X,31,{flip:true});hcGun(s,'gatling',fire?0.4+0.4*(Math.floor(t*20)%2):0,out,{ang:fire?t*40:t*6*(t<D?1:0)});
   if(fire&&Math.floor(t*20)%2)s.spr('flash',50,32);if(fire){const k=(t*12)%1;s.px(54+k*30,33+Math.floor(t*12)%3-1,8,1,'#fff1b0')}s.wall(1-out);if(t>E&&t<E+0.3){const k=(t-E)*3;for(let i=0;i<4;i++)s.px(62+i*3,25-k*(6+i*3),2,1,'#ffe08a')}
   // the crossed-out cover sign while she fires
   if(fire){s.px(54,13,16,9,'#a06a35');s.px(54,13,16,1,'#c08a4e');s.px(59,14,1,8,'#7a4b22');s.px(64,14,1,8,'#7a4b22');s.line(53,23,70,12,'#d6332a',2)}
-  const d1=t>P-0.1&&t<P+0.15,d2=t>D-0.1&&t<D+0.15;if(o.touch){s.btn(t<P||t>D?'Pop out':'Hide',3,3,38,d1||d2);if(!fire)s.tap(24,12,d1||d2,t<2?t-P+0.1:t-D+0.1);if(out>0.9)s.fireBtn(fire,t-1)}else{s.key('W',4,3,d1||d2);s.mouse(21,3,'L',fire)}
+  const d1=t>P-0.1&&t<P+0.15,d2=t>D-0.1&&t<D+0.15;if(o.touch){s.btn(t<P||t>D?'Pop out':'Hide',3,3,38,d1||d2);if(!fire)s.tap(24,12,d1||d2,t<2?t-P+0.1:t-D+0.1);if(out>0.9)s.fireBtn(fire,t-1,fire?Math.min(1,(t-1)/0.5+0.3):Math.max(0,1-(t-L)))}else{s.key('W',4,3,d1||d2);s.mouse(21,3,'L',fire)}
   s.note(t<P?'In cover':fire?'Can\'t duck now':t<D&&t>L?'Let go first':t>D?'Safe!':'Out',fire?'#ff9a8a':t>D?'#9fe08a':'#fff8ec')}},
- gtSpin:{T:4.4,draw(s,t,o){const H0=0.6,F=1.6,w=Math.max(0,Math.min(1,(t-H0)/(F-H0))),fire=t>F&&t<3.9,a=t<H0?0:t<F?(t-H0)*(t-H0)*20:t*42;s.street();s.outlaw(94,42,{tier:'red',hit:t-F-0.5});if(fire&&t<F+0.5&&Math.floor(t*20)%2)s.spr(s.art.outlaw('red','aim'),88,24,{tint:'#fff8ec'});
-  hcGun(s,'gatling',fire?0.4+0.5*(Math.floor(t*20)%2):0,1,{ang:a});if(fire){if(Math.floor(t*20)%2)s.spr('flash',50,32);const k=(t*12)%1;s.px(54+k*36,33+Math.floor(t*12)%3-1,8,1,'#fff1b0');for(let i=0;i<3;i++){const b=(t*4+i/3)%1;s.px(20-b*8,40-Math.sin(b*3)*9+b*12,2,1,'#e8c04a')}}
-  const hold=t>H0&&t<3.9;hcBar(s,78,48,38,w,w>=1?'#f2c94c':'#e8862a');if(o.touch)s.fireBtn(hold,t-H0);else{s.mouse(5,4,'L',hold);if(hold)s.word('hold',10.5,22,12,'#4a2c14')}s.note(t<H0?'':w<1?'Spinning up…':fire?'10 a second!':'',w>=1?'#f2c94c':'#fff8ec')}},
+ gtSpin:{T:4.4,draw(s,t,o){const X=o.touch?-18:0,H0=0.6,F=1.6,w=Math.max(0,Math.min(1,(t-H0)/(F-H0))),fire=t>F&&t<3.9,a=t<H0?0:t<F?(t-H0)*(t-H0)*20:t*42;s.street();s.outlaw(94+X,42,{tier:'red',hit:t-F-0.5});if(fire&&t<F+0.5&&Math.floor(t*20)%2)s.spr(s.art.outlaw('red','aim'),88+X,24,{tint:'#fff8ec'});
+  hcGun(s,'gatling',fire?0.4+0.5*(Math.floor(t*20)%2):0,1,{ang:a});if(fire){if(Math.floor(t*20)%2)s.spr('flash',50,32);const k=(t*12)%1;s.px(54+k*(36+X),33+Math.floor(t*12)%3-1,8,1,'#fff1b0');for(let i=0;i<3;i++){const b=(t*4+i/3)%1;s.px(20-b*8,40-Math.sin(b*3)*9+b*12,2,1,'#e8c04a')}}
+  const hold=t>H0&&t<3.9;if(o.touch)s.fireBtn(hold,t-H0,w);else{hcBar(s,78,48,38,w,w>=1?'#f2c94c':'#e8862a');s.mouse(5,4,'L',hold);if(hold)s.word('hold',10.5,22,12,'#4a2c14')}s.note(t<H0?'':w<1?'Spinning up…':fire?'10 a second!':'',w>=1?'#f2c94c':'#fff8ec')}},
  /** The crosshair is where YOU point, at once. The gold ring chases it (fast when far, easing in) and that's where the rounds land. */
- gtSweep:{T:6.4,draw(s,t,o){const J=[1.5,3.7],P=[[62,33],[102,31],[80,26]],i=t<J[0]?0:t<J[1]?1:2,K=3.2,at=q=>{let x=P[0][0],y=P[0][1];   // where the ring is at second q: the same chase rule as the game, a little slower so you can follow it
+ gtSweep:{T:6.4,draw(s,t,o){const J=[1.5,3.7],P=o.touch?[[59,33],[85,31],[72,26]]:[[62,33],[102,31],[80,26]],i=t<J[0]?0:t<J[1]?1:2,K=3.2,at=q=>{let x=P[0][0],y=P[0][1];   // where the ring is at second q: the same chase rule as the game, a little slower so you can follow it
    for(let n=0;n<2;n++)if(q>J[n]){const e=Math.exp(-K*((n===0?Math.min(q,J[1]):q)-J[n]));x=P[n+1][0]+(x-P[n+1][0])*e;y=P[n+1][1]+(y-P[n+1][1])*e}return[x,y]};
-  const [rx,ry]=at(t),[ax,ay]=P[i],fire=t>0.3&&t<5.6,far=Math.hypot(ax-rx,ay-ry)>4;s.street();s.outlaw(62,42,{tier:'green',hit:t-0.9});s.outlaw(102,42,{tier:'blue',hit:t-J[0]-0.95});if(t>2.9)s.outlaw(80,37,{tier:'red',pose:t<3.5?(Math.floor(t*6)%2?'walk1':'walk2'):'aim',hit:t-J[1]-1});
+  const [rx,ry]=at(t),[ax,ay]=P[i],fire=t>0.3&&t<5.6,far=Math.hypot(ax-rx,ay-ry)>4;s.street();s.outlaw(P[0][0],42,{tier:'green',hit:t-0.9});s.outlaw(P[1][0],42,{tier:'blue',hit:t-J[0]-0.95});if(t>2.9)s.outlaw(P[2][0],37,{tier:'red',pose:t<3.5?(Math.floor(t*6)%2?'walk1':'walk2'):'aim',hit:t-J[1]-1});
   hcGun(s,'gatling',fire?0.4+0.5*(Math.floor(t*20)%2):0,1,{ang:t*42});
   if(fire){if(Math.floor(t*20)%2)s.spr('flash',50,32);const q=(t*12)%1,e=Math.min(1,q+0.25);s.line(54+(rx-54)*q,34+(ry-34)*q,54+(rx-54)*e,34+(ry-34)*e,'#fff1b0')}
   s.gatRing(rx,ry,ax,ay);s.aim(ax,ay);
@@ -260,13 +264,13 @@ const HC_PANELS={
   s.note(far?'The ring chases it':i?'Caught up!':'Crosshair: your aim',far?'#f2c94c':'#fff8ec')}},
  gtHeat:{T:6,draw(s,t,o){const L=2.6,h=t<0.3?0:t<L?(t-0.3)/(L-0.3)*0.78:Math.max(0,0.78-(t-L)/2.6*0.78),fire=t>0.3&&t<L;s.street();hcGun(s,'gatling',fire?0.4+0.5*(Math.floor(t*20)%2):0,1,{ang:fire?t*42:L*42+(1-Math.exp(-(t-L)*3))*8,heat:h,hot:h>0.6});
   if(fire&&Math.floor(t*20)%2)s.spr('flash',50,32);if(h>0.3)for(let i=0;i<4;i++){const b=(t*1.4+i/4)%1;s.px(44+Math.sin(b*6+i)*3,28-b*18,2+b*2,1,'rgba(244,244,238,'+(0.8*(1-b)*h)+')')}   // steam curls off the barrels
-  const col=h>0.6?'#d6332a':h>0.35?'#e8862a':'#6fb0d8';hcBar(s,68,34,46,h,col,[0.5]);s.px(114,33,1,7,'#d6332a');s.word('Heat',91,29,13,'#4a2c14',{big:1});if(o.touch)s.fireBtn(fire,t-0.3);else s.mouse(5,4,'L',fire);
+  const col=h>0.6?'#d6332a':h>0.35?'#e8862a':'#6fb0d8';const hy=o.touch?21:34;hcBar(s,68,hy,46,h,col,[0.5]);s.px(114,hy-1,1,7,'#d6332a');s.word('Heat',o.touch?59:91,o.touch?23.5:29,13,'#4a2c14',{big:1});if(o.touch)s.fireBtn(fire,t-0.3);else s.mouse(5,4,'L',fire);
   s.note(fire?(h>0.5?'Let go!':'Heating up'):t<0.3?'':h>0.05?'Cooling…':'Cool again',fire&&h>0.5?'#ff9a8a':!fire&&h<0.06?'#9fe08a':'#fff8ec',fire&&h>0.5?1+0.1*Math.sin(t*20):1)}},
- gtBerserk:{T:5,draw(s,t,o){const F=1.1,E=3,got=t>F+0.3,f=t-F,hit=t>E&&t<E+0.45;s.street();s.outlaw(98,42,{tier:'red',ring:t>1.6&&t<E?(t-1.6)/(E-1.6):null});if(t>=E&&t<E+0.08)s.spr('flash',84,31,{flip:true});
-  if(t<F){s.spr('berserk',72,24+Math.round(Math.sin(t*5)))}else if(f<0.3){const k=hcIn(f/0.3);s.spr('berserk',72-k*40,24+k*6)}hcGun(s,'gatling',t>F-0.3&&t<F?0.5*(Math.floor(t*20)%2):0,1,{ang:t>F-0.6&&t<F?t*40:0});if(t>F-0.3&&t<F&&Math.floor(t*20)%2)s.spr('flash',50,32);
+ gtBerserk:{T:5,draw(s,t,o){const X=o.touch?-15:0,F=1.1,E=3,got=t>F+0.3,f=t-F,hit=t>E&&t<E+0.45;s.street();s.outlaw(98+X,42,{tier:'red',ring:t>1.6&&t<E?(t-1.6)/(E-1.6):null});if(t>=E&&t<E+0.08)s.spr('flash',84+X,31,{flip:true});
+  if(t<F){s.spr('berserk',72+X/2,24+Math.round(Math.sin(t*5)))}else if(f<0.3){const k=hcIn(f/0.3);s.spr('berserk',72+X/2-k*(40+X/2),24+k*6)}hcGun(s,'gatling',t>F-0.3&&t<F?0.5*(Math.floor(t*20)%2):0,1,{ang:t>F-0.6&&t<F?t*40:0});if(t>F-0.3&&t<F&&Math.floor(t*20)%2)s.spr('flash',50,32);
   if(got&&t<E){const b=Math.round(Math.sin(t*6));s.px(28,17+b,13,13,'rgba(216,72,58,0.35)');s.spr('berserk',30,19+b);for(let i=0;i<4;i++){const q=(t*1.6+i/4)%1;s.px(24+i*8,30-q*10,1,2,'rgba(232,96,74,'+(1-q)+')')}}   // small red flames lick up
   if(hit)for(let i=0;i<12;i++){const a=i/12*6.283,q=(t-E)/0.45;s.px(34+Math.cos(a)*(4+q*18),23+Math.sin(a)*(4+q*14),2,2,i%2?'#ffe08a':'#d8483a')}
-  [0,1,2].forEach(i=>s.spr('heart',94+i*8,45));if(t<F){if(o.touch){s.fireBtn(t>F-0.3,t-F+0.3);if(t>0.3&&t<0.75)s.tap(76,28,true,t-0.3);s.aim(76,28)}else{s.mouse(5,4,'L',t>F-0.3);s.aim(76,28)}}s.note(t<F?'Shoot it':t<E?'Berserk!':'No damage!',t>E?'#9fe08a':t>F?'#ff9a7a':'#fff8ec',hit?1.2:1)}},
+  [0,1,2].forEach(i=>s.spr('heart',(o.touch?60:94)+i*8,45));if(o.touch)s.fireBtn(t>F-0.3&&t<F+0.1,t-F+0.3);if(t<F){if(o.touch){if(t>0.3&&t<0.75)s.tap(76+X/2,28,true,t-0.3);s.aim(76+X/2,28)}else{s.mouse(5,4,'L',t>F-0.3);s.aim(76+X/2,28)}}s.note(t<F?'Shoot it':t<E?'Berserk!':'No damage!',t>E?'#9fe08a':t>F?'#ff9a7a':'#fff8ec',hit?1.2:1)}},
  /* ---- Smoke & Daggers ---- */
  dgThrow:{T:4.8,draw(s,t,o){const X=[66,82,98],i=Math.min(3,Math.floor((t-0.5)/0.9)),f=t-0.5-i*0.9,n=5-Math.max(0,Math.min(3,t>0.5?i+1:0));s.street();X.forEach((x,j)=>{const h=t-0.5-j*0.9-0.1;s.outlaw(x,42+j%2,{tier:['green','blue','green'][j],hit:h>0.25?h-0.25:undefined})});
   X.forEach((x,j)=>{const k=(t-0.5-j*0.9)/0.1;if(k>0){const e=Math.min(1,k),dx=32+(x-38)*e,sag=k>1?Math.min(5,(k-1)*2):0;for(let q=0;q<=14;q++){const u=q/14;s.px(28+(dx-28)*u,37-4*u*e+Math.sin(u*Math.PI)*sag*(1+j*0.4),1,1,'#c9a46a')}if(k<1.1||k<6)s.spr('dagger',dx,31)}});
@@ -330,11 +334,11 @@ const HC_CARDS={
   ['bwCover','Draw behind cover','Hold to draw in cover, press W to pop out\nstill holding, then let go.','Hold to draw in cover, tap Pop out with\nyour other hand, then lift.'],HC_SWAP]},
  gatling:{name:'Gatling gun',panels:[
   ['gtPop','No cover while firing','Firing pulls you out of cover. To duck,\nlet go of the button first, then press W.','Firing pulls you out of cover. To duck,\nlift off FIRE first, then tap Hide.'],
-  ['gtSpin','Hold to spin up','Hold the mouse button. After a second of\nspinning she fires 10 rounds a second.','Hold the FIRE button. After a second of\nspinning she fires 10 rounds a second.'],
+  ['gtSpin','Hold to spin up','Hold the mouse button. After a second of\nspinning she fires 10 rounds a second.','Hold FIRE. Its ring fills as she spins up.\nWhen it turns gold, the bullets start.'],
   ['gtSweep','The ring follows your aim','Put the crosshair anywhere. The gold ring\nchases it, and your bullets hit the ring.','Tap or drag to put the crosshair anywhere.\nThe gold ring chases it. Bullets hit the ring.'],
   ['gtHeat','Watch the heat','Let go past halfway so she can cool. At the\ntop she locks until she\'s stone cold.','Lift past halfway so she can cool. At the\ntop she locks until she\'s stone cold.'],
   ['gtBerserk','Berserk','Shoot the red face.\nIt takes the next hit for you.','Shoot the red face.\nIt takes the next hit for you.'],HC_SWAP]},
- daggers:{name:'Smoke & Daggers',short:'Daggers',tip:'Daggers show shadows in Dirty Dan\'s smoke.',panels:[
+ daggers:{name:'Smoke & Daggers',short:'Daggers',tip:'Daggers show shadows\nin Dirty Dan\'s smoke.',panels:[
   ['pop','Pop out, duck back','Press W to pop out and throw. Press it\nagain before his ring closes.','Tap Pop out to throw. Tap Hide\nbefore his ring closes.'],
   ['dgThrow','Throw daggers','Click to throw. You have 10, each on a\nrope. A hit pins him in place.','Tap to throw. You have 10, each on a\nrope. A hit pins him in place.'],
   ['dgRetract','Pull it all back','Press R, even in cover. Your daggers and\nevery power-up on screen fly to you.','Tap Retract, even in cover. Your daggers\nand every power-up on screen fly to you.'],
@@ -347,13 +351,13 @@ const HC_NAMES=Object.fromEntries(Object.entries(HC_CARDS).map(([k,c])=>[k,c.sho
  * HowToCards: the screen itself (960 × 540).
  * The adapter it's given: {art: {outlaw(tier, pose), hostage(), powerup(kind)}, font: the Western font's name}.
  *   open(weapons, {touch, deadeye, cur})  weapons = the one or two you carry; deadeye = is Dead-eye switched on; cur = the card to start on
- *   draw(g)          draws one frame              press(x, y)   a click or tap: 'tab', 'close' or null
+ *   draw(g)          draws one frame              press(x, y)   a click or tap: 'tab', 'back', 'close' or null
  *   swap(i)          turns to card i (or the other one): Q, 1, 2, a swipe or a tap on a tab
  *   panel(g, weapon, i, t, touch, other)  draws one animation on its own (240 × 112), for the Review Hub or a pause menu
  */
 class HowToCards{
  constructor(ad){this.ad=ad;this.stage=new HcStage(ad.art);this.clock=()=>performance.now()/1000}
- open(weapons,o={}){Object.assign(this,{ws:weapons.slice(0,2),cur:0,touch:!!o.touch,deadeye:!!o.deadeye,t0:this.clock(),turnT:-9,dir:1,shotT:-9,closed:false,puffs:[]});this.cur=Math.max(0,Math.min(this.ws.length-1,o.cur||0))}
+ open(weapons,o={}){Object.assign(this,{ws:weapons.slice(0,2),cur:0,touch:!!o.touch,deadeye:!!o.deadeye,t0:this.clock(),turnT:-9,dir:1,shotT:-9,closed:false,puffs:[],sign:o.sign||'Shoot to ride!',back:{x:60,y:477,w:104,h:38},backT:-9});this.cur=Math.max(0,Math.min(this.ws.length-1,o.cur||0))}
  /** The panels weapon w shows now (the six-shooters swap their last one for "Aim" if they're all you carry). */
  panels(w,solo){const c=HC_CARDS[w],P=c.panels.slice();if(solo){if(c.solo){P.pop();P.splice(1,0,c.solo)}else P.pop()}return P}
  swap(i){if(this.ws.length<2)return;i=i==null?1-this.cur:i;if(i===this.cur||!this.ws[i])return;this.dir=i>this.cur?1:-1;this.cur=i;this.turnT=this.clock()}
@@ -375,12 +379,13 @@ class HowToCards{
   const P=this.panels(w,!two),slide=(1-hcBack(k))*this.dir*60;g.save();g.beginPath();g.rect(44,104,872,370);g.clip();g.globalAlpha=Math.min(1,k*2);
   P.forEach(([id,ti,pc,mb],i)=>{const d=Math.max(0,1-Math.min(1,(t-this.turnT-i*0.03)/0.3)),x=62+(i%3)*282+d*d*this.dir*50,y=106+Math.floor(i/3)*184;this.rr(g,x,y,272,178,14);g.fillStyle='#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#c9a46a';g.stroke();
    g.save();g.translate(Math.round(x+16),y+9);this.panel(g,w,id,t-this.t0+i*0.6,this.touch,this.ws[1-this.cur]);g.restore();this.T(g,ti,x+136,y+133,16,'#4a2c14');(this.touch?mb:pc).split('\n').forEach((l,j)=>this.S(g,l,x+136,y+151+j*14,12,'#7a5a3a'))});g.restore();
-  // along the bottom: how to pause (left), the sign (middle), how to turn the card (right), Dead-eye only if it's switched on
-  this.S(g,this.touch?'Pause: top right':'Pause: P or Esc',66,500,12,'#9a5a2a','left',700);if(HC_CARDS[w].tip)this.S(g,HC_CARDS[w].tip,66,484,11.5,'#7a5a3a','left',700);if(this.deadeye)this.S(g,this.touch?'Dead-eye: tap the blue bar':'Dead-eye: hold Space',894,484,12,'#2f5a94','right',800);
-  if(two)this.S(g,this.touch?'Swipe to see your other weapon':'Q, 1 or 2: your other weapon',894,500,12,'#9a5a2a','right',700);
+  // along the bottom: Back (always the bottom left corner) and the weapon's tip, the sign (middle), and the other keys (right)
+  const bk=this.back,bp=t-(this.backT||-9)<0.12?2:0;this.rr(g,bk.x,bk.y+bp,bk.w,bk.h,18);g.fillStyle=bp?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();this.T(g,'Back',bk.x+bk.w/2,bk.y+bp+19,18,'#4a2c14');
+  this.S(g,this.touch?'Pause: top right':'Pause: P or Esc',894,two?500:492,12,'#9a5a2a','right',700);(HC_CARDS[w].tip||'').split('\n').forEach((l,i)=>this.S(g,l,176,487+i*15,12,'#7a5a3a','left',700));if(this.deadeye)this.S(g,this.touch?'Dead-eye: tap the blue bar':'Dead-eye: hold Space',894,two?515:508,12,'#2f5a94','right',800);
+  if(two)this.S(g,this.touch?'Swipe to see your other weapon':'Q, 1 or 2: your other weapon',894,485,12,'#9a5a2a','right',700);
   const h=t-this.shotT,hit=h<1.2,ang=(hit?Math.sin(h*14)*0.2*Math.exp(-h*2.5):Math.sin(t*2.4)*0.02),drop=hit&&h>0.7?Math.min(90,(h-0.7)*320):0;g.save();g.translate(480,476+drop);g.rotate(ang);g.fillStyle='#4a2c14';g.fillRect(-80,-6,3,10);g.fillRect(77,-6,3,10);this.rr(g,-118,3,236,32,6);g.fillStyle='#a06a35';g.fill();g.lineWidth=3;g.strokeStyle='#4a2c14';g.stroke();g.fillStyle='#7a4b22';g.fillRect(-114,12,228,2);g.fillRect(-114,25,228,2);
-  for(const bx of[-98,98])for(const[c,r]of[['#fff8ec',11],['#d6332a',8],['#fff8ec',5],['#d6332a',2.2]]){g.fillStyle=c;g.beginPath();g.arc(bx,19,r,0,7);g.fill()}this.T(g,'Shoot to ride!',0,20,16,'#fff1b0');if(hit){g.fillStyle='#2b1d14';g.beginPath();g.arc(this.holeX||0,19,3.5,0,7);g.fill()}g.restore();
+  for(const bx of[-98,98])for(const[c,r]of[['#fff8ec',11],['#d6332a',8],['#fff8ec',5],['#d6332a',2.2]]){g.fillStyle=c;g.beginPath();g.arc(bx,19,r,0,7);g.fill()}this.T(g,this.sign||'Shoot to ride!',0,20,16,'#fff1b0');if(hit){g.fillStyle='#2b1d14';g.beginPath();g.arc(this.holeX||0,19,3.5,0,7);g.fill()}g.restore();
   this.puffs=(this.puffs||[]).filter(p=>t-p.t<0.4);for(const p of this.puffs){const a=(t-p.t)/0.4;g.globalAlpha=1-a;if(a<0.2){g.fillStyle='#fff1b0';g.beginPath();g.arc(p.x,p.y,10,0,7);g.fill()}g.fillStyle='#9a7850';for(let i=0;i<5;i++){const an=i*1.26;g.fillRect(Math.round(p.x+Math.cos(an)*(4+a*14))-2,Math.round(p.y+Math.sin(an)*(4+a*14)-a*8)-2,5,5)}g.globalAlpha=1}
   if(hit&&h>1.05)this.closed=true;g.restore()}
- press(x,y){const q=this.tabs().find(q=>x>=q.x&&x<=q.x+q.ww&&y>=q.y-4&&y<=q.y+q.h+4);if(q){this.swap(q.i);return 'tab'}if(x>360&&x<600&&y>474&&y<516&&this.clock()-this.shotT>1.2){this.shotT=this.clock();this.holeX=Math.max(-80,Math.min(80,x-480));return 'close'}(this.puffs=this.puffs||[]).push({x,y,t:this.clock()});return null}
+ press(x,y){const b=this.back;if(x>=b.x-6&&x<=b.x+b.w+6&&y>=b.y-6&&y<=b.y+b.h+10){this.backT=this.clock();return 'back'}const q=this.tabs().find(q=>x>=q.x&&x<=q.x+q.ww&&y>=q.y-4&&y<=q.y+q.h+4);if(q){this.swap(q.i);return 'tab'}if(x>360&&x<600&&y>474&&y<516&&this.clock()-this.shotT>1.2){this.shotT=this.clock();this.holeX=Math.max(-80,Math.min(80,x-480));return 'close'}(this.puffs=this.puffs||[]).push({x,y,t:this.clock()});return null}
 }
