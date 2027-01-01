@@ -100,9 +100,25 @@ const LEFT=mk(26*PXF,9*PXF,(R,g)=>{const W=416,H=144;planks(R,W,H);
 /** The right wall's texture: planks and the back door's frame. */
 const RIGHT=mk(26*PXF,9*PXF,(R,g)=>{const W=416,H=144;planks(R,W,H);
  const win=x=>{R(x,30,52,50,'#4a2e1a');R(x+3,33,46,44,'#fff1c8');R(x+3,33,46,10,'#ffe7a0');R(x+25,33,2,44,'#4a2e1a');R(x+3,54,46,2,'#4a2e1a')};win(100);win(212);
- R(300,60,60,3,'#6e4420');for(let k=0;k<4;k++){R(306+k*12,40,2,20,C.ironD);R(305+k*12,52,4,8,'#7a4b22')}poster(R,30,46)});
+ R(352,60,56,3,'#6e4420');for(let k=0;k<4;k++){R(356+k*12,40,2,20,C.ironD);R(355+k*12,52,4,8,'#7a4b22')}poster(R,30,46);
+ /* the big mirror (Jan 1): on the right wall near the entrance (u 348–396 = 2.25 ft … −0.75 ft from the front wall
+    line… now u 280–344 = 6.5 … 2.5 ft from the front wall, 0.6–6.6 ft up; the rifle rack moved nearer the door). A carved
+    frame and silvered glass; in the "A Dozen 'Til You Drop" ending the glass shows a real reflection (MIRROR below),
+    everywhere else this plain silver. */
+ R(276,34,72,104,'#5a3a1c');R(278,36,68,100,'#8a5a2b');R(280,38,64,96,'#c9a046');R(282,40,60,92,'#7d93a0');R(282,40,60,40,'#8fa5b2');
+ for(let k=0;k<8;k++)R(290+k,120-k*4,2,1,'#c8d6de');R(336,44,2,84,'#a8bac4');R(300,30,24,5,'#8a5a2b');R(306,27,12,3,'#6e4420')});
+/** MIRROR: the mirror's glass on the right wall (x = 10 ft), as world corners: z from 2.5 to 6.5, y from 0.6 to 6.6. */
+const MIRROR={x:10,z0:2.5,z1:6.5,y0:0.6,y1:6.6};
+/**
+ * FRONT (Jan 1): the shop's front wall, seen from inside (it used to reuse the back wall's picture). Planks, the
+ * entrance in the middle (x −2 … 2 ft, 7 ft tall: daylight when it's open, S.front = how open, drawn in scene), and
+ * a window either side looking out at the street's light.
+ */
+const FRONT=mk(20*PXF,9*PXF,(R,g)=>{const W=320,H=144;planks(R,W,H);
+ const win=x=>{R(x,30,60,48,'#4a2e1a');R(x+3,33,54,42,'#fff1c8');R(x+3,33,54,10,'#ffe7a0');R(x+29,33,2,42,'#4a2e1a');R(x+3,52,54,2,'#4a2e1a')};win(36);win(224);
+ R(122,28,76,116,'#4a2e1a');R(126,32,68,112,'#5a3a1c');for(let y=40;y<140;y+=14)R(128,y,64,1,'#3a2414');R(186,84,4,4,C.brass)});
 // The three wall textures as raw pixel numbers, for the renderer.
-const TB=texData(BACK),TLf=texData(LEFT),TRt=texData(RIGHT);
+const TB=texData(BACK),TLf=texData(LEFT),TRt=texData(RIGHT),TFr=texData(FRONT);
 // ---------- sprites (billboards); h = height in feet ----------
 /** The props drawn as billboards in the room (counter, barrel, crates, safe, display case...), each with its height in feet. */
 const SPR={};
@@ -204,7 +220,7 @@ function renderRoom(){const cy=Math.cos(CAM.yaw),sy=Math.sin(CAM.yaw),hor=HOR0+C
   if(dz>0){const t=(ROOM.D-CAM.z)/dz,x=CAM.x+dx*t,v=CAM.e+ry*t;if(x>=-10&&x<=10&&v>=0&&v<=ROOM.H)tryWall(t,x+10,v,TB)}
   if(dx<0){const t=(-10-CAM.x)/dx,z=CAM.z+dz*t,v=CAM.e+ry*t;if(z>=-2&&z<=ROOM.D&&v>=0&&v<=ROOM.H)tryWall(t,z,v,TLf)}
   if(dx>0){const t=(10-CAM.x)/dx,z=CAM.z+dz*t,v=CAM.e+ry*t;if(z>=-2&&z<=ROOM.D&&v>=0&&v<=ROOM.H)tryWall(t,ROOM.D-z,v,TRt)}
-  if(dz<0){const t=(-2-CAM.z)/dz,x=CAM.x+dx*t,v=CAM.e+ry*t;if(v>=0&&v<=ROOM.H)tryWall(t,x+10,v,TB)}
+  if(dz<0){const t=(-2-CAM.z)/dz,x=CAM.x+dx*t,v=CAM.e+ry*t;if(v>=0&&v<=ROOM.H)tryWall(t,x+10,v,TFr)}   // the front wall (its own picture since Jan 1)
   if(ry<0){const t=CAM.e/(-ry);if(t<tBest){tBest=t;lx=CAM.x+dx*t;lz=CAM.z+dz*t;isFloor=1;const pl=Math.floor((lx+20)/0.75),sm=Math.abs(((lx+20)/0.75)%1)<0.06||Math.abs(((lz+(pl%3)*2.3)/5)%1)<0.012;col=sm?FS:((pl%2)?FA:FB)}}
   if(ry>0){const t=(ROOM.H-CAM.e)/ry;if(t<tBest){tBest=t;const x=CAM.x+dx*t,z=CAM.z+dz*t;col=(Math.abs((z/3)%1)<0.08)?BM:CL;lx=x;lz=z;isFloor=2}}
   let r=col&255,g=(col>>8)&255,b=(col>>16)&255;const l=isFloor===2?0.9:lightAt(lx,lz,isFloor?0:yy);
@@ -235,7 +251,9 @@ function bb(img,x,z,h,opt){const p=proj(x,0,z);if(!p)return;opt=opt||{};const ht
 /** S = per-frame state of the people and props (where Cecil and Smitty stand, their pictures, Cecil's screen box ceR for the ring...). */
 let S={};
 /** Draws one frame of the shop: the room, then every prop and person sorted far to near (items), so nearer ones are drawn on top. */
-function scene(){renderRoom();const items=[];const add=(d,f)=>items.push({d,f});const dist=(x,z)=>{const p=proj(x,0,z);return p?p.d:-1};
+function scene(){renderRoom();if(S.afterRoom)S.afterRoom();   // S.afterRoom: drawn straight after the walls (the ending's mirror and doorway)
+ const items=[];const add=(d,f)=>items.push({d,f});const dist=(x,z)=>{const p=proj(x,0,z);return p?p.d:-1};
+ if(S.extra)for(const e of S.extra)add(dist(e.x,e.z),()=>{if(e.clip){L.save();e.clip();}if(e.alpha!=null)L.globalAlpha=e.alpha;bb(e.img,e.x,e.z,e.h,{flip:e.flip,lift:e.lift||0});L.globalAlpha=1;if(e.clip)L.restore()});   // S.extra: more billboards {x,z,img,h}
  add(dist(2,23.2),()=>{S.safeR=S.safeOpen?bb(SPR.safeOpen,4.8,23.6,3.6):bb(SPR.safe,4.3,23.6,3.6)});
  if(S.smitty)add(dist(S.smitty.x,S.smitty.z),()=>{S.smR=bb(S.smitty.img,S.smitty.x,S.smitty.z,S.smitty.img.height===40?5.0:5.2,{flip:S.smitty.flip,lift:S.smitty.lift||0})});
  if(S.cecil&&!S.cecil.gone)add(dist(S.cecil.x,S.cecil.z),()=>{S.ceR=bb(S.cecil.img,S.cecil.x,S.cecil.z,5.9,{lift:S.cecil.lift||0,flip:S.cecil.flip})});
@@ -1042,9 +1060,75 @@ GS_CAST={street:()=>STREET,startTrail:()=>{startGsIntro();if(GS)GS.trail=true},w
 // the crosshair only shows while you aim in Dead-eye
 // (Hides the crosshair the rest of the time; the scene is driven by holding W and the prompts.)
 PIPES.drawCrosshair.around('120_gunsmith_intro#7',12007,function(_c,g){if(MODE==='gsintro'&&GS&&!GS.paused&&!SETT&&!(GS.st==='shot'&&GS.sub&&GS.sub.ph==='aim'))return;return _c(g)});
+/* =====================================================================================================================
+ * "A DOZEN 'TIL YOU DROP": THE ENDING (Jan 1, test mode only for now: the Review Hub draft is rendered from here)
+ * A real camera turn inside this 3D shop, from Smitty at the counter round to the big mirror by the entrance. The
+ * hunter (the 8-direction walk set, sprites/hunter) walks into view, past the mirror (glancing at it by turning only his
+ * head), and out of the front door. The mirror shows a true reflection: the room drawn a second time from the
+ * camera's mirror-image position (reflected through the wall the mirror hangs on), flipped left-right, and shown only
+ * inside the glass. The reflection copies him exactly until he has looked away; then it lingers, its eyes turn
+ * golden, and it walks off on its own, late (the Mirror Man, planted).
+ * dzeFrame(t, H) draws the frame at t seconds; H(dir, pose, frame) gives his sprite (dir N NE E SE S SW W NW).
+ * ==================================================================================================================== */
+// The camera stands in the front half of the shop (x −4.5, z 8.5) and turns from Smitty at the counter (yaw 0.50)
+// round to the right wall, the mirror on the left of the picture and the entrance on the right (yaw 2.29): a 103° turn.
+// He walks in from just behind the camera (out of shot on the left), so he isn't suddenly there.
+const DZE={T:9.4,cam:{x:-4.5,z:8.5,e:5.0},yaw0:0.50,yaw1:2.29,
+ path:[[0,15,1.9],[7.2,4.6,4.4],[0,-1.6,5.9],[0,-3.6,6.4]]};   // his route: [x, z, time he reaches it] (counter → the mirror → the door → out)
+const dzeSm=q=>{q=Math.max(0,Math.min(1,q));return q*q*(3-2*q)};   // smooth start and stop (0…1 → 0…1)
+/** dzeWalker(t): where he is and which way he faces at t: {x, z, a (body angle), h (head angle), dist walked, walking}. */
+function dzeWalker(t){const P=DZE.path;if(t<P[0][2])return null;let i=0;while(i<P.length-2&&t>P[i+1][2])i++;
+ const A=P[i],B=P[i+1],q=Math.max(0,Math.min(1,(t-A[2])/(B[2]-A[2])));const x=A[0]+(B[0]-A[0])*q,z=A[1]+(B[1]-A[1])*q;
+ // distance walked so far (for the step frames) and his heading, easing round the corner over 0.35 s
+ let dist=0;for(let k=0;k<i;k++)dist+=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);dist+=Math.hypot(x-A[0],z-A[1]);
+ const ang=k=>Math.atan2(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);let a=ang(i);
+ if(i>0&&t-A[2]<0.35){const a0=ang(i-1);let d=a-a0;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;a=a0+d*dzeSm((t-A[2])/0.35)}
+ // the glance: 4.1–4.8 s, only his head turns, towards the mirror
+ let h=a;if(t>4.1&&t<4.8){const am=Math.atan2(MIRROR.x-x,(MIRROR.z0+MIRROR.z1)/2-z);let d=am-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;h=a+d*Math.min(1,Math.min(t-4.1,4.8-t)/0.15)}
+ return{x,z,a,h,dist,walking:t<P[P.length-1][2]}}
+/** dzeDir: which of the 8 sprite directions an angle is, seen from a camera turned yaw (0 = walking away from it). */
+function dzeDir(ang,yaw){let r=ang-yaw;while(r>Math.PI)r-=2*Math.PI;while(r<-Math.PI)r+=2*Math.PI;return['N','NE','E','SE','S','SW','W','NW'][((Math.round(r/(Math.PI/4))%8)+8)%8]}
+/**
+ * dzeSprite: his picture for one camera: the body from its direction, and if his head faces another way (the glance),
+ * the head (rows 0–24) taken from that direction's frame and laid over the body's. gold = golden eyes (the reflection).
+ */
+function dzeSprite(H,w,yaw,gold){const bd=dzeDir(w.a,yaw),hd=dzeDir(w.h,yaw),fr=w.walking?'walk'+(1+Math.floor(w.dist/1.1)%6):'stand';
+ const body=H(bd,fr);if(!body)return null;const c=document.createElement('canvas');c.width=48;c.height=70;const g=c.getContext('2d');g.drawImage(body,0,0);
+ if(hd!==bd){const hi=H(hd,fr);if(hi){g.clearRect(0,0,48,21);g.drawImage(hi,0,0,48,25,0,0,48,25)}}
+ if(gold){const d=g.getImageData(0,0,48,70);for(let i=0;i<d.data.length;i+=4)if(d.data[i]===246&&d.data[i+1]===240&&d.data[i+2]===224){d.data[i]=255;d.data[i+1]=206;d.data[i+2]=40}g.putImageData(d,0,0)}
+ return c}
+/** dzeFrame(t, H): draws the ending at t seconds onto the small canvas. */
+function dzeFrame(t,H){const yaw=DZE.yaw0+(DZE.yaw1-DZE.yaw0)*dzeSm((t-0.6)/2.2);
+ const real=dzeWalker(t);
+ // the reflection's own timeline: exactly his until the last moment (5.3 s: his back is to the mirror, heading out,
+ // about to leave the glass); then it stops and turns its head to look out of the mirror, golden-eyed from 5.8 s;
+ // at 6.9 s it walks on, 1.6 s late, and out of the glass
+ const RL=5.3,tr=t<RL?t:t<6.9?RL:t-1.6,refl=dzeWalker(tr);if(refl&&t>=RL&&t<6.9){refl.walking=false;refl.h=Math.atan2(MIRROR.x-refl.x,(MIRROR.z0+MIRROR.z1)/2-refl.z)}
+ const props=[{x:9.0,z:10.5,img:SPR.case,h:3.5},{x:8.8,z:8.0,img:SPR.barrel,h:3.0},{x:7.6,z:13.0,img:SPR.crates,h:4.4}];   // a gun case and a barrel along the wall, crates further back (clear of the mirror and his path)
+ const door=t<5.4?0:Math.min(1,(t-5.4)/0.5);                                   // the front door swings open as he reaches it
+ const smitty={x:2.4,z:21.0,img:SMS.front,lift:1.0};
+ const person=(w,yw,gold)=>{if(!w)return null;const img=dzeSprite(H,w,yw,gold);if(!img)return null;const e={x:w.x,z:w.z,img,h:6.0};
+  if(w.z<-1.9){e.alpha=Math.max(0,1-(-1.9-w.z)/1.4);e.clip=()=>{const a=proj(-2,7,-2),b=proj(2,0,-2);if(a&&b){L.beginPath();L.rect(a.x,a.y,b.x-a.x,b.y-a.y);L.clip()}}}   // stepping out: only inside the doorway, fading into the daylight
+  return e};
+ const doorway=()=>{const p0=proj(-2,0,-2),p1=proj(2,7,-2);if(!p0||!p1)return;const o=door;if(o<=0)return;
+  L.fillStyle='#fff1c8';L.fillRect(Math.round(p1.x<p0.x?p1.x:p0.x),Math.round(p1.y),Math.round(Math.abs(p1.x-p0.x)),Math.round(p0.y-p1.y));   // daylight in the doorway
+  const an=o*1.3,hx=2,hz=-2,ex=hx-4*Math.cos(an),ez=hz+4*Math.sin(an);polyFill([proj(hx,0,hz),proj(hx,7,hz),proj(ex,7,ez),proj(ex,0,ez)],'#5a3a1c');   // the door, swung inwards on its hinge
+  const f0=proj(-2,0,-1.9),f1=proj(2,0,-1.9),f2=proj(3.2,0,2.2),f3=proj(-2.6,0,2.2);if(f0&&f1&&f2&&f3){L.save();L.globalAlpha=0.22*o;polyFill([f0,f1,f2,f3],'#fff1c8');L.restore()}};   // light spilling across the floor
+ // 1) the reflection: the camera moved to its mirror image behind the right wall (x → 20 − x) and turned the mirror way
+ const cam={x:DZE.cam.x,z:DZE.cam.z,e:DZE.cam.e,yaw};
+ Object.assign(CAM,{x:20-cam.x,z:cam.z,e:cam.e,yaw:-cam.yaw,roll:0,bob:0});
+ S={smitty,extra:[...props,person(refl,-cam.yaw,t>=5.8)].filter(Boolean),afterRoom:doorway,door:0};scene();
+ const rc=dzeFrame.rc||(dzeFrame.rc=document.createElement('canvas'));rc.width=LW;rc.height=LH;const rg=rc.getContext('2d');rg.clearRect(0,0,LW,LH);rg.save();rg.translate(LW,0);rg.scale(-1,1);rg.drawImage(LR,0,0);rg.restore();
+ // 2) the real view; the reflection goes into the glass straight after the walls, so anyone in front of the mirror covers it
+ Object.assign(CAM,{x:cam.x,z:cam.z,e:cam.e,yaw:cam.yaw,roll:0,bob:0});
+ const glass=()=>{doorway();const M=MIRROR,q=[proj(M.x,M.y0,M.z0),proj(M.x,M.y1,M.z0),proj(M.x,M.y1,M.z1),proj(M.x,M.y0,M.z1)];if(q.some(p=>!p))return;
+  L.save();L.beginPath();q.forEach((p,i)=>i?L.lineTo(p.x,p.y):L.moveTo(p.x,p.y));L.closePath();L.clip();L.drawImage(rc,0,0);
+  L.fillStyle='rgba(200,222,235,0.14)';L.fillRect(0,0,LW,LH);L.restore()};   // a faint silver tint over it, so it reads as glass
+ S={smitty,extra:[...props,person(real,cam.yaw,false)].filter(Boolean),afterRoom:glass,door:0};scene();
+ if(t>8.2){L.fillStyle='rgba(0,0,0,'+Math.min(1,(t-8.2)/1.0)+')';L.fillRect(0,0,LW,LH)}}
 if(window.__TESTMODE)Object.assign(window.__DGX,{startGsIntro,gsState:()=>GS,gsGo:st=>{gsGo(st)},gsFinish,
  /* gsArt: the scene's pictures, so the Review Hub's cutscene drafts can borrow the real shop art */
- gsArt:()=>({street:STREET,wall:BACK,right:RIGHT,left:LEFT,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss,spr:SPR,
+ dzeFrame,DZE,gsLR:()=>LR,gsArt:()=>({street:STREET,wall:BACK,right:RIGHT,left:LEFT,floor:FLOOR7,smFace:GS_CAST.smFace,smBoss,spr:SPR,
   /* the straight-on counter shot (stage 7) with nobody in it: back wall, floor, the back door shut, the safe; the
      counter and register go in front of whoever stands behind them, so they come separately in spr */
   counterBg:()=>{if(!TB_IMG)TB_IMG=BACK;L.clearRect(0,0,LW,LH);L.drawImage(TB_IMG,0,0);L.drawImage(FLOOR7,0,144);door7(0);L.drawImage(SPR.safe,238,92);const c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);return c}})});
