@@ -521,16 +521,19 @@ def draw(view, pose, frame=0, size=32, expr=None):
     return detail(im, e) if size == 64 else im
 
 
-def detail(small, expr='grin'):
+def detail(small, expr='grin', crisp_extra=(), glint=True):
     """The large sprite: twice the size, then a detail pass.
        1. where two colours meet, the half-pixel between them takes a blend of both (rounder curves); the face and
           the guns stay crisp;
        2. each eye gets ONE white reflection, on its top-left pixel (none when his eyes are shut). Version 1 put a
           white on every dark eye pixel, so narrowed or turned eyes looked like more than two eyes.
-       (No outline round his silhouette: removed Dec 31, your note.)"""
+       (No outline round his silhouette: removed Dec 31, your note.)
+       crisp_extra: more colours (RGBA tuples) that must never be blended, e.g. René's bandage stripes and his gold
+       eyes, which went blurry when their pixels were averaged with their neighbours. glint=False skips the eye
+       reflection (René's eyes are solid gold)."""
     big = small.resize((64, 80), Image.NEAREST)
     px, spx = big.load(), small.load()
-    crisp = {hexc(C[k]) for k in ('mouth', 'teeth', 'eye', 'cheek', 'brow', 'skinD', 'hair', 'gun', 'gunD', 'gunL', 'pearl', 'flash', 'flashO')}
+    crisp = {hexc(C[k]) for k in ('mouth', 'teeth', 'eye', 'cheek', 'brow', 'skinD', 'hair', 'gun', 'gunD', 'gunL', 'pearl', 'flash', 'flashO')} | set(crisp_extra)
     for y in range(40):
         for x in range(31):
             a_, b_ = spx[x, y], spx[x + 1, y]
@@ -541,7 +544,7 @@ def detail(small, expr='grin'):
             a_, b_ = spx[x, y], spx[x, y + 1]
             if a_[3] and b_[3] and a_ != b_ and a_ not in crisp and b_ not in crisp:
                 px[x * 2, y * 2 + 1] = tuple((a_[i] + b_[i]) // 2 for i in range(3)) + (255,)
-    if expr != 'joy':
+    if expr != 'joy' and glint:
         # group the dark eye pixels (rows 10–11 of the face) into eyes: pixels that touch belong to the same eye
         eye = hexc(C['eye'])
         pts = [(x, y) for y in (10, 11) for x in range(12, 22) if spx[x, y] == eye]

@@ -11,6 +11,7 @@ Run:  python3 outlaw.py   (writes challenger_<view>_<pose>.png and challenger_bi
 """
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'baxter'))
+from PIL import Image
 import baxter as B                       # the shared rig: Pix, body parts, poses, detail pass
 
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -72,15 +73,21 @@ def face(p, view, expr='grin'):
     p.rect(x0 + (4 if q else 3), 12, 2, 2, C['skinD'])                         # nose
     m0 = x0 + (2 if q else 1)
     p.rect(m0, 14, 6, 1, C['hair'])                                             # the thick moustache
-    # a mad mouth: a short frown, its corners turned down a pixel (Dec 31, your note)
-    p.rect(m0 + 2, 15, 2, 1, C['mouth']); p.put(m0 + 1, 16, C['mouth']); p.put(m0 + 4, 16, C['mouth'])
+    if expr == 'angrysmile':
+        # (Jan 1) an ANGRY SMILE, for when he wins: the scowling brows stay, but a toothy grin spreads under the
+        # moustache, its corners pushed up: teeth along row 15, the dark of his open mouth under them
+        p.put(m0, 15, C['mouth']); p.rect(m0 + 1, 15, 4, 1, C['teeth']); p.put(m0 + 5, 15, C['mouth'])
+        p.rect(m0 + 1, 16, 4, 1, C['mouth'])
+    else:
+        # a mad mouth: a short frown, its corners turned down a pixel (Dec 31, your note)
+        p.rect(m0 + 2, 15, 2, 1, C['mouth']); p.put(m0 + 1, 16, C['mouth']); p.put(m0 + 4, 16, C['mouth'])
     # sideburns: dark hair down both sides of his face from under the hat to the jaw (the far one is hidden in ¾)
     for y in range(8, 14):
         p.put(x0, y, C['hair'])
         if not q: p.put(x0 + 7, y, C['hair'])
         else: p.put(x0 + 7, y, C['hair']) if y < 11 else None
     for x in range(x0 + 1, x0 + 7):                                             # stubble along the jaw
-        if x in (m0 + 1, m0 + 4): continue                                      # (not over the frown's corners)
+        if x in (m0 + 1, m0 + 4) or (expr == 'angrysmile' and m0 + 1 <= x <= m0 + 4): continue   # (not over the mouth)
         if x % 2 == 0: p.put(x, 16, STUBBLE)
         else: p.put(x, 17, STUBBLE)
 
@@ -118,6 +125,11 @@ RENE_BASE = dict(shirt='#e8862a', shirtD='#b8641a', shirtL='#f2a44a', pipe='#b86
 RENE_MUMMY = dict(shirt='#4a4a52', shirtD='#38383e', shirtL='#5e5e66', pipe='#38383e', hat='#1a1714', hatD='#0e0c0b',
                   hatL='#2b2622', band='#efe8d8', pants='#2a2a2e', pantsD='#1e1e22', boot='#1a120c', bootD='#0e0a06')
 BW, BWS, BWD = (232, 226, 208, 255), (196, 188, 166, 255), (150, 142, 122, 255)   # bandage: light, shade, deep shade
+GOLD = (242, 194, 48, 255)      # René's eyes (Jan 1): one solid gold, no glint, so they read clearly at every size
+SLIT = (34, 28, 24, 255)        # the shadow of the eye slit in his final wrappings
+GLOVE = (110, 68, 32, 255)      # his brown gloves
+# colours the large-sprite pass must never blend (blending the bandage stripes into each other is what blurred him)
+RENE_CRISP = (BW, BWS, BWD, GOLD, SLIT, GLOVE)
 RENE_FRAMES = [('front', 'stand', 1), ('front', 'grip', 1), ('front', 'fire2', 2), ('q', 'stand', 1)]
 
 
@@ -132,7 +144,12 @@ def wrap(x, y, kind):
     return BW if k == 0 else BWS if k == 1 else BWD
 
 
-def rene_dress(im, n):
+# where his eyes are on each view (x, y): his eye colour is the same dark brown as his hair, brows and moustache, so
+# the gold goes only on these exact pixels
+RENE_EYES = {'front': [(14, 11), (15, 11), (17, 11)], 'q': [(16, 11), (17, 11), (19, 11)], 'side': [(17, 11)]}
+
+
+def rene_dress(im, n, expr=None, closed=False, view='front'):
     """René's bandages for return n (0–4) on a 32×40 frame (rev. 4: proper straight and slanted wraps). Works by
     COLOUR, not fixed spots, so the wraps stay on his arms in every pose: skin below the neck = hands, shirt colour
     outside his chest = arms, trouser colour = legs. In his final look (n = 4) his face is wrapped except a slit for his
@@ -143,13 +160,17 @@ def rene_dress(im, n):
     shirt = {rgb(C['shirt']), rgb(C['shirtD']), rgb(C['shirtL'])}
     pants = {rgb(C['pants']), rgb(C['pantsD'])}
     hair = {rgb(C['hair'])}
+    eye = rgb(C['eye'])
     for y in range(40):
         for x in range(32):
             c = px[x, y]
             if c[3] == 0: continue
             k = c[:3]
             if n < 4:
-                if k in skin and y >= 19: px[x, y] = (110, 68, 32, 255)                     # brown gloves
+                if k == eye and (x, y) in RENE_EYES.get(view, []):                          # his eyes: solid gold (or shut)
+                    px[x, y] = rgb(C['skinD']) + (255,) if closed else GOLD
+                    continue
+                if k in skin and y >= 19: px[x, y] = GLOVE                                  # brown gloves
                 if n >= 1 and y in (7, 8) and 12 <= x <= 19 and (k in skin or k in hair):   # 1: a band round his head
                     px[x, y] = BW if y == 7 else BWS
                 if n >= 2 and k in shirt and x < 11 and y >= 20: px[x, y] = wrap(x, y, 'diag')     # 2: his left arm, wound on a slant
@@ -172,10 +193,38 @@ def rene_dress(im, n):
                 elif k in pants: px[x, y] = (74, 74, 82, 255)                               # the duster's tails, down past his knees
     if 1 <= n < 4:                                                                          # the head band's knot, sticking out
         px[20, 7] = BW; px[21, 8] = BWS
-    if n == 4:
-        for x in (14, 17):                                                                  # his eyes, glinting in the slit
-            if px[x, 10][3]: px[x, 10] = (216, 200, 144, 255)
+    if n == 4 and not closed:
+        for x in (14, 17):                                                                  # his eyes: solid gold in the slit
+            if px[x, 10][3]: px[x, 10] = GOLD
+        if expr == 'angrysmile':                                                            # the grin splits his wrappings:
+            for x in range(14, 18): px[x, 15] = (255, 250, 240, 255)                        # a row of teeth…
+            px[13, 15] = px[18, 15] = SLIT                                                  # …its corners pushed up…
+            for x in range(14, 18): px[x, 16] = SLIT                                        # …and the dark of his mouth
     return im
+
+
+def rene_fallen(n):
+    """René knocked down (Jan 1): lying flat on the ground, fallen forward, his eyes shut. His side-on standing frame
+    with the eyes closed, laid down: turned 90° (a quarter turn keeps every pixel whole, so it's still real pixel
+    art), head to the right. Returns (small 40×32, large 80×64)."""
+    small = rene_dress(B.draw('side', 'stand', 0), n, closed=True, view='side')
+    # lift the hat off first (rows 0–6): a hat turned on its side looks like a wall, so it sits upright on the ground
+    # by his head instead, as if it landed there
+    hatc = {tuple(int(C[k][i:i + 2], 16) for i in (1, 3, 5)) for k in ('hat', 'hatD', 'hatL', 'band')}
+    hat = Image.new('RGBA', (32, 7), (0, 0, 0, 0)); px, hp = small.load(), hat.load()
+    for y in range(7):
+        for x in range(32):
+            if px[x, y][3] and px[x, y][:3] in hatc:
+                hp[x, y] = px[x, y]; px[x, y] = (0, 0, 0, 0)
+    body = small.transpose(Image.ROTATE_270)                  # 40 × 32, head on the right
+    body = body.crop(body.getbbox())                          # trimmed to him, so his lowest pixel is the ground line
+    H = 32                                                    # the frame: 52 × 32, ground along the bottom row
+    out = Image.new('RGBA', (52, H), (0, 0, 0, 0)); out.alpha_composite(body, (1, H - body.height))
+    hb = hat.getbbox()
+    if hb:                                                    # the hat on the same ground line, just past his head
+        h = hat.crop(hb); out.alpha_composite(h, (min(52 - h.width, body.width + 3), H - h.height))
+    big = out.resize((104, 64), Image.NEAREST)                # large: simply 2×, so nothing is blended or blurred
+    return out, big
 
 
 def rene_frames(out):
@@ -185,10 +234,17 @@ def rene_frames(out):
         for view, pose, k in RENE_FRAMES:
             for fr in range(k):
                 name = f'{view}_{pose}{fr + 1}' if k > 1 else f'{view}_{pose}'
-                small = rene_dress(B.draw(view, pose, fr), n)
+                small = rene_dress(B.draw(view, pose, fr), n, view=view)
                 small.save(os.path.join(out, f'rene{n}_{name}.png'))
-                B.detail(small, 'aim' if pose in ('fire2', 'grip') else 'grin').save(os.path.join(out, f'rene{n}_big_{name}.png'))
+                B.detail(small, 'aim' if pose in ('fire2', 'grip') else 'grin', RENE_CRISP, glint=False).save(os.path.join(out, f'rene{n}_big_{name}.png'))
                 n_out += 1
+        # (Jan 1) the angry smile (he won) and the fall (he was shot)
+        small = rene_dress(B.draw('front', 'stand', 0, expr='angrysmile'), n, expr='angrysmile', view='front')
+        small.save(os.path.join(out, f'rene{n}_front_angrysmile.png'))
+        B.detail(small, 'grin', RENE_CRISP, glint=False).save(os.path.join(out, f'rene{n}_big_front_angrysmile.png'))
+        fs, fb = rene_fallen(n)
+        fs.save(os.path.join(out, f'rene{n}_fallen.png')); fb.save(os.path.join(out, f'rene{n}_big_fallen.png'))
+        n_out += 2
     return n_out
 
 
