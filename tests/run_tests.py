@@ -147,7 +147,7 @@ async def t_gunsmith(b, port):
         r = await pg.evaluate("""() => { const X = window.__DGX, G = window.__GS2, out = {}; const step = f => { __adv(1000 / 60); if (f) f(G.GS); X.update(1 / 60); }, safe = S => { const W = S.watch; S.ptr = !!(W && !S.spot && (W.ph === 'busy' || (W.ph === 'ring' && W.left > 0.45 && !W.glancing))); };
             for (const b of ['door', 'cover0', 'cover1', 'barrel']) { const left = () => !G.GS || G.GS.st !== b || (b === 'barrel' && G.GS.sub && G.GS.sub.ph !== 'reach'); let caught = 0, through = 0;
                 for (let n = 0; n < 12; n++) { G.start(b); for (let i = 0; i < 720 && !left(); i++) { step(S => { S.ptr = true; }); if (G.GS.spot) { caught++; break; } } G.start(b); let c = 0; for (let i = 0; i < 2400 && !left(); i++) { step(safe); if (G.GS.spot) c = 1; } if (left() && !c) through++; }
-                out['hold_' + b] = caught === 12; out['careful_' + b] = through === 12; }
+                out['hold_' + b] = caught === 12; { G.start(b); let at = 0, len = 0; for (let i = 0; i < 900; i++) { step(S => { S.ptr = true; if (S.watch && S.watch.ph === 'ring') len = S.watch.len; if (S.spot && !at) at = S.prog; }); if (at && !G.GS.spot) break; } out['ring5_' + b] = len === 5; out['keeps_' + b] = at > 0.8 && G.GS.prog >= at; } out['careful_' + b] = through === 12; }
             // the whole thing, drawn, by a careful player who hits Cecil once by mistake
             G.start(); const seen = []; let flinched = false; for (let i = 0; i < 60 * 120 && G.GS && X.MODE === 'gsintro'; i++) { const S = G.GS; if (seen[seen.length - 1] !== S.st) seen.push(S.st); step(safe); if (i % 2) X.render(); const Q = G.GS; if (!Q) break; const sb = Q.sub;
                 if (Q.st === 'barrel' && sb && sb.ph === 'reload') G.reload(); if (Q.st === 'shot' && sb) { if (sb.ph === 'await' && sb.t > 0.5) G.pop(); if (sb.ph === 'aim' && sb.t > 0.5 && Q.boxes) { const B = Q.boxes; if (!flinched) { X.setMX((B.body.x + B.body.w * 0.3) * 3, (B.body.y + B.body.h * 0.5) * 3); G.fire(); flinched = Q.flinch > 0 && sb.ph === 'aim'; } else if (!(Q.flinch > 0)) { X.setMX(B.cx * 3 + 30, B.cy * 3 + 20); G.fire(); } } } if (Q.st === 'sale') G.next(); }
@@ -155,6 +155,14 @@ async def t_gunsmith(b, port):
             G.start('shot'); for (let i = 0; i < 150; i++) step(); G.pop(); for (let i = 0; i < 60; i++) { step(); X.render(); } return out; }""")
         ok, info = await shot(pg, 'gunsmith_aim_' + tag); bad = {k: v for k, v in r.items() if v is not True}
         record('gunsmith scene: ' + tag, not bad and ok and not pg.errs, f'{bad} {info} {pg.errs[:2]}'); await pg.context.close()
+async def t_mad_dog_falls(b, port):
+    """Mad Dog's defeat, from every spot: the crate wall stays up while he spins, he breaks the crates he falls on (and no others), each break and each landing makes a sound."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, snd = { land: 0, smash: 0, slam: 0 }; for (const k in snd) { const f = X.WOOD_SND[k]; X.WOOD_SND[k] = function (...a) { snd[k]++; return f.apply(this, a); }; }
+        for (let spot = 1; spot <= 6; spot++) { X.startStage(0, true, true); window.__step(300); const G = X.get_G(); snd.land = snd.smash = snd.slam = 0; const b = G.boss = X.bMadDog(); G.phase = 'boss'; for (let i = 0; i < 1500 && b.state !== 'hidden'; i++) { G.hp = 12; window.__step(1); }
+            const lands = snd.land; b.x = 280 + 50 * (spot + 0.5); b.state = 'up'; b.st = 0; b.dy = 0; b.hp = 0; X.bossDefeated(b); const broken = () => b.wall.filter(c => c.broken).length; window.__step(60); X.render(); const mid = broken(); window.__step(60); X.render(); const n = broken(), side = b.wall.filter(c => c.broken).every(c => Math.abs(c.tx + 25 - b.x) <= 105);
+            out['spot' + spot] = lands === 8 && mid === 0 && n >= 2 && n <= 3 && side && snd.smash === n && snd.slam === 1 || [lands, mid, n, side, snd.smash, snd.slam]; } return out; }""")
+    bad = {k: v for k, v in r.items() if v is not True}; record('Mad Dog falls through his crates', not bad and not pg.errs, f'{bad} {pg.errs[:2]}'); await pg.context.close()
 async def t_early_press(b, port):
     """A shot pressed a moment early is remembered: the rifle's bolt, the shotgun's reload, the six-shooters' first round, and during a swap; once only; dropped if you duck; a dull tick if far too early. Same in the Hotel. The swap button pops on the press, and Pop out counts just before its prompt."""
     for touch in (False, True):
@@ -462,7 +470,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

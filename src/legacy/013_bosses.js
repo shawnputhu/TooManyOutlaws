@@ -97,7 +97,7 @@ function bMadDog(){const b=bossBase(0),M=MD_COVER;Object.assign(b,{hp:M.hp,max:M
    // 1. the crates arc in from off screen, spinning, one after another; each lands with a thud, a squash and dust
    build:dt=>{let all=true;b.wall.forEach(c=>{c.t+=dt;if(c.t<0){all=false;return}if(c.landed)return;const k=Math.min(1,c.t/M.fly);
      c.cx=c.x0+(c.tx-c.x0)*k;c.cy=c.y0+(c.ty-c.y0)*k-Math.sin(k*Math.PI)*140;c.rot=(1-k)*4;
-     if(k>=1){c.landed=true;c.cx=c.tx;c.cy=c.ty;c.rot=0;c.squash=1;G.shake=Math.max(G.shake||0,3);noise(0.12,180,0.14);tone(70,0.12,'sine',0.1,40);G.fx.push({k:'dust',x:c.tx+CR/2,y:FOOT-4,t:0})}else all=false});
+     if(k>=1){c.landed=true;c.cx=c.tx;c.cy=c.ty;c.rot=0;c.squash=1;G.shake=Math.max(G.shake||0,3);WOOD_SND.land(b.wall.indexOf(c));G.fx.push({k:'dust',x:c.tx+CR/2,y:FOOT-4,t:0})}else all=false});
     if(all){b.state='run';b.st=0;b.slideT=0;b.x=-80;b.dy=0;pop('That\'s Mad Dog McCrae!',480,260,'#d6332a',26)}},
    // 2. he sprints in, then slides the last stretch into the gap behind the wall (kicking up dust)
    run:dt=>{const d=spotX(b.spot)-b.x,dir=Math.sign(d)||1;b.flip=dir<0;
@@ -121,6 +121,7 @@ function bMadDog(){const b=bossBase(0),M=MD_COVER;Object.assign(b,{hp:M.hp,max:M
    duck:dt=>{b.dy=H()*Math.min(1,b.st/M.duck);if(b.st>=M.duck){b.state='hidden';b.down=0;b.wait=Math.min(R2(M.peekGap),M.maxDown-M.rise-0.1);b.peeks=Math.random()<M.feintOdds?1+(Math.random()<0.35?1:0):0}}}});
  /** one crate: spinning while it flies, squashed for a moment when it lands */
  const drawCrate=(g,c)=>{if(c.t<0)return;const sq=c.squash||0,w=CR*(1+0.12*sq),h=CR*(1-0.12*sq);g.save();g.translate((c.cx??c.x0)+CR/2,(c.cy??c.y0)+CR);g.rotate(c.rot||0);g.imageSmoothingEnabled=false;g.drawImage(SP.p.crate,-w/2,-h,w,h);g.restore()};
+ b.drawCrate=drawCrate;   // (his defeat animation draws the wall too)
  const behind=()=>['hidden','move','feint','rise','up','duck'].includes(b.state);
  b.draw=g=>{const s=b.s;
   // his men behind the wall (clipped at its top edge)
@@ -172,11 +173,23 @@ function bSilas(){const b=bossBase(2);Object.assign(b,{hp:10,max:10,x:480,footY:
   if(inR(x,y,rc)){bossDamage(b,dmg,x,y);return true}return false};
  return b}
 
+/**
+ * WOOD_SND: the sounds of wooden crates, for any mode. Each is built from a low body (the weight), a mid knock (the wood)
+ * and short bursts of noise (splinters and dust). The mid part is what a phone's small speaker can actually play.
+ *   land(k)   a heavy crate drops into place. k = which crate (0, 1, 2...): each knocks a little lower than the last
+ *   smash()   a crate bursts: a crack, the wood giving way, then bits clattering down
+ *   slam()    a big body hits the ground
+ */
+const WOOD_SND={
+ land(k=0){const d=1-(k%4)*0.06;tone(150*d,0.2,'triangle',0.5,48);tone(340*d,0.06,'square',0.13,170);noise(0.1,1300,0.42);noise(0.2,420,0.3)},
+ smash(){noise(0.09,5200,0.5);tone(520,0.05,'square',0.14,210);tone(170,0.2,'triangle',0.4,52);noise(0.28,1700,0.45);
+  [70,130,205,290].forEach((ms,i)=>setTimeout(()=>{noise(0.05,3200-i*500,0.24-i*0.04);tone(rand(300,620),0.045,'square',0.07,180)},ms))},
+ slam(){tone(95,0.3,'sine',0.6,36);tone(190,0.12,'triangle',0.3,70);noise(0.22,600,0.45)}};
 // a shot crate bursts into planks, splinters and dust
 /** A crate smashes at (x, y): flying planks and splinters, a puff of dust, and a crunch. */
 function crateBreak(x,y,sz){const bits=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+rand(-0.3,0.3),v=rand(160,320)*(sz/80);bits.push({vx:Math.cos(a)*v,vy:Math.sin(a)*v-160,r:rand(0,3),vr:rand(-10,10),w:sz*rand(0.35,0.6),h:sz*0.13,c:pick(['#b8854a','#9a6a35','#c99a5a'])})}
  for(let i=0;i<10;i++)bits.push({vx:rand(-260,260),vy:rand(-360,-60),r:rand(0,3),vr:rand(-16,16),w:sz*0.08,h:sz*0.03,c:'#e0c080'});
- G.fx.push({k:'crate',x,y,sz,t:0,bits});G.fx.push({k:'puff',x,y,t:0,big:1});noise(0.18,2400,0.25);tone(140,0.12,'square',0.08,70)}
+ G.fx.push({k:'crate',x,y,sz,t:0,bits});G.fx.push({k:'puff',x,y,t:0,big:1});WOOD_SND.smash()}
 /**
  * BOSS 6 — THE CONDUCTOR on the train chase (14 health). Shoots his shotgun from the train (kick up dust to hide from
  * it) and throws crates (press S to dodge). Blows the train whistle.

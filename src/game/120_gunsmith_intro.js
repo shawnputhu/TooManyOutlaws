@@ -1025,12 +1025,15 @@ function ceTaunt(t){return waveAt(t)}
 function gsSpotZoom(t){if(!(t>=0.3&&t<0.6&&S.ceR))return;const z=1+((t-0.3)/0.3)*5,w=320/z,h=180/z,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.3,c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,cl(fx-w/2,0,LW-w),cl(fy-h/2,0,LH-h),w,h,0,0,LW,LH)};
 
 /* ------------------------------------------------ Cecil's look cycle ------------------------------------------------ */
-/** The sneaking and aiming settings: seconds to sneak each stretch, ring lengths, how often he glances. */
-const GS2={sneak:{door:4.5,cover0:6,cover1:6.5,barrel:6},busy:0.9,ring:[1.6,3.4],look:[1,1.6],grace:0.2,glance:0.4,glanceT:0.75,glanceWarn:0.35,caughtLoss:0.35,tug:150,tugK:0.45};
+/**
+ * The sneaking and aiming settings: seconds to sneak each stretch, Cecil's ring, how often he glances.
+ * His ring is always 5 s (Shawn, Jan 1). Every stretch takes longer than busy + ring (5.9 s), so you can never just hold all the way.
+ */
+const GS2={sneak:{door:6.5,cover0:6.5,cover1:6.5,barrel:6.5},busy:0.9,ring:5,look:[1,1.6],grace:0.2,glance:0.4,glanceT:0.75,glanceWarn:0.35,tug:150,tugK:0.45};
 /**
  * GuardWatch: a guard who looks round now and then. It knows nothing about this scene, so other stealth scenes can use it.
  *   ph     'busy' (somebody has his full attention), 'ring' (counting down to a look), 'look' (facing you)
- *   t, len seconds into the phase, and how long it lasts (rings are never the same length twice running)
+ *   t, len seconds into the phase, and how long it lasts (ring: one number = always that long; [a, b] = anywhere between, never the same twice running)
  *   glance null, or {at, t}: partway through some rings he half turns. Move then and his ring is cut short
  * step(dt, moving) returns what just happened: 'ring', 'glance', 'hurry', 'look', 'caught', 'busy' or null.
  */
@@ -1039,7 +1042,7 @@ class GuardWatch{
  between([a,b]){return a+(b-a)*this.rnd()}
  go(ph){this.ph=ph;this.t=0;this.glance=null;if(ph==='busy')this.len=this.o.busy;
   if(ph==='look')this.len=this.between(this.o.look);
-  if(ph==='ring'){do this.len=this.between(this.o.ring);while(Math.abs(this.len-this.last)<0.35);this.last=this.len;
+  if(ph==='ring'){if(Array.isArray(this.o.ring))do this.len=this.between(this.o.ring);while(Math.abs(this.len-this.last)<0.35);else this.len=this.o.ring;this.last=this.len;
    if(this.round++>0&&this.len>2.2&&this.rnd()<this.o.glance)this.glance={at:this.len*(0.3+this.rnd()*0.25),t:-1}}}
  get left(){return this.len-this.t}
  /** Is he half turned now? warn = it's only the start of it (his shoulder twitches): time to let go. */
@@ -1053,11 +1056,11 @@ class GuardWatch{
 /* ------------------------------------------------ the rules of each beat ------------------------------------------------ */
 /** The beats where you sneak, and what comes next. */
 const SNEAK_NEXT={door:'crawl0',cover0:'dash0',cover1:'dash1'};
-/** Caught: Cecil's close-up and Smitty's save, then you carry on from a bit further back. */
+/** Caught: Cecil's close-up and Smitty's save, then you carry on from exactly where you were: getting caught never costs you any progress. */
 function gsCaught(S_){S_.spot=1e-6;gsCue('spotted')}
 /** One step of sneaking (shared by the door, both hiding spots and the reach). Returns true once you've made it. */
 function sneakStep(S_,dt,hold,secs){const W_=S_.watch||(S_.watch=new GuardWatch(GS2));
- if(S_.spot){S_.spot+=dt;S_.exp=Math.max(0,S_.exp-dt*4);if(S_.spot>=3){S_.spot=0;S_.prog=Math.max(0,S_.prog-GS2.caughtLoss);W_.go('busy');S_.smN=(S_.smN||0)+1}return false}
+ if(S_.spot){S_.spot+=dt;S_.exp=Math.max(0,S_.exp-dt*4);if(S_.spot>=3){S_.spot=0;W_.go('busy');S_.smN=(S_.smN||0)+1}return false}
  // you come out on the very frame you press, and duck just as fast
  const was=S_.moving;S_.moving=hold;if(hold){S_.prog=Math.min(1,S_.prog+dt/secs);S_.stepT=(S_.stepT||0)+dt;if(!was||S_.stepT>0.42){S_.stepT=0;gsCue('step',0.28)}}else if(was)gsCue('snap');
  const want=hold?0.72+0.28*S_.prog:0;S_.exp+=(want-S_.exp)*Math.min(1,dt*(hold?16:20));

@@ -1520,9 +1520,27 @@ function blackOf(spr){if(!spr._b){const c=document.createElement('canvas');c.wid
 function stars(g,x,y,t){for(let k=0;k<3;k++){const a=t*4+k*2.1,sx=x+Math.cos(a)*18,sy=y+Math.sin(a)*6;g.fillStyle='#f2c94c';g.beginPath();g.moveTo(sx,sy-6);g.lineTo(sx+2,sy-2);g.lineTo(sx+6,sy);g.lineTo(sx+2,sy+2);g.lineTo(sx,sy+6);g.lineTo(sx-2,sy+2);g.lineTo(sx-6,sy);g.lineTo(sx-2,sy-2);g.closePath();g.fill()}}
 const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
 const DEATHS=[
- b=>{b.dieDur=3.6;const o=BOSSDEF[0].o,x=b.x,fy=b.footY,s=b.s;
-  b.dieDraw=g=>{const t=b.dt;let rot=0,sx=1;if(t<0.9)sx=Math.cos(t*22);else rot=ease((t-0.9)/0.35)*Math.PI/2;drawSprAt(g,t>0.3?SP.bossNoHat[0]:SP.boss[0],x,fy,s,{rot,sx});
-   if(t>0.3){const f=Math.min(1,(t-0.3)/1.6),hx=lerp(x,x+9*s,f),hy=lerp(fy-19*s,fy-6*s,f)-Math.sin(f*Math.PI)*260;drawHat(g,hx,hy,s,f<1?t*9:0.1,o)}}},
+ b=>{b.dieDur=3.6;const o=BOSSDEF[0].o,x=b.x,s=b.s,fy=b.footY,CR=MD_COVER.crate,TOP=fy-CR,SPIN=0.9,TIP=1.12,DOWN=1.47,dy0=b.dy||0;
+  const d=x>480?-1:1;
+  const cx=c=>c.tx+CR/2,reach=c=>(cx(c)-x)*d;
+  const under=b.wall.filter(c=>reach(c)>-CR*0.6&&reach(c)<20*s+4).sort((p,q)=>reach(q)-reach(p));
+  under.forEach((c,i)=>{c.breakAt=DOWN-0.13+i*0.055});
+  let slam=false;
+  b.dieUpd=dt=>{b.wall.forEach(c=>{if(c.squash>0)c.squash=Math.max(0,c.squash-dt*5)});
+   for(const c of under)if(!c.broken&&b.dt>=c.breakAt){c.broken=true;crateBreak(cx(c),TOP+CR/2,CR*1.25);G.shake=Math.max(G.shake||0,7)}
+   if(!slam&&b.dt>=DOWN){slam=true;WOOD_SND.slam();vib(40);G.shake=Math.max(G.shake||0,12);b.wall.forEach(c=>{if(!c.broken)c.squash=1});
+    for(let k=0;k<4;k++) G.fx.push({k:'puff',x:x+d*(k%2?20*s+12:-16)+rand(-8,8),y:fy+rand(4,14),t:rand(-0.1,0),big:0})}};
+  b.dieDraw=g=>{const t=b.dt;let rot=0,sx=1,sq=0;
+   if(t<SPIN)sx=Math.cos(t*22);
+   else if(t<TIP)rot=-0.16*Math.sin((t-SPIN)/(TIP-SPIN)*Math.PI/2);
+   else if(t<DOWN){const f=(t-TIP)/(DOWN-TIP);rot=-0.16+(Math.PI/2+0.16)*f*f}
+   else{const q=t-DOWN;rot=Math.PI/2-Math.abs(Math.sin(q*13))*0.13*Math.exp(-q*7);sq=Math.max(0,1-q*6)*0.12}
+   b.cm.forEach(m=>{if(m.dead||t>0.3)return;g.save();g.beginPath();g.rect(0,0,960,TOP+2);g.clip();g.imageSmoothingEnabled=false;g.drawImage(SP.enemy[m.tier].stand||SP.enemy[m.tier].aim,m.x-6*s,fy-18*s+m.dy+t*400,12*s,18*s);g.restore()});
+   g.save();if(!under[under.length-1].broken){g.beginPath();g.rect(0,0,960,fy);g.clip()}
+   g.translate(x,fy);g.scale(1+sq,1-sq);g.translate(-x,-fy);
+   drawSprAt(g,t>0.3?SP.bossNoHat[0]:SP.boss[0],x,fy+dy0*Math.max(0,1-t/0.12),s,{rot:rot*d,sx});g.restore();
+   b.wall.forEach(c=>{if(!c.broken)b.drawCrate(g,c)});
+   if(t>0.3){const f=Math.min(1,(t-0.3)/1.6),hx=lerp(x,x-d*(CR*1.2+9*s),f),hy=lerp(fy-19*s,fy+6,f)-Math.sin(f*Math.PI)*230;drawHat(g,hx,hy,s,f<1?t*9:0.1,o)}}},
  b=>{b.dieDur=3.8;const tp=(G.st.props||[]).find(p=>p[0]==='trough'),tr=tp?propRect(tp):{x:445,y:354,w:70,h:30},cx=tr.x+tr.w/2,top=tr.y;b.layer='mid';b.sortY=(tp?tp[2]:384)-1;const x0=b.x,y0=b.footY+b.dy,s0=b.s;let splashed=false;tone(1800,1.3,'sine',0.07,420);
   b.dieUpd=()=>{if(!splashed&&b.dt>=1.3){splashed=true;noise(0.8,900,0.5);for(let k=0;k<14;k++)G.fx.push({k:'puff',x:cx+rand(-40,40),y:top+rand(-30,10),t:rand(-0.2,0),big:0})}};
   b.dieDraw=g=>{const t=b.dt;if(t<1.3){const f=t/1.3;drawSprAt(g,SP.boss[1],lerp(x0,cx,f),lerp(y0,top+12,f)-Math.sin(f*Math.PI)*90,lerp(s0,3.6,f),{rot:t*8})}};
@@ -1612,7 +1630,7 @@ function bMadDog(){const b=bossBase(0),M=MD_COVER;Object.assign(b,{hp:M.hp,max:M
   phases:{
    build:dt=>{let all=true;b.wall.forEach(c=>{c.t+=dt;if(c.t<0){all=false;return}if(c.landed)return;const k=Math.min(1,c.t/M.fly);
      c.cx=c.x0+(c.tx-c.x0)*k;c.cy=c.y0+(c.ty-c.y0)*k-Math.sin(k*Math.PI)*140;c.rot=(1-k)*4;
-     if(k>=1){c.landed=true;c.cx=c.tx;c.cy=c.ty;c.rot=0;c.squash=1;G.shake=Math.max(G.shake||0,3);noise(0.12,180,0.14);tone(70,0.12,'sine',0.1,40);G.fx.push({k:'dust',x:c.tx+CR/2,y:FOOT-4,t:0})}else all=false});
+     if(k>=1){c.landed=true;c.cx=c.tx;c.cy=c.ty;c.rot=0;c.squash=1;G.shake=Math.max(G.shake||0,3);WOOD_SND.land(b.wall.indexOf(c));G.fx.push({k:'dust',x:c.tx+CR/2,y:FOOT-4,t:0})}else all=false});
     if(all){b.state='run';b.st=0;b.slideT=0;b.x=-80;b.dy=0;pop('That\'s Mad Dog McCrae!',480,260,'#d6332a',26)}},
    run:dt=>{const d=spotX(b.spot)-b.x,dir=Math.sign(d)||1;b.flip=dir<0;
     if(Math.abs(d)>110){b.x+=dir*M.runSpeed*dt;b.frT+=dt;if(b.frT>0.1){b.frT=0;b.fr^=1}}
@@ -1632,6 +1650,7 @@ function bMadDog(){const b=bossBase(0),M=MD_COVER;Object.assign(b,{hp:M.hp,max:M
    up:dt=>{b.dy=0;if(b.st>=b.ring){fireAt(b.x+7*b.s,FOOT-9*b.s);if(playerExposed())mdTooLate();b.state='duck';b.st=0}},
    duck:dt=>{b.dy=H()*Math.min(1,b.st/M.duck);if(b.st>=M.duck){b.state='hidden';b.down=0;b.wait=Math.min(R2(M.peekGap),M.maxDown-M.rise-0.1);b.peeks=Math.random()<M.feintOdds?1+(Math.random()<0.35?1:0):0}}}});
  const drawCrate=(g,c)=>{if(c.t<0)return;const sq=c.squash||0,w=CR*(1+0.12*sq),h=CR*(1-0.12*sq);g.save();g.translate((c.cx??c.x0)+CR/2,(c.cy??c.y0)+CR);g.rotate(c.rot||0);g.imageSmoothingEnabled=false;g.drawImage(SP.p.crate,-w/2,-h,w,h);g.restore()};
+ b.drawCrate=drawCrate;
  const behind=()=>['hidden','move','feint','rise','up','duck'].includes(b.state);
  b.draw=g=>{const s=b.s;
   b.cm.forEach(q=>{if(q.dead&&q.t>0.5)return;g.save();g.beginPath();g.rect(0,0,960,TOP+2);g.clip();g.globalAlpha=q.dead?Math.max(0,1-q.t*2):1;g.imageSmoothingEnabled=false;
@@ -1670,9 +1689,14 @@ function bSilas(){const b=bossBase(2);Object.assign(b,{hp:10,max:10,x:480,footY:
   const r=bossRect(b),rc={x:Math.max(r.x,clip.x),y:Math.max(r.y,clip.y),w:0,h:0};rc.w=Math.min(r.x+r.w,clip.x+clip.w)-rc.x;rc.h=Math.min(r.y+r.h,clip.y+clip.h)-rc.y;
   if(inR(x,y,rc)){bossDamage(b,dmg,x,y);return true}return false};
  return b}
+const WOOD_SND={
+ land(k=0){const d=1-(k%4)*0.06;tone(150*d,0.2,'triangle',0.5,48);tone(340*d,0.06,'square',0.13,170);noise(0.1,1300,0.42);noise(0.2,420,0.3)},
+ smash(){noise(0.09,5200,0.5);tone(520,0.05,'square',0.14,210);tone(170,0.2,'triangle',0.4,52);noise(0.28,1700,0.45);
+  [70,130,205,290].forEach((ms,i)=>setTimeout(()=>{noise(0.05,3200-i*500,0.24-i*0.04);tone(rand(300,620),0.045,'square',0.07,180)},ms))},
+ slam(){tone(95,0.3,'sine',0.6,36);tone(190,0.12,'triangle',0.3,70);noise(0.22,600,0.45)}};
 function crateBreak(x,y,sz){const bits=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+rand(-0.3,0.3),v=rand(160,320)*(sz/80);bits.push({vx:Math.cos(a)*v,vy:Math.sin(a)*v-160,r:rand(0,3),vr:rand(-10,10),w:sz*rand(0.35,0.6),h:sz*0.13,c:pick(['#b8854a','#9a6a35','#c99a5a'])})}
  for(let i=0;i<10;i++)bits.push({vx:rand(-260,260),vy:rand(-360,-60),r:rand(0,3),vr:rand(-16,16),w:sz*0.08,h:sz*0.03,c:'#e0c080'});
- G.fx.push({k:'crate',x,y,sz,t:0,bits});G.fx.push({k:'puff',x,y,t:0,big:1});noise(0.18,2400,0.25);tone(140,0.12,'square',0.08,70)}
+ G.fx.push({k:'crate',x,y,sz,t:0,bits});G.fx.push({k:'puff',x,y,t:0,big:1});WOOD_SND.smash()}
 function bConductor(){const b=bossBase(5);Object.assign(b,{hp:14,max:14,layer:'back',state:'aim',st:5,crateT:2.4,whT:7});hint('Tap W to kick up dust and hide from his shotgun. Press S to dodge crates!');
  b.tx=282;b.goal=282;b.pause=0.5;const roofY=(T,tx)=>tx<250?T.base-38*T.ts+3*T.ts:tx<272?T.base-42*T.ts+8*T.ts:T.base-42*T.ts+16*T.ts;const place=()=>{const T=trainGeo();b.s=T.ts*1.15;b.x=T.sx(b.tx);let hop=0;for(const bd of [250,272]){const d=Math.abs(b.tx-bd);if(d<9)hop=Math.max(hop,Math.cos(d/9*Math.PI/2)*9*T.ts)}b.footY=roofY(T,b.tx)-hop};
  b.update=BOSS_AI.brain(b,{before:dt=>{b.t+=dt;},attacks:[
@@ -7302,13 +7326,13 @@ function waveAt(t){const u=((t%1.43)+1.43)%1.43;return CEC_W[WAVE.find(w=>u<w[1]
 CECB.taunt=[CEC_W.up,CEC_W.jab,CEC_W.tilt,CEC_W.out];
 function ceTaunt(t){return waveAt(t)}
 function gsSpotZoom(t){if(!(t>=0.3&&t<0.6&&S.ceR))return;const z=1+((t-0.3)/0.3)*5,w=320/z,h=180/z,fx=S.ceR.x+S.ceR.w/2,fy=S.ceR.y+S.ceR.h*0.3,c=document.createElement('canvas');c.width=LW;c.height=LH;c.getContext('2d').drawImage(LR,0,0);L.imageSmoothingEnabled=false;L.drawImage(c,cl(fx-w/2,0,LW-w),cl(fy-h/2,0,LH-h),w,h,0,0,LW,LH)};
-const GS2={sneak:{door:4.5,cover0:6,cover1:6.5,barrel:6},busy:0.9,ring:[1.6,3.4],look:[1,1.6],grace:0.2,glance:0.4,glanceT:0.75,glanceWarn:0.35,caughtLoss:0.35,tug:150,tugK:0.45};
+const GS2={sneak:{door:6.5,cover0:6.5,cover1:6.5,barrel:6.5},busy:0.9,ring:5,look:[1,1.6],grace:0.2,glance:0.4,glanceT:0.75,glanceWarn:0.35,tug:150,tugK:0.45};
 class GuardWatch{
  constructor(o,rnd=Math.random){this.o=o;this.rnd=rnd;this.round=0;this.last=0;this.go('busy')}
  between([a,b]){return a+(b-a)*this.rnd()}
  go(ph){this.ph=ph;this.t=0;this.glance=null;if(ph==='busy')this.len=this.o.busy;
   if(ph==='look')this.len=this.between(this.o.look);
-  if(ph==='ring'){do this.len=this.between(this.o.ring);while(Math.abs(this.len-this.last)<0.35);this.last=this.len;
+  if(ph==='ring'){if(Array.isArray(this.o.ring))do this.len=this.between(this.o.ring);while(Math.abs(this.len-this.last)<0.35);else this.len=this.o.ring;this.last=this.len;
    if(this.round++>0&&this.len>2.2&&this.rnd()<this.o.glance)this.glance={at:this.len*(0.3+this.rnd()*0.25),t:-1}}}
  get left(){return this.len-this.t}
  get glancing(){const G=this.glance;return !!G&&G.t>=0&&G.t<this.o.glanceT}
@@ -7320,7 +7344,7 @@ class GuardWatch{
 const SNEAK_NEXT={door:'crawl0',cover0:'dash0',cover1:'dash1'};
 function gsCaught(S_){S_.spot=1e-6;gsCue('spotted')}
 function sneakStep(S_,dt,hold,secs){const W_=S_.watch||(S_.watch=new GuardWatch(GS2));
- if(S_.spot){S_.spot+=dt;S_.exp=Math.max(0,S_.exp-dt*4);if(S_.spot>=3){S_.spot=0;S_.prog=Math.max(0,S_.prog-GS2.caughtLoss);W_.go('busy');S_.smN=(S_.smN||0)+1}return false}
+ if(S_.spot){S_.spot+=dt;S_.exp=Math.max(0,S_.exp-dt*4);if(S_.spot>=3){S_.spot=0;W_.go('busy');S_.smN=(S_.smN||0)+1}return false}
  const was=S_.moving;S_.moving=hold;if(hold){S_.prog=Math.min(1,S_.prog+dt/secs);S_.stepT=(S_.stepT||0)+dt;if(!was||S_.stepT>0.42){S_.stepT=0;gsCue('step',0.28)}}else if(was)gsCue('snap');
  const want=hold?0.72+0.28*S_.prog:0;S_.exp+=(want-S_.exp)*Math.min(1,dt*(hold?16:20));
  const ev=W_.step(dt,hold);if(ev==='look'){gsCue('turn')}else if(ev==='glance')gsCue('dart');else if(ev==='busy')S_.smN=(S_.smN||0)+1;else if(ev==='caught')gsCaught(S_);
@@ -9015,8 +9039,8 @@ const SWAP_POP = { t0: -1e9 };
 function swapPopStart() { SWAP_POP.t0 = performance.now(); tone(150, 0.07, 'sine', 0.22, 70); vib(8); }
 function swapPop() { const t = (performance.now() - SWAP_POP.t0) / 1000; if (!(t >= 0) || t > 0.36) return { sx: 1, sy: 1, glow: 0 };
   const k = Math.exp(-t * 11) * Math.cos(t * 26); return { sx: 1 + 0.16 * k, sy: 1 - 0.24 * k, glow: Math.max(0, 1 - t / 0.22) }; }
-if (window.__TESTMODE) Object.assign(window.__DGX, { EARLY, swapPop, htEarly, wReload, reloadBoth: () => reloadBoth() });
+if (window.__TESTMODE) Object.assign(window.__DGX, { WOOD_SND, bMadDog, bossDefeated, EARLY, swapPop, htEarly, wReload, reloadBoth: () => reloadBoth() });
 
 })();
-</script><script>window.DG_APP_VERSION='20270101-1818';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20270101-1843';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

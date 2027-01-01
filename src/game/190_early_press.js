@@ -109,4 +109,4 @@ function swapPopStart() { SWAP_POP.t0 = performance.now(); tone(150, 0.07, 'sine
 function swapPop() { const t = (performance.now() - SWAP_POP.t0) / 1000; if (!(t >= 0) || t > 0.36) return { sx: 1, sy: 1, glow: 0 };
   const k = Math.exp(-t * 11) * Math.cos(t * 26); return { sx: 1 + 0.16 * k, sy: 1 - 0.24 * k, glow: Math.max(0, 1 - t / 0.22) }; }
 
-if (window.__TESTMODE) Object.assign(window.__DGX, { EARLY, swapPop, htEarly, wReload, reloadBoth: () => reloadBoth() });
+if (window.__TESTMODE) Object.assign(window.__DGX, { WOOD_SND, bMadDog, bossDefeated, EARLY, swapPop, htEarly, wReload, reloadBoth: () => reloadBoth() });

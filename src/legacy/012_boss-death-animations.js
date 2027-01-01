@@ -14,10 +14,32 @@ const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
  * and update (dieUpd) to run while it plays. b.dt = seconds into the animation.
  */
 const DEATHS=[
- // Boss 1, Mad Dog: spins on the spot, then topples over.
- b=>{b.dieDur=3.6;const o=BOSSDEF[0].o,x=b.x,fy=b.footY,s=b.s;
-  b.dieDraw=g=>{const t=b.dt;let rot=0,sx=1;if(t<0.9)sx=Math.cos(t*22);else rot=ease((t-0.9)/0.35)*Math.PI/2;drawSprAt(g,t>0.3?SP.bossNoHat[0]:SP.boss[0],x,fy,s,{rot,sx});
-   if(t>0.3){const f=Math.min(1,(t-0.3)/1.6),hx=lerp(x,x+9*s,f),hy=lerp(fy-19*s,fy-6*s,f)-Math.sin(f*Math.PI)*260;drawHat(g,hx,hy,s,f<1?t*9:0.1,o)}}},
+ // Boss 1, Mad Dog: hit behind his crates, he spins on the spot, teeters, then topples over and smashes the crates in front of
+ // him on the way down. Timeline (s): 0–0.9 spin (hat off at 0.3) · 0.9–1.12 teeters the other way (anticipation) ·
+ // 1.12–1.47 falls · the crates go one by one as he comes through them · 1.47 slams down and bounces.
+ b=>{b.dieDur=3.6;const o=BOSSDEF[0].o,x=b.x,s=b.s,fy=b.footY,CR=MD_COVER.crate,TOP=fy-CR,SPIN=0.9,TIP=1.12,DOWN=1.47,dy0=b.dy||0;
+  const d=x>480?-1:1;                                        // he falls towards the middle, so there are always crates under him
+  const cx=c=>c.tx+CR/2,reach=c=>(cx(c)-x)*d;                // how far along his fall a crate sits
+  // the crates he lands on: from his own feet to his head. His head comes through first, so the far one breaks first
+  const under=b.wall.filter(c=>reach(c)>-CR*0.6&&reach(c)<20*s+4).sort((p,q)=>reach(q)-reach(p));
+  under.forEach((c,i)=>{c.breakAt=DOWN-0.13+i*0.055});
+  let slam=false;
+  b.dieUpd=dt=>{b.wall.forEach(c=>{if(c.squash>0)c.squash=Math.max(0,c.squash-dt*5)});
+   for(const c of under)if(!c.broken&&b.dt>=c.breakAt){c.broken=true;crateBreak(cx(c),TOP+CR/2,CR*1.25);G.shake=Math.max(G.shake||0,7)}
+   if(!slam&&b.dt>=DOWN){slam=true;WOOD_SND.slam();vib(40);G.shake=Math.max(G.shake||0,12);b.wall.forEach(c=>{if(!c.broken)c.squash=1});   // the crates still standing jump
+    for(let k=0;k<4;k++)/* a little dust at each end, so the planks can be seen flying */G.fx.push({k:'puff',x:x+d*(k%2?20*s+12:-16)+rand(-8,8),y:fy+rand(4,14),t:rand(-0.1,0),big:0})}};
+  b.dieDraw=g=>{const t=b.dt;let rot=0,sx=1,sq=0;
+   if(t<SPIN)sx=Math.cos(t*22);
+   else if(t<TIP)rot=-0.16*Math.sin((t-SPIN)/(TIP-SPIN)*Math.PI/2);                          // leans back before he goes
+   else if(t<DOWN){const f=(t-TIP)/(DOWN-TIP);rot=-0.16+(Math.PI/2+0.16)*f*f}              // falls faster and faster
+   else{const q=t-DOWN;rot=Math.PI/2-Math.abs(Math.sin(q*13))*0.13*Math.exp(-q*7);sq=Math.max(0,1-q*6)*0.12}   // slams, bounces, settles
+   // his men duck out of sight
+   b.cm.forEach(m=>{if(m.dead||t>0.3)return;g.save();g.beginPath();g.rect(0,0,960,TOP+2);g.clip();g.imageSmoothingEnabled=false;g.drawImage(SP.enemy[m.tier].stand||SP.enemy[m.tier].aim,m.x-6*s,fy-18*s+m.dy+t*400,12*s,18*s);g.restore()});
+   g.save();if(!under[under.length-1].broken){g.beginPath();g.rect(0,0,960,fy);g.clip()}                 // his boots stay hidden until the crate at his feet goes
+   g.translate(x,fy);g.scale(1+sq,1-sq);g.translate(-x,-fy);
+   drawSprAt(g,t>0.3?SP.bossNoHat[0]:SP.boss[0],x,fy+dy0*Math.max(0,1-t/0.12),s,{rot:rot*d,sx});g.restore();
+   b.wall.forEach(c=>{if(!c.broken)b.drawCrate(g,c)});                                       // in front of him, until he comes through them
+   if(t>0.3){const f=Math.min(1,(t-0.3)/1.6),hx=lerp(x,x-d*(CR*1.2+9*s),f),hy=lerp(fy-19*s,fy+6,f)-Math.sin(f*Math.PI)*230;drawHat(g,hx,hy,s,f<1?t*9:0.1,o)}}},
  // Boss 2, Long Rifle Lou: falls from the water tower into the trough.
  b=>{b.dieDur=3.8;const tp=(G.st.props||[]).find(p=>p[0]==='trough'),tr=tp?propRect(tp):{x:445,y:354,w:70,h:30},cx=tr.x+tr.w/2,top=tr.y;b.layer='mid';b.sortY=(tp?tp[2]:384)-1;const x0=b.x,y0=b.footY+b.dy,s0=b.s;let splashed=false;tone(1800,1.3,'sine',0.07,420);
   b.dieUpd=()=>{if(!splashed&&b.dt>=1.3){splashed=true;noise(0.8,900,0.5);for(let k=0;k<14;k++)G.fx.push({k:'puff',x:cx+rand(-40,40),y:top+rand(-30,10),t:rand(-0.2,0),big:0})}};
