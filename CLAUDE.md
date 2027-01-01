@@ -1,0 +1,89 @@
+# Working on Too Many Outlaws with Shawn
+
+Read this first in every session. It holds the standing rules Shawn has set for this project. How the code is built
+and organised is in `DEVELOPING.md`; read that before changing code.
+
+## The project at a glance
+
+- **Too Many Outlaws** is a Time Crisis–style Western shooter: an installable web app (PWA), also aimed at Steam and the
+  mobile stores later. The town in the game is **Dry Gulch**. Live at shawnputhu.github.io/TooManyOutlaws.
+- **This repo** (`shawnputhu/TooManyOutlaws`): the game you play is `index.html`, **built** from `src/` (never edit it by
+  hand). Sprite scripts are in `sprites/` (one Python script per character or set; run it to regenerate the PNGs).
+- **Game artifact** on claude.ai: slug `15b6b8b7-7ab8-4455-b8dc-01a5b9564d92`, shared **public**, title "Too Many
+  Outlaws". When updating it, pass `shared_live: "public"` and the title.
+- **Review Hub artifact**: slug `b0b12153-4b7a-4b56-98b5-cd78bfefc959`, private to Shawn ("owner"). Its source is a
+  separate local folder (`index.html` + `hn/` assets, committed locally only, no remote). It holds at most 512 files, so
+  frames and sprites are packed into atlases (`tools/atlas.py`; rerun after regenerating sprites).
+- Shawn usually reviews the Hub **on his phone in portrait**, so every Hub control has to fit a narrow screen.
+
+## How Shawn wants to work
+
+1. **New designs go into the Review Hub first.** Build something in the game only once he approves it there. Small,
+   direct fixes he asks for can go straight into the game.
+2. **"Thoughts / questions / suggestions?" means stop.** Restate the plan, ask the questions, and wait for his answer
+   before changing anything.
+3. **Ask before big work.** Get his go-ahead first for any batch of **more than 5 items**, or anything you expect to use
+   **more than about 10% of a day's usage** (a character's whole sprite set, a new mode, a big redraw). Say how big it is
+   when you ask.
+4. **Finishing a game batch** means: build → engine tests → full tests → commit → push to GitHub → update the game artifact.
+   Say what passed; the two "ending" screenshot tests are known to fail on and off.
+5. **Wording:** say an artifact was "created" or "updated", never "published" (that sounds like it was shared).
+6. **Archive superseded Hub pages and notes** once they're implemented, with a short reason, so old notes don't come back.
+7. **Don't skip items from his notes.** When he sends a Hub export, list every ✏️ note that is being addressed, and say
+   plainly which ones are left for later.
+
+## Art rules (these have been corrected more than once, so follow them exactly)
+
+- **Real pixel art only.** Place the pixels by hand: a few shades per material, dithered steps between them, clusters
+  chosen on purpose. Never draw smooth shapes and scale them down, or make vector art "blocky". That is the thing he
+  rejects most often.
+- **No black outlines** on sprites or large character art. The edge of a shape is its own darkest shade.
+- **Match what's already approved:** the Campaign Trail HUD, reloads and cover system in every mode; any gunsmith counter
+  or shop must match the Gunsmith scene's art.
+- **The hunter** (the player) is always the current opening-animation design: the red cape-like poncho down to the
+  ground with the stitched yellow V at shoulder-blade height, front and back; blue and orange bandanas; hat. Never the old
+  patched poncho. His 8-direction × 4-poncho-state walk set is in `sprites/hunter/hunter.py`.
+- **New UI never overlaps other UI.** Speech bubbles never cover a face or important action, and have no faint line
+  where the pointer joins the bubble. All speech text uses the Western font.
+- **3D rooms:** in the raycast Gunsmith room, anything the camera turns past must be a solid box (`tbox`), not a
+  billboard, or it looks like it swings round with the camera. Only round things (barrels, lamps) and people stay billboards.
+
+## Animation, speech and game feel
+
+- **Talking characters move their mouths.** Whenever a character speaks in a bubble, use their mouth-shape animation
+  (`src/game/006_mouths.js`), matched to the line, with their gibberish voice.
+- **Use the 12 principles of animation**, especially **squash and stretch** and **smears** on fast moves (draws, hops,
+  twirls, falls). Also use anticipation, follow-through and overlapping action (hat brims, ponchos, bandages, hair),
+  slow in and slow out, arcs, secondary action and exaggeration. Keep everything as real pixel art.
+- **Once a mode's mechanics are settled, the main goal is game feel and juice**: make it satisfying to play, and make it
+  obvious that the game heard the player. Hits, shots, reloads, cover and pop-outs should all get the right feedback:
+  screen shake, hit-stop, flashes, particles, punchy sound, UI that pops.
+- **Input responsiveness:** every input gets visible or audible feedback on the very frame it's pressed, even when the
+  action itself takes longer. Keep input latency low. With each batch, suggest ways to make the input feel more
+  responsive, such as input buffering, forgiving timing windows and aim assist where it fits, or cancelling animations.
+
+## Code rules
+
+- **Shared, object-oriented systems** (engine components, pipelines, contexts) that every mode reuses, written so they
+  could be ported to C#/Unity later. Extend game functions with pipelines, not by reassigning them (see `DEVELOPING.md`).
+- **Comment everything:** what each variable, method, object and structure is for and its goal. Explain any complicated
+  reason in simple terms.
+- **Test hooks** go on `window.__DGX` inside the test-mode block.
+
+## Characters (keep them consistent)
+
+- **Smitty W. Jensen** (full name Smitty Werbenjägermanjensen, on receipts): the gunsmith. Bald, stout, shaggy grey side
+  hair, droopy walrus moustache, red nose, thin round glasses, white shirt, green striped apron.
+- **Cecil "the Crosshair" Sullivan**: the robber in the Gunsmith scene. Eye patch, sharp red crosshair scars round his
+  good eye, black hat, purple duster.
+- **Baxter Scruffs**: High Noon's coach, a Buster Scruggs parody. Long smiling face, tall cream hat, brown hair, red
+  kerchief, blue shirt, guitar on his back, confident stride. Smiles by default.
+- **René Rondo**: the tutorial's recurring outlaw, secretly the purple challenger's brother. Grey duster, face wrapped
+  in bandages except an eye slit, solid gold eyes, black hat with a white band.
+- **Planned:** the Echo Siblings, Jerry Echo and Mary Echo, a possible later boss team.
+
+## Where the current state lives
+
+- **The latest Hub export** (his "Copy approvals for Claude" text) is the to-do list: ✏️ = change requested,
+  ✅ = approved, 🗒 = a note.
+- Long chats get compressed and lose detail. Start each new batch in a fresh chat: read this file, then the latest export.
