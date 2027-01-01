@@ -358,8 +358,8 @@ function arDrawFrame(g,sim,t,opt){const S=sim.S,res=sim.ph==='done'&&sim.res;
   arMan(g,m,m.x,m.foot,m.s,t,{tr,reach,drawn:!!sim.brk,now:res?9:sim.pt})});
  hnHand(g,58,474,3.4,sim.brk&&sim.brk.who===AR_YOU?1:Math.min(1,sim.you.yn),{t,twitch:sim.you.twitch>0,sweat:sim.you.yn>0.6,shirt:'#36455a',sleeve:'#36455a'})}
 function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve)),rate=o.tense?(m.rate||0):0,heat=Math.min(1,rate/0.45),tell=o.tense&&m.tellT>0,sp=o.tense?(m.spike||0):0,fl=m.flick||0;
- if(heat>0.04||tell){const R=r+6,gr=g.createRadialGradient(x,y,r*0.8,x,y,R);gr.addColorStop(0,tell?'rgba(194,59,34,0.9)':'rgba(242,160,50,'+(0.35+heat*0.55)+')');gr.addColorStop(1,'rgba(242,160,50,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,R,0,7);g.fill()}
- const pr=r*(1+heat*0.08*Math.max(0,Math.sin(t*(7+heat*16)))+sp*0.18);
+ RING_HEAT.glow(g,x,y,r,heat,tell);   // (the highlight is shared with the Campaign Trail's rings: 005_drawing-helpers.js)
+ const pr=r*RING_HEAT.pulse(heat,t,sp);
  g.fillStyle='#2b1d14';g.beginPath();g.arc(x,y,pr,0,7);g.fill();
  const tw=Math.max(3.5,pr*0.26),rm=pr-tw/2;g.lineWidth=tw;g.strokeStyle='rgba(232,216,176,0.3)';g.beginPath();g.arc(x,y,rm,0,7);g.stroke();
  if(o.spd){g.strokeStyle=SO_SPD[o.spd].col;g.lineWidth=2.5;g.beginPath();g.arc(x,y,pr+1.2,0,7);g.stroke()}   // his colour = his speed
@@ -367,7 +367,7 @@ function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve
  // the 8 notches: one every half second of shot timing
  g.strokeStyle='#2b1d14';g.lineWidth=Math.max(1.5,pr*0.09);for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4;g.beginPath();g.moveTo(x+Math.cos(a)*(pr-tw),y+Math.sin(a)*(pr-tw));g.lineTo(x+Math.cos(a)*pr,y+Math.sin(a)*pr);g.stroke()}
  // chevrons riding the tip of the fill: more of them the faster he's climbing
- const n=rate>0.45?3:rate>0.22?2:rate>0.08?1:0,tip=-Math.PI/2+fill*Math.PI*2;for(let i=0;i<n;i++){const a=tip-i*0.32;g.save();g.translate(x+Math.cos(a)*rm,y+Math.sin(a)*rm);g.rotate(a+Math.PI);g.fillStyle='#fff8ec';g.beginPath();g.moveTo(0,-tw*0.55);g.lineTo(tw*0.5,tw*0.2);g.lineTo(-tw*0.5,tw*0.2);g.closePath();g.fill();g.restore()}
+ const n=rate>0.45?3:rate>0.22?2:rate>0.08?1:0,tip=-Math.PI/2+fill*Math.PI*2;RING_HEAT.chevrons(g,x,y,rm,tw,tip,n,'#fff8ec');
  // the eyes: two round whites, pupils toward who he's looking at (dead centre with a glint = you); a flick squashes them
  const er=pr-tw-0.5,ew=er*0.36,eh=ew*(1-fl*0.5),you=o.eye==='you',dv=you?{x:0,y:0}:typeof o.eye==='object'?o.eye:{x:o.eye||0,y:0},ty=o.type;
  [-1,1].forEach(sd=>{const cx=x+sd*er*0.47,cy=y+er*0.12;const big=ty==='wide'?1.18:1;
@@ -384,7 +384,7 @@ function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve
  // his place in the firing order, on a tab on top
  if(o.num){const bw=Math.max(14,r*1.05),bh=Math.max(11,r*0.8),bx=x-bw/2,by=y-pr-bh-1;g.fillStyle=o.num===1?'#c23b22':'#e8d8b0';soRR(g,bx,by,bw,bh,3);g.fill();g.strokeStyle='#2b1d14';g.lineWidth=1.2;g.stroke();a2t(g,String(o.num),x,by+bh/2+0.5,bh*0.8,o.num===1?'#fff8ec':'#2b1d14','system-ui')}
  if(fl>0){g.strokeStyle='rgba(255,255,255,'+fl+')';g.lineWidth=2;g.beginPath();g.arc(x,y,pr+2,0,7);g.stroke()}
- if(sp>0){g.strokeStyle='rgba(255,255,255,'+sp+')';g.lineWidth=2.5;g.beginPath();g.arc(x,y,pr+1+(1-sp)*5,0,7);g.stroke()}
+ RING_HEAT.pop(g,x,y,pr,sp);
  if(tell&&Math.sin(t*28)>-0.3){g.strokeStyle='#c23b22';g.lineWidth=3;g.beginPath();g.arc(x,y,pr+2.5,0,7);g.stroke()}}
 const arRingR=m=>Math.max(17,9+Math.min(m.s,9)*0.9),arRingLift=m=>[78,38,0][m.sp.r];
 function arDrawRings(g,sim,t,pos,gun){const live=sim.men.filter(m=>sim.armed(m.i));

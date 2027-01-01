@@ -133,6 +133,13 @@ async def t_gatling_touch(b, port):
         r2 = await pg.evaluate("""mode => { const X = window.__DGX, W = mode === 'hotel' ? X.htGet().W : X.get_G().W, cv = document.getElementById('game'), F = X.GT_FIRE, q = cv.getBoundingClientRect(), t = new Touch({ identifier: 2, target: cv, clientX: q.left + F.cx / 960 * q.width, clientY: q.top + F.cy / 540 * q.height }); cv.dispatchEvent(new TouchEvent('touchend', { changedTouches: [t], touches: [], bubbles: true, cancelable: true })); return { stops: !W.gt.held }; }""", mode)
         r.update(r2); record('gatling touch: ' + nm[14:], all(r.values()) and ok and not pg.errs, f'{ {k: v for k, v in r.items() if not v} } {info} {pg.errs[:2]}')
         await pg.context.close()
+async def t_ring_heat(b, port):
+    """The heat highlight on outlaws' rings: nothing at first, more chevrons as he gets close, none while he's held or stunned, off at strength 0; his countdown isn't changed."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}; X.startStage(0, true, true); window.__step(400); const G = X.get_G(); G.coverTarget = 0; for (let i = 0; i < 200; i++) { window.__step(1); G.hp = 12; X.render(); }
+        const e = G.enemies.find(q => q.state === 'active'); if (!e) return { found: false }; const n = f => { e.tmax = 5; e.timer = 5 * f; X.render(); return X.RING_MEM.get(e); };
+        out.calm = n(0.95).n === 0; out.warm = n(0.5).n >= 1; out.hot = n(0.08).n === 3; out.sameTimer = Math.abs(e.timer - 0.4) < 1e-9; e.held = true; X.render(); out.heldNone = !X.RING_MEM.get(e); e.held = false; n(0.3); return out; }""")
+    record('rings: heat highlight', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}'); await pg.context.close()
 async def t_noon(b, port):
     """High Noon: a Gunslinger duel to the end, its replay plays back identically; Buckaroo can't hurt you; the High Noon tuners reach the engine; the debug page and generator work."""
     pg = await new_page(b, port)
@@ -409,7 +416,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

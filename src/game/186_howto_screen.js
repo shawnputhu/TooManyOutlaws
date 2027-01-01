@@ -27,7 +27,7 @@ function howtoGoBack() { const C = CTRL; SFX.click(); closeControls(); if (!C ||
   if (G && G.daily) { openDaily(); return; } if (MODE === 'hotel') HT = null;
   if (C.prev) { C.prev(); return; } if (MODE === 'title') { openTrail(); return; } G = null; MODE = 'menu'; try { musicPlay('screen-menu'); } catch (e) {} }
 /** Draws it each frame, and closes it once the shot sign has dropped. */
-CTRLS.draw = g => { HOWTO.touch = TOUCH; HOWTO.draw(g); if (HOWTO.closed) { const from = CTRL.from; closeControls(); if (from === 'pause') { if (MODE === 'gsintro' && GS) GS.paused = false; else PAUSED = false; } } };   // (the sign goes straight back to the action; Back returns to the pause menu)
+CTRLS.draw = g => { HOWTO.touch = TOUCH; HOWTO.draw(g); if (HOWTO.closed) { const from = CTRL.from; closeControls(); if (from === 'pause') { if (MODE === 'gsintro') GS_CAST.resume(); else PAUSED = false; } } };   // (the sign goes straight back to the action; Back returns to the pause menu)
 /** A click or a tap: always a sound on the same frame. Shooting the sign closes the screen; a tab turns the card. */
 CTRLS.press = (x, y, btn) => { if (btn !== 0) return; const hit = HOWTO.press(x, y); CTRL.swipe = TOUCH && !hit ? x : null;
   if (hit === 'back') { howtoGoBack(); return; } if (hit === 'tab') { howtoTurnSound(); return; } uiShot(); if (hit === 'close') setTimeout(() => { tone(660, 0.08, 'square', 0.08); setTimeout(() => tone(990, 0.12, 'square', 0.08), 90); }, 60); };

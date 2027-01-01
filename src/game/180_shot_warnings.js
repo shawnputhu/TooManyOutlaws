@@ -16,7 +16,9 @@ const SW_TROWS = [
   ['swEdge', 'Edge pulse strength', 0, 1, 0.05, 0.8, 0, 'v'],
   ['swClose', '"Close one!" if you ducked within (s)', 0, 1.5, 0.05, 0.6, 0, 'v'],
   ['swTick', 'Hit-side tick lasts (s)', 0, 2, 0.05, 0.9, 0, 'v'],
-  ['swClick', 'Hammer click volume', 0, 1, 0.05, 0.5, 0, 'v']];
+  ['swClick', 'Hammer click volume', 0, 1, 0.05, 0.5, 0, 'v'],
+  ['swHeat', 'Ring highlight strength (0 = off)', 0, 1, 0.05, 1, 0, 'v'],
+  ['swHeatAt', 'Ring highlight starts (share of his countdown gone)', 0, 0.9, 0.05, 0.25, 0, 'v']];
 // register them like every other tuner, in their own section at the end of the list
 (function () {
   const sec = { id: 'shotwarn', n: 'Shot warnings', keys: [] };
@@ -67,6 +69,34 @@ const SHOT_WARN = {
 function swClick() { const v = tune('swClick'); if (!(v > 0)) return; noise(0.025, 3200, 0.22 * v); setTimeout(() => noise(0.02, 2400, 0.3 * v), 70); }
 /** The whiz of a shot passing close by: a falling whistle. */
 function swWhiz() { tone(1900, 0.22, 'sine', 0.06, 500); noise(0.12, 1800, 0.05); }
+
+/* ---- the heat highlight on every outlaw's and boss's ring (Jan 1, 2027): High Noon's, without its notches ---- */
+/**
+ * Draws a countdown ring with the highlight round it. base = draws the ring itself; left / whole = seconds to his shot and
+ * his full countdown. Heat rises as the ring empties, and a quick outlaw's rises sooner, so it also says who's fastest.
+ * Chevrons (1, 2, 3) ride the end of the arc the way it's shrinking, and each time one is added the ring pops.
+ */
+const RING_MEM = new WeakMap();   // each shooter's last chevron count, and his pop (1 -> 0)
+function heatRing(g, who, x, y, r, left, whole, base) {
+  const str = tune('swHeat'); if (!(str > 0) || !(whole > 0) || !(left > 0)) { base(); return; }
+  const gone = 1 - left / whole, from = tune('swHeatAt'), h = clamp((gone - from) / Math.max(0.05, 1 - from), 0, 1) * clamp(1.25 - whole / 12, 0.7, 1.15), heat = clamp(h, 0, 1) * str;
+  const n = heat > 0.72 ? 3 : heat > 0.42 ? 2 : heat > 0.14 ? 1 : 0, t = performance.now() / 1000, M = RING_MEM.get(who) || { n: 0, at: -9 };
+  if (n > M.n) M.at = t; M.n = n; RING_MEM.set(who, M); const pop = clamp(1 - (t - M.at) * 3, 0, 1), k = RING_HEAT.pulse(heat, t, pop);
+  g.save(); g.translate(x, y); g.scale(k, k); g.translate(-x, -y);
+  RING_HEAT.glow(g, x, y, r + 5, heat, SHOT_WARN.inWarn(left)); base();
+  RING_HEAT.chevrons(g, x, y, r, 9, -Math.PI / 2 + Math.PI * 2 * clamp(left / whole, 0, 1), n, '#8a2414', true);
+  RING_HEAT.pop(g, x, y, r + 3, pop); g.restore();
+}
+// outlaws: the same spot and size as drawEnemyRing uses. Nothing extra while he's held, stunned or still appearing
+PIPES.drawEnemyRing.around('180_ring_heat', 8900, function (next, g, e) {
+  if (e.state !== 'active' || e.dead || e.stun > 0 || e.held || !(e.tmax > 0)) { RING_MEM.delete(e); return next(g, e); }
+  let y = eTop(e) - 14 - (e.hatOn ? 4.5 * e.s : 0); if (e.clip && e.clip.y - 14 >= 24) y = Math.min(y, e.clip.y - 14); y = Math.max(24, y);
+  heatRing(g, e, e.x, y, 9 + e.s * 0.8, e.timer, e.tmax, () => next(g, e));
+});
+// bosses: only on his own shot timer (not on reply counters or revenge meters)
+{ const plainRing = bossRing; bossRing = function (g, b, frac, num, x, y, grey) {
+    if (grey || !(b.st > 0) || b.revMax || !(frac > 0)) return plainRing(g, b, frac, num, x, y, grey);
+    heatRing(g, b, x != null ? x : b.x, y != null ? y : b.footY - 18 * b.s + b.dy - 18, 13, b.st, b.st / frac, () => plainRing(g, b, frac, num, x, y, grey)); }; }
 
 /* ---- outlaws: after his usual ring, flash it and glint his gun when he's about to fire ---- */
 PIPES.drawEnemyRing.around('180_shot_warn', 9000, function (next, g, e) {
@@ -146,3 +176,5 @@ GAME_HUD.add(new WarnEdgeWidget());
 HOTEL_HUD.add(new WarnEdgeWidget());
 
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOT_WARN, swShot });
+
+if (window.__TESTMODE) Object.assign(window.__DGX, { RING_MEM, heatRing });
