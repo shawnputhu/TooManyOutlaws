@@ -45,7 +45,7 @@ function jStage(g,P,i,y0){const lock=!jBeat(i),x=P.x+24,w=P.w-48,ph=170;jFrame(g
  jTitle(g,`${i+1} · ${STAGES[i].name}`,x,y0+ph+6,18);const cy=para(g,'“'+JT['s'+(i+1)].cap+'”',x,y0+ph+32,w,13,'#6e4420',{italic:1});jStageNotes(g,i,x,cy+8,w)}
 // what's new at each location: outlaws, mechanics and the boss (shown under the stage picture once beaten)
 const JSTN=[
- {o:'Greenhorns (1 hit), and Bluecoats with hostages.',m:'W pops out and ducks; S pops out in Dead-eye. A or D picks a gun; right-click reloads. Shoot the Bluecoat, not his hostage.',b:'Mad Dog McCrae: wait for DRAW!, then fire both guns.'},
+ {o:'Greenhorns (1 hit), and Bluecoats with hostages.',m:'W pops out and ducks; S pops out in Dead-eye. A or D picks a gun; right-click reloads. Shoot the Bluecoat, not his hostage.',b:'Mad Dog McCrae: he builds his own crate cover. Ignore his quick peeks; shoot when he really comes up.'},
  {o:'Bluecoats (2 hits): his bandolier soaks your first shot. He patrols the street or stands his ground.',m:'Outlaws now lean out of the tower and rooftops.',b:'Long Rifle Lou: pop out to draw his fire, duck fast, then shoot him while he reloads.'},
  {o:'Bottle Slingers (2 hits, one bandolier) throw bottles from windows and rooftops: shoot them out of the air. Lots of ten-gallon hats.',m:'Crows swoop for every power-up. Shoot the crow before it flies off with it.',b:'Silas Crow: shoot him any time, and shoot the bell rope to stop him ringing in more outlaws.'},
  {o:'Jumpers: they dive in and roll away from your first shot, then lie on their side, guns out. One more hit drops them.',m:'More outlaws at once, from doors, windows and rooftops.',b:'Deputy Dunn: hides behind his shield and leans out either side, with a hostage nearby.'},

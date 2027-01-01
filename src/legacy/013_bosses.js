@@ -12,7 +12,7 @@ function bossFlash(b){return b.inv>0&&Math.floor(b.inv*10)%2===0}
 /** The boss's hit box: 12 game pixels wide and 18 tall at his size. */
 function bossRect(b){return{x:b.x-6*b.s,y:b.footY-18*b.s+b.dy,w:12*b.s,h:18*b.s}}
 /** Draws a boss: his sprite (white while flashing), mirrored if he faces left, cut to a clip area if given, with his bullet holes. */
-function drawBoss__core(g,b,spr,o){o=o||{};const s=b.s,x0=b.x-8*s,y0=b.footY-20*s+b.dy;g.save();if(o.clip){g.beginPath();g.rect(o.clip.x,o.clip.y,o.clip.w,o.clip.h);g.clip()}if(o.alpha!=null)g.globalAlpha=o.alpha;if(b.flip){g.translate(b.x*2,0);g.scale(-1,1)}g.drawImage(bossFlash(b)?whiteOf(spr||SP.boss[b.i]):(spr||SP.boss[b.i]),x0,y0,16*s,20*s);g.restore()}
+function drawBoss__core(g,b,spr,o){o=o||{};const s=b.s,sy=o.sy||1,x0=b.x-8*s,y0=b.footY+b.dy-20*s*sy;/* o.sy: stretch (or squash) him taller, standing on the same spot */g.save();if(o.clip){g.beginPath();g.rect(o.clip.x,o.clip.y,o.clip.w,o.clip.h);g.clip()}if(o.alpha!=null)g.globalAlpha=o.alpha;if(b.flip){g.translate(b.x*2,0);g.scale(-1,1)}g.drawImage(bossFlash(b)?whiteOf(spr||SP.boss[b.i]):(spr||SP.boss[b.i]),x0,y0,16*s,20*s*sy);g.restore()}
 /** Draws the boss's shot timer ring above his head (and remembers how full it was, for bossJolt). */
 function bossRing(g,b,frac,num,x,y,grey){if(!grey){b._rT=G.t;b._rF=frac}ring(g,x!=null?x:b.x,y!=null?y:b.footY-18*b.s+b.dy-18,13,frac,num,grey)}
 /** Big outlined text across the screen (e.g. "DRAW!"). */
@@ -54,24 +54,76 @@ function mdTooLate(){let at=0;for(const[v,d,c]of[['o',0.2,[0.9,0.85]],['e',0.5,[
 function drawKneel(g,b,spr){const s=b.s,x=b.x,fy=b.footY+b.dy;g.save();if(b.flip){g.translate(x*2,0);g.scale(-1,1)}g.imageSmoothingEnabled=false;g.drawImage(bossFlash(b)?whiteOf(spr):spr,0,0,16,14,x-8*s,fy-16*s,16*s,14*s);
  const o=BOSSDEF[b.i].o,P=(a,c,w,h,col)=>{g.fillStyle=col;g.fillRect(x+(a-6)*s,fy+c*s,w*s,h*s)};P(3,-2,3,2,o.pants);P(6,-2,3,1,o.pants);P(6,-1,2,1,o.pants);P(2,0,3,1,o.boots);P(8,-1,3,1,o.boots);g.restore()}
 /**
- * BOSS 1 — MAD DOG McCRAE on Main Street (12 health). He walks in and calls a duel: you're forced out of cover, and you fire
- * both guns on "DRAW!". He ducks behind the wagon to send in his gang, then comes back for another duel.
+ * BOSS 1 — MAD DOG McCRAE on Main Street (12 health): a COVER BATTLE (rev. 2 from the Review Hub, approved Jan 1;
+ * it replaces the old quick-draw duel). As the first boss he teaches the game's most basic rule: wait for the
+ * right moment to pop out and shoot.
+ *   1. Big crates come flying in from off screen and thud down into a low wall in the street.
+ *   2. Mad Dog sprints in and slides into the gap behind them: you SEE him take cover.
+ *   3. He peeks: quick feints (up and straight back down, too quick to hit) bait your first shots; then he really
+ *      comes up, his red ring runs, and he fires when it closes. That's your window: shoot him while he's up.
+ *   4. At 8 health he stays down and calls his gang; clear them and more crates fly in further along the street,
+ *      he dashes over to the new pile, and it starts again.
+ * Nobody shoots while the crates are landing or he's running, so you can watch.
  */
-function bMadDog(){const b=bossBase(0);Object.assign(b,{hp:12,max:12,x:-60,s:6,state:'enter',tx:480,fr:0,frT:0});G.forceOut=true;hint('He wants a duel! Fire both guns (A+D) on DRAW!');
- b.update=BOSS_AI.brain(b,{before:dt=>{b.t+=dt;},
-  phases:{enter:dt=>{{const d=b.tx-b.x;b.flip=d<0;b.x+=Math.sign(d)*Math.min(Math.abs(d),240*dt);b.frT+=dt;if(b.frT>.15){b.frT=0;b.fr^=1}if(Math.abs(d)<2){b.state='ready';b.st=rand(1.4,2.8);b.flip=false;G.forceOut=true}}},
-  ready:dt=>{{b.st-=dt;if(b.st<=0){b.state='draw';b.st=0.95;SFX.draw();mdDrawVoice();bubble('DRAW!',b.x,b.footY-20*b.s-26,1.2)}}},
-  slide:dt=>{{b.st-=dt;const f=1-Math.max(0,b.st)/0.7,e=1-Math.pow(1-f,2);b.x=b.sx+b.sd*e*240;b.flip=b.sd<0;if(Math.random()<0.6)G.fx.push({k:'dust',x:b.x-b.sd*20,y:b.footY-4,t:0});if(b.st<=0){b.state='getup';b.st=0.35}}},
-  getup:dt=>{{b.st-=dt;if(b.st<=0){b.state='enter';b.tx=480}}},
-  draw:dt=>{{b.st-=dt;if(b.st<=0){bossShoot(b,1,true);pop('Too slow!',480,300,'#d6332a',28);mdTooLate();b.state='ready';b.st=rand(1.5,2.6)}}},
-  retreat:dt=>{{const d=164-b.x;b.flip=d<0;b.x+=Math.sign(d)*Math.min(Math.abs(d),300*dt);b.frT+=dt;if(b.frT>.12){b.frT=0;b.fr^=1}if(Math.abs(d)<2){b.state='hiding';G.forceOut=false;b.minions=spawnMinions(['green','blue'],['ground','pop','window','door']);hint('He ducked behind the wagon. Clear out his gang!')}}},
-  hiding:dt=>{{if(minionsGone(b)){b.state='enter';b.tx=480;G.forceOut=true;hint('He is back! Wait for DRAW!')}}}}});
- b.draw=g=>{if(b.state==='hiding')return;if(b.state==='slide'){drawKneel(g,b,SP.bossAim[0]);return}const walk=b.state==='enter'||b.state==='retreat';drawBoss(g,b,walk?SP.bossWalk[b.fr]:(b.state==='draw'?SP.bossAim[0]:SP.boss[0]))};
- b.front=g=>{if(b.state==='ready')bigText(g,'Ready...','#fff8ec',180,54);if(b.state==='draw')bigText(g,'DRAW!','#f2c94c',180,84)};
- b.hit=(x,y,dmg,both)=>{if(b.state==='hiding'||!inR(x,y,bossRect(b)))return false;
-  if(b.state==='draw'){bossDamage(b,both?Math.max(4,dmg+2):dmg+1,x,y);pop(both?'Quick draw!':'Fire both guns!',b.x,b.footY-140,'#f2c94c',24);if(b.hp>0)b.state='retreat';return true}
-  if(b.state==='ready'){pop('Too early!',480,300,'#d6332a',28);b.state='slide';b.st=0.7;b.sx=b.x;b.sd=b.x>480?-1:b.x<480?1:pick([-1,1]);SFX.scrape&&SFX.scrape();return true}
-  pop('Wait for the draw!',b.x,b.footY-140,'#fff8ec',18);return true};
+/** MD_COVER: every number for the fight in one place (seconds unless said). */
+const MD_COVER={hp:12,gangAt:8,
+ crate:50,              // one crate's size on screen (px); a pile is three in a row
+ pile1:420,pile2:690,   // where the middle crate of his first and second piles lands (x): clear of the street's barrels
+ foot:400,              // the ground line where the crates (and he) stand: up the street, above your gun hands
+ fly:0.6,flyGap:0.35,   // each crate's flight time, and the gap between throws
+ runSpeed:420,slide:0.45,// his sprint (px/s), and the slide into cover
+ peekGap:[0.9,1.7],     // hidden this long between peeks
+ feint:0.32,feintGap:[0.35,0.7],feintOdds:0.75,   // a feint's length, the pause after one, and how often he feints first
+ rise:0.22,ring:2.1,duck:0.18};                   // rising for real, his red ring while he's up, ducking back down
+function bMadDog(){const b=bossBase(0),M=MD_COVER;Object.assign(b,{hp:M.hp,max:M.hp,x:-80,s:5,state:'build',fr:0,frT:0,peeks:0,wait:0,ring:M.ring,gangDone:false});G.forceOut=false;
+ /** pileAt: a new crate pile: three crates, each with where it flies from (off screen right) and where it lands. */
+ const pileAt=x=>({x,top:M.foot-M.crate,crates:[-1,0,1].map((k,i)=>({tx:x+k*M.crate-M.crate/2,ty:M.foot-M.crate,x0:1010+i*30,y0:120+i*20,t:-i*M.flyGap,landed:false,squash:0}))});
+ b.pile=pileAt(M.pile1);hint('Something\'s coming from the right…');
+ /** how far he sinks when he's down behind the pile: all of him below its top edge */
+ const hideDy=()=>20*b.s-(M.foot-b.pile.top)+6;
+ const R2=a=>rand(a[0],a[1]);
+ b.footY=M.foot;
+ b.update=BOSS_AI.brain(b,{before:dt=>{b.t+=dt;b.st+=dt;b.pile.crates.forEach(c=>{if(c.squash>0)c.squash=Math.max(0,c.squash-dt*5)})},
+  phases:{
+   // 1. the crates arc in from off screen, spinning, one after another; each lands with a thud, a squash and dust
+   build:dt=>{if(b.oldPile)b.dy=20*b.s-(M.foot-b.oldPile.top)+6;let all=true;b.pile.crates.forEach(c=>{c.t+=dt;if(c.t<0){all=false;return}if(c.landed)return;const k=Math.min(1,c.t/M.fly);
+     c.cx=c.x0+(c.tx-c.x0)*k;c.cy=c.y0+(c.ty-c.y0)*k-Math.sin(k*Math.PI)*140;c.rot=(1-k)*4;
+     if(k>=1){c.landed=true;c.cx=c.tx;c.cy=c.ty;c.rot=0;c.squash=1;G.shake=Math.max(G.shake||0,3);noise(0.12,180,0.14);tone(70,0.12,'sine',0.1,40);G.fx.push({k:'dust',x:c.tx+M.crate/2,y:M.foot-4,t:0})}else all=false});
+    if(all){b.state='run';b.st=0;b.slideT=0;if(b.x<0||b.x>960)b.x=b.gangDone?1020:-80;b.dy=0;b.oldRun=!!b.oldPile;pop(b.gangDone?'He\'s found new cover!':'That\'s Mad Dog McCrae!',480,260,'#d6332a',26)}},
+   // 2. he sprints in, then slides the last stretch into the gap behind the crates (kicking up dust)
+   run:dt=>{const d=b.pile.x-b.x,dir=Math.sign(d)||1;b.flip=dir<0;
+    if(Math.abs(d)>110){b.x+=dir*M.runSpeed*dt;b.frT+=dt;if(b.frT>0.1){b.frT=0;b.fr^=1}}
+    else{b.slideT+=dt;b.x+=dir*Math.max(60,330*(1-b.slideT/M.slide))*dt;if(Math.random()<0.7)G.fx.push({k:'dust',x:b.x-dir*20,y:M.foot-4,t:0});
+     if(b.slideT>=M.slide||Math.abs(d)<4){b.x=b.pile.x;b.flip=false;b.dy=hideDy();b.state='hidden';b.wait=0.9;b.peeks=1;hint('Ignore his quick peeks. Shoot when he really comes up!')}}},
+   // 3. behind cover: hidden → (feints) → rise → up (his ring runs; you can hit him) → he fires → duck → hidden
+   hidden:dt=>{b.dy=hideDy();b.wait-=dt;if(b.wait<=0){if(b.peeks>0){b.state='feint';b.st=0;b.peeks--}else{b.state='rise';b.st=0;b.ring=M.ring*rand(0.85,1.15)}}},
+   feint:dt=>{const H=hideDy(),k=Math.min(1,b.st/M.feint);b.dy=H*(1-Math.sin(k*Math.PI)*0.85);if(b.st>=M.feint){b.state='hidden';b.wait=R2(M.feintGap)}},
+   rise:dt=>{const H=hideDy();b.dy=H*(1-Math.min(1,b.st/M.rise));if(b.st>=M.rise){b.state='up';b.st=0;b.dy=0}},
+   up:dt=>{b.dy=0;if(b.st>=b.ring){bossShoot(b,1);if(playerExposed())mdTooLate();b.state='duck';b.st=0}},
+   duck:dt=>{b.dy=hideDy()*Math.min(1,b.st/M.duck);if(b.st>=M.duck){b.state='hidden';b.wait=R2(M.peekGap);b.peeks=Math.random()<M.feintOdds?1+(Math.random()<0.35?1:0):0}},
+   // 4. his gang: he stays down; when they're all down, a new pile flies in further along and he runs to it
+   gang:dt=>{b.dy=hideDy();if(minionsGone(b)){b.oldPile=b.pile;b.pile=pileAt(M.pile2);b.state='build';b.st=0;hint('More crates incoming!')}}}});   // the first pile stays in the street; he waits behind it while the new one lands
+ /** drawCrate: one crate, rotating while it flies, squashed for a moment when it lands. */
+ const drawCrate=(g,c)=>{if(c.t<0)return;const S=M.crate,sq=c.squash||0,w=S*(1+0.12*sq),h=S*(1-0.12*sq);g.save();g.translate((c.cx??c.x0)+S/2,(c.cy??c.y0)+S);g.rotate(c.rot||0);g.imageSmoothingEnabled=false;g.drawImage(SP.p.crate,-w/2,-h,w,h);g.restore()};
+ b.draw=g=>{const behind=['hidden','feint','rise','up','duck','gang'].includes(b.state),waiting=b.state==='build'&&b.oldPile;
+  if(b.oldPile)b.oldPile.crates.forEach(c=>drawCrate(g,c));                      // his first pile, left standing in the street
+  if(waiting){drawBoss(g,b,SP.boss[0],{clip:{x:0,y:0,w:960,h:b.oldPile.top+2}})}   // crouched behind it while the new crates land
+  else if(b.state!=='build'&&b.x>-60&&b.x<1020){
+   if(b.state==='run'&&b.slideT>0){drawKneel(g,b,SP.bossAim[0])}   // leaning back into the slide
+   else{const aim=b.state==='up'&&b.ring-b.st<0.8,spr=b.state==='run'?SP.bossWalk[b.fr]:aim?SP.bossAim[0]:SP.boss[0];
+    // rising up for real: a little stretch (squash and stretch); clipped at the crates' top so he's really behind them
+    const st=b.state==='rise'?0.06*Math.sin(Math.min(1,b.st/M.rise)*Math.PI):0;
+    drawBoss(g,b,spr,behind?{clip:{x:0,y:0,w:960,h:b.pile.top+2},sy:1+st}:{})}}
+  b.pile.crates.forEach(c=>drawCrate(g,c))};
+ b.front=g=>{if(b.state==='up'){const left=b.ring-b.st;bossRing(g,b,left/b.ring,Math.ceil(left),b.x,b.pile.top-20*b.s+M.foot-b.pile.top-20)}};
+ b.hit=(x,y,dmg)=>{const P=b.pile,onPile=x>P.x-M.crate*1.5&&x<P.x+M.crate*1.5&&y>P.top&&y<M.foot;
+  // his quick peeks can't be hit: that's the lesson (wait for him to come up for real)
+  if(b.state==='feint'&&Math.abs(x-b.x)<12*b.s&&y<P.top+20){pop('Missed! He ducked',b.x,P.top-40,'#fff8ec',18);G.fx.push({k:'spark',x,y:P.top+8,t:0});return true}
+  if((b.state==='up'||b.state==='rise')&&y<P.top&&inR(x,y,bossRect(b))){bossDamage(b,dmg,x,y);
+   if(b.hp>0){if(b.hp<=M.gangAt&&!b.gangDone){b.gangDone=true;b.state='gang';b.minions=spawnMinions(['green','blue'],['ground','pop','window','door']);pop('Get him, boys!',480,260,'#d6332a',26);hint('His gang! Clear them out.')}
+    else{b.state='duck';b.st=0}}return true}
+  if(onPile&&P.crates.every(c=>c.landed)){G.fx.push({k:'spark',x,y,t:0});tone(900,0.05,'square',0.03,500);return true}   // a bullet thunks into his crates
+  return false};
  return b}
 
 /**
