@@ -23,5 +23,5 @@ async def main():
         for k in range(N):
             u = await pg.evaluate("t => { const X = window.__DGX; X.dzeFrame(t, (d, pose) => window.__H[d + '_both_' + pose]); return X.gsLR().toDataURL('image/png'); }", k / FPS)
             sheet.paste(Image.open(io.BytesIO(base64.b64decode(u.split(',')[1]))).convert('RGB').resize((320, 180), 0), (k % COLS * 320, k // COLS * 180))
-        sheet.save(os.path.join(ROOT, 'sprites/dozen/ending.webp'), quality=82, method=6); print(pg.errs, sheet.size, os.path.getsize(os.path.join(ROOT, 'sprites/dozen/ending.webp')) // 1024, 'KB'); await b.close()
+        sheet.save(os.path.join(ROOT, 'sprites/dozen/ending.webp'), lossless=True, quality=100, method=6)   # lossless: crisp pixels, and smaller than lossy here; print(pg.errs, sheet.size, os.path.getsize(os.path.join(ROOT, 'sprites/dozen/ending.webp')) // 1024, 'KB'); await b.close()
 asyncio.run(main())
