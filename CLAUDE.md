@@ -89,9 +89,17 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   good eye, black hat, purple duster.
 - **Baxter Scruffs**: High Noon's coach, a Buster Scruggs parody. Long smiling face, tall cream hat, brown hair, red
   kerchief, blue shirt, guitar on his back, confident stride. Smiles by default.
-- **René Rondo**: the tutorial's recurring outlaw, secretly the purple challenger's brother. Grey duster, face wrapped
-  in bandages except an eye slit, solid gold eyes, black hat with a white band.
+- **René Rondo**: the tutorial's recurring outlaw, secretly the purple challenger's brother. More bandages every lesson; in the
+  last one he's wrapped except an eye slit, solid gold eyes, black hat with a white band, in a duster. His clothes are his
+  ring's speed colour (`RENE_SPEED` in `sprites/outlaw/outlaw.py`, in step with `BX_LESSONS` in `220_baxter_tutorial.js`).
 - **Planned:** the Echo Siblings, Jerry Echo and Mary Echo, a possible later boss team.
+
+## Story scenes and High Noon
+
+- **A new cutscene** is a list of shots played by `src/game/206_story_scene.js`; sprites come from `205_scene_cast.js`. After
+  changing a sprite, run its script, then `tools/pack_scenes.py`, then build. New pictures also go in `sw.js`'s CORE list.
+- **High Noon rules Shawn has set:** no disarming; staring raises a man's nerve but never makes him pick you.
+- The main menu still says High Noon is coming soon, until the three shooting styles are in.
 
 ## Where the current state lives
 

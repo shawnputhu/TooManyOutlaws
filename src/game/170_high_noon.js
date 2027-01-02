@@ -21,7 +21,7 @@ const W21={
  bando:[[0,'No bandoliers'],[1,'One bandolier'],[2,'Two bandoliers (crossed)']]};
 const w21col=(list,k)=>(list.find(x=>x[0]===k)||[])[1];
 const W21K=4,W21OY=4;
-function w21spr(L){const K=W21K,OY=W21OY;return mkS(12*K,(18+OY)*K,(R0,g)=>{const R=(x,y,w,h,c)=>R0(x*K,y*K,w*K,h*K,c);const o=Object.assign({},TIERS[L.shirt]);o.brow=0;o.band='#2b1d14';const bc=L.band==='none'?null:w21col(W21.band,L.band);o.mask=null;
+function w21spr(L){const K=W21K,OY=W21OY;return mkS(12*K,(18+OY)*K,(R0,g)=>{const R=(x,y,w,h,c)=>R0(x*K,y*K,w*K,h*K,c);const o=Object.assign({},TIERS[L.shirt]);o.brow=0;o.band='#2b1d14';if(L.gun===false)o.gun=false;if(L.armR===false)o.armR=false;   /* High Noon: guns holstered, his right arm drawn separately so it can move */const bc=L.band==='none'?null:w21col(W21.band,L.band);o.mask=null;
   const hc=L.hat==='none'?null:w21col(W21.hatCol,L.hatCol);
   if(L.hat==='none'||L.hat==='tall'){o.hat=null;o.hairTop=L.hat==='none'?'#5a3a1c':null}else{o.hat=hc;o.wide=L.hat==='tengallon';o.brim=hc}
   ch(R,o,'stand',0,OY);
@@ -170,9 +170,10 @@ const soSfx={on:true,play(k,a){if(!this.on||muted)return;try{const v=a==null?1:a
  else if(k==='tell'){tone(190,0.24,'sawtooth',0.045,140);noise(0.1,1500,0.06)}
  else if(k==='draw'){noise(0.08,3200,0.2);tone(92,0.22,'triangle',0.28,48)}
  else if(k==='whip')noise(0.12,6500,0.12)
- else if(k==='shot'){noise(0.2,1900,0.34);tone(112,0.15,'sine',0.3,44)}
- else if(k==='far')noise(0.26,900,0.22)
+ else if(k==='shot')gunshot(0.9*v)                                  // rev. 5: the big layered revolver shot
+ else if(k==='far')gunshot(0.6*v,{far:true})
  else if(k==='fall')noise(0.3,380,0.16)}catch(e){}}};
+
 const soEnc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const soDec=t=>JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/-/g,'+').replace(/_/g,'/')))));
 const soPlat=()=>matchMedia('(pointer:coarse)').matches?'Mobile':'PC';
@@ -183,18 +184,18 @@ const SO_STY={
 };
 const SO_KEYS=['fan','roll','cock'];
 function soRand(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
-const AR_VER=8;   // 8 (Jan 1, 2027): watching a man no longer makes him look back at you. Replays from older rules can't play
+const AR_VER=9;   // 9 (Jan 2, 2027): no disarming, a third shot always at you, a head start for the man who filled first, your stare never makes a Wide man pick you. Replays from older rules can't play
 const AR_STEP=1/60;
 const SO_EYES={angry:{name:'Angry',col:'#c23b22',rule:'stares at his grudge and shoots him first',short:'shoots his grudge'},
- sad:{name:'Sad',col:'#4a90c8',rule:'shoots whoever he is looking at when it breaks',short:'shoots who he looks at'},
- wide:{name:'Wide',col:'#b88a10',rule:'shoots whoever is looking at him when it breaks',short:'shoots who looks at him'},
+ sad:{name:'Worried',col:'#4a90c8',rule:'shoots whoever he is looking at when it breaks',short:'shoots who he looks at'},   // renamed Dec 30 (was Sad); the key stays 'sad' so old codes load
+ wide:{name:'Wide',col:'#b88a10',rule:'shoots the outlaw who is looking at him when it breaks',short:'shoots who watches him'},
  squint:{name:'Squint',col:'#8a5cc2',rule:'eyes dart; shoots whoever touched his gun first',short:'shoots the first to touch'}};
 const SO_EK=['angry','sad','wide','squint'];
 const SO_SPD={green:{name:'Green',fill:15,refill:4,col:'#5a9a40'},blue:{name:'Blue',fill:12.5,refill:3,col:'#3f72c0'},yellow:{name:'Yellow',fill:10,refill:2,col:'#f2c94c'},
  orange:{name:'Orange',fill:7.5,refill:1.5,col:'#e8862a'},red:{name:'Red',fill:5,refill:1,col:'#c0392b'},purple:{name:'Purple',fill:2.5,refill:0.5,col:'#8e44ad'}};
 const SO_SK=['green','blue','yellow','orange','red','purple'];
 const AR_SPR={};
-function arSpr(sp,i){const k=sp+'_'+(i%3);return AR_SPR[k]||(AR_SPR[k]=w21spr({hat:['tengallon','tall','normal'][i%3],hatCol:['black','brown','tan'][i%3],band:'none',eyes:'both',shirt:sp,bando:i%3,hair:'none'}))}
+function arSpr(sp,i){const k=sp+'_'+(i%3);return AR_SPR[k]||(AR_SPR[k]=w21spr({hat:['tengallon','tall','normal'][i%3],hatCol:['black','brown','tan'][i%3],band:'none',eyes:'both',shirt:sp,bando:i%3,hair:'none',gun:false,armR:false}))}
 const SO_DIFF={buckaroo:{name:'Buckaroo',kid:true,gaze:false,rings:false},pilgrim:{name:'Pilgrim',kid:false,gaze:false,rings:true},gunslinger:{name:'Gunslinger',kid:false,gaze:true,rings:true}};
 const SO_DK=['buckaroo','pilgrim','gunslinger'];
 const AR_ROWX=[-12,0,3];
@@ -212,12 +213,13 @@ const AR_YOU_T=[['hold','Hand: creeps to the grip while held (/s)',0.05,1,0.01,0
  ['twitch','Twitch: eyes stay on you (s)',0.1,2,0.05,0.6],['push','Your moving hand pushes their nerve (×)',0,1.5,0.05,0.35],['drawRest','Your draw, hand at rest (s)',0.03,0.4,0.01,0.15],
  ['drawFull','Your draw, hand on the grip (s)',0.02,0.4,0.01,0.06],['deStart','Dead-eye bar at start',0,1,0.05,0]];
 const AR_G_T=[['tension','Tension length (s)',3,15,0.5,8],['tellAt','Warning starts at nerve',0.6,0.98,0.01,0.9],['tellMin','Warning lasts at least (s)',0,1,0.05,0.45],
- ['freeze','Freeze when someone touches (s)',0,0.6,0.02,0.2],['cut','Whip-cut (s)',0.05,0.4,0.01,0.14],['notch','One notch (s)',0.1,1,0.05,0.5],['lead','Every ring: extra wait before the notches start (s)',0,1.5,0.05,0]/* was 0.5 s; 0 since Dec 29, so a shot is just 0.5 s × the empty notches */];
+ ['freeze','Freeze when someone touches (s)',0,0.6,0.02,0.2],['cut','Whip-cut (s)',0.05,0.4,0.01,0.14],['notch','One notch (s)',0.1,1,0.05,0.5],['lead','Every ring: extra wait before the notches start (s)',0,1.5,0.05,0]/* was 0.5 s; 0 since Dec 29, so a shot is just 0.5 s × the empty notches */,
+ ['leadFirst','The man whose ring filled: extra wait, Gunslinger (s)',0,1.5,0.05,0.5],['leadFirstP','The man whose ring filled: extra wait, Pilgrim and Buckaroo (s)',0,1.5,0.05,0.75]/* Dec 30: only the first to fill gets this. 0.5 s ≈ an average player's time to react, aim and click; Pilgrim gets more */];
 const AR_K_T=[
  ...SO_SK.flatMap(k=>[['f_'+k,SO_SPD[k].name+': ring fills on his own in (s)',1,80,0.5,SO_SPD[k].fill,'Speeds (colours)'],['r_'+k,SO_SPD[k].name+': refills after his first shot in (s)',0.1,8,0.1,SO_SPD[k].refill,'Speeds (colours)']]),
  ...SO_KEYS.flatMap(k=>{const S0=SO_STY[k],n=S0.name;return [['per_'+k,n+': time between shots (s)',0.05,0.5,0.005,S0.per,'Rapid fire'],['spr_'+k,n+': spread (px)',0,40,0.5,S0.spread,'Rapid fire'],['grow_'+k,n+': spread grows per shot (px)',0,15,0.5,S0.grow,'Rapid fire'],['climb_'+k,n+': muzzle climbs per shot (px)',0,12,0.5,S0.climb,'Rapid fire'],['reaim_'+k,n+': wide-swing penalty (× 14 px)',0,3,0.1,S0.reaim,'Rapid fire']]}),
  ['gz','Gun view: lens zoom (×)',1,1.6,0.05,1.15,'Gun view and score'],['gun2','Gun 2 comes up after 6 shots (s)',0,1,0.05,0.25,'Gun view and score'],['deSlow','Dead-eye: time runs at (×)',0.1,1,0.05,0.4,'Gun view and score'],['deSpread','Dead-eye: your spread (×)',0,1,0.05,0.25,'Gun view and score'],
- ['endBeat','After the last shot, hold the view (s)',0,2,0.05,0.6,'Gun view and score'],['sKO','Score: an outlaw down',0,1000,10,100,'Gun view and score'],['sDis','Score: an outlaw disarmed',0,1000,10,250,'Gun view and score'],['sNotch','Score: per notch left on his ring',0,200,5,25,'Gun view and score'],
+ ['endBeat','After the last shot, hold the view (s)',0,2,0.05,0.6,'Gun view and score'],['cueBeat','Speed cue: his ring beats at his pace (0 off · 1 on)',0,1,1,1,'Speed cues'],['cueBody','Speed cue: his body fidgets at his pace (0 · 1)',0,1,1,0,'Speed cues'],['cueTrail','Speed cue: a trail on his ring\'s fill (0 · 1)',0,1,1,1,'Speed cues'],['sKO','Score: an outlaw down',0,1000,10,100,'Gun view and score'],['sNotch','Score: per notch left on his ring',0,200,5,25,'Gun view and score'],
  ['lean','Camera lean at most (×)',0,0.15,0.005,0.045,'Gamefeel'],['vig','Dark edges at most',0,1,0.05,0.6,'Gamefeel'],['hbAt','Heartbeat starts at danger',0,1,0.05,0.15,'Gamefeel'],['hbFast','Heartbeat: fastest gap (s)',0.2,1.2,0.05,0.45,'Gamefeel'],['edge','Edge pulse fades in (s)',0.1,2,0.05,0.4,'Gamefeel'],
  ['wLo','Pilgrim / Buckaroo pace: slowest (×)',0.1,1,0.05,0.5,'Gamefeel'],['wHi','Pilgrim / Buckaroo pace: fastest (×)',1,3,0.05,1.5,'Gamefeel'],['wT','Pilgrim / Buckaroo pace: changes about every (s)',0.2,4,0.1,1,'Gamefeel']];
 const arDefaults=list=>Object.fromEntries(list.map(r=>[r[0],r[5]]));
@@ -236,7 +238,7 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
  // m = one outlaw. eye = who he's looking at (an index, or AR_YOU); eyeT = time until his eyes move on;
  // flick = 1 → 0 just after his eyes jump (the cue); grudge = Angry's target;
  // downT = when he went down (for the fall); mf = when he last fired (muzzle flash)
- const men=S.men.map((d,i)=>{const sp=AR_SPOTS[d.spot],sc=SO_SPD[d.sp]?d.sp:'yellow';return {i,d,sp,x:sp.x,foot:sp.foot,s:sp.s,e:d.e,t:d.t,spd:sc,climb:1/K['f_'+sc],refill:K['r_'+sc],nerve:d.t.start,prev:d.t.start,alive:true,dis:false,ko:false,
+ const men=S.men.map((d,i)=>{const sp=AR_SPOTS[d.spot],sc=SO_SPD[d.sp]?d.sp:'yellow';return {i,d,sp,x:sp.x,foot:sp.foot,s:sp.s,e:d.e,t:d.t,spd:sc,climb:1/K['f_'+sc],refill:K['r_'+sc],nerve:d.t.start,prev:d.t.start,alive:true,ko:false,
   eye:AR_YOU,eyeT:0.4+R()*0.8,twitch:0,flick:0,grudge:null,downT:null,mf:null}});
  men.forEach(m=>{const others=men.filter(x=>x!==m).map(x=>x.i);
   if(m.e==='angry'){const gd=m.d.grudge;m.grudge=(gd===AR_YOU||(gd!=null&&men[gd]&&gd!==m.i))?gd:[AR_YOU,...others][Math.floor(R()*(others.length+1))];m.eye=m.grudge}
@@ -247,14 +249,17 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
   you:{yn:0,prev:0,twitch:0,dDown:-1,look:null,de:S.y.deStart},brk:null,shots:[],nextShot:0,deOn:0,deUsed:false,youDead:false,youHitT:null,missed:0,missT:null,log:[],score:0,res:null,style:'roll',endT:null};
  const xOf=id=>id===AR_YOU?AR_YX:men[id].x,nm=id=>id===AR_YOU?'you':AR_SPOTS[men[id].d.spot].name;
  sim.nm=nm;
- // can this man still be shot / does he still shoot? (a disarmed or downed man is out of it)
- const armed=id=>id===AR_YOU?!sim.youDead:men[id].alive&&!men[id].dis;sim.armed=armed;
+ // can this man still be shot / does he still shoot? (a downed man is out of it)
+ const armed=id=>id===AR_YOU?!sim.youDead:men[id].alive;sim.armed=armed;
  // ---- who he shoots: k = 0 his first shot (by his eye type), k = 1 his second (the first toucher) ----
+ // Your stare never picks you as a target (Jan 1 and 2, Shawn's call): only the OUTLAWS watching a Wide man count.
  // If his first target is already out, his first shot goes straight to his second target.
+ // k = 2 his third shot: always you, if neither of his first two went at you (so the last one standing has to be you)
  sim.pick=(m,k)=>{const first=sim.brk?sim.brk.who:null,ok=id=>id!=null&&id!==m.i&&armed(id);
-  const eb=sim.brk?m.eb:m.eye,lookers=sim.brk?m.lookers:[...(sim.you.look===m.i?[AR_YOU]:[]),...men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i)];
+  if(k===2)return m.atYou||!armed(AR_YOU)?[null,'he already shot at you']:[AR_YOU,'third: always you'];
+  const eb=sim.brk?m.eb:m.eye,lookers=sim.brk?m.lookers:men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i);
   let t0,w0;if(m.e==='angry'){t0=m.grudge;w0='Angry: his grudge'}else if(m.e==='sad'){t0=eb;w0='Sad: the one he was looking at'}
-  else if(m.e==='wide'){t0=lookers.filter(ok).sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]??null;w0='Wide: the one looking at him'}else{t0=first;w0='Squint: the first to touch his gun'}
+  else if(m.e==='wide'){t0=lookers.filter(ok).sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]??null;w0='Wide: the outlaw looking at him'}else{t0=first;w0='Squint: the first to touch his gun'}
   // his second target: the first toucher (a Squint already went for him, so his second goes where his eyes were);
   // if he IS the first toucher, his second also goes where his eyes were
   const sq=m.e==='squint'||first===m.i,t1=sq?eb:first,w1=sq?'where his eyes were':'the first to touch his gun';
@@ -262,34 +267,38 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
   return ok(t1)?[t1,'second: '+w1]:[null,'nobody left he\'d shoot']};
  // ---- someone touches his gun: the break. Freeze his nerve, eyes and lookers; schedule every man's two shots ----
  sim.doBreak=who=>{const y=sim.you,G=S.g;sim.brk={who,step:sim.step};
-  men.forEach(m=>{m.eb=m.eye;m.lookers=[...(y.look===m.i?[AR_YOU]:[]),...men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i)];
-   const n=Math.max(0,Math.min(1,m.nerve))*8;m.nb=n;m.t1=G.lead+G.notch*(8-n);m.t2=m.t1+m.refill;/* C: the ring empties at his first shot, then refills at his colour's speed */m.f1=m.f2=false});
+  men.forEach(m=>{m.eb=m.eye;m.lookers=men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i);
+   const n=Math.max(0,Math.min(1,m.nerve))*8;m.nb=n;m.t1=G.lead+(m.i===who?((S.diff||'gunslinger')==='gunslinger'?(G.leadFirst??0.5):(G.leadFirstP??0.75)):0)+G.notch*(8-n);   /* his head start depends on the difficulty */m.t2=m.t1+m.refill;/* C: the ring empties at his first shot, then refills at his colour's speed */
+   m.t3=m.t2+m.refill;/* Dec 30: and once more for his third shot, which is always at you (unless one of the first two already was) */m.f1=m.f2=m.f3=false;m.atYou=false});
   sim.ph='cut';sim.pt=0;sim.nextShot=S.y.drawRest+(S.y.drawFull-S.y.drawRest)*y.yn;sim.fx.push(['draw'])};
  // ---- your shot: spread from the style, the shot count and the swing. It lands on whoever is IN FRONT at that point ----
  sim.fire=(ax,ay)=>{const St=arSty(S,sim.style),n=sim.shots.length;if(n>=12||sim.pt<sim.nextShot)return;const prev=sim.shots[n-1],swing=prev?Math.hypot(ax-prev.ax,ay-prev.ay):0;
   const sp=St.spread+(n%6)*St.grow+(swing>220?St.reaim*14:0),a=R()*Math.PI*2,r=R()*sp*(sim.deOn>0?K.deSpread:1);const x=ax+Math.cos(a)*r,y=ay+Math.sin(a)*r-(n%6)*St.climb;
-  const h=sim.hitAt(x,y);sim.shots.push({t:sim.pt,ax,ay,x,y,hit:h?h.i:null,hand:!!(h&&h.hand)});sim.fx.push(['shot']);sim.nextShot=sim.pt+St.per+(n===5?K.gun2:0);   // gun 2 comes up after 6 shots
-  if(h&&armed(h.i)){const m=men[h.i],left=Math.max(0,((m.f1?m.t2:m.t1)-sim.pt)/S.g.notch);   // notches left on his ring = your speed bonus
-   if(h.hand){m.dis=true;sim.log.push({by:AR_YOU,tgt:m.i,t:sim.pt,you:true,dis:true,why:'shot the gun from his hand'});sim.score+=K.sDis+Math.round(left*K.sNotch)}
-   else{m.alive=false;m.ko=D.kid;m.downT=sim.pt;sim.log.push({by:AR_YOU,tgt:m.i,t:sim.pt,you:true,why:'your shot'});sim.score+=K.sKO+Math.round(left*K.sNotch)}}};
+  const h=sim.hitAt(x,y);sim.shots.push({t:sim.pt,ax,ay,x,y,hit:h?h.i:null});sim.fx.push(['shot']);sim.nextShot=sim.pt+St.per+(n===5?K.gun2:0);   // gun 2 comes up after 6 shots
+  if(h&&armed(h.i)){const m=men[h.i],left=Math.max(0,((m.f2?m.t3:m.f1?m.t2:m.t1)-sim.pt)/S.g.notch);   // notches left on his ring = your speed bonus
+   m.alive=false;m.ko=D.kid;m.downT=sim.pt;sim.log.push({by:AR_YOU,tgt:m.i,t:sim.pt,you:true,why:'your shot'});sim.score+=K.sKO+Math.round(left*K.sNotch)}};
  // (in the gun view the men are seen through a tighter lens, so hits are tested where they're drawn there)
- // returns {i, hand}: a drawn gun hand (tested first, nearest man wins) DISARMS; otherwise the nearest body in front takes it
- sim.hitAt=(x,y)=>{let best=null,hand=false;const up=men.filter(m=>m.alive);for(const m of up){const z=stZoom(m.x,m.foot,m.s,AR_GZ);if(!m.dis&&x>z.x+3*z.s&&x<z.x+9*z.s&&y>z.foot-13*z.s&&y<z.foot-9*z.s)if(!best||m.foot>best.foot){best=m;hand=true}}
-  if(!best)for(const m of up){const z=stZoom(m.x,m.foot,m.s,AR_GZ);if(x>z.x-6*z.s&&x<z.x+6*z.s&&y>z.foot-22*z.s&&y<z.foot)if(!best||m.foot>best.foot)best=m}return best?{i:best.i,hand}:null};
+ // returns {i}: the man nearest the front whose body, or his raised gun arm, is under that point. A hit anywhere on him
+ // puts him down (Jan 2: shooting the gun out of his hand is gone; it was never taught and left men standing, which
+ // confused the result).
+ sim.hitAt=(x,y)=>{let best=null;for(const m of men){if(!m.alive)continue;const z=stZoom(m.x,m.foot,m.s,AR_GZ);
+   const body=x>z.x-6*z.s&&x<z.x+6*z.s&&y>z.foot-22*z.s&&y<z.foot,arm=x>=z.x+6*z.s&&x<z.x+9*z.s&&y>z.foot-13*z.s&&y<z.foot-9*z.s;
+   if((body||arm)&&(!best||m.foot>best.foot))best=m}return best?{i:best.i}:null};
  // an outlaw's bullet is stopped by any standing man across its path (the one nearest the shooter takes it)
  const chest=id=>id===AR_YOU?[AR_YX,AR_YY]:[men[id].x,men[id].foot-13*men[id].s];
  sim.blocker=(by,tgt)=>{const [x0,y0]=chest(by),[x1,y1]=chest(tgt);let best=null,bd=1e9;
   for(const m of men){if(m.i===by||m.i===tgt||!m.alive)continue;const bx0=m.x-5*m.s,bx1=m.x+5*m.s,by0=m.foot-22*m.s,by1=m.foot;
    for(let k=1;k<20;k++){const u=k/20,px=x0+(x1-x0)*u,py=y0+(y1-y0)*u;if(px>bx0&&px<bx1&&py>by0&&py<by1){if(u<bd){bd=u;best=m.i}break}}}return best};
  // ---- an outlaw fires (k = 0 or 1): pick, check for a man in the way, then it lands ----
- const outlawShot=(m,k)=>{let [tgt,why]=sim.pick(m,k);m.mf=sim.pt;sim.fx.push(['far']);if(tgt==null){sim.log.push({by:m.i,tgt:null,t:sim.pt,why});return}
+ const outlawShot=(m,k)=>{let [tgt,why]=sim.pick(m,k);if(tgt==null&&k===2)return;/* no third shot needed: he isn't firing */m.mf=sim.pt;sim.fx.push(['far']);if(tgt==null){sim.log.push({by:m.i,tgt:null,t:sim.pt,why});return}
+  if(tgt===AR_YOU)m.atYou=true;
   const bl=sim.blocker(m.i,tgt);if(bl!=null){tgt=bl;why+=' (blocked: hit the man in the way)'}
   if(tgt===AR_YOU){if(D.kid){sim.missed++;sim.missT=sim.pt;sim.fx.push(['pop',3]);sim.log.push({by:m.i,tgt,t:sim.pt,why,miss:true});return}
    sim.youDead=true;sim.youHitT=sim.pt;sim.fx.push(['fall']);sim.log.push({by:m.i,tgt,t:sim.pt,why});return}
   const v=men[tgt];v.alive=false;v.ko=D.kid;v.downT=sim.pt;sim.fx.push(['fall']);sim.log.push({by:m.i,tgt,t:sim.pt,why})};
  // ---- the summary once the gun view is over ----
- sim.resolve=()=>{const first=sim.brk.who,log=sim.log,left=men.filter(m=>m.alive&&!m.dis).length,win=!sim.youDead&&left===0,yh=log.filter(e=>e.you).length,ys=sim.shots.length;
-  const md=[];if(win)md.push(D.kid?'All rounded up':'Win');if(win&&men.some(m=>m.dis))md.push('Taken alive');if(win&&yh===1)md.push('Let them do the work');if(win&&ys===yh&&ys>0)md.push('Clean six');if(win&&!sim.deUsed)md.push('Cold blood');if(win&&first===AR_YOU)md.push('First on the draw');
+ sim.resolve=()=>{const first=sim.brk.who,log=sim.log,left=men.filter(m=>m.alive).length,win=!sim.youDead&&left===0,yh=log.filter(e=>e.you).length,ys=sim.shots.length;
+  const md=[];if(win)md.push(D.kid?'All rounded up':'Win');if(win&&yh===1)md.push('Let them do the work');if(win&&ys===yh&&ys>0)md.push('Clean six');if(win&&!sim.deUsed)md.push('Cold blood');if(win&&first===AR_YOU)md.push('First on the draw');
   if(D.kid&&!sim.missed)md.push('Not a scratch');
   const killer=log.find(e=>e.tgt===AR_YOU&&!e.miss);
   const stand=D.kid?(left===0?'Yee-haw! All rounded up':'Time\'s up, buckaroo'):left===0&&sim.youDead?'Nobody walks away':win?'Last one standing':sim.youDead?'Shot by '+(killer.by===AR_YOU?'yourself':'the man at '+nm(killer.by)):'Still standing, but so are they';
@@ -336,34 +345,85 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
   if(sim.ph==='cut'){sim.pt+=dt;if(!sim.wh&&sim.pt>=S.g.freeze){sim.wh=1;sim.fx.push(['whip'])}if(sim.pt>=S.g.freeze+S.g.cut){sim.ph='gun';sim.pt=0}return}
   if(sim.ph==='gun'){sim.pt+=dt*(sim.deOn>0?K.deSlow:1);if(inp.de&&y.de>=1&&!sim.deUsed){sim.deUsed=true;sim.deOn=1;y.de=0}
    if(inp.fire&&!sim.youDead)sim.fire(inp.x,inp.y);
-   // the volley: every armed man fires when his ring fills (first shot), then again when it refills (second shot)
-   men.forEach(m=>{if(!armed(m.i))return;if(!m.f1&&sim.pt>=m.t1){m.f1=true;outlawShot(m,0)}else if(m.f1&&!m.f2&&sim.pt>=m.t2){m.f2=true;outlawShot(m,1)}});
+   // the volley: every armed man fires when his ring fills (first shot), again when it refills (second shot), and a
+   // third time at you if neither of those was at you
+   men.forEach(m=>{if(!armed(m.i))return;if(!m.f1&&sim.pt>=m.t1){m.f1=true;outlawShot(m,0)}else if(m.f1&&!m.f2&&sim.pt>=m.t2){m.f2=true;outlawShot(m,1)}else if(m.f2&&!m.f3&&sim.pt>=m.t3){m.f3=true;if(m.atYou||sim.youDead)return;outlawShot(m,2)}});
    // it's over when you're down, nobody armed is left, or every shot has been fired (a short beat after, to see it land)
-   const busy=men.some(m=>armed(m.i)&&!m.f2);if(sim.endT==null&&(sim.youDead||!men.some(m=>armed(m.i))||!busy))sim.endT=sim.pt;
+   const busy=men.some(m=>armed(m.i)&&!(m.f3||(m.f2&&m.atYou)));if(sim.endT==null&&(sim.youDead||!men.some(m=>armed(m.i))||!busy))sim.endT=sim.pt;
    if(sim.endT!=null&&sim.pt-sim.endT>K.endBeat){sim.resolve();sim.ph='done';sim.pt=0;sim.fx.push(['whip'])}return}
   sim.pt+=dt};
  return sim}
+
 const AR_LOOKS=[1,3,0,2,4,1,3,0,2,4,1,3];
 function arDizzy(g,k,x,foot,s,t,spr){g.save();g.translate(x,foot);g.rotate(0.32+Math.sin(t*3)*0.05);g.scale(1,0.72);g.translate(-x,-foot);hnMan(g,k,x,foot,s,{spr,reach:0});g.restore();
  for(let i=0;i<3;i++){const a=t*4+i*Math.PI*2/3,sx=x+Math.cos(a)*6*s+4*s,sy=foot-18.5*s+Math.sin(a)*1.6*s;g.fillStyle='#f2c94c';g.beginPath();for(let j=0;j<10;j++){const q=-Math.PI/2+j*Math.PI/5,rr=j%2?0.6*s:1.5*s;g.lineTo(sx+Math.cos(q)*rr,sy+Math.sin(q)*rr)}g.fill()}}
-function arMan(g,m,x,foot,s,t,o){const k=AR_LOOKS[m.i%AR_LOOKS.length],spr=arSpr(m.spd||'yellow',m.i);
+/**
+ * arBigMan: a duel man drawn with the big 32×40 rig sprites (René Rondo) instead of the small duel sprite. Same height
+ * as the other men (22 sprite rows × s), feet on the same spot. His frame follows the duel: standing → hand on the grip
+ * (once his hand has crept over halfway) → gun out (drawn) → the shot (flash).
+ * Shot (Jan 2): he falls from where he stands. His boots stay on his spot and he topples over them through the fall
+ * frames (sprites/outlaw/outlaw.py, RENE_FALL), his hat flying off on its own. AR_FALL = [frame, when it starts, in
+ * seconds since he was hit]: the lean is held a moment (anticipation), the topple speeds up, then a bounce and he's still.
+ * He falls away from the middle, where your own gun is, so it doesn't cover him (towards it only when he's near the edge).
+ */
+const AR_FALL=[['fall1',0],['fall2',0.09],['fall3',0.17],['fall4',0.23],['fall5',0.28],['fall6',0.34],['fall5',0.41],['fallen',0.47]];
+function arBigMan(g,m,x,foot,s,t,o,look){
+ const px=22*s/37,sq=o.sq||0,dy=o.dy||0;              // px = one sprite pixel on screen (his figure fills rows 1–37 of 40)
+ g.save();g.imageSmoothingEnabled=false;
+ if(!m.alive){const k=Math.max(0,o.now-(m.downT??0));let fr='fall1';AR_FALL.forEach(([n,at])=>{if(k>=at)fr=n});const im=OL_IMG(look,fr,true);
+  if(im.complete&&im.width){const w=im.width/2*px,h=im.height/2*px,land=fr==='fall5'&&k<0.34?0.12:0;      // large frames are drawn at 2×, so half their size = sprite pixels; land = the squash as he hits the dirt
+   g.translate(x,foot+1);g.scale((x>200&&(x<480||x>760)?-1:1)*(1+land*0.5),1-land);g.drawImage(im,-20*px,-h,w,h)}          // 20 = the column his boots stand on
+  g.restore();return}
+ const won=o.won,fr=won?'front_angrysmile':o.drawn?(o.flash?'front_fire22':'front_fire21'):(o.reach||0)>0.5?'front_grip':'front_stand';   // he beat you: the angry smile
+ const im=OL_IMG(look,fr,true);
+ if(im.complete){const h=40*px,ww=h*0.8*(1+sq*0.12),hh=h*(1-sq*0.12);g.drawImage(im,x+(o.tr||0)-ww/2,foot+dy-hh*38/40,ww,hh)}g.restore()}
+// one man in a view: standing (drawn or not), falling, or dizzy
+function arMan(g,m,x,foot,s,t,o){const k=AR_LOOKS[m.i%AR_LOOKS.length],lk=m.d&&m.d.look;
+ if(lk&&SCENE_ATLAS.outlaw[lk+'_big_front_stand']){arBigMan(g,m,x,foot,s,t,o,lk);return}   // a named character (René): his big scene sprites
+ const spr=arSpr(m.spd||'yellow',m.i);
  if(!m.alive&&m.ko){arDizzy(g,k,x,foot,s,t,spr);return}
  g.save();if(!m.alive){const a=Math.min(1,Math.max(0,(o.now-(m.downT??0))*4));g.translate(x,foot);g.rotate(a*(x<480?1.4:-1.4));g.translate(-x,-foot)}
- hnMan(g,k,x+(o.tr||0),foot,s,{spr,reach:m.dis?0:o.reach,drawn:o.drawn&&!m.dis&&m.alive,flash:o.flash});g.restore()}
+ hnMan(g,k,x+(o.tr||0),foot,s,{spr,reach:o.reach,drawn:o.drawn&&m.alive,flash:o.flash,arm:true,armCol:SO_SPD[m.spd||'yellow'].col,sq:o.sq||0,dy:o.dy||0});g.restore()}
+/**
+ * arManFx — how a man moves in the standoff (Dec 30). Returns {tr, dy, sq, reach}:
+ *   tr / dy   his sideways / up-down offset. An ANGRY man shakes harder and harder as his nerve rises, as if he can't
+ *             hold his anger in; everyone else only trembles near the end. With the "body pace" speed cue, he also
+ *             fidgets at his colour's pace (purple fast and twitchy, green barely moving).
+ *   sq        squash and stretch for a moment when his eyes switch targets (m.flick runs 1 → 0 over 0.25 s).
+ *   reach     where his hand is, 0 = hanging loose … 1 = on the grip. It follows his nerve, smoothed (m.rs) so it
+ *             slides down rather than jumping; a twitch adds a quick jerk.
+ */
+function arManFx(sim,m,t,live){const K=sim.S.k,nv=m.nerve,s=m.s;let tr=0,dy=0;
+ if(live){if(m.e==='angry'){const a=Math.pow(nv,1.5);tr=Math.sin(t*61+m.i*7)*a*0.75*s;dy=Math.sin(t*47+m.i*3)*a*0.35}
+  else if(nv>0.6)tr=Math.sin(t*38+m.i)*0.6*(nv-0.6)*3;
+  if(K.cueBody){const i=SO_SK.indexOf(m.spd),hz=0.5+i*0.55;tr+=Math.sin(t*Math.PI*2*hz+m.i)*(0.15+i*0.07)*s;dy+=-Math.abs(Math.sin(t*Math.PI*2*hz*2+m.i))*(0.1+i*0.06)}}
+ const fl=m.flick||0,sq=live?Math.sin((1-fl)*Math.PI*2)*fl*0.16:0;
+ const want=sim.brk?1:Math.min(0.85,nv*0.85)+(m.twitch>0?0.25:0);m.rs=m.rs==null?want:m.rs+(want-m.rs)*0.16;
+ return {tr,dy,sq,reach:Math.min(1,m.rs)}}
+function arSweat(g,m,t){if(m.e!=='sad')return;const nv=m.nerve,n=Math.round(1+nv*5),s=m.s;
+ for(let j=0;j<n;j++){const sp=0.7+nv*1.6,ph=(t*sp+j/n+m.i*0.37)%1,sd=j%2?1:-1,x=m.x+sd*(3.2+ph*6.5)*s,y=m.foot-20*s-Math.sin(ph*Math.PI)*3.2*s+ph*2.5*s,r=Math.max(1.4,0.75*s);
+  g.globalAlpha=Math.min(1,(1-ph)*1.6);g.fillStyle='#9fd8ff';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.beginPath();g.moveTo(x-r*0.85,y-r*0.4);g.lineTo(x+sd*r*0.6,y-r*2.3);g.lineTo(x+r*0.85,y-r*0.4);g.fill();
+  g.fillStyle='#fff';g.fillRect(x-r*0.35,y-r*0.35,Math.max(1,r*0.35),Math.max(1,r*0.35));g.globalAlpha=1}}
 function arDrawFrame(g,sim,t,opt){const S=sim.S,res=sim.ph==='done'&&sim.res;
- const f=res?1:Math.min(1,sim.ph==='tension'?sim.pt/S.g.tension:1);stDraw(g,1);stClock(g,f,1);stShimmer(g,t);
+ const f=res?1:Math.min(1,sim.ph==='tension'?sim.pt/S.g.tension:1);if(sim.bg)sim.bg(g,t,f,1);else{stDraw(g,1);stClock(g,f,1);stShimmer(g,t)}   /* sim.bg: a level's own backdrop (Dec 31: Baxter's shack), else Main Street */
  if(opt.grid){AR_GRID.forEach(p=>{g.strokeStyle='rgba(255,248,236,0.35)';g.setLineDash([4,4]);g.beginPath();g.ellipse(p.x,p.foot,6*p.s,1.6*p.s,0,0,7);g.stroke();g.setLineDash([]);a2t(g,p.name,p.x,p.foot+10,10,'rgba(255,248,236,0.6)','system-ui')})}
  // back rows first, so men in front cover the edges of those behind
- sim.men.slice().sort((a,b)=>a.foot-b.foot).forEach(m=>{const tr=m.nerve>0.6&&!res&&m.alive?Math.sin(t*38+m.i)*0.6*(m.nerve-0.6)*3:0,reach=sim.brk?1:Math.min(0.85,m.nerve*0.85)+(m.twitch>0?0.25:0);
-  arMan(g,m,m.x,m.foot,m.s,t,{tr,reach,drawn:!!sim.brk,now:res?9:sim.pt})});
+ sim.men.slice().sort((a,b)=>a.foot-b.foot).forEach(m=>{const live=!res&&m.alive,fx=arManFx(sim,m,t,live);
+  arMan(g,m,m.x,m.foot,m.s,t,{tr:fx.tr,dy:fx.dy,sq:fx.sq,reach:fx.reach,drawn:!!sim.brk,now:res?9:sim.pt,won:!!(res&&!res.win)});if(live)arSweat(g,m,t)});
  hnHand(g,58,474,3.4,sim.brk&&sim.brk.who===AR_YOU?1:Math.min(1,sim.you.yn),{t,twitch:sim.you.twitch>0,sweat:sim.you.yn>0.6,shirt:'#36455a',sleeve:'#36455a'})}
+
 function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve)),rate=o.tense?(m.rate||0):0,heat=Math.min(1,rate/0.45),tell=o.tense&&m.tellT>0,sp=o.tense?(m.spike||0):0,fl=m.flick||0;
  RING_HEAT.glow(g,x,y,r,heat,tell);   // (the highlight is shared with the Campaign Trail's rings: 005_drawing-helpers.js)
- const pr=r*RING_HEAT.pulse(heat,t,sp);
+ // speed cue "beat" (Dec 30): the ring thumps like a heart at his colour's pace: green 50 beats a minute … purple 160,
+ // each beat a double thump (lub-dub), so you can see at a glance who's quick
+ const si=Math.max(0,SO_SK.indexOf(o.spd)),bt=o.cue&&o.cue.beat?(()=>{const ph=(t*(50+si*22)/60+(m.i||0)*0.13)%1;return Math.exp(-ph*14)+0.55*Math.exp(-Math.abs(ph-0.2)*16)})():0;
+ const pr=r*(RING_HEAT.pulse(heat,t,sp)+fl*0.22+bt*0.1);   // fl: a pulse when his eyes switch targets; bt: his heartbeat
  g.fillStyle='#2b1d14';g.beginPath();g.arc(x,y,pr,0,7);g.fill();
  const tw=Math.max(3.5,pr*0.26),rm=pr-tw/2;g.lineWidth=tw;g.strokeStyle='rgba(232,216,176,0.3)';g.beginPath();g.arc(x,y,rm,0,7);g.stroke();
  if(o.spd){g.strokeStyle=SO_SPD[o.spd].col;g.lineWidth=2.5;g.beginPath();g.arc(x,y,pr+1.2,0,7);g.stroke()}   // his colour = his speed
  g.strokeStyle=fill>0.8?'#c23b22':'#f2a93a';g.lineWidth=tw*0.7;g.beginPath();g.arc(x,y,rm,-Math.PI/2,-Math.PI/2+fill*Math.PI*2);g.stroke();
+ // speed cue "trail" (Dec 30): a fading streak behind the tip of the fill, longer for faster colours (like motion lines)
+ if(o.cue&&o.cue.trail&&fill>0.02){const tip=-Math.PI/2+fill*Math.PI*2,L=Math.min(fill*Math.PI*2,0.25+si*0.22);for(let q=0;q<6;q++){const a0=tip-L*(q+1)/6,a1=tip-L*q/6;g.strokeStyle='rgba(255,248,236,'+(0.55*(1-q/6))+')';g.lineWidth=tw*0.35;g.beginPath();g.arc(x,y,rm+tw*0.62,a0,a1);g.stroke()}}
  // the 8 notches: one every half second of shot timing
  g.strokeStyle='#2b1d14';g.lineWidth=Math.max(1.5,pr*0.09);for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4;g.beginPath();g.moveTo(x+Math.cos(a)*(pr-tw),y+Math.sin(a)*(pr-tw));g.lineTo(x+Math.cos(a)*pr,y+Math.sin(a)*pr);g.stroke()}
  // chevrons riding the tip of the fill: more of them the faster he's climbing
@@ -372,14 +432,19 @@ function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve
  const er=pr-tw-0.5,ew=er*0.36,eh=ew*(1-fl*0.5),you=o.eye==='you',dv=you?{x:0,y:0}:typeof o.eye==='object'?o.eye:{x:o.eye||0,y:0},ty=o.type;
  [-1,1].forEach(sd=>{const cx=x+sd*er*0.47,cy=y+er*0.12;const big=ty==='wide'?1.18:1;
   g.fillStyle='#f4ead8';g.beginPath();g.ellipse(cx,cy,ew*big,eh*big,0,0,7);g.fill();
-  const pw=ew*(you?0.6:0.5);g.fillStyle='#14100c';g.beginPath();g.arc(cx+dv.x*ew*0.45,cy+dv.y*eh*0.4,pw*(ty==='wide'?0.75:1),0,7);g.fill();
-  if(you){g.fillStyle='#fff';g.fillRect(cx-pw*0.4,cy-pw*0.55,Math.max(1,pw*0.32),Math.max(1,pw*0.32))}
-  // the brow / lid line that says his type
-  if(ty==='squint'){g.fillStyle='#2b1d14';g.fillRect(cx-ew*1.1,cy-eh*1.2,ew*2.2,eh*0.95)}
+  const nv=Math.max(0,Math.min(1,o.nv??fill));
+  // Wide: big pupils that narrow as his nerve rises (0.85 of the eye when calm, 0.3 at full nerve)
+  const pw=ty==='wide'?ew*big*(0.85-0.55*nv):ew*(you?0.6:0.5);
+  if(ty==='squint'){// a squint: the round eye, a flat top lid and a flat bottom lid leaving a slit, the pupil in the slit
+   const sl=eh*0.34;g.fillStyle='#14100c';g.beginPath();g.arc(cx+dv.x*ew*0.55,cy,Math.min(sl*1.05,pw*0.8),0,7);g.fill();
+   g.fillStyle='#2b1d14';g.fillRect(cx-ew*1.15,cy-eh*1.25,ew*2.3,eh*1.25-sl);g.fillRect(cx-ew*1.15,cy+sl,ew*2.3,eh*1.25-sl);
+   g.strokeStyle='#f4ead8';g.lineWidth=Math.max(1.4,er*0.11);g.beginPath();g.moveTo(cx-ew*1.15,cy-sl);g.lineTo(cx+ew*1.15,cy-sl);g.moveTo(cx-ew*1.15,cy+sl);g.lineTo(cx+ew*1.15,cy+sl);g.stroke()}
+  else{g.fillStyle='#14100c';g.beginPath();g.arc(cx+dv.x*ew*0.45,cy+dv.y*eh*0.4,pw,0,7);g.fill()}
+  if(you&&ty!=='squint'){g.fillStyle='#fff';g.fillRect(cx-pw*0.4,cy-pw*0.55,Math.max(1,pw*0.32),Math.max(1,pw*0.32))}
+  // the brow line that says his type (a Squint's lids say it already)
   g.strokeStyle='#f4ead8';g.lineWidth=Math.max(1.6,er*0.13);g.lineCap='round';g.beginPath();
   if(ty==='angry'){g.moveTo(cx+sd*ew*1.0,cy-eh*1.6);g.lineTo(cx-sd*ew*0.9,cy-eh*0.95)}           // high on the outside, low by the nose
   else if(ty==='sad'){g.moveTo(cx+sd*ew*1.0,cy-eh*0.95);g.lineTo(cx-sd*ew*0.9,cy-eh*1.6)}          // low on the outside, high in the middle
-  else if(ty==='squint'){g.moveTo(cx-ew*1.15,cy-eh*0.25);g.lineTo(cx+ew*1.15,cy-eh*0.25)}          // a flat lid half over the eye
   g.stroke();g.lineCap='butt'});
  // his place in the firing order, on a tab on top
  if(o.num){const bw=Math.max(14,r*1.05),bh=Math.max(11,r*0.8),bx=x-bw/2,by=y-pr-bh-1;g.fillStyle=o.num===1?'#c23b22':'#e8d8b0';soRR(g,bx,by,bw,bh,3);g.fill();g.strokeStyle='#2b1d14';g.lineWidth=1.2;g.stroke();a2t(g,String(o.num),x,by+bh/2+0.5,bh*0.8,o.num===1?'#fff8ec':'#2b1d14','system-ui')}
@@ -388,20 +453,20 @@ function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve
  if(tell&&Math.sin(t*28)>-0.3){g.strokeStyle='#c23b22';g.lineWidth=3;g.beginPath();g.arc(x,y,pr+2.5,0,7);g.stroke()}}
 const arRingR=m=>Math.max(17,9+Math.min(m.s,9)*0.9),arRingLift=m=>[78,38,0][m.sp.r];
 function arDrawRings(g,sim,t,pos,gun){const live=sim.men.filter(m=>sim.armed(m.i));
- const due=m=>gun?(m.f1?m.t2:m.t1)-sim.pt:-(m.nerve),order=live.slice().sort((a,b)=>due(a)-due(b));
+ const nextT=m=>m.f2?m.t3:m.f1?m.t2:m.t1,due=m=>gun?nextT(m)-sim.pt:-(m.nerve),order=live.slice().sort((a,b)=>due(a)-due(b));
  const place=m=>{const [x,foot,s]=pos(m),r=arRingR(m)*(gun?1.05:1);return [x,Math.max(r+14,foot-24*s-10-r-arRingLift(m)*(gun?AR_GZ:1)),r,foot-23*s]};
  // where his pupils point: a unit vector from his ring to the ring of the man he means (or 'you')
- const aim=m=>{const id=gun?(sim.pick(m,m.f1?1:0)[0]??m.eb):m.eye;if(id===AR_YOU||id==null)return 'you';const [x0,y0]=place(m),[x1,y1]=place(sim.men[id]),d=Math.hypot(x1-x0,y1-y0)||1;return {x:(x1-x0)/d,y:(y1-y0)/d}};
+ const aim=m=>{const id=gun?(m.e==='squint'&&!m.f2?(sim.pick(m,1)[0]??m.eb):sim.pick(m,m.f2?2:m.f1?1:0)[0]??m.eb):m.eye;   /* a Squint's pupil always shows his SECOND target */if(id===AR_YOU||id==null)return 'you';const [x0,y0]=place(m),[x1,y1]=place(sim.men[id]),d=Math.hypot(x1-x0,y1-y0)||1;return {x:(x1-x0)/d,y:(y1-y0)/d}};
  live.forEach(m=>{const [x,y,r,top]=place(m);if(top-(y+r+4)>6){g.strokeStyle='rgba(255,248,236,0.45)';g.lineWidth=1.5;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,y+r+4);g.lineTo(x,top);g.stroke();g.setLineDash([])}});
- live.forEach(m=>{const [x,y,r]=place(m),fill=gun?(m.f1?Math.min(1,(sim.pt-m.t1)/m.refill):1-Math.max(0,m.t1-sim.pt)/(sim.S.g.notch*8)):m.nerve;
-  soRing3(g,x,y,r,m,{eye:aim(m),type:m.e,fill,num:order.indexOf(m)+1,tense:!gun,spd:m.spd},t)})}
+ live.forEach(m=>{const [x,y,r]=place(m),fill=gun?(m.f2?Math.min(1,(sim.pt-m.t2)/m.refill):m.f1?Math.min(1,(sim.pt-m.t1)/m.refill):1-Math.max(0,m.t1-sim.pt)/(sim.S.g.notch*8)):m.nerve;
+  soRing3(g,x,y,r,m,{eye:aim(m),type:m.e,fill,num:order.indexOf(m)+1,tense:!gun,spd:m.spd,nv:m.nerve,cue:{beat:!!sim.S.k.cueBeat,trail:!!sim.S.k.cueTrail}},t)})}
 function arDrawDebug(g,sim){const nm=sim.nm;
  sim.men.forEach(m=>{if(!m.alive)return;const a=sim.pick(m,0),b=sim.pick(m,1);const lines=[(Math.round(m.nerve*80)/10)+' notches · eyes '+nm(m.eye),'1st → '+(a[0]==null?'nobody':nm(a[0]))+' · 2nd → '+(b[0]==null?'nobody':nm(b[0]))];
   const y=Math.min(440,m.foot+8);g.fillStyle='rgba(20,16,12,0.75)';g.fillRect(m.x-70,y,140,30);lines.forEach((l,k)=>a2t(g,l,m.x,y+9+k*13,10,k?'#f2c94c':'#fff8ec','system-ui'))})}
 function arDrawEyesOnYou(g,n){a2t(g,'Eyes on you',200,500,11,'#e8d8b0','system-ui','left');if(!n){a2t(g,'none',200,520,13,'#9fd0e8','system-ui','left');return}
  for(let i=0;i<Math.min(n,8);i++){const x=206+i*22,y=522;g.fillStyle='#f4ead8';g.beginPath();g.ellipse(x,y,8,5,0,0,7);g.fill();g.fillStyle='#14100c';g.beginPath();g.arc(x,y,3,0,7);g.fill()}if(n>8)a2t(g,'+'+(n-8),384,522,12,'#f4ead8','system-ui','left')}
 function arDrawEdges(g,sim){[['L',0],['R',960]].forEach(([k,x0])=>{const a=sim.edge[k];if(a<0.02)return;const gr=g.createLinearGradient(x0,0,x0?x0-120:120,0);gr.addColorStop(0,'rgba(194,59,34,'+(0.45*a)+')');gr.addColorStop(1,'rgba(194,59,34,0)');g.fillStyle=gr;g.fillRect(x0?x0-120:0,0,120,540)})}
-function arDrawGun(g,sim,ax,ay,t){const St=arSty(sim.S,sim.style);stDraw(g,AR_GZ);stClock(g,1,AR_GZ);const P=m=>{const z=stZoom(m.x,m.foot,m.s,AR_GZ);return [z.x,z.foot,z.s]};
+function arDrawGun(g,sim,ax,ay,t){const St=arSty(sim.S,sim.style);if(sim.bg)sim.bg(g,t,1,AR_GZ);else{stDraw(g,AR_GZ);stClock(g,1,AR_GZ)}const P=m=>{const z=stZoom(m.x,m.foot,m.s,AR_GZ);return [z.x,z.foot,z.s]};
  sim.men.slice().sort((a,b)=>a.foot-b.foot).forEach(m=>{const [x,foot,s]=P(m);arMan(g,m,x,foot,s,t,{reach:1,drawn:true,now:sim.pt});
   if(m.mf!=null&&sim.pt-m.mf<0.07&&m.alive){g.fillStyle='#fff1b0';g.beginPath();g.arc(x+9.5*s,foot-12*s,2.2*s,0,7);g.fill()}});
  arDrawRings(g,sim,t,P,true);
@@ -414,7 +479,7 @@ function arDrawGun(g,sim,ax,ay,t){const St=arSty(sim.S,sim.style);stDraw(g,AR_GZ
  if(sim.deOn>0){g.fillStyle='rgba(120,80,30,0.22)';g.fillRect(0,0,960,540);a2t(g,'DEAD-EYE',480,40,22,'#f2c94c')}
  if(sim.youDead){g.fillStyle='rgba(194,59,34,'+Math.min(0.55,(sim.pt-sim.youHitT)*2)+')';g.fillRect(0,0,960,540)}
  if(sim.missT!=null&&sim.pt-sim.missT<0.7){const k=sim.pt-sim.missT;a2t(g,'Missed me!',480,410-k*40,30,'rgba(242,201,76,'+(1-k/0.7)+')')}
- g.fillStyle='rgba(20,16,12,0.7)';g.fillRect(10,10,130,26);a2t(g,St.name+(n>=6?' · gun 2':''),75,23,13,'#f2c94c','system-ui')}
+ g.fillStyle='rgba(20,16,12,0.7)';g.fillRect(10,10,130,26);a2t(g,sim.lesson?'LESSON '+sim.lesson:St.name+(n>=6?' · gun 2':''),75,23,13,'#f2c94c','system-ui')}
 function arDrawResult(g,sim,t,opt){arDrawFrame(g,sim,t,opt);const res=sim.res,men=sim.men,nm=id=>id===AR_YOU?'You':sim.nm(id),pos=id=>id===AR_YOU?[90,450]:[men[id].x,Math.min(470,men[id].foot-12*men[id].s)];
  const rows=res.log.filter(e=>e.tgt!=null).slice(0,12);
  rows.forEach((e,i)=>{if(sim.pt<0.4+i*0.3)return;const [x0,y0]=pos(e.by),[x1,y1]=pos(e.tgt);g.strokeStyle=e.you?'#f2c94c':e.miss?'#9fd0e8':'#c23b22';g.lineWidth=3;g.setLineDash([10,6]);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);
@@ -422,29 +487,31 @@ function arDrawResult(g,sim,t,opt){arDrawFrame(g,sim,t,opt);const res=sim.res,me
  if(res.youDead){g.fillStyle='rgba(194,59,34,'+Math.min(0.35,sim.pt*0.4)+')';g.fillRect(0,0,960,540)}
  hnBig(g,res.stand,110,res.win?'#f2c94c':'#fff8ec');
  g.fillStyle='rgba(20,16,12,0.8)';g.fillRect(150,146,660,40+rows.length*19);a2t(g,(sim.brk.who===AR_YOU?'You touched your gun first':nm(sim.brk.who)+' touched his gun first')+(res.react!=null?'  ·  your first shot '+res.react.toFixed(2)+' s in':'')+'  ·  score '+res.score,480,162,14,'#fff8ec','system-ui');
- rows.forEach((e,i)=>a2t(g,(i+1)+'.  '+e.t.toFixed(2)+' s   '+nm(e.by)+' → '+nm(e.tgt)+(e.dis?' (disarmed)':'')+(e.miss?' (missed you!)':'')+(opt.debug?'   ('+e.why+')':''),480,183+i*19,12.5,e.you?'#f2c94c':e.miss?'#9fd0e8':'#f0c8b8','system-ui'));
+ rows.forEach((e,i)=>a2t(g,(i+1)+'.  '+e.t.toFixed(2)+' s   '+nm(e.by)+' → '+nm(e.tgt)+(e.miss?' (missed you!)':'')+(opt.debug?'   ('+e.why+')':''),480,183+i*19,12.5,e.you?'#f2c94c':e.miss?'#9fd0e8':'#f0c8b8','system-ui'));
  if(res.md.length)a2t(g,res.md.join('  ·  '),480,470,14,'#f2c94c','system-ui')}
 function arDrawBars(g,sim,opt){g.fillStyle='rgba(20,16,12,0.9)';g.fillRect(0,484,960,56);
+ if(!sim.lesson){   // (Baxter's lessons don't show the shooting styles: he hasn't taught them)
  const GX=880,GY=512,GR=22,corner=i=>{const a=-Math.PI/2+i*Math.PI*2/3;return [GX+Math.cos(a)*GR,GY+Math.sin(a)*GR]};
  g.strokeStyle='#e8d8b0';g.lineWidth=2;g.beginPath();for(let i=0;i<3;i++){const [x,y]=corner(i);i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.stroke();
  SO_KEYS.forEach((k,i)=>{const [x,y]=corner(i),on=sim.style===k;g.fillStyle=on?'#f2c94c':'#5a4a3a';g.beginPath();g.arc(x,y,on?9:7,0,7);g.fill();g.fillStyle=on?'#2b1d14':'#e8d8b0';g.font='bold 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),x,y+0.5)});
- a2t(g,SO_STY[sim.style].name,846,512,13,'#f2c94c','system-ui','right');
+ a2t(g,SO_STY[sim.style].name,846,512,13,'#f2c94c','system-ui','right');}
  if(sim.ph==='tension'){if(sim.D.rings)arDrawEyesOnYou(g,sim.onYou);
   if(sim.D.gaze){g.fillStyle=opt.dHeld?'#f2c94c':'#5a4a3a';soRR(g,400,492,120,40,10);g.fill();a2t(g,TOUCH?'Hand':'Hand (hold D)',460,512,TOUCH?16:12,opt.dHeld?'#2b1d14':'#e8d8b0','system-ui');
    g.fillStyle='#a8402e';soRR(g,540,492,120,40,10);g.fill();a2t(g,TOUCH?'DRAW':'DRAW (Space)',600,512,TOUCH?17:13,'#fff8ec','system-ui')}
   else a2t(g,sim.D.kid?'Wait for the flash…':'Read their eyes and rings: wait for the break',560,512,13,'#e8d8b0','system-ui')}
  if(deadEyeOn()){g.fillStyle='#5a4a3a';g.fillRect(24,504,160,14);g.fillStyle='#f2c94c';g.fillRect(24,504,160*sim.you.de,14);g.strokeStyle='#e8d8b0';g.lineWidth=1.5;g.strokeRect(24,504,160,14);a2t(g,sim.you.de>=1?TOUCH?'Dead-eye ready':'Dead-eye ready (E)':'Dead-eye',104,528,11,'#e8d8b0','system-ui')}
  // the top-left pills: difficulty, and REPLAY while one plays
- g.fillStyle='rgba(20,16,12,0.8)';soRR(g,10,10,118,24,8);g.fill();a2t(g,sim.D.name.toUpperCase(),69,22,12,sim.D.kid?'#9fd0e8':sim.D.gaze?'#f2c94c':'#e8d8b0','system-ui');
+ g.fillStyle='rgba(20,16,12,0.8)';soRR(g,10,10,118,24,8);g.fill();a2t(g,sim.lesson?'LESSON '+sim.lesson:sim.D.name.toUpperCase(),69,22,12,sim.D.kid?'#9fd0e8':sim.D.gaze?'#f2c94c':'#e8d8b0','system-ui');
  if(opt.replay){g.fillStyle='rgba(20,16,12,0.8)';soRR(g,136,10,170,24,8);g.fill();a2t(g,'REPLAY · '+opt.replay,146,22,12,'#9fd0e8','system-ui','left')}}
 function arDrawIntro(g,sim,t,lv){arDrawFrame(g,sim,t,{});g.fillStyle='rgba(20,16,12,0.72)';g.fillRect(0,0,960,540);const n=sim.men.length,W=Math.min(200,820/n-20),nmL=id=>id===AR_YOU?'you':(lv.names&&lv.names[id])||sim.nm(id);
  sim.men.forEach((m,i)=>{const x=480-(n*(W+20)-20)/2+i*(W+20);g.fillStyle='#f0dcb0';g.fillRect(x,96,W,270);g.strokeStyle='#7a4b22';g.lineWidth=3;g.strokeRect(x,96,W,270);
-  a2t(g,'WANTED',x+W/2,122,24,'#3a2414');hnMan(g,AR_LOOKS[m.i],x+W/2,232,4.4,{shadow:false,spr:arSpr(m.spd,m.i)});a2t(g,nmL(m.i),x+W/2,252,16,'#3a2414');
+  a2t(g,'WANTED',x+W/2,122,24,'#3a2414');if(m.d.look){const im=OL_IMG(m.d.look,'front_stand',true),h=22*4.4*40/37;if(im.complete){g.imageSmoothingEnabled=false;g.drawImage(im,x+W/2-h*0.4,232-h*38/40,h*0.8,h)}}   // a named character's poster shows his big sprite
+  else hnMan(g,AR_LOOKS[m.i],x+W/2,232,4.4,{shadow:false,spr:arSpr(m.spd,m.i),arm:true,armCol:SO_SPD[m.spd].col});a2t(g,nmL(m.i),x+W/2,252,16,'#3a2414');
   soRing3(g,x+W/2,288,20,{nerve:0.25},{eye:'you',type:m.e,fill:0.25,spd:m.spd},t);a2t(g,SO_EYES[m.e].name+' eyes · '+SO_SPD[m.spd].name,x+W/2,322,14,SO_EYES[m.e].col);
   a2t(g,(m.e==='angry'?'grudge on '+nmL(m.grudge):SO_EYES[m.e].short)+' · refills '+SO_SPD[m.spd].refill+' s',x+W/2,346,11,'#3a2414','system-ui')});
  a2t(g,lv.title||'High Noon',480,60,32,'#f2c94c');
  a2t(g,sim.D.kid?'Buckaroo: wait for the flash, then shoot them in ring order. Nothing can hurt you.':sim.D.gaze?'Your gaze raises anyone\'s nerve. Each notch on a ring = 0.5 s. Full ring = he fires.':'Pilgrim: watch their eyes and rings, then shoot in ring order when it breaks.',480,394,15,'#fff8ec','system-ui');
- a2t(g,'Pick your rapid fire on the triangle (1 / 2 / 3), then click to step out.',480,418,13,'#e8d8b0','system-ui');arDrawBars(g,sim,{})}
+ a2t(g,lv.lesson?(TOUCH?'Tap':'Click')+' to step out.':TOUCH?'Pick your rapid fire on the triangle, then tap to step out.':'Pick your rapid fire on the triangle (1 / 2 / 3), then click to step out.',480,418,13,'#e8d8b0','system-ui');arDrawBars(g,sim,{})}
 const SO_LV_THREEWAY={id:'threeway',title:'Three-way at noon',names:['Lefty','Doc','Big Abe'],shuffle:true,men:[{spot:15},{spot:16},{spot:17}]};
 // a big headline; shrinks to fit 880 px when the line is long (the game's Rye font runs wider than the preview's)
 function hnBig(g,t,y,c){g.font='64px '+RYE;const w=g.measureText(t).width,z=w>880?Math.floor(64*880/w):64;a2t(g,t,480,y||270,z,'rgba(0,0,0,0.35)');a2t(g,t,477,(y||270)-3,z,c||'#f2c94c')}
@@ -455,10 +522,21 @@ const HN_LOOKS=[{hat:'tengallon',hatCol:'black',band:'grey',eyes:'both',shirt:'r
 const HN_SPR={};
 function hnSpr(k){return HN_SPR[k]||(HN_SPR[k]=w21spr(HN_LOOKS[k%HN_LOOKS.length]))}
 function hnMan(g,k,x,foot,s,o){o=o||{};const sp=o.spr||hnSpr(k);if(o.shadow!==false){g.fillStyle='rgba(0,0,0,0.22)';g.beginPath();g.ellipse(x,foot,6*s,1.4*s,0,0,7);g.fill()}
+ // o.sq: squash (+) or stretch (−), anchored at his feet; o.dy: a small up/down jitter (game pixels)
+ const sq=o.sq||0;g.save();if(sq||o.dy){g.translate(x,foot+(o.dy||0)*s);g.scale(1+sq,1-sq);g.translate(-x,-foot)}
  if(o.sil){g.save();g.filter='brightness(0)';}w21blit(g,sp,0,22,x-6*s,foot-22*s,12*s,22*s);if(o.sil)g.restore();
  // his gun hand, reaching: 0 = hanging, 1 = on the grip
- const r=o.reach||0;g.fillStyle=o.sil?'#14100c':'#e8b48a';g.fillRect(x+3.6*s,foot-(10.6-1.2*r)*s,1.4*s,1.4*s);
- if(o.drawn){g.fillStyle='#4a4f56';g.fillRect(x+4*s,foot-12*s,4*s,s);g.fillStyle='#fff1b0';if(o.flash){g.beginPath();g.arc(x+8.6*s,foot-11.5*s,2*s,0,7);g.fill()}}}
+ const r=o.reach||0;
+ if(o.arm&&!o.sil){// Dec 30: a real arm. The holster sits on his hip; the hand eases from hanging loose (out by his side)
+  // down onto the grip as r goes 0 → 1 (smoothstep, so it starts and ends gently). Sleeve in his shirt colour.
+  // (sprite rows map to the screen as foot − 22s + row·s: his shoulder is at row 10, his hip at rows 13–15)
+  const e=r*r*(3-2*r),dr=!!o.drawn,hx=dr?x+4.3*s:x+(5.9-1.3*e)*s,hy=dr?foot-11.4*s:foot-(10.8-2.4*e)*s,sx0=x+3.5*s,sy0=foot-11.6*s;
+  g.fillStyle='#5a3a1c';g.fillRect(x+3.9*s,foot-8.6*s,1.7*s,3.4*s);if(!dr){g.fillStyle='#6e4420';g.fillRect(x+4.1*s,foot-9.8*s,1.2*s,1.3*s)}   // holster (and the grip, while the gun's in it)
+  g.strokeStyle=o.armCol||'#7a4b22';g.lineWidth=1.1*s;g.lineCap='round';g.beginPath();g.moveTo(sx0,sy0);g.quadraticCurveTo(x+(dr?4.6:5.6)*s,foot-(dr?12.2:11.6)*s,hx,hy);g.stroke();g.lineCap='butt';
+  g.fillStyle='#e8b48a';g.fillRect(hx-0.6*s,hy-0.6*s,1.2*s,1.2*s)}
+ else{g.fillStyle=o.sil?'#14100c':'#e8b48a';g.fillRect(x+3.6*s,foot-(10.6-1.2*r)*s,1.4*s,1.4*s)}
+ if(o.drawn){g.fillStyle='#4a4f56';g.fillRect(x+4*s,foot-12*s,4*s,s);g.fillStyle='#fff1b0';if(o.flash){g.beginPath();g.arc(x+8.6*s,foot-11.5*s,2*s,0,7);g.fill()}}
+ g.restore()}
 function hnHand(g,x,y,S,r,o){o=o||{};const P=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(x+a*S,y+b*S,w*S,h*S)};
  // hip, belt, holster with the revolver grip sticking out
  P(-10,-4,26,10,o.shirt||'#8a3a2a');P(-10,6,26,3,'#4a2a12');for(let k=0;k<6;k++)P(-8+k*4,6.5,1.4,2,'#d8b040');P(-9,9,26,14,'#3a4a6a');

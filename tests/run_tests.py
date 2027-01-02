@@ -237,6 +237,38 @@ async def t_noon(b, port):
         X.startNoon({ S: X.noonGenerate(6, 'pilgrim'), diff: 'pilgrim' }); out.generated = X.noonGet().S.men.length === 6; X.render(); return out; }""")
     record('noon: High Noon plays, replays, Buckaroo, tuners, debug page', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
+async def t_story(b, port):
+    """The intro scene: plays the first time you leave the Gunsmith having bought something after boss 5 (not before, not twice), waits for taps, carries on to where you were going; the shack is then on the map."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}, S = X.SAVE; S.won = true; S.high = [1, 1, 1, 1, 0, 0, 0, 0, 0]; S.bank = 9000; S.dzSeen = false;
+        const visit = buy => { X.MODE = 'menu'; X.openGunsmith(); if (buy) S.bank -= 100; X.MODE = 'menu'; return X.getMode(); };
+        out.hiddenBefore = !X.bxKnown(); out.needsBoss5 = visit(true) === 'menu'; S.high[4] = 500; out.needsBuying = visit(false) === 'menu'; out.plays = visit(true) === 'story';
+        window.__step(120); X.render(); const sc = X.storyGet().scene; window.__step(600); out.waits = !!sc.hold && sc.clock < 3; const at = sc.clock; sc.press(); window.__step(30); out.goesOn = sc.clock > at;
+        for (let i = 0; i < 9000 && X.getMode() === 'story'; i++) { if (i % 30 === 0) { sc.press(); X.render(); } window.__step(1); }
+        out.returns = X.getMode() === 'menu'; out.once = S.dzSeen === true && visit(true) === 'menu'; out.onMap = X.bxKnown(); X.openTrail('bx'); X.render(); return out; }""")
+    record('story: A Dozen plays once after shopping, waits for taps, then the shack is on the map', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
+
+async def t_tutorial(b, port):
+    """Baxter's tutorial: the opening leads into lesson 1, all five lessons can be won by playing them as he says, progress is saved; a loss offers another go; René falls from where he stands; nobody can be disarmed; staring never makes a man pick you."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, S = X.SAVE, N = () => X.noonGet(), T = () => X.tutGet(); S.bx = null; X.startTutorial(); out.opening = X.getMode() === 'story';
+        window.__step(700); out.lesson1 = X.getMode() === 'noon' && T().i === 0 && T().step === 'talk'; const saved = X.noonStore.get().length;
+        const talk = () => { for (let i = 0; i < 60 && T() && T().step === 'talk'; i++) { window.__step(20); T().coach.press(); } };
+        // a careful player: waits for the right moment, draws, then shoots whoever fires next
+        const play = i => { X.noonPlay(); for (let k = 0; k < 3000 && N().sim.ph !== 'done'; k++) { const q = N().sim, up = q.men.filter(m => m.alive);
+            if (q.ph === 'tension') { const m = q.men[0]; X.setMX(i < 3 ? m.x : 850, i < 3 ? m.foot - 10 * m.s : 250); const good = i < 3 ? q.pt > 1.5 : up.some(a => a.eye >= 0 && q.men[a.eye].eye === a.i); if (good && i) N().inp.draw = true; }
+            else if (q.ph === 'gun' && up.length) { const due = m => m.f2 ? m.t3 : m.f1 ? m.t2 : m.t1, m = up.sort((a, b) => due(a) - due(b))[0]; let hit = false; for (let y = 120; y < 530 && !hit; y += 6) for (let x = 20; x < 950 && !hit; x += 6) { const h = q.hitAt(x + 6, y + 6); if (h && h.i === m.i) { X.setMX(x + 12, y + 14); hit = true; } } N().held = true; }
+            window.__step(1); } N().held = false; return N().sim.res && N().sim.res.win; };
+        const tries = []; for (let i = 0; i < 5; i++) { talk(); let n = 0, won = false; while (!won && n++ < 12) { won = play(i); window.__step(150); if (!won) { X.render(); window.__step(200); T().coach.press(); T() && T().coach.press(); } } tries.push(won ? n : 'never'); if (!won) break; window.__step(200); X.render(); for (let k = 0; k < 6 && T() && T().i === i; k++) { T().coach.press(); window.__step(200); } }
+        out.allWon = tries.every(n => n !== 'never') && tries.length === 5; out.tries = tries.join() || 'none'; out.savedProgress = X.bxDone() === 5; out.backOnMap = X.getMode() === 'trail' && X.trailGet().pop === 'bx'; out.noReplaysKept = X.noonStore.get().length === saved;
+        X.tutLesson(0, true); X.noonPlay(); for (let k = 0; k < 1500 && N().sim.ph !== 'done'; k++) window.__step(1); window.__step(150); out.lossOffersAnotherGo = !N().sim.res.win && T().step === 'reply';
+        window.__step(300); T().coach.press(); out.again = T().i === 0 && T().step === 'duel' && N().mode === 'intro';
+        // a hit on his raised gun puts him down too; there's no such thing as disarmed
+        const q = N().sim; out.noDisarm = !('dis' in q.men[0]); const fall = X.SCENE_ATLAS.outlaw; out.fallFrames = [0, 1, 2, 3, 4].every(n => ['fall1', 'fall4', 'fallen'].every(f => fall['rene' + n + '_big_' + f]));
+        return out; }""")
+    record("tutorial: the opening, all five lessons winnable, saved, another go after a loss, no disarming", all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
 async def t_boot(b, port):
     pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
     ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
@@ -498,7 +530,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

@@ -116,7 +116,7 @@ VARIANTS = {'challenger': ('#7a4ab0', '#56338a', '#a27ad0'), 'red': ('#c0392b', 
             'blue': ('#2f5fa8', '#21447a', '#5a86c8')}
 
 # ---- René Rondo (Dec 31): the tutorial's recurring outlaw, on the same rig as his brother the challenger ----
-# rene0 … rene4 = lessons 1–5. He starts in an orange shirt with a brown hat, brown gloves and boots; each return adds a
+# rene0 … rene4 = lessons 1–5. His clothes are his ring's speed colour (see RENE_SPEED). He starts in a shirt with a brown hat, brown gloves and boots; each return adds a
 # bandage; at the last one he's a mummy: black clothes, a black hat with a white band, wrapped head to toe with only his
 # eyes showing in a slit of shadow. The bandages are added by RECOLOURING pixels (not by fixed coordinates), so they stay
 # on his arms in every pose (standing, hand on the grip, drawing).
@@ -125,6 +125,18 @@ RENE_BASE = dict(shirt='#e8862a', shirtD='#b8641a', shirtL='#f2a44a', pipe='#b86
 RENE_MUMMY = dict(shirt='#4a4a52', shirtD='#38383e', shirtL='#5e5e66', pipe='#38383e', hat='#1a1714', hatD='#0e0c0b',
                   hatL='#2b2622', band='#efe8d8', pants='#2a2a2e', pantsD='#1e1e22', boot='#1a120c', bootD='#0e0a06')
 BW, BWS, BWD = (232, 226, 208, 255), (196, 188, 166, 255), (150, 142, 122, 255)   # bandage: light, shade, deep shade
+# (Jan 2, Shawn's note) René's clothes show how hard he is: his shirt (and the duster in his last look) is the colour of
+# his ring, which is his speed in High Noon, the same way the other duel men's shirts match theirs.
+#   RENE_SPEED   his speed colour in lessons 1–5 (keep it in step with BX_LESSONS in src/game/220_baxter_tutorial.js)
+#   SPEED_CLOTH  each colour as cloth: (main, shade, light)
+#   SPEED_COAT   the same colours darkened and greyed for the duster, so the bandages still stand out against it
+RENE_SPEED = ['green', 'green', 'yellow', 'yellow', 'yellow']
+SPEED_CLOTH = dict(green=('#5a9a40', '#40762c', '#7ab85a'), blue=('#3f72c0', '#2c5494', '#6a98dc'),
+                   yellow=('#e6b636', '#b98a1e', '#f8da78'), orange=('#e8862a', '#b8641a', '#f2a44a'),
+                   red=('#c0392b', '#8e2a20', '#e0645a'), purple=('#7a4ab0', '#56338a', '#a27ad0'))
+SPEED_COAT = dict(green=('#466b38', '#335028', '#5c8549'), blue=('#3a5480', '#2a3e62', '#50709e'),
+                  yellow=('#9a7a28', '#73591a', '#b9973c'), orange=('#9a5a24', '#734018', '#b87436'),
+                  red=('#84312a', '#62221c', '#a04840'), purple=('#563a78', '#3e2858', '#704f96'))
 GOLD = (242, 194, 48, 255)      # René's eyes (Jan 1): one solid gold, no glint, so they read clearly at every size
 SLIT = (34, 28, 24, 255)        # the shadow of the eye slit in his final wrappings
 GLOVE = (110, 68, 32, 255)      # his brown gloves
@@ -190,7 +202,7 @@ def rene_dress(im, n, expr=None, closed=False, view='front'):
                 elif k in hair: px[x, y] = BWS                                              # (no sideburns showing)
                 elif k in shirt and 15 <= x <= 16 and 19 <= y <= 28: px[x, y] = wrap(x, y, 'diag')   # the duster hangs open: bandages under it
                 elif k in pants and 13 <= x <= 18: px[x, y] = wrap(x, y, 'straight')       # wrapped shins between the coat tails
-                elif k in pants: px[x, y] = (74, 74, 82, 255)                               # the duster's tails, down past his knees
+                elif k in pants: px[x, y] = rgb(C['shirt']) + (255,)                         # the duster's tails, down past his knees
     if 1 <= n < 4:                                                                          # the head band's knot, sticking out
         px[20, 7] = BW; px[21, 8] = BWS
     if n == 4 and not closed:
@@ -203,34 +215,64 @@ def rene_dress(im, n, expr=None, closed=False, view='front'):
     return im
 
 
-def rene_fallen(n):
-    """René knocked down (Jan 1): lying flat on the ground, fallen forward, his eyes shut. His side-on standing frame
-    with the eyes closed, laid down: turned 90° (a quarter turn keeps every pixel whole, so it's still real pixel
-    art), head to the right. Returns (small 40×32, large 80×64)."""
+# (Jan 2, Shawn's note: "have him fall from where he stands") René's fall, frame by frame. Before, he tipped a little and
+# then was suddenly lying down, centred on his spot. Now his BOOTS stay where he stood and he topples over them like a
+# felled tree, ending with his feet on his spot and his head away to the right (the game flips it for the other way).
+# Each row: (how far over he is in degrees, how high off the ground in pixels, the hat's (x, y) from his feet, hat tilt).
+#   fall1       the hit: barely leaning, his hat popping off (anticipation)
+#   fall2–4     over he goes, further each frame (slow in, fast out); the hat sails ahead on its own arc
+#   fall5       flat on the dirt
+#   fall6       a small bounce (overlapping action: the hat lands a moment after him)
+#   fallen      at rest, the hat upright on the ground just past his head
+RENE_FALL = [('fall1', 8, 0, (4, -41), 0), ('fall2', 26, 0, (19, -45), 90), ('fall3', 50, 0, (32, -38), 180),
+             ('fall4', 74, 0, (40, -24), 270), ('fall5', 90, 0, (43, -11), 0), ('fall6', 86, 3, (43, -5), 0),
+             ('fallen', 90, 0, (43, 0), 0)]
+FALL_W, FALL_H, FALL_X = 76, 56, 16      # each frame's size, and the column his feet stand on (the bottom row = the ground)
+
+
+def turn(im, deg, px, py, W, H, ox, oy):
+    """Turn a sprite clockwise about its own point (px, py), onto a W × H frame with that point at (ox, oy). Real pixel
+    art stays on its grid: every pixel of the new frame looks back to the ONE old pixel it came from (nothing blended)."""
+    import math
+    a = math.radians(deg); ca, sa = math.cos(a), math.sin(a)
+    out = Image.new('RGBA', (W, H), (0, 0, 0, 0)); src, dst = im.load(), out.load()
+    for y in range(H):
+        for x in range(W):
+            dx, dy = x + .5 - ox, y + .5 - oy
+            u, v = int((dx * ca + dy * sa + px) // 1), int((-dx * sa + dy * ca + py) // 1)
+            if 0 <= u < im.width and 0 <= v < im.height: dst[x, y] = src[u, v]
+    return out
+
+
+def rene_fall(n):
+    """All of René's fall frames for return n: {name: (small, large)}. His side-on standing frame, eyes shut, the hat
+    lifted off so it can fly by itself."""
     small = rene_dress(B.draw('side', 'stand', 0), n, closed=True, view='side')
-    # lift the hat off first (rows 0–6): a hat turned on its side looks like a wall, so it sits upright on the ground
-    # by his head instead, as if it landed there
     hatc = {tuple(int(C[k][i:i + 2], 16) for i in (1, 3, 5)) for k in ('hat', 'hatD', 'hatL', 'band')}
     hat = Image.new('RGBA', (32, 7), (0, 0, 0, 0)); px, hp = small.load(), hat.load()
     for y in range(7):
         for x in range(32):
             if px[x, y][3] and px[x, y][:3] in hatc:
                 hp[x, y] = px[x, y]; px[x, y] = (0, 0, 0, 0)
-    body = small.transpose(Image.ROTATE_270)                  # 40 × 32, head on the right
-    body = body.crop(body.getbbox())                          # trimmed to him, so his lowest pixel is the ground line
-    H = 32                                                    # the frame: 52 × 32, ground along the bottom row
-    out = Image.new('RGBA', (52, H), (0, 0, 0, 0)); out.alpha_composite(body, (1, H - body.height))
-    hb = hat.getbbox()
-    if hb:                                                    # the hat on the same ground line, just past his head
-        h = hat.crop(hb); out.alpha_composite(h, (min(52 - h.width, body.width + 3), H - h.height))
-    big = out.resize((104, 64), Image.NEAREST)                # large: simply 2×, so nothing is blended or blurred
-    return out, big
+    bb = small.getbbox(); hat = hat.crop(hat.getbbox())
+    frames = {}
+    for name, deg, up, (hx, hy), tilt in RENE_FALL:
+        # he pivots on the toe side of his boots; lying down, his front edge is what rests on the ground
+        out = turn(small, deg, bb[2], bb[3], FALL_W, FALL_H, FALL_X + (bb[2] - bb[0]) // 2, FALL_H)
+        b = out.getbbox(); body = out.crop(b)                                  # settle his lowest pixel on the ground (or `up` above it)
+        out = Image.new('RGBA', (FALL_W, FALL_H), (0, 0, 0, 0)); out.alpha_composite(body, (b[0], FALL_H - body.height - up))
+        h = hat.rotate(-tilt, expand=True) if tilt else hat                    # quarter turns only, so the hat's pixels stay whole
+        out.alpha_composite(h, (max(0, min(FALL_W - h.width, FALL_X + hx - h.width // 2 + 8)), max(0, FALL_H + hy - h.height)))
+        frames[name] = (out, out.resize((FALL_W * 2, FALL_H * 2), Image.NEAREST))   # large: simply 2×, nothing blended
+    return frames
 
 
 def rene_frames(out):
     n_out = 0
     for n in range(5):
-        C.update(RENE_MUMMY if n == 4 else RENE_BASE); C['buckle'] = '#cfd6dc'   # the silver star: the family tell
+        C.update(RENE_MUMMY if n == 4 else RENE_BASE)
+        cl, clD, clL = (SPEED_COAT if n == 4 else SPEED_CLOTH)[RENE_SPEED[n]]   # his clothes = his speed colour
+        C.update(shirt=cl, shirtD=clD, shirtL=clL, pipe=clD); C['buckle'] = '#cfd6dc'   # the silver star: the family tell
         for view, pose, k in RENE_FRAMES:
             for fr in range(k):
                 name = f'{view}_{pose}{fr + 1}' if k > 1 else f'{view}_{pose}'
@@ -242,9 +284,9 @@ def rene_frames(out):
         small = rene_dress(B.draw('front', 'stand', 0, expr='angrysmile'), n, expr='angrysmile', view='front')
         small.save(os.path.join(out, f'rene{n}_front_angrysmile.png'))
         B.detail(small, 'grin', RENE_CRISP, glint=False).save(os.path.join(out, f'rene{n}_big_front_angrysmile.png'))
-        fs, fb = rene_fallen(n)
-        fs.save(os.path.join(out, f'rene{n}_fallen.png')); fb.save(os.path.join(out, f'rene{n}_big_fallen.png'))
-        n_out += 2
+        for name, (fs, fb) in rene_fall(n).items():
+            fs.save(os.path.join(out, f'rene{n}_{name}.png')); fb.save(os.path.join(out, f'rene{n}_big_{name}.png')); n_out += 1
+        n_out += 1
     return n_out
 
 

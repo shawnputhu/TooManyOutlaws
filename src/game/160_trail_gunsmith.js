@@ -24,9 +24,14 @@ function trailGsDraw(g,t){const P=TRAIL_GS,img=trailGsImg(),s1=MAPPTS[0],bx=P.x,
  // the marker: a brown disc with a white border and a white "play" triangle
  g.beginPath();g.arc(bx,by,12,0,7);g.fillStyle='#b07a1e';g.fill();g.lineWidth=2;g.strokeStyle='#fff8ec';g.stroke();
  g.fillStyle='#fff8ec';g.beginPath();g.moveTo(bx-3,by-6);g.lineTo(bx+6,by);g.lineTo(bx-3,by+6);g.closePath();g.fill()}
-// Adds the shop to the map: after the map draws, draw the shop, and on the trail screen add an invisible clickable
-// area over it (BTNS is this frame's list of clickable areas) that opens the shop's card.
-{const old=drawMapBase;drawMapBase=function(g,i,t){old(g,i,t);trailGsDraw(g,t||0);if(MODE==='trail'&&TRAIL&&TRAIL.pop==null){const P=TRAIL_GS;BTNS.push({x:P.x-44,y:P.y-44,w:88,h:92,cb:()=>{SFX.click&&SFX.click();TRAIL.pop='gs'},quiet:true})}}}
+/**
+ * TRAIL_STOPS: the extra places on the map besides the nine stages. Each: at = {x, y} of its marker, pop = the name of
+ * its card, show() = is it on the map yet?, draw(g, t). Another file adds a place by pushing one on (225_baxter_trail.js).
+ */
+const TRAIL_STOPS=[{at:TRAIL_GS,pop:'gs',show:()=>true,draw:trailGsDraw}];
+// After the map draws, draw each extra place, and on the trail screen add an invisible clickable area over it (BTNS is
+// this frame's list of clickable areas) that opens its card.
+{const old=drawMapBase;drawMapBase=function(g,i,t){old(g,i,t);TRAIL_STOPS.forEach(s=>{if(!s.show())return;s.draw(g,t||0);if(MODE==='trail'&&TRAIL&&TRAIL.pop==null)BTNS.push({x:s.at.x-44,y:s.at.y-44,w:88,h:92,cb:()=>{SFX.click&&SFX.click();TRAIL.pop=s.pop},quiet:true})})}}
 /**
  * The shop's card: dims the map, then a panel with the storefront, the title, a line of explanation, and Close /
  * Start buttons. The first BTNS entry covers the whole screen and does nothing: it catches clicks outside the card so
