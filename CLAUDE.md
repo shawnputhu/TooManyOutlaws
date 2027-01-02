@@ -17,7 +17,11 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   `python3 tests/test_tmo.py`, then update `index.html` and any new files.
 - **Shawn's notes** are in that artifact's database, collection `threads`: work on the ones with `state: "ready"`, also read `drafts/typed` (words he typed but never sent), and answer inside the thread
   (the README says how). Notes from before the move are in the artifact's `old-notes.json`. The old page is kept as `old.html`.
-- The Hub holds at most 512 files (474 now), so frames and sprites are packed into one picture each.
+- **If the Hub kit folder isn't there** (a new session starts without it), edit the live Hub instead: download its `index.html`, add the new page above the
+  first `HUB.page({ id:`, and update it. Keep the page's source in `drafts/hub/` in this repo, so it isn't lost when the kit next rebuilds the Hub.
+- **Playable drafts for the Hub:** `node drafts/build_draft.mjs ladder out.html` builds the game on the current branch as a Hub copy that never saves. Draft work lives on its
+  own branch (`c2-ladder` for C2) and is merged only once Shawn approves it in the Hub.
+- The Hub holds at most 512 files (486 now), so frames and sprites are packed into one picture each.
 - Shawn usually reviews the Hub **on his phone in portrait**, so every Hub control has to fit a narrow screen.
 
 ## How Shawn wants to work
