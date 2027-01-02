@@ -101,7 +101,7 @@ and organised is in `DEVELOPING.md`; read that before changing code.
 - **High Noon rules Shawn has set:** no disarming; staring raises a man's nerve but never makes him pick you; an outlaw with nobody to shoot
   shoots you; you win by being the last one standing; nothing may move under the crosshair once the guns are up; no signs on the street.
 - **Shared kits for scenes and tutorials:** `007_gunshot.js` (revolver shot), `008_weather_sound.js` (wind), `172_duel_falls.js` (hit and fall poses),
-  `207_spotlight.js` (dim the screen and frame one thing). `177_noon_recap.js` is a **draft**, off until Shawn approves it in the Hub.
+  `207_spotlight.js` (dim the screen and frame one thing). `177_noon_recap.js` retells each duel (on for everyone since Jan 2).
 - The main menu still says High Noon is coming soon, until the three shooting styles are in.
 
 ## Where the current state lives

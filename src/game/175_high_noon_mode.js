@@ -76,12 +76,21 @@ function noonStopReplay(){const N=NOON;if(!N)return;N.rp=null;N.sim=noonSim(N.S,
 const NOON_SCRUB={x:650,y:41,w:290,h:14};   // the replay's scrub bar (right of the buttons, clear of the result's headline)
 function noonScrubTo(x){const N=NOON;if(!N||!N.rp)return;N.rp.paused=true;noonSeek(Math.round(clamp((x-NOON_SCRUB.x)/NOON_SCRUB.w,0,1)*(N.rp.end+60)))}
 
+/** How near a miss still counts on a touch screen, in game pixels (about a fingertip: your finger hides what you're aiming at). */
+const NOON_FINGER=26;
+/**
+ * A tap that just misses a man is moved onto him: the nearest standing man within NOON_FINGER of it. It changes the recorded
+ * input, not the rules, so replays still match. A tap that already hits someone is left alone.
+ */
+function noonAssist(sim,inp){if(sim.hitAt(inp.x,inp.y))return;let best=null,bd=NOON_FINGER;for(const m of sim.men){if(!m.alive)continue;const z=stZoom(m.x,m.foot,m.s,AR_GZ),x=clamp(inp.x,z.x-5*z.s,z.x+5*z.s),y=clamp(inp.y,z.foot-20*z.s,z.foot-2*z.s),d=Math.hypot(x-inp.x,y-inp.y);if(d<bd){bd=d;best=[x,y]}}
+ if(best){inp.x=Math.round(best[0]);inp.y=Math.round(best[1])}}
 // ================= the clock: fixed 60 steps a second =================
 function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
  if(N.mode==='play'){N.acc+=rdt;while(N.acc>=AR_STEP){N.acc-=AR_STEP;const inp=N.inp;
    // the pointer → the world point under it (only the tension view leans in); D or the Hand button = hand held
    if(N.sim.ph==='tension'){const w=soCamIn(N.sim.cam,mx,my);inp.x=Math.round(w[0]);inp.y=Math.round(w[1])}else{inp.x=Math.round(mx);inp.y=Math.round(my)}
    inp.d=!!(keys.KeyD||N.handBtn);inp.fire=!!(N.held||(N.sim.ph==='gun'&&(keys.Space||keys.KeyA)));
+   if(TOUCH&&inp.fire&&N.sim.ph==='gun')noonAssist(N.sim,inp);
    // record only what changed since the last step: [step, {changes}] (that's what keeps replays small)
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
    N.sim.tick(si);inp.draw=false;inp.de=false;
@@ -186,4 +195,4 @@ function drawNoonDebug(g){const L=(s,y)=>sans(g,s,60,y,14,'#9fd0e8','left',800);
  button(g,270,494,100,40,noonRecapOn()?'Recap: On':'Recap: Off',()=>{NOON_RECAP=!NOON_RECAP},{size:13,fill:noonRecapOn()?'#9fd0e8':'#fff8ec'})}
 PIPES.drawDebug.around('175_noon_debug',6100,function(_dd,g){if(DBG.page==='main'){_dd(g);button(g,800,170,140,56,'High Noon',()=>{DBG.page='noon'},{size:17,fill:'#f2c94c'});return}
  if(DBG.page==='noon'){_dd(g);drawNoonDebug(g);return}return _dd(g)});
-if(window.__TESTMODE)Object.assign(window.__DGX,{AR_YOU,startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});
+if(window.__TESTMODE)Object.assign(window.__DGX,{AR_YOU,noonAssist,startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});

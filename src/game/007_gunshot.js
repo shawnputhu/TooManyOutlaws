@@ -10,11 +10,11 @@
      4. the ECHOES: the same bang coming back off each side of the street, later, duller, smeared, left then right;
      5. the TAIL: a fading wash as it rolls away between the buildings. */
 
-/** The kinds of shot. hit = how loud the bang itself is · dull = how muffled (1 = right here) · echoes = [seconds later,
+/** The kinds of shot. canyon is the one High Noon uses (Shawn's pick, Jan 2); near is the shorter street echo. hit = how loud the bang itself is · dull = how muffled (1 = right here) · echoes = [seconds later,
  *  loudness, brightness in Hz, which side (−1 left … 1 right)] · tail / roll = how loud the wash is and how long it lasts. */
 const SHOT_KINDS = {
   near: { hit: 1, dull: 1, tail: 0.07, roll: 0.5, echoes: [[0.19, 0.55, 2600, -0.7], [0.34, 0.42, 1900, 0.8], [0.56, 0.26, 1300, -0.4], [0.86, 0.15, 850, 0.5], [1.2, 0.05, 600, -0.2]] },
-  far: { hit: 0.5, dull: 0.42, tail: 0.08, roll: 0.6, echoes: [[0.14, 0.4, 1800, 0.7], [0.27, 0.24, 1300, -0.8], [0.49, 0.16, 950, 0.4], [0.8, 0.1, 650, -0.5]] },
+  far: { hit: 0.5, dull: 0.42, tail: 0.1, roll: 0.9, echoes: [[0.21, 0.42, 1800, 0.7], [0.45, 0.36, 1300, -0.8], [0.8, 0.26, 950, 0.5], [1.25, 0.17, 700, -0.5], [1.8, 0.1, 520, 0.3]] },
   canyon: { hit: 1, dull: 1, tail: 0.09, roll: 0.95, echoes: [[0.26, 0.6, 2400, -0.8], [0.5, 0.48, 1800, 0.8], [0.85, 0.34, 1300, -0.5], [1.3, 0.22, 900, 0.6], [1.8, 0.09, 650, -0.3], [2.4, 0.05, 480, 0.3]] },
 };
 /**
@@ -47,13 +47,13 @@ function shotTakes(a, kind) {
   return SHOT_TAKES.made[kind] || (SHOT_TAKES.made[kind] = [1, 2, 3].map(seed => { const w = revolverWave(a.sampleRate, SHOT_KINDS[kind], seed + kind.length * 10), b = a.createBuffer(2, w[0].length, a.sampleRate); b.getChannelData(0).set(w[0]); b.getChannelData(1).set(w[1]); return b; }));
 }
 /** Makes the takes ahead of time, so the first shot of a duel isn't late. */
-function gunshotLoad() { const a = audio(); if (a) try { shotTakes(a, 'near'); shotTakes(a, 'far'); } catch (e) { /* made when first needed instead */ } }
+function gunshotLoad() { const a = audio(); if (a) try { shotTakes(a, 'canyon'); shotTakes(a, 'far'); } catch (e) { /* made when first needed instead */ } }
 /** Fires the sound. vol: 0 to 1. opt.far = an outlaw's shot, further off; opt.kind = one of SHOT_KINDS by name. */
 function gunshot(vol, opt) {
   const a = audio(); if (!a || muted) return; opt = opt || {};
   try {
     if (!SHOT_TAKES.out) { const c = a.createDynamicsCompressor(); c.threshold.value = -6; c.ratio.value = 12; c.attack.value = 0.001; c.release.value = 0.12; c.connect(busOut('sfx')); SHOT_TAKES.out = c; }   // keeps several shots at once from crackling
-    const list = shotTakes(a, opt.kind || (opt.far ? 'far' : 'near')), s = a.createBufferSource(), g = a.createGain(), k = SHOT_TAKES.next++; s.buffer = list[k % list.length]; s.playbackRate.value = [1, 0.97, 1.03, 0.985][k % 4];
+    const list = shotTakes(a, opt.kind || (opt.far ? 'far' : 'canyon')), s = a.createBufferSource(), g = a.createGain(), k = SHOT_TAKES.next++; s.buffer = list[k % list.length]; s.playbackRate.value = [1, 0.97, 1.03, 0.985][k % 4];
     g.gain.value = (vol == null ? 1 : vol) * 0.9; s.connect(g); g.connect(SHOT_TAKES.out); s.start();
   } catch (e) { /* no sound is better than a stopped game */ }
 }

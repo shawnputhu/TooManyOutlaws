@@ -214,12 +214,15 @@ const HC_PANELS={
  rfBolt:{T:5,draw(s,t,o){const A=0.7,B=2.9,f=t<B?t-A:t-B,bt=f-0.25,on=bt>0&&bt<1.25,u=bt/1.25;let bx=0,by=0;if(on){if(u<0.2)by=u/0.2*2;else if(u<0.5){by=2;bx=(u-0.2)/0.3*5}else if(u<0.8){by=2;bx=5-(u-0.5)/0.3*5}else by=2-(u-0.8)/0.2*2}
   s.street();s.outlaw(78,42,{tier:'red',hit:t-A-0.03});s.outlaw(98,43,{tier:'red',hit:t-B-0.03});hcGun(s,'rifle',hcFire(f),1,{bx,by});s.shot(49,36,t<B?78:98,32,f);if(on&&u>0.35){const k=(u-0.35)*1.9;s.px(24-k*12,30-Math.sin(Math.min(1,k)*3)*10+k*10,2,1,'#e8c04a')}
   const ax=78+20*hcSm((t-1.7)/0.6),rd=f<0?1:Math.max(0,Math.min(1,bt/1.25)),d=f>0&&f<0.15;s.ring(ax,32,7,'rgba(43,29,20,0.5)');s.ring(ax,32,7,rd>=1?'#f2c94c':'#fff8ec',{to:rd});if(!o.touch){s.mouse(5,4,'L',d);s.aim(ax,32)}else s.tap(ax,32,d,f);s.note(rd<1?'Working the bolt':'Ready',rd<1?'#fff8ec':'#f2c94c')}},
- rfScope:{T:5,draw(s,t,o){const H0=0.6,U=0.95,F=3,f=t-F,up=t<U?0:t<4.3?hcBack((t-U)/0.22):1-hcSm((t-4.3)/0.2),hold=t>H0&&t<F;s.street();s.outlaw(98,38,{tier:'red',hit:f-0.02});if(up<0.5)hcGun(s,'rifle',hcFire(f));
-  if(up>0.05){const g=s.g,r=Math.round(24*up),cx=62,cy=29,sw=Math.sin(t*2.2)*(t>2?2:0.8),sx=98+(1-hcSm((t-U)/1.2))*-9+sw*0.5,sy=30;const src=document.createElement('canvas');src.width=26;src.height=26;const q=src.getContext('2d');q.drawImage(s.c,Math.round(sx-13),Math.round(sy-13),26,26,0,0,26,26);
-   s.px(0,0,120,56,'#140e0a');g.save();g.beginPath();for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(r*r-y*y));g.rect(cx-w,cy+y,w*2,1)}g.clip();g.drawImage(src,cx-26,cy-26,52,52);g.restore();s.ring(cx,cy,r,'#3a3f46');s.ring(cx,cy,r+1,'#555c66');s.px(cx-r,cy,r*2,1,'rgba(20,14,10,0.75)');s.px(cx,cy-r,1,r*2,'rgba(20,14,10,0.75)');
-   s.ring(cx,cy,6,t>2&&t<F?'#7ad06a':'#f2c94c');if(f>0&&f<0.08)s.px(0,0,120,56,'rgba(255,241,176,0.6)');if(f>0&&f<0.15)s.shake(0,-2)}
-  if(o.touch){s.tap(20,22,hold,hold?t-H0:t-F);s.word(hold?'hold':t<H0||t>4.3?'':'lift!',18,46,13,'#fff8ec')}else{s.mouse(5,4,'L',hold);s.word(hold?'hold':t<H0||t>4.3?'':'let go!',10.5,22,12,up>0.5?'#fff8ec':'#4a2c14')}
-  s.note(t<U?'':t<2?'Steady…':f<0?'Green: fire!':'Hit!',t>2?'#9fe08a':'#fff8ec')}},
+ /* (Jan 2, Shawn's note) the scope, in three beats: hold and fire on green · it stays up and your arms tire (the ring goes
+    yellow, then red, and the view sways) · the way out: D, or the Lower button */
+ rfScope:{T:8,draw(s,t,o){const H0=0.5,U=0.8,F=2.4,TIRE=3.4,OUT=6.2,f=t-F,up=t<U?0:t<OUT+0.1?hcBack((t-U)/0.22):1-hcSm((t-OUT-0.1)/0.2),hold=t>H0&&t<F,tire=Math.max(0,Math.min(1,(t-TIRE)/(OUT-TIRE))),out=t>OUT-0.05&&t<OUT+0.2;s.street();s.outlaw(98,38,{tier:'red',hit:f-0.02});if(up<0.5)hcGun(s,'rifle',hcFire(f));
+  if(up>0.05){const g=s.g,r=Math.round(22*up),cx=62,cy=26,sw=Math.sin(t*2.2)*0.8+Math.sin(t*5)*tire*6,sx=98+(1-hcSm((t-U)/1.2))*-9+sw,sy=30+Math.sin(t*3.7)*tire*4;const src=document.createElement('canvas');src.width=26;src.height=26;const q=src.getContext('2d');q.drawImage(s.c,Math.round(sx-13),Math.round(sy-13),26,26,0,0,26,26);
+   s.px(0,0,120,56,'#140e0a');g.save();g.beginPath();for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(r*r-y*y));g.rect(cx-w,cy+y,w*2,1)}g.clip();g.drawImage(src,cx-26,cy-26,52,52);g.restore();s.ring(cx,cy,r,'#3a3f46');s.px(cx-r,cy,r*2,1,'rgba(20,14,10,0.75)');s.px(cx,cy-r,1,r*2,'rgba(20,14,10,0.75)');
+   const steady=t>1.5&&!tire;s.ring(cx,cy,r+2,'rgba(255,248,236,0.25)');s.ring(cx,cy,r+2,tire>0.55?'#e0563a':tire?'#f2c94c':'#7ad06a',{to:tire?1-tire*0.85:1});if(f>0&&f<0.08)s.px(0,0,120,56,'rgba(255,241,176,0.6)');if(f>0&&f<0.15)s.shake(0,-2)}
+  if(t<TIRE){if(o.touch){s.tap(20,22,hold,hold?t-H0:t-F);s.word(hold?'hold':f>0&&f<0.9?'lift!':'',18,46,13,'#fff8ec')}else{s.mouse(5,4,'L',hold);s.word(hold?'hold':f>0&&f<0.9?'let go!':'',10.5,22,12,up>0.5?'#fff8ec':'#4a2c14')}}
+  else if(t<OUT+0.5){if(o.touch){s.btn('Lower',78,40,38,out);if(t>OUT-0.6)s.tap(96,47,out,t-OUT)}else{s.key('D',4,20,out);if(tire>0.3)s.word('lower',10.5,42,12,'#fff8ec')}}
+  s.note(t<U?'':t<1.5?'Steady…':f<0?'Green: fire!':f<0.9?'Hit!':t<OUT?(tire>0.55?'Arms tired!':'Arms tiring…'):'Rested',tire&&t<OUT?(tire>0.55?'#ff9a8a':'#f2c94c'):'#9fe08a',tire>0.55&&t<OUT?1+0.06*Math.sin(t*20):1)}},
  rfLine:{T:4.4,draw(s,t,o){const F=2.1,w=hcSm((t-0.3)/1.3),f=t-F;s.street();s.outlaw(104-w*8,38,{tier:'blue',pose:w>0&&w<1?(Math.floor(t*7)%2?'walk1':'walk2'):'aim',hit:f-0.08});s.outlaw(84,43,{tier:'red',hit:f-0.02});hcGun(s,'rifle',hcFire(f));
   if(f>0&&f<0.16){const a=Math.min(1,f/0.1);s.line(49,36,49+70*a,36-6*a,'#fff1b0',2)}if(f>0&&f<0.08)s.spr('flash',49,33);const d=f>-0.05&&f<0.15;if(w>0.95&&f<0)for(let x=52;x<118;x+=5)s.px(x,Math.round(36-(x-49)*0.086),2,1,'#f2c94c');
   if(o.touch){if(t>1.2)s.tap(88,32,d,f)}else{s.mouse(5,4,'L',d);if(f<0.1)s.aim(88,32)}if(f>0.1&&f<1.4)s.word('2 in a line!',86,13-f*2,17,'#c0392b',{big:1,pop:1+0.5*Math.max(0,1-(f-0.1)*6)});if(f<0)s.note(w<0.95?'Wait for it…':'Lined up!',w<0.95?'#fff8ec':'#f2c94c')}},
@@ -323,7 +326,7 @@ const HC_CARDS={
  rifle:{name:'Rifle',panels:[
   ['pop','Pop out, duck back','Press W to pop out and shoot. Press it\nagain before his ring closes.','Tap Pop out to shoot. Tap Hide\nbefore his ring closes.'],
   ['rfBolt','Wait for the bolt','Click to fire: 3 damage. Then wait for the\ngold ring before you fire again.','Tap to fire: 3 damage. Then wait for the\ngold ring before you fire again.'],
-  ['rfScope','Use the scope','Hold the mouse button to look down it.\nLet go to fire while the ring is green.','Hold your finger down and drag to aim.\nLift to fire while the ring is green.'],
+  ['rfScope','Use the scope','Hold to look down it, let go to fire on green.\nYour arms tire: press D to lower it.','Hold and drag to aim, lift to fire on green.\nYour arms tire: tap Lower scope to rest.'],
   ['rfLine','Two with one bullet','The bullet goes right through.\nWait until they line up.','The bullet goes right through.\nWait until they line up.'],
   ['rfReload','Reload five rounds','Press R or right-click. They go in one by\none. When she\'s empty, it\'s automatic.','Tap Reload. They go in one by one.\nWhen she\'s empty, it\'s automatic.'],HC_SWAP]},
  bow:{name:'Bow',panels:[
@@ -337,7 +340,7 @@ const HC_CARDS={
   ['gtSpin','Hold to spin up','Hold the mouse button. After a second of\nspinning she fires 10 rounds a second.','Hold FIRE. Its ring fills as she spins up.\nWhen it turns gold, the bullets start.'],
   ['gtSweep','The ring follows your aim','Put the crosshair anywhere. The gold ring\nchases it, and your bullets hit the ring.','Tap or drag to put the crosshair anywhere.\nThe gold ring chases it. Bullets hit the ring.'],
   ['gtHeat','Watch the heat','Let go past halfway so she can cool. At the\ntop she locks until she\'s stone cold.','Lift past halfway so she can cool. At the\ntop she locks until she\'s stone cold.'],
-  ['gtBerserk','Berserk','Shoot the red face.\nIt takes the next hit for you.','Shoot the red face.\nIt takes the next hit for you.'],HC_SWAP]},
+  ['gtBerserk','Berserk','Shoot the red face. Each one takes a hit\nfor you, and you can hold up to three.','Shoot the red face. Each one takes a hit\nfor you, and you can hold up to three.'],HC_SWAP]},
  daggers:{name:'Smoke & Daggers',short:'Daggers',tip:'Daggers show shadows\nin Dirty Dan\'s smoke.',panels:[
   ['pop','Pop out, duck back','Press W to pop out and throw. Press it\nagain before his ring closes.','Tap Pop out to throw. Tap Hide\nbefore his ring closes.'],
   ['dgThrow','Throw daggers','Click to throw. You have 10, each on a\nrope. A hit pins him in place.','Tap to throw. You have 10, each on a\nrope. A hit pins him in place.'],

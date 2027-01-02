@@ -25,4 +25,15 @@ cv.addEventListener('touchmove',e=>{if(RST.id==null)return;for(const t of e.chan
 addEventListener('touchend',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){RST.id=null;if(RST.moved<14&&RS.on&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else{const r=G.W.rf;wFire();/* a little early: remembered (190_early_press.js) */if(r&&r.bolt>0&&!EARLY.kept)pop(T('Wait for the bolt'),RS.cx,RS.cy-60,'#f2c94c',16)}}e.stopImmediatePropagation()}},true);
 // The system cancelled the touch (e.g. a notification came up): stop following it.
 addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===RST.id)RST.id=null},true);
-if(window.__TESTMODE)Object.assign(window.__DGX,{RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});
+// ---- a button to come out of the scope (Jan 2, Shawn's note) ----
+// Before, touch had no way out but Reload, and nothing said that D does it on a keyboard. On touch a "Lower scope" button
+// sits above the Reload corner while the scope is up; on a computer the same spot shows the key. It turns red and pulses
+// once your arms are tiring, because that's when you want it.
+/** Where the button goes: above the Reload corner (on the left for left-handed play; bigger on an upright phone). */
+function scopeOutAt(){const up=isPortrait(),w=up?230:176,h=up?78:48,left=!!(SAVE.settings&&SAVE.settings.lefty)&&!up;return{id:'scopeout',x:left?14:946-w,y:up?330:374,w,h}}
+const scopeOutOn=()=>RS.on&&MODE==='play'&&!PAUSED&&G&&G.W&&curW()==='rifle';
+PIPES.touchBtns.around('155_scope_out#btn',9170,function(next){const r=next();if(scopeOutOn())r.unshift(scopeOutAt());return r});
+PIPES.touchBtn.around('155_scope_out#tap',9171,function(next,id,...a){if(id==='scopeout'){SFX.click();rsLower();return}return next(id,...a)});
+PIPES.drawHUD.after('155_scope_out#draw',9172,function(g){if(!scopeOutOn())return;const b=scopeOutAt(),tired=!fOn('rfNoLimit')&&RS.t>fV('rfCalm'),k=tired?1+0.04*Math.sin(performance.now()/90):1;g.save();g.translate(b.x+b.w/2,b.y+b.h/2);g.scale(k,k);
+ rr(g,-b.w/2,-b.h/2,b.w,b.h,16);g.fillStyle=tired?'#ffd9cc':'rgba(255,248,236,0.95)';g.fill();g.lineWidth=3;g.strokeStyle=tired?'#c23b22':'#7a4b22';g.stroke();txt(g,TOUCH?'Lower scope':'D  Lower scope',0,1,isPortrait()?28:18,tired?'#9a1f18':'#4a2c14');g.restore()});
+if(window.__TESTMODE)Object.assign(window.__DGX,{scopeOutAt,RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});

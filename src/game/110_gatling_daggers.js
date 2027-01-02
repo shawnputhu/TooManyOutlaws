@@ -651,13 +651,25 @@ const NEW_PU_SPR = {
 Object.assign(SP.p, NEW_PU_SPR);
 // With the Gatling out, golden bullets (and belt boxes) become Berserk; with the daggers out, they become a smoke bomb.
 { const pr0 = pickReward; pickReward = function () { const r = pr0(); const k = MODE === 'play' && G && G.W ? curW() : null; if (k === 'gatling' && (r === 'amG' || r === 'gold')) return 'berserk'; if (k === 'daggers' && r === 'gold') return 'smoke'; return r; }; }
-// Berserk: the next hit can't hurt you. Smoke: one more smoke bomb (also added to your saved stock).
+/** The most Berserks you can hold at once (Jan 2: they stack; each one takes one hit). */
+const BERSERK_MAX = 3;
+// Berserk: each one takes the next hit for you, and they stack. With a full set, another is worth $100 instead. Smoke: one more smoke bomb (also added to your saved stock).
 { const ap0 = applyPickup; applyPickup = function (type, x, y) {
-  if (type === 'berserk') { SFX.coin(); stat('pu_berserk'); G.berserk = 1; pop('Berserk! The next hit can\'t hurt you', x, y, '#ff7a5a', 20); return; }
+  if (type === 'berserk') { SFX.coin(); stat('pu_berserk'); if (G.berserk >= BERSERK_MAX) { G.score += 100; pop('Berserk is full: +$100', x, y, '#f2c94c', 20); return; }
+    G.berserk = (G.berserk || 0) + 1; BERSERK_HUD.pop = 1; pop(G.berserk > 1 ? `Berserk ×${G.berserk}! The next ${G.berserk} hits can't hurt you` : 'Berserk! The next hit can\'t hurt you', x, y, '#ff7a5a', 20); return; }
   if (type === 'smoke') { SFX.coin(); stat('pu_smoke'); G.smokeN = Math.min(tune('smMax'), (G.smokeN || 0) + 1); SAVE.smoke = (SAVE.smoke == null ? tune('smStart') : SAVE.smoke) + 1; persist(); pop('Smoke bomb +1', x, y, '#fff1b0', 22); return; }
   return ap0(type, x, y); }; }
-// With Berserk up, the next hit is blocked ("Berserk! No damage") and Berserk is used up.
-PIPES.hurt.around('110_gatling_daggers#berserk', 9100, function (_h, n, src) { if (MODE === 'play' && G && G.berserk > 0 && G.phase !== 'done') { G.berserk = 0; G.berserkT = 0.8; G.shake = 6; pop('Berserk! No damage', 480, 290, '#ff7a5a', 26); tone(160, 0.2, 'sawtooth', 0.1, 80); return; } return _h(n, src); });
+// With Berserk up, the next hit is blocked ("Berserk! No damage") and one Berserk is used up.
+PIPES.hurt.around('110_gatling_daggers#berserk', 9100, function (_h, n, src) { if (MODE === 'play' && G && G.berserk > 0 && G.phase !== 'done') { G.berserk--; BERSERK_HUD.pop = -1; G.berserkT = 0.8; G.shake = 6; pop(G.berserk ? `Berserk! No damage · ${G.berserk} left` : 'Berserk! No damage', 480, 290, '#ff7a5a', 26); tone(160, 0.2, 'sawtooth', 0.1, 80); return; } return _h(n, src); });
+/** BERSERK_HUD: the badge beside your hearts: the red face and how many you hold. pop: 1 → 0 after you gain one (it swells),
+ *  −1 → 0 after one is used (it flashes white). Shown whatever weapon is out, because it protects you either way. */
+const BERSERK_HUD = { x: 280, y: 10, w: 88, h: 58, pop: 0 };
+PIPES.drawHUD.after('110_gatling_daggers#berserkhud', 9160, function (g) {
+  const n = G && MODE === 'play' ? G.berserk | 0 : 0, B = BERSERK_HUD; B.pop -= Math.sign(B.pop) * Math.min(Math.abs(B.pop), 0.06); if (!n && B.pop >= 0) return;
+  const k = 1 + 0.22 * Math.max(0, B.pop), cx = B.x + B.w / 2, cy = B.y + B.h / 2; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); g.globalAlpha = n ? 1 : -B.pop;
+  rr(g, B.x, B.y, B.w, B.h, 26); g.fillStyle = B.pop < 0 ? '#ffffff' : 'rgba(255,248,236,0.95)'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#9a1f18'; g.stroke();
+  g.imageSmoothingEnabled = false; g.drawImage(SP.p.berserk, B.x + 13, B.y + 11, 36, 36); txt(g, '×' + n, B.x + 65, B.y + 30, 22, '#9a1f18'); g.restore();
+});
 
 // ---- knock-backs: a riddled outlaw goes down like a shotgun kill ----
 // (The knock-back style is picked by the last weapon: Gatling kills use the shotgun's knock-back.)
@@ -700,7 +712,7 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
     ['Fire', `${tc ? 'Hold the FIRE button (its ring fills as she spins up)' : 'Hold the mouse button'}: ${t(tune('gtSpin'))} s to spin up, then ${t(tune('gtRate'))} rounds a second. Let go and it stops; the barrels spin down over ${t(tune('gtDown'))} s.`],
     ['Aim', `The rounds go to the brass ring, which chases your crosshair${tc ? ' (tap or drag to place it)' : ''}; its triangle points where you're aiming.`],
     ['Heat', `${t(tune('gtHeat'))} s of firing overheats it and it locks for ${t(tune('gtLock'))} s. Short of that it cools by itself.`],
-    ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt.`]] };
+    ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt. Hold up to ${BERSERK_MAX}.`]] };
   if (k === 'daggers') return { name: 'Smoke & Daggers', sub: '5 daggers in each hand · Gunsmith $' + tune('wPrice'), lines: [
     ['Throw', `${tc ? 'Tap' : 'Click'} to throw a Spanish dagger, hands taking turns: it snaps to the head or body for 1 damage. Tougher outlaws are pinned: they can't move or hide, but still shoot.`],
     ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back, and every power-up on screen flies to you (in cover too). Pulled from an outlaw, a dagger can shake loose one more.`],
@@ -803,4 +815,4 @@ PIPES.drawDebug.around('110_gatling_daggers#gtdbg', 9150, function (_dd, g) {
   button(g, 355, 330, 250, 44, 'Gatling touch: ' + (DBG.gtBtn ? 'FIRE button' : 'Tap to fire'), () => { DBG.gtBtn = !DBG.gtBtn; try { localStorage.setItem('dryGulch_gtBtn', DBG.gtBtn ? '1' : '0'); } catch (e) {} }, { fill: DBG.gtBtn ? '#9fd0e8' : '#fff8ec', size: 15 });
 });
 // test hooks (only when the automated tests run): the Gatling touch scheme and the smoke bomb
-if (window.__TESTMODE) Object.assign(window.__DGX, { gtBtnOn, GTF, GT_FIRE, throwSmoke, touchBtns: () => touchBtns(), smokeShadows });
+if (window.__TESTMODE) Object.assign(window.__DGX, { gtBtnOn, GTF, GT_FIRE, throwSmoke, touchBtns: () => touchBtns(), applyPickup: (...q) => applyPickup(...q), hurt: (...q) => hurt(...q), touchBtn: (...q) => touchBtn(...q), BERSERK_HUD, smokeShadows });

@@ -5700,7 +5700,7 @@ function mouthFace(text, typed) {
 }
 const SHOT_KINDS = {
   near: { hit: 1, dull: 1, tail: 0.07, roll: 0.5, echoes: [[0.19, 0.55, 2600, -0.7], [0.34, 0.42, 1900, 0.8], [0.56, 0.26, 1300, -0.4], [0.86, 0.15, 850, 0.5], [1.2, 0.05, 600, -0.2]] },
-  far: { hit: 0.5, dull: 0.42, tail: 0.08, roll: 0.6, echoes: [[0.14, 0.4, 1800, 0.7], [0.27, 0.24, 1300, -0.8], [0.49, 0.16, 950, 0.4], [0.8, 0.1, 650, -0.5]] },
+  far: { hit: 0.5, dull: 0.42, tail: 0.1, roll: 0.9, echoes: [[0.21, 0.42, 1800, 0.7], [0.45, 0.36, 1300, -0.8], [0.8, 0.26, 950, 0.5], [1.25, 0.17, 700, -0.5], [1.8, 0.1, 520, 0.3]] },
   canyon: { hit: 1, dull: 1, tail: 0.09, roll: 0.95, echoes: [[0.26, 0.6, 2400, -0.8], [0.5, 0.48, 1800, 0.8], [0.85, 0.34, 1300, -0.5], [1.3, 0.22, 900, 0.6], [1.8, 0.09, 650, -0.3], [2.4, 0.05, 480, 0.3]] },
 };
 function revolverWave(rate, K, seed) {
@@ -5727,12 +5727,12 @@ const SHOT_TAKES = { made: {}, next: 0, out: null };
 function shotTakes(a, kind) {
   return SHOT_TAKES.made[kind] || (SHOT_TAKES.made[kind] = [1, 2, 3].map(seed => { const w = revolverWave(a.sampleRate, SHOT_KINDS[kind], seed + kind.length * 10), b = a.createBuffer(2, w[0].length, a.sampleRate); b.getChannelData(0).set(w[0]); b.getChannelData(1).set(w[1]); return b; }));
 }
-function gunshotLoad() { const a = audio(); if (a) try { shotTakes(a, 'near'); shotTakes(a, 'far'); } catch (e) {   } }
+function gunshotLoad() { const a = audio(); if (a) try { shotTakes(a, 'canyon'); shotTakes(a, 'far'); } catch (e) {   } }
 function gunshot(vol, opt) {
   const a = audio(); if (!a || muted) return; opt = opt || {};
   try {
     if (!SHOT_TAKES.out) { const c = a.createDynamicsCompressor(); c.threshold.value = -6; c.ratio.value = 12; c.attack.value = 0.001; c.release.value = 0.12; c.connect(busOut('sfx')); SHOT_TAKES.out = c; }
-    const list = shotTakes(a, opt.kind || (opt.far ? 'far' : 'near')), s = a.createBufferSource(), g = a.createGain(), k = SHOT_TAKES.next++; s.buffer = list[k % list.length]; s.playbackRate.value = [1, 0.97, 1.03, 0.985][k % 4];
+    const list = shotTakes(a, opt.kind || (opt.far ? 'far' : 'canyon')), s = a.createBufferSource(), g = a.createGain(), k = SHOT_TAKES.next++; s.buffer = list[k % list.length]; s.playbackRate.value = [1, 0.97, 1.03, 0.985][k % 4];
     g.gain.value = (vol == null ? 1 : vol) * 0.9; s.connect(g); g.connect(SHOT_TAKES.out); s.start();
   } catch (e) {   }
 }
@@ -6667,11 +6667,20 @@ const NEW_PU_SPR = {
   smoke: mkS(9, 9, R => { R(2, 3, 5, 6, '#3a3530'); R(1, 4, 7, 4, '#3a3530'); R(3, 4, 2, 2, '#6a655e'); R(4, 1, 1, 2, '#8a5a2b'); R(5, 0, 2, 1, '#e08a2a'); R(6, 0, 1, 1, '#ffd86a'); }) };
 Object.assign(SP.p, NEW_PU_SPR);
 { const pr0 = pickReward; pickReward = function () { const r = pr0(); const k = MODE === 'play' && G && G.W ? curW() : null; if (k === 'gatling' && (r === 'amG' || r === 'gold')) return 'berserk'; if (k === 'daggers' && r === 'gold') return 'smoke'; return r; }; }
+const BERSERK_MAX = 3;
 { const ap0 = applyPickup; applyPickup = function (type, x, y) {
-  if (type === 'berserk') { SFX.coin(); stat('pu_berserk'); G.berserk = 1; pop('Berserk! The next hit can\'t hurt you', x, y, '#ff7a5a', 20); return; }
+  if (type === 'berserk') { SFX.coin(); stat('pu_berserk'); if (G.berserk >= BERSERK_MAX) { G.score += 100; pop('Berserk is full: +$100', x, y, '#f2c94c', 20); return; }
+    G.berserk = (G.berserk || 0) + 1; BERSERK_HUD.pop = 1; pop(G.berserk > 1 ? `Berserk ×${G.berserk}! The next ${G.berserk} hits can't hurt you` : 'Berserk! The next hit can\'t hurt you', x, y, '#ff7a5a', 20); return; }
   if (type === 'smoke') { SFX.coin(); stat('pu_smoke'); G.smokeN = Math.min(tune('smMax'), (G.smokeN || 0) + 1); SAVE.smoke = (SAVE.smoke == null ? tune('smStart') : SAVE.smoke) + 1; persist(); pop('Smoke bomb +1', x, y, '#fff1b0', 22); return; }
   return ap0(type, x, y); }; }
-PIPES.hurt.around('110_gatling_daggers#berserk', 9100, function (_h, n, src) { if (MODE === 'play' && G && G.berserk > 0 && G.phase !== 'done') { G.berserk = 0; G.berserkT = 0.8; G.shake = 6; pop('Berserk! No damage', 480, 290, '#ff7a5a', 26); tone(160, 0.2, 'sawtooth', 0.1, 80); return; } return _h(n, src); });
+PIPES.hurt.around('110_gatling_daggers#berserk', 9100, function (_h, n, src) { if (MODE === 'play' && G && G.berserk > 0 && G.phase !== 'done') { G.berserk--; BERSERK_HUD.pop = -1; G.berserkT = 0.8; G.shake = 6; pop(G.berserk ? `Berserk! No damage · ${G.berserk} left` : 'Berserk! No damage', 480, 290, '#ff7a5a', 26); tone(160, 0.2, 'sawtooth', 0.1, 80); return; } return _h(n, src); });
+const BERSERK_HUD = { x: 280, y: 10, w: 88, h: 58, pop: 0 };
+PIPES.drawHUD.after('110_gatling_daggers#berserkhud', 9160, function (g) {
+  const n = G && MODE === 'play' ? G.berserk | 0 : 0, B = BERSERK_HUD; B.pop -= Math.sign(B.pop) * Math.min(Math.abs(B.pop), 0.06); if (!n && B.pop >= 0) return;
+  const k = 1 + 0.22 * Math.max(0, B.pop), cx = B.x + B.w / 2, cy = B.y + B.h / 2; g.save(); g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); g.globalAlpha = n ? 1 : -B.pop;
+  rr(g, B.x, B.y, B.w, B.h, 26); g.fillStyle = B.pop < 0 ? '#ffffff' : 'rgba(255,248,236,0.95)'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#9a1f18'; g.stroke();
+  g.imageSmoothingEnabled = false; g.drawImage(SP.p.berserk, B.x + 13, B.y + 11, 36, 36); txt(g, '×' + n, B.x + 65, B.y + 30, 22, '#9a1f18'); g.restore();
+});
 if (typeof kbWeapon === 'function') { const kb0 = kbWeapon; kbWeapon = function () { if (LASTW === 'gatling') return ['shotgun', fV('kbShot')]; return kb0(); }; }
 PIPES.drawStageBg.around('110_gatling_daggers#haze', 9100, function (_bg, g) {
   const st = MODE === 'play' && G && G.W && curW() === 'gatling' ? G.W.gt : null; if (!st || st.heat < 0.35 || G.chase || !G.st || G.st.type === 'interior' || G.range || !G.st.bld || !G.st.bld.length) return _bg(g);
@@ -6698,7 +6707,7 @@ function gsSmokeBtn(g) { if (MODE !== 'gunsmith' || !wOwned('daggers') || !(SAVE
     ['Fire', `${tc ? 'Hold the FIRE button (its ring fills as she spins up)' : 'Hold the mouse button'}: ${t(tune('gtSpin'))} s to spin up, then ${t(tune('gtRate'))} rounds a second. Let go and it stops; the barrels spin down over ${t(tune('gtDown'))} s.`],
     ['Aim', `The rounds go to the brass ring, which chases your crosshair${tc ? ' (tap or drag to place it)' : ''}; its triangle points where you're aiming.`],
     ['Heat', `${t(tune('gtHeat'))} s of firing overheats it and it locks for ${t(tune('gtLock'))} s. Short of that it cools by itself.`],
-    ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt.`]] };
+    ['Use', `1 damage a round (bosses ${tune('gtBoss')}); no red-ring jolt. Outlaws shot past zero stay up, paying a little more, until the ring leaves them. ${tune('gtPerCombo')} hits in a row = a combo hit. No cover while firing. Berserk: the next hit can't hurt. Hold up to ${BERSERK_MAX}.`]] };
   if (k === 'daggers') return { name: 'Smoke & Daggers', sub: '5 daggers in each hand · Gunsmith $' + tune('wPrice'), lines: [
     ['Throw', `${tc ? 'Tap' : 'Click'} to throw a Spanish dagger, hands taking turns: it snaps to the head or body for 1 damage. Tougher outlaws are pinned: they can't move or hide, but still shoot.`],
     ['Retract', `${tc ? 'Tap Retract' : 'R or right-click'} pulls every dagger back, and every power-up on screen flies to you (in cover too). Pulled from an outlaw, a dagger can shake loose one more.`],
@@ -6762,7 +6771,7 @@ PIPES.drawDebug.around('110_gatling_daggers#gtdbg', 9150, function (_dd, g) {
   _dd(g); if (DBG.page !== 'ovl') return;
   button(g, 355, 330, 250, 44, 'Gatling touch: ' + (DBG.gtBtn ? 'FIRE button' : 'Tap to fire'), () => { DBG.gtBtn = !DBG.gtBtn; try { localStorage.setItem('dryGulch_gtBtn', DBG.gtBtn ? '1' : '0'); } catch (e) {} }, { fill: DBG.gtBtn ? '#9fd0e8' : '#fff8ec', size: 15 });
 });
-if (window.__TESTMODE) Object.assign(window.__DGX, { gtBtnOn, GTF, GT_FIRE, throwSmoke, touchBtns: () => touchBtns(), smokeShadows });
+if (window.__TESTMODE) Object.assign(window.__DGX, { gtBtnOn, GTF, GT_FIRE, throwSmoke, touchBtns: () => touchBtns(), applyPickup: (...q) => applyPickup(...q), hurt: (...q) => hurt(...q), touchBtn: (...q) => touchBtn(...q), BERSERK_HUD, smokeShadows });
 let GS_CAST=null;
 (function(){
 const GSB={};
@@ -7824,7 +7833,7 @@ const LES_DEF={
    x_gspin:'Hold to spin up, about two seconds, then it\u2019s ten rounds a second. Let go and she spins down.',
    x_gsweep:'Each round does 1 damage. Out there a fella shot past zero gets riddled, and he only drops when your ring leaves him or you stop.',
    x_gcool:'Firing heats her up. Let go and she cools on her own. Hit the top and she\u2019s locked till she\u2019s stone cold.',
-   x_pu:'Berserk takes the next hit for you. Out there the Gatling gets it instead of golden bullets and belts. The rest work like with your six-shooters.'}},
+   x_pu:'Each Berserk takes a hit for you, and you can hold three. Out there the Gatling gets it instead of golden bullets and belts. The rest work like with your six-shooters.'}},
  daggers:{name:'Smoke & Daggers',facts:'5 daggers in each hand on ropes \u00b7 1 damage, pins outlaws \u00b7 Retract pulls them back \u00b7 smoke freezes time for 3 s',
   tasks:[{k:'dthrow',t:'Throw daggers: flip three'},{k:'dret',t:'Retract every dagger'},{k:'dsmoke',t:'Smoke bomb: mark three, let them fly'},{k:'dde',t:'Dead-eye: mark three, let them fly'},{k:'swap',t:'Swap weapons, then swap back'},{k:'pu',t:'Shoot each power-up'}],
   tok:['smoke','deadeye','star','time','health'],slots:['daggers','six'],
@@ -8018,7 +8027,7 @@ function lesPrompt(g,S){const cur=S.ptr>=0?S.tasks[S.ptr]:null;if(!cur||S.ask!=n
  else if(cur.k==='line')t='Wait till two cutouts line up, one behind the other, then fire through both';
  else if(cur.k==='rfrel')t=tc?'Tap the reload corner to reload':'Right-click or R to reload, one round at a time';
  if(!t)return;g.font='800 15px system-ui';const L_=lesWrap(g,t,320),w=Math.min(356,Math.max(...L_.map(l=>g.measureText(l).width))+40),h=18+L_.length*20,x=455-w/2;rr(g,x,18,w,h,16);g.fillStyle='rgba(30,18,8,0.82)';g.fill();g.lineWidth=2;g.strokeStyle='#f2c94c';g.stroke();L_.forEach((l,i)=>sans(g,l,455,37+i*20,15,'#fff1b0','center',800))}
-const LES_PUC=()=>({smoke:['Smoke bomb +1','One more smoke bomb.'],berserk:['Berserk','The next hit can\u2019t hurt you.'],amA:['Quiver','+'+(typeof ammoBox==='function'?ammoBox('bow'):5)+' arrows in your bank.'],amR:['Cartridges','+'+(typeof ammoBox==='function'?ammoBox('rifle'):5)+' rounds in your bank.'],amS:['Shell box','+'+(typeof ammoBox==='function'?ammoBox('shotgun'):10)+' shells in your bank.'],gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
+const LES_PUC=()=>({smoke:['Smoke bomb +1','One more smoke bomb.'],berserk:['Berserk','Takes a hit for you. Hold up to 3.'],amA:['Quiver','+'+(typeof ammoBox==='function'?ammoBox('bow'):5)+' arrows in your bank.'],amR:['Cartridges','+'+(typeof ammoBox==='function'?ammoBox('rifle'):5)+' rounds in your bank.'],amS:['Shell box','+'+(typeof ammoBox==='function'?ammoBox('shotgun'):10)+' shells in your bank.'],gold:['Golden bullets','Both guns fill with 6 golden rounds: 3 damage each.'],deadeye:['Dead-eye +1','One more bar of slow motion.'],star:['Star','+'+tune('starP')+'% to your stage score.'],time:['Clock','Reloads '+tune('clockR')+'% faster'+(tune('clockT')>0?', and +'+tune('clockT')+' s on the clock':'')+'.'],health:['Health','+2 health.']});
 function drawLesson(g){const R=G.range,S=R.les;LES_TOK=S.def.tok;g.save();if(G.shake>0.5)g.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
  const talking=S.t<S.saidUntil,cur=S.ptr>=0?S.tasks[S.ptr]:null;let face=S.face;if(face==='talk'){face=talking&&mouthFace(S.say,(S.t-S.sayAt)/0.022)||'n'}
  const ck=S.complete?S.t-S.complete.t0:-1,pull=ck>=0&&ck<0.9;S.bob=talking&&Math.floor(S.t*7)%2?-1:0;
@@ -8085,7 +8094,13 @@ cv.addEventListener('touchstart',e=>{if(!TOUCH||RST.id!=null||!RS.on||!G||MODE!=
 cv.addEventListener('touchmove',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){const[x,y]=tPos(t);RST.moved+=Math.hypot(x-RST.lx,y-RST.ly);if(RS.on){RS.cx=clamp(RS.cx+(x-RST.lx)*1.6,10,W-10);RS.cy=clamp(RS.cy+(y-RST.ly)*1.6,10,H-10)}RST.lx=x;RST.ly=y}},{capture:true,passive:true});
 addEventListener('touchend',e=>{if(RST.id==null)return;for(const t of e.changedTouches)if(t.identifier===RST.id){RST.id=null;if(RST.moved<14&&RS.on&&G&&G.W&&curW()==='rifle'){if(rsReady())wFire();else{const r=G.W.rf;wFire(); if(r&&r.bolt>0&&!EARLY.kept)pop(T('Wait for the bolt'),RS.cx,RS.cy-60,'#f2c94c',16)}}e.stopImmediatePropagation()}},true);
 addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===RST.id)RST.id=null},true);
-if(window.__TESTMODE)Object.assign(window.__DGX,{RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});
+function scopeOutAt(){const up=isPortrait(),w=up?230:176,h=up?78:48,left=!!(SAVE.settings&&SAVE.settings.lefty)&&!up;return{id:'scopeout',x:left?14:946-w,y:up?330:374,w,h}}
+const scopeOutOn=()=>RS.on&&MODE==='play'&&!PAUSED&&G&&G.W&&curW()==='rifle';
+PIPES.touchBtns.around('155_scope_out#btn',9170,function(next){const r=next();if(scopeOutOn())r.unshift(scopeOutAt());return r});
+PIPES.touchBtn.around('155_scope_out#tap',9171,function(next,id,...a){if(id==='scopeout'){SFX.click();rsLower();return}return next(id,...a)});
+PIPES.drawHUD.after('155_scope_out#draw',9172,function(g){if(!scopeOutOn())return;const b=scopeOutAt(),tired=!fOn('rfNoLimit')&&RS.t>fV('rfCalm'),k=tired?1+0.04*Math.sin(performance.now()/90):1;g.save();g.translate(b.x+b.w/2,b.y+b.h/2);g.scale(k,k);
+ rr(g,-b.w/2,-b.h/2,b.w,b.h,16);g.fillStyle=tired?'#ffd9cc':'rgba(255,248,236,0.95)';g.fill();g.lineWidth=3;g.strokeStyle=tired?'#c23b22':'#7a4b22';g.stroke();txt(g,TOUCH?'Lower scope':'D  Lower scope',0,1,isPortrait()?28:18,tired?'#9a1f18':'#4a2c14');g.restore()});
+if(window.__TESTMODE)Object.assign(window.__DGX,{scopeOutAt,RS,rsRaise,rsLower,setTouch:v=>setTouch(v)});
 const TRAIL_GS={x:70,y:300};
 let TRAIL_GS_IMG=null;
 function trailGsImg(){if(TRAIL_GS_IMG)return TRAIL_GS_IMG;const ST=GS_CAST&&GS_CAST.street&&GS_CAST.street();if(!ST)return null;const c=document.createElement('canvas');c.width=112;c.height=92;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(ST,104,28,112,92,0,0,112,92);
@@ -8627,10 +8642,14 @@ function noonSeek(n){const N=NOON,rp=N.rp;N.sim=noonSim(N.S,N.lv);rp.i=0;rp.cur=
 function noonStopReplay(){const N=NOON;if(!N)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='intro'}
 const NOON_SCRUB={x:650,y:41,w:290,h:14};
 function noonScrubTo(x){const N=NOON;if(!N||!N.rp)return;N.rp.paused=true;noonSeek(Math.round(clamp((x-NOON_SCRUB.x)/NOON_SCRUB.w,0,1)*(N.rp.end+60)))}
+const NOON_FINGER=26;
+function noonAssist(sim,inp){if(sim.hitAt(inp.x,inp.y))return;let best=null,bd=NOON_FINGER;for(const m of sim.men){if(!m.alive)continue;const z=stZoom(m.x,m.foot,m.s,AR_GZ),x=clamp(inp.x,z.x-5*z.s,z.x+5*z.s),y=clamp(inp.y,z.foot-20*z.s,z.foot-2*z.s),d=Math.hypot(x-inp.x,y-inp.y);if(d<bd){bd=d;best=[x,y]}}
+ if(best){inp.x=Math.round(best[0]);inp.y=Math.round(best[1])}}
 function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
  if(N.mode==='play'){N.acc+=rdt;while(N.acc>=AR_STEP){N.acc-=AR_STEP;const inp=N.inp;
    if(N.sim.ph==='tension'){const w=soCamIn(N.sim.cam,mx,my);inp.x=Math.round(w[0]);inp.y=Math.round(w[1])}else{inp.x=Math.round(mx);inp.y=Math.round(my)}
    inp.d=!!(keys.KeyD||N.handBtn);inp.fire=!!(N.held||(N.sim.ph==='gun'&&(keys.Space||keys.KeyA)));
+   if(TOUCH&&inp.fire&&N.sim.ph==='gun')noonAssist(N.sim,inp);
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
    N.sim.tick(si);inp.draw=false;inp.de=false;
    if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep)}}}
@@ -8711,8 +8730,8 @@ function drawNoonDebug(g){const L=(s,y)=>sans(g,s,60,y,14,'#9fd0e8','left',800);
  button(g,270,494,100,40,noonRecapOn()?'Recap: On':'Recap: Off',()=>{NOON_RECAP=!NOON_RECAP},{size:13,fill:noonRecapOn()?'#9fd0e8':'#fff8ec'})}
 PIPES.drawDebug.around('175_noon_debug',6100,function(_dd,g){if(DBG.page==='main'){_dd(g);button(g,800,170,140,56,'High Noon',()=>{DBG.page='noon'},{size:17,fill:'#f2c94c'});return}
  if(DBG.page==='noon'){_dd(g);drawNoonDebug(g);return}return _dd(g)});
-if(window.__TESTMODE)Object.assign(window.__DGX,{AR_YOU,startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});
-let NOON_RECAP = false;
+if(window.__TESTMODE)Object.assign(window.__DGX,{AR_YOU,noonAssist,startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});
+let NOON_RECAP = true;
 const noonRecapOn = () => NOON_RECAP;
 const NOON_WHY = {
   grudge: t => `He had a grudge against ${t}.`, look: t => `He was looking at ${t}.`, watch: t => `${t === 'you' ? 'You were' : t + ' was'} looking at him.`, nobody: () => 'Nobody was looking at him, so he picked you.',
@@ -9006,12 +9025,13 @@ const HC_PANELS={
  rfBolt:{T:5,draw(s,t,o){const A=0.7,B=2.9,f=t<B?t-A:t-B,bt=f-0.25,on=bt>0&&bt<1.25,u=bt/1.25;let bx=0,by=0;if(on){if(u<0.2)by=u/0.2*2;else if(u<0.5){by=2;bx=(u-0.2)/0.3*5}else if(u<0.8){by=2;bx=5-(u-0.5)/0.3*5}else by=2-(u-0.8)/0.2*2}
   s.street();s.outlaw(78,42,{tier:'red',hit:t-A-0.03});s.outlaw(98,43,{tier:'red',hit:t-B-0.03});hcGun(s,'rifle',hcFire(f),1,{bx,by});s.shot(49,36,t<B?78:98,32,f);if(on&&u>0.35){const k=(u-0.35)*1.9;s.px(24-k*12,30-Math.sin(Math.min(1,k)*3)*10+k*10,2,1,'#e8c04a')}
   const ax=78+20*hcSm((t-1.7)/0.6),rd=f<0?1:Math.max(0,Math.min(1,bt/1.25)),d=f>0&&f<0.15;s.ring(ax,32,7,'rgba(43,29,20,0.5)');s.ring(ax,32,7,rd>=1?'#f2c94c':'#fff8ec',{to:rd});if(!o.touch){s.mouse(5,4,'L',d);s.aim(ax,32)}else s.tap(ax,32,d,f);s.note(rd<1?'Working the bolt':'Ready',rd<1?'#fff8ec':'#f2c94c')}},
- rfScope:{T:5,draw(s,t,o){const H0=0.6,U=0.95,F=3,f=t-F,up=t<U?0:t<4.3?hcBack((t-U)/0.22):1-hcSm((t-4.3)/0.2),hold=t>H0&&t<F;s.street();s.outlaw(98,38,{tier:'red',hit:f-0.02});if(up<0.5)hcGun(s,'rifle',hcFire(f));
-  if(up>0.05){const g=s.g,r=Math.round(24*up),cx=62,cy=29,sw=Math.sin(t*2.2)*(t>2?2:0.8),sx=98+(1-hcSm((t-U)/1.2))*-9+sw*0.5,sy=30;const src=document.createElement('canvas');src.width=26;src.height=26;const q=src.getContext('2d');q.drawImage(s.c,Math.round(sx-13),Math.round(sy-13),26,26,0,0,26,26);
-   s.px(0,0,120,56,'#140e0a');g.save();g.beginPath();for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(r*r-y*y));g.rect(cx-w,cy+y,w*2,1)}g.clip();g.drawImage(src,cx-26,cy-26,52,52);g.restore();s.ring(cx,cy,r,'#3a3f46');s.ring(cx,cy,r+1,'#555c66');s.px(cx-r,cy,r*2,1,'rgba(20,14,10,0.75)');s.px(cx,cy-r,1,r*2,'rgba(20,14,10,0.75)');
-   s.ring(cx,cy,6,t>2&&t<F?'#7ad06a':'#f2c94c');if(f>0&&f<0.08)s.px(0,0,120,56,'rgba(255,241,176,0.6)');if(f>0&&f<0.15)s.shake(0,-2)}
-  if(o.touch){s.tap(20,22,hold,hold?t-H0:t-F);s.word(hold?'hold':t<H0||t>4.3?'':'lift!',18,46,13,'#fff8ec')}else{s.mouse(5,4,'L',hold);s.word(hold?'hold':t<H0||t>4.3?'':'let go!',10.5,22,12,up>0.5?'#fff8ec':'#4a2c14')}
-  s.note(t<U?'':t<2?'Steady…':f<0?'Green: fire!':'Hit!',t>2?'#9fe08a':'#fff8ec')}},
+ rfScope:{T:8,draw(s,t,o){const H0=0.5,U=0.8,F=2.4,TIRE=3.4,OUT=6.2,f=t-F,up=t<U?0:t<OUT+0.1?hcBack((t-U)/0.22):1-hcSm((t-OUT-0.1)/0.2),hold=t>H0&&t<F,tire=Math.max(0,Math.min(1,(t-TIRE)/(OUT-TIRE))),out=t>OUT-0.05&&t<OUT+0.2;s.street();s.outlaw(98,38,{tier:'red',hit:f-0.02});if(up<0.5)hcGun(s,'rifle',hcFire(f));
+  if(up>0.05){const g=s.g,r=Math.round(22*up),cx=62,cy=26,sw=Math.sin(t*2.2)*0.8+Math.sin(t*5)*tire*6,sx=98+(1-hcSm((t-U)/1.2))*-9+sw,sy=30+Math.sin(t*3.7)*tire*4;const src=document.createElement('canvas');src.width=26;src.height=26;const q=src.getContext('2d');q.drawImage(s.c,Math.round(sx-13),Math.round(sy-13),26,26,0,0,26,26);
+   s.px(0,0,120,56,'#140e0a');g.save();g.beginPath();for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(r*r-y*y));g.rect(cx-w,cy+y,w*2,1)}g.clip();g.drawImage(src,cx-26,cy-26,52,52);g.restore();s.ring(cx,cy,r,'#3a3f46');s.px(cx-r,cy,r*2,1,'rgba(20,14,10,0.75)');s.px(cx,cy-r,1,r*2,'rgba(20,14,10,0.75)');
+   const steady=t>1.5&&!tire;s.ring(cx,cy,r+2,'rgba(255,248,236,0.25)');s.ring(cx,cy,r+2,tire>0.55?'#e0563a':tire?'#f2c94c':'#7ad06a',{to:tire?1-tire*0.85:1});if(f>0&&f<0.08)s.px(0,0,120,56,'rgba(255,241,176,0.6)');if(f>0&&f<0.15)s.shake(0,-2)}
+  if(t<TIRE){if(o.touch){s.tap(20,22,hold,hold?t-H0:t-F);s.word(hold?'hold':f>0&&f<0.9?'lift!':'',18,46,13,'#fff8ec')}else{s.mouse(5,4,'L',hold);s.word(hold?'hold':f>0&&f<0.9?'let go!':'',10.5,22,12,up>0.5?'#fff8ec':'#4a2c14')}}
+  else if(t<OUT+0.5){if(o.touch){s.btn('Lower',78,40,38,out);if(t>OUT-0.6)s.tap(96,47,out,t-OUT)}else{s.key('D',4,20,out);if(tire>0.3)s.word('lower',10.5,42,12,'#fff8ec')}}
+  s.note(t<U?'':t<1.5?'Steady…':f<0?'Green: fire!':f<0.9?'Hit!':t<OUT?(tire>0.55?'Arms tired!':'Arms tiring…'):'Rested',tire&&t<OUT?(tire>0.55?'#ff9a8a':'#f2c94c'):'#9fe08a',tire>0.55&&t<OUT?1+0.06*Math.sin(t*20):1)}},
  rfLine:{T:4.4,draw(s,t,o){const F=2.1,w=hcSm((t-0.3)/1.3),f=t-F;s.street();s.outlaw(104-w*8,38,{tier:'blue',pose:w>0&&w<1?(Math.floor(t*7)%2?'walk1':'walk2'):'aim',hit:f-0.08});s.outlaw(84,43,{tier:'red',hit:f-0.02});hcGun(s,'rifle',hcFire(f));
   if(f>0&&f<0.16){const a=Math.min(1,f/0.1);s.line(49,36,49+70*a,36-6*a,'#fff1b0',2)}if(f>0&&f<0.08)s.spr('flash',49,33);const d=f>-0.05&&f<0.15;if(w>0.95&&f<0)for(let x=52;x<118;x+=5)s.px(x,Math.round(36-(x-49)*0.086),2,1,'#f2c94c');
   if(o.touch){if(t>1.2)s.tap(88,32,d,f)}else{s.mouse(5,4,'L',d);if(f<0.1)s.aim(88,32)}if(f>0.1&&f<1.4)s.word('2 in a line!',86,13-f*2,17,'#c0392b',{big:1,pop:1+0.5*Math.max(0,1-(f-0.1)*6)});if(f<0)s.note(w<0.95?'Wait for it…':'Lined up!',w<0.95?'#fff8ec':'#f2c94c')}},
@@ -9099,7 +9119,7 @@ const HC_CARDS={
  rifle:{name:'Rifle',panels:[
   ['pop','Pop out, duck back','Press W to pop out and shoot. Press it\nagain before his ring closes.','Tap Pop out to shoot. Tap Hide\nbefore his ring closes.'],
   ['rfBolt','Wait for the bolt','Click to fire: 3 damage. Then wait for the\ngold ring before you fire again.','Tap to fire: 3 damage. Then wait for the\ngold ring before you fire again.'],
-  ['rfScope','Use the scope','Hold the mouse button to look down it.\nLet go to fire while the ring is green.','Hold your finger down and drag to aim.\nLift to fire while the ring is green.'],
+  ['rfScope','Use the scope','Hold to look down it, let go to fire on green.\nYour arms tire: press D to lower it.','Hold and drag to aim, lift to fire on green.\nYour arms tire: tap Lower scope to rest.'],
   ['rfLine','Two with one bullet','The bullet goes right through.\nWait until they line up.','The bullet goes right through.\nWait until they line up.'],
   ['rfReload','Reload five rounds','Press R or right-click. They go in one by\none. When she\'s empty, it\'s automatic.','Tap Reload. They go in one by one.\nWhen she\'s empty, it\'s automatic.'],HC_SWAP]},
  bow:{name:'Bow',panels:[
@@ -9113,7 +9133,7 @@ const HC_CARDS={
   ['gtSpin','Hold to spin up','Hold the mouse button. After a second of\nspinning she fires 10 rounds a second.','Hold FIRE. Its ring fills as she spins up.\nWhen it turns gold, the bullets start.'],
   ['gtSweep','The ring follows your aim','Put the crosshair anywhere. The gold ring\nchases it, and your bullets hit the ring.','Tap or drag to put the crosshair anywhere.\nThe gold ring chases it. Bullets hit the ring.'],
   ['gtHeat','Watch the heat','Let go past halfway so she can cool. At the\ntop she locks until she\'s stone cold.','Lift past halfway so she can cool. At the\ntop she locks until she\'s stone cold.'],
-  ['gtBerserk','Berserk','Shoot the red face.\nIt takes the next hit for you.','Shoot the red face.\nIt takes the next hit for you.'],HC_SWAP]},
+  ['gtBerserk','Berserk','Shoot the red face. Each one takes a hit\nfor you, and you can hold up to three.','Shoot the red face. Each one takes a hit\nfor you, and you can hold up to three.'],HC_SWAP]},
  daggers:{name:'Smoke & Daggers',short:'Daggers',tip:'Daggers show shadows\nin Dirty Dan\'s smoke.',panels:[
   ['pop','Pop out, duck back','Press W to pop out and throw. Press it\nagain before his ring closes.','Tap Pop out to throw. Tap Hide\nbefore his ring closes.'],
   ['dgThrow','Throw daggers','Click to throw. You have 10, each on a\nrope. A hit pins him in place.','Tap to throw. You have 10, each on a\nrope. A hit pins him in place.'],
@@ -9776,5 +9796,5 @@ PIPES.drawTrailPop.around('225_baxter_trail#pop', 9501, function (next, g, k) { 
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, playDozen });
 
 })();
-</script><script>window.DG_APP_VERSION='20270102-0342';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20270102-0410';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

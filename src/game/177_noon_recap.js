@@ -1,9 +1,9 @@
-/* ---------- High Noon: the recap (DRAFT, Jan 2: off until Shawn approves it in the Review Hub) ----------
+/* ---------- High Noon: the recap (approved Jan 2) ----------
    Playtesters found the results hard to follow. So instead of a list of names and times, the fight is told back one shot at
    a time: the shooter and the man he hit stay bright while everyone else dims, a line runs from one to the other, he falls,
    and a caption says who shot whom and why in plain words. Then one big card: did you win, and if not, who got you and why.
-   A tap goes to the next shot. Turn it on in Debug › High Noon › Recap. */
-let NOON_RECAP = false;
+   A tap goes to the next shot. Debug › High Noon › Recap switches it off, for the old list of names and times. */
+let NOON_RECAP = true;
 const noonRecapOn = () => NOON_RECAP;
 /** Why each shot went where it did, in plain words. t = the man it hit. The keys are the reasons sim.pick gives (170). */
 const NOON_WHY = {

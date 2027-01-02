@@ -131,8 +131,8 @@ def front_back(p, back, state, frame, walking, look=0, turn=0):
             if bareL and y < 46: x0 = max(x0, 15)
             if bareR and y < 46: x1 = min(x1, t1 + 1)
         p.hline(x0, x1, y + y0, 'red'); p.put(x0, y + y0, 'redD'); p.put(x1, y + y0, 'redD')
-        if y % 5 == 2: p.hline(x0 + 2, x0 + 2 + max(1, (x1 - x0) * 0.3), y + y0, 'redL')
-        if y % 7 == 4: p.hline(cx + 4 + sway * f, cx + 4 + sway * f + max(1, (x1 - x0) * 0.25), y + y0, 'redD')
+        if y % 5 == 2: p.hline(x0 + 2, min(x1 - 1, x0 + 2 + max(1, (x1 - x0) * 0.3)), y + y0, 'redL')
+        if y % 7 == 4 and cx + 4 + sway * f < x1: p.hline(cx + 4 + sway * f, min(x1 - 1, cx + 4 + sway * f + max(1, (x1 - x0) * 0.25)), y + y0, 'redD')   # folds stay on the cape, never across a bare arm
     if not (not back and bareL and bareR):
         for x in range(cx - 17, cx + 18):
             if not back and ((bareL and x < cx - 1) or (bareR and x > cx + 1)): continue
@@ -151,10 +151,7 @@ def front_back(p, back, state, frame, walking, look=0, turn=0):
             p.rect(xv, y + y0, 3, 1, 'yel')
             if y % 2 == 0: p.put(xv - 1, y + y0, 'stitch'); p.put(xv + 3, y + y0, 'stitch')
             if y % 3 == 0: p.put(xv + 1, y + y0, 'yelD')
-    # 8. gloves peeking out at the cape's edges on a covered side (facing you)
-    if not back:
-        if not bareL: p.rect(8 + sway - turn, 44 + y0 + round(sw), 4, 4, 'glove')
-        if not bareR: p.rect(36 + sway - turn * 2, 44 + y0 - round(sw), 4, 4, 'glove')
+    # (Jan 2, Shawn's note: no glove shows on a covered side. The hand is under the poncho.)
     head(p, ('q' if turn else 'front') if not back else ('qback' if turn else 'back'), y0, look)
 
 
@@ -185,7 +182,12 @@ def head(p, view, y0, look=0):
             if fx <= 3: p.rect(26 + fx, 14 + y0, 2, 1, 'eye')                                       # far eye, narrower
         else:
             p.rect(27, 14 + y0, 2, 1, 'eye'); p.put(27, 15 + y0, 'eye')                           # profile: one eye
-        p.rect(16, 12 + y0, 3 if view == 'side' else 2, 7, 'hair')                                # hair at the back
+        # (Jan 2) the back of his head: his hair fills right up to his face and tucks into the orange blanket, which wraps
+        # all the way round, like the blue one under it. (It used to hang there as a separate dark strip.)
+        h0, h1 = 17, 17 + fx // 2
+        p.rect(h0, 12 + y0, h1 - h0, 5, 'hair'); p.rect(h0 - 1, 13 + y0, 1, 3, 'hair')
+        p.rect(h0, 17 + y0, h1 - h0, 5, 'org'); p.hline(h0, h1, 17 + y0, 'orgL'); p.hline(h0, h1, 21 + y0, 'orgD'); p.put(h0, 18 + y0, 'orgD'); p.put(h0, 19 + y0, 'orgD')
+        p.rect(h0 - 1, 21 + y0, h1 - h0 + 1, 4, 'blu'); p.hline(h0 - 1, h1, 21 + y0, 'bluL'); p.rect(h0 - 1, 22 + y0, 1, 3, 'bluD')
         hat(p, fx, y0, view)
     elif view == 'qback':
         # from behind, turned to screen-right: the back of his head, and at its right edge a sliver of the shadowed
@@ -224,15 +226,16 @@ def side(p, state, frame, walking, q=None, look=0):
     stride = 4 if q is None else 2                                 # legs spread wider in pure profile
     # the far leg first (behind), then the near leg
     for legf, lift, near in ((b, lb, False), (a, la, True)):
-        x = 21 + legf * stride + (1 if near else -1)
+        x = (22 if q is None else 21) + legf * stride + (1 if near else -1); wide = 7 if q is None else 5      # thicker legs in profile, to match the wider body
         up = round(lift)
         col, colD = ('pants', 'pantsD') if near else ('pantsD', 'pantsD')
-        p.rect(x, 48 + y0, 5, 10 - up, col); p.rect(x + 4, 48 + y0, 1, 10 - up, colD)
-        p.rect(x, 56 - up + y0, 6, 8, 'boot' if near else 'bootD'); p.rect(x, 63 - up + y0, 8, 2, 'bootD')
+        p.rect(x, 48 + y0, wide, 10 - up, col); p.rect(x + wide - 1, 48 + y0, 1, 10 - up, colD)
+        p.rect(x, 56 - up + y0, wide + 1, 8, 'boot' if near else 'bootD'); p.rect(x, 63 - up + y0, wide + 3, 2, 'bootD')
         p.put(x - 1, 62 - up + y0, 'spur')
     # torso: narrower in profile; the bandolier shows on the chest side (right)
-    t0, t1 = (19, 30) if q is None else (17, 31)
+    t0, t1 = (17, 33) if q is None else (17, 31)               # (Jan 2: the profile was too thin, and left a gap under the blue blanket)
     p.rect(t0, 28 + y0, t1 - t0, 20, 'sl'); p.rect(t0, 28 + y0, 1, 20, 'slD')
+    if q is None: p.rect(t0 + 2, 25 + y0, t1 - t0 - 3, 1, 'slL'); p.rect(t0 + 1, 26 + y0, t1 - t0 - 1, 2, 'sl')   # his shoulders and collar, up to the blue blanket
     if q != 'back':
         for k in range(5): p.rect(t1 - 8 + k * 1.2, 30 + k * 3 + y0, 2, 2, 'strap'); p.put(t1 - 8 + k * 1.2, 30 + k * 3 + y0, 'bul')
     p.rect(t0, 45 + y0, t1 - t0, 3, 'belt'); p.rect(t0 + 3, 46 + y0, 3, 6, 'belt'); p.rect(t0 + 3, 46 + y0, 3, 2, 'glove')   # holster on his near hip
@@ -247,7 +250,9 @@ def side(p, state, frame, walking, q=None, look=0):
     for y in range(top, bot + 1):
         f = (y - top) / (bot - top)
         back_edge = 18 - f * 7 - (f * f * 3 if walking else 0) + sway * f - (2 if q == 'back' else 0)
-        front_edge = (t1 + 1 + f * 2) if not near_bare else (t0 + 3 - f * 1)
+        if q is None: back_edge = 16 - f * 7 - (f * f * 2 if walking else 0) + sway * f + (1 if y < 25 else 0)
+        front_edge = (t1 + 1 + f * 2) if not near_bare else (t0 + 4 - f * 1)
+        if q is None and not near_bare: front_edge = t1 + min(1, (y - top) * 0.5) + f * 2     # a rounded shoulder, meeting the blue blanket
         if q == 'front' and not near_bare: front_edge = t1 + f * 3
         if q == 'back': front_edge = t1 + 1 if not near_bare else t0 + 6
         p.hline(back_edge, front_edge, y + y0, 'red'); p.put(back_edge, y + y0, 'redD')
@@ -261,22 +266,20 @@ def side(p, state, frame, walking, q=None, look=0):
     for y in range(25, 37):
         k = (y - 25) / 11
         if q in (None, 'back'):
-            xv = 16 + k * 6 - (2 if q == 'back' else 0)
+            xv = (17 + k * 7) if q is None else 14 + k * 6
             p.rect(xv, y + y0, 3, 1, 'yel')
             if y % 2 == 0: p.put(xv - 1, y + y0, 'stitch')
         if q == 'front' and not near_bare:
             xv = 20 + k * 7
             p.rect(xv, y + y0, 3, 1, 'yel')
             if y % 2 == 0: p.put(xv + 3, y + y0, 'stitch')
-    # the near arm: on top of everything when bare (swinging), just the glove peeking out of the cape when covered
+    # the near arm: on top of everything when bare (swinging); under the poncho, and not seen, when covered
     if near_bare:
-        hx = 23 + round(sw * 3)
-        for yy in range(27, 43):
-            xx = 22 + (hx - 22) * (yy - 27) / 16
+        hx = (25 if q is None else 23) + round(sw * 3); sx0 = hx - round(sw * 3) - 1      # sx0 = his shoulder
+        for yy in range(26, 43):
+            xx = sx0 + (hx - sx0) * (yy - 27) / 16
             p.rect(xx, yy + y0, 4, 1, 'sl'); p.put(xx, yy + y0, 'slL')
         p.rect(hx, 43 + y0, 4, 4, 'glove'); p.rect(hx, 43 + y0, 4, 1, 'gloveL')
-    else:
-        p.rect(t1 + round(sw * 2), 44 + y0, 3, 3, 'glove')
     head(p, 'side' if q is None else ('q' if q == 'front' else 'qback'), y0, look)
 
 
