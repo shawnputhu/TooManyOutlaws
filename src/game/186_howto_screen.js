@@ -20,12 +20,13 @@ let HOWTO_PREV = null;
  * it's the counter if you came through it, else the trail map (from a stage's title page), the Daily or the main menu.
  * The stage hasn't started, so nothing is lost (a Daily run isn't used up), and the card will show again next time.
  */
-function howtoGoBack() { const C = CTRL; SFX.click(); closeControls(); if (!C || C.from !== 'first') return;
+function howtoGoBack() { const C = CTRL; SFX.click(); closeControls(); if (C && C.back) { C.back(); return; }   // (whoever opened the cards can say where Back goes, and what closing them does: High Noon does both)
+  if (!C || C.from !== 'first') return;
   for (const w of C.marked) delete SAVE.howto[w]; persist(); musicStop(0.3); PAUSED = false;
   if (G && G.daily) { openDaily(); return; } if (MODE === 'hotel') HT = null;
   if (C.prev) { C.prev(); return; } if (MODE === 'title') { openTrail(); return; } G = null; MODE = 'menu'; try { musicPlay('screen-menu'); } catch (e) {} }
 /** Draws it each frame, and closes it once the shot sign has dropped. */
-CTRLS.draw = g => { HOWTO.touch = TOUCH; HOWTO.draw(g); if (HOWTO.closed) { const from = CTRL.from; closeControls(); if (from === 'pause') { if (MODE === 'gsintro') GS_CAST.resume(); else PAUSED = false; } } };   // (the sign goes straight back to the action; Back returns to the pause menu)
+CTRLS.draw = g => { HOWTO.touch = TOUCH; HOWTO.draw(g); if (HOWTO.closed) { const C = CTRL, from = C.from; closeControls(); if (C.done) { C.done(); return; } if (from === 'pause') { if (MODE === 'gsintro') GS_CAST.resume(); else PAUSED = false; } } };   // (the sign goes straight back to the action; Back returns to the pause menu)
 /** A click or a tap: always a sound on the same frame. Shooting the sign closes the screen; a tab turns the card. */
 CTRLS.press = (x, y, btn) => { if (btn !== 0) return; const hit = HOWTO.press(x, y); CTRL.swipe = TOUCH && !hit ? x : null;
   if (hit === 'back') { howtoGoBack(); return; } if (hit === 'tab') { howtoTurnSound(); return; } uiShot(); if (hit === 'close') setTimeout(() => { tone(660, 0.08, 'square', 0.08); setTimeout(() => tone(990, 0.12, 'square', 0.08), 90); }, 60); };

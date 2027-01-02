@@ -8614,7 +8614,7 @@ const noonLevelOf=(r,S)=>r.lv==='threeway'?SO_LV_THREEWAY:Object.assign(noonFree
 function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||(isCasual()?'pilgrim':'gunslinger');let S=o.S,lv;
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
  NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null,fingers:new Map()};
- gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
+ if(!o.watch)noonTeach(NOON);gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
 function noonLearn(){const n=bxDone();bxLearn(n>=BX_LESSONS.length?0:n)}
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
 function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;N.early=null;
@@ -8623,7 +8623,7 @@ function noonRedo(){if(!NOON)return;const T=HN_TUNE.get();Object.assign(NOON.S.g
 function noonRetry(){const N=NOON;if(!N)return;if(!N.lv.fixed)N.S.seed=(N.S.seed*7+13)%1000003+1;    if(N.lv.id==='threeway')noonDeal(N.S,SO_LV_THREEWAY);N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='intro';N.rp=null}
 function noonDiff(k){SAVE.noonDiff=k;try{persist()}catch(e){}if(NOON){NOON.S.diff=k;NOON.sim=noonSim(NOON.S,NOON.lv);NOON.sim.style=NOON.inp.style}}
 function noonWatch(r){if(!r||r.v!==AR_VER){toastT('That replay is from an older version of the rules');return}
- const S=arFromCode(r.duel);if(!NOON||MODE!=='noon')startNoon({S,diff:S.diff,lv:noonLevelOf(r,S)});const N=NOON;N.S=S;N.lv=noonLevelOf(r,S);
+ const S=arFromCode(r.duel);if(!NOON||MODE!=='noon')startNoon({S,diff:S.diff,lv:noonLevelOf(r,S),watch:true});const N=NOON;N.S=S;N.lv=noonLevelOf(r,S);
  N.rp={r,speed:1,paused:false,i:0,cur:{},end:r.steps||((r.ev.length?r.ev[r.ev.length-1][0]:0)+240),ev:r.ev};N.mode='replay';PAUSED=false;MODE='noon';noonSeek(0)}
 function noonRpIn(rp,step){while(rp.i<rp.ev.length&&rp.ev[rp.i][0]<=step){Object.assign(rp.cur,rp.ev[rp.i][1]);rp.i++}return {...rp.cur}}
 function noonSeek(n){const N=NOON,rp=N.rp;N.sim=noonSim(N.S,N.lv);rp.i=0;rp.cur={x:480,y:300,d:false,fire:false,draw:false,de:false,style:'roll'};while(N.sim.step<n&&N.sim.ph!=='done')N.sim.tick(noonRpIn(rp,N.sim.step));N.sim.fx=[];if(N.sim.ph==='done')N.sim.pt=3}
@@ -8638,7 +8638,7 @@ function noonEarly(){const N=NOON,sim=N.sim,n=sim.shots.length;
  if(!fOn('buffer')||sim.youDead||n>=12||!(sim.ph==='cut'||(sim.ph==='gun'&&n%6===0)))return;
  const still=()=>NOON===N&&N.sim===sim&&N.mode==='play'&&!sim.youDead&&sim.shots.length===n&&!tutTalking();
  EARLY.offer({readyIn:()=>noonReadyIn(sim)-AR_STEP*2,still,go:()=>{N.early=n}},Infinity,earlyKept,earlyNo)}
-function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
+function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);if(N.ready>0){N.ready-=rdt;return}
  if(N.mode==='play'){N.acc+=rdt;while(N.acc>=AR_STEP){N.acc-=AR_STEP;const inp=N.inp;
    if(N.sim.ph==='tension'){const w=soCamIn(N.sim.cam,mx,my);inp.x=Math.round(w[0]);inp.y=Math.round(w[1])}else{inp.x=Math.round(mx);inp.y=Math.round(my)}
    inp.d=!!(keys.KeyD||N.handBtn);if(N.early!=null&&N.sim.shots.length!==N.early)N.early=null;
@@ -8659,6 +8659,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
  if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}
  else if(N.mode==='intro'){if(sim.men.length>4)drawCrowdIntro(g,sim,t,N.lv);else{arDrawIntro(g,sim,t,N.lv);if(N.lv.line)a2t(g,N.lv.line,480,85,14,'#f0dcb0')}
   if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}));
+  if(!N.lv.lesson&&!noonPadUp())button(g,92,430,172,40,'How to duel',()=>{SFX.click();openDuelCards('posters')},{size:15,fill:'#dfeecb'});
   if(!N.lv.lesson&&!noonPadUp()&&bxKnown())button(g,716,8,166,30,'Learn with Baxter',noonLearn,{size:13,r:10,fill:'#9fd0e8'})}
  else if(sim.ph==='tension'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,opt);if(sim.D.rings)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);if(opt.debug)arDrawDebug(g,sim);
   {g.globalAlpha=0.85;
@@ -8675,14 +8676,14 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
  else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&!N.lv.card&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
  else{arDrawResult(g,sim,t,opt);arDrawBars(g,sim,opt);
   if(!N.lv.lesson&&N.mode==='play'&&sim.pt>0.8){button(g,250,410,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,410,140,42,'Watch replay',()=>{const r=noonStore.get()[0];if(r)noonWatch(r)},{size:15});button(g,570,410,140,42,'Menu',noonExit,{size:16})}}
- g.restore();
+ if(N.ready>0)outlined(g,'Ready…',480,230,58,'#f2c94c');g.restore();if(PAUSED){drawNoonPause(g);return}
  if(N.mode==='replay'&&N.rp){const rp=N.rp;[[rp.paused?'Play':'Pause',()=>rp.paused=!rp.paused,rp.paused],['0.25×',()=>{rp.speed=0.25;rp.paused=false},rp.speed===0.25],['0.5×',()=>{rp.speed=0.5;rp.paused=false},rp.speed===0.5],['1×',()=>{rp.speed=1;rp.paused=false},rp.speed===1],['⟲',()=>noonSeek(0)],['Debug',()=>NOON_DBGVIEW=!NOON_DBGVIEW,NOON_DBGVIEW],['Stop',noonStopReplay]].forEach(([l,cb,on],i)=>noonBtn(g,140+i*72,37,66,24,l,cb,on));
   const S=NOON_SCRUB,f=Math.min(1,sim.step/(rp.end+60));rr(g,S.x,S.y,S.w,S.h,9);g.fillStyle='rgba(20,16,12,0.8)';g.fill();rr(g,S.x,S.y,Math.max(S.h,S.w*f),S.h,9);g.fillStyle='#9fd0e8';g.fill();g.beginPath();g.arc(S.x+S.w*f,S.y+S.h/2,11,0,7);g.fillStyle='#fff8ec';g.fill();
   BTNS.push({x:S.x-10,y:S.y-8,w:S.w+20,h:S.h+16,cb:()=>{NOON.scrub=true;noonScrubTo(mx)},quiet:true});if(rp.paused)a2t(g,'PAUSED',70,56,15,'#9fd0e8','system-ui')}
- let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':N.lv.home?N.lv.home.t:'Menu',N.lv.lesson?tutLeave:N.lv.home?N.lv.home.go:noonExit,56);if(N.lv.hud&&N.mode==='play')N.lv.hud(g,N);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
+ let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);if(noonLive())corner('Pause',noonPause,60);else corner(N.lv.lesson?'Leave':N.lv.home?N.lv.home.t:'Menu',N.lv.lesson?tutLeave:N.lv.home?N.lv.home.go:noonExit,56);if(N.lv.hud&&N.mode==='play')N.lv.hud(g,N);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
 SCREEN_DRAW.noon=g=>drawNoon(g);
 PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'&&NOON&&(NOON.sim.ph==='tension'||NOON.sim.ph==='gun'||NOON.sim.ph==='cut')&&NOON.mode!=='intro')return;return _c(g)});
-function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return 'tap'}
+function noonPress(){const N=NOON;if(!N||PAUSED)return 'tap';if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return 'tap'}
  const up=noonPadUp();
  if(!N.lv.lesson&&!up&&Math.hypot(mx-880,my-512)<50&&(N.mode==='intro'||N.sim.ph==='tension')){let bi=0,bd=1e9;for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3,d=Math.hypot(mx-880-Math.cos(a)*22,my-512-Math.sin(a)*22);if(d<bd){bd=d;bi=i}}noonStyle(SO_KEYS[bi]);return 'tap'}
  if(N.mode==='intro'){noonPlay();return 'tap'}
@@ -8693,7 +8694,7 @@ function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.r
  if(sim.ph==='tension'||sim.ph==='done')return 'aim';
  N.held=true;noonEarly();return 'aim'}
 function noonStyle(k){const N=NOON;if(!N||N.lv.lesson||!(N.mode==='intro'||N.sim.ph==='tension'))return;if(N.inp.style!==k)SFX.click();N.inp.style=k;SAVE.noonStyle=k;if(N.mode==='intro')N.sim.style=k}
-const noonOn=()=>MODE==='noon'&&NOON&&!SETT;
+const noonOn=()=>MODE==='noon'&&NOON&&!SETT&&!CTRL;
 cv.addEventListener('mousedown',e=>{if(!noonOn()||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();grabFocus();toLocal(e);audio();if(clickUI())return;noonPress()},true);
 cv.addEventListener('mousemove',e=>{if(MODE==='noon'&&NOON&&NOON.scrub){toLocal(e);noonScrubTo(mx)}});
 addEventListener('mouseup',()=>{if(NOON){NOON.held=false;NOON.handBtn=false;NOON.scrub=false}});
@@ -8706,7 +8707,8 @@ function noonLift(e){if(!noonOn())return;e.preventDefault();e.stopImmediatePropa
  for(const t of e.changedTouches){const job=N.fingers.get(t.identifier);N.fingers.delete(t.identifier);if(job==='hand')N.handBtn=false;if(job==='aim'&&![...N.fingers.values()].includes('aim')){N.held=false;N.scrub=false}}}
 cv.addEventListener('touchend',noonLift,{capture:true,passive:false});cv.addEventListener('touchcancel',noonLift,{capture:true,passive:false});
 PIPES.onKey.around('175_noon_keys',7801,function(_k,code){if(MODE!=='noon'||!NOON)return _k(code);const N=NOON,sim=N.sim;
- if(code==='Escape'){noonExit();return}
+ if(noonLive()&&(code==='Escape'||code==='KeyP')){noonPause();return}if(PAUSED)return;
+ if(code==='Escape'){if(N.lv.home)N.lv.home.go();else noonExit();return}
  if(N.mode==='replay'){if(code==='Space'&&N.rp)N.rp.paused=!N.rp.paused;return}
  const d=N.lv.lesson?-1:['Digit1','Digit2','Digit3'].indexOf(code);
  if(N.mode==='intro'){if(d>=0){noonStyle(SO_KEYS[d])}else if(code==='Space'||code==='Enter')noonPlay();return}
@@ -8878,13 +8880,14 @@ PIPES.update.around('177_recap', 7797, function (next, rdt) { const N = NOON; if
 if (window.__TESTMODE) Object.assign(window.__DGX, { recapSet: v => { NOON_RECAP = v; }, drawRecap, DuelRecap, WIND, FALL_CLIPS, arFallOf });
 function noonPadUp() { return isPortrait() && !!NOON && !NOON.lv.lesson; }
 function noonPadView() {
-  if (PAD_VIEWS[MODE]) return PAD_VIEWS[MODE]();
+  if (CTRL) return duelCardsPad(); if (PAD_VIEWS[MODE]) return PAD_VIEWS[MODE]();
   const N = NOON, q = N.sim, lesson = !!N.lv.lesson, menu = { t: lesson ? 'Leave' : 'Menu', s: '', c: 'small', go: lesson ? tutLeave : N.lv.home ? N.lv.home.go : noonExit }; if (N.lv.home) menu.t = N.lv.home.t;
+  if (PAUSED) return noonPauseList().map(([t, go], i) => [{ t, s: '', c: i ? 'small' : 'act', go }]); if (noonLive()) Object.assign(menu, { t: 'Pause', go: noonPause });
   if (tutTalking()) return [[{ t: 'Next', s: 'Tap to go on', c: 'act', go: tutPress }], [menu]];
   if (N.mode === 'replay') return [[{ t: N.rp && N.rp.paused ? 'Play' : 'Pause', s: 'The replay', c: 'act', go: () => { if (N.rp) N.rp.paused = !N.rp.paused; } }, { t: 'Stop', s: N.back ? 'Back to the list' : 'Back to the posters', go: noonStopReplay }], [[0.25, '¼ speed'], [0.5, '½ speed'], [1, 'Full speed']].map(([v, t]) => ({ t, s: '', c: 'small' + (N.rp && N.rp.speed === v ? ' on' : ''), go: () => { SFX.click(); if (N.rp) { N.rp.speed = v; N.rp.paused = false; } } })), [menu]];
   const pick = N.mode === 'intro' || q.ph === 'tension', words = { fan: 'Fastest', roll: 'Wide swings', cock: 'Most accurate' };
   const styles = lesson ? [] : SO_KEYS.map(k => ({ t: SO_STY[k].name, s: words[k], c: N.inp.style === k ? 'on' : pick ? '' : 'off', go: () => noonStyle(k) }));
-  if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), lesson || !bxKnown() ? [menu] : [{ t: 'Learn with Baxter', s: '', c: 'small', go: noonLearn }, menu]];
+  if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), [...(lesson ? [] : [{ t: 'How to duel', s: '', c: 'small', go: () => { SFX.click(); openDuelCards('posters'); } }]), ...(lesson || !bxKnown() ? [] : [{ t: 'Baxter', s: '', c: 'small', go: noonLearn }]), menu]];
   if (q.ph === 'done') {
     if (N.recap && !N.recap.over) return [[{ t: 'Next shot', s: 'What happened', c: 'act', go: () => N.recap && N.recap.next() }], [menu]];
     if (N.lv.next) { const [a, ...b] = N.lv.next(N); return [[a], b.map(o => Object.assign({ c: 'small' }, o))]; }
@@ -8898,19 +8901,22 @@ const PAD_VIEWS = {};
 class NoonPad {
   constructor() {
     this.held = new Map(); this.key = ''; const P = padBuild(), box = this.box = document.createElement('div'); box.className = 'noon';
-    const css = document.createElement('style'); css.textContent = `#pad .noon{display:none;flex:1;flex-direction:column;gap:10px;min-height:0;justify-content:center}#pad .noon .r:first-child{flex:1.5;max-height:190px}#pad .noon .r{max-height:110px}#pad .noon .r.low{flex:.55;max-height:62px}#pad .noon button *{pointer-events:none}#pad .noon button.red{background:#a8402e;color:#fff8ec;border-color:#6e2418}#pad .noon button.red small{color:#ffd9cc}#pad .noon .r:first-child button{font-size:30px}#pad .noon button.small{font-size:16px;padding:2px;border-radius:14px}#pad .noon button.hit{transform:scale(.95,.9);filter:brightness(1.12)}#pad .noon button{transition:transform .09s;min-width:0}`; document.head.appendChild(css);
+    const css = document.createElement('style'); css.textContent = `#pad .noon{display:none;flex:1;flex-direction:column;gap:10px;min-height:0;justify-content:center}#pad .noon .r:first-child{flex:1.5;max-height:190px}#pad .noon .r{max-height:110px}#pad .noon .r.low{flex:.55;max-height:62px}#pad .noon .r button.words{background:none;border:0;color:#f6e7c8;font:600 21px/1.4 system-ui,sans-serif;padding:0 8px;text-align:center}#pad .noon button.words.hit{transform:none;filter:none}#pad .noon button *{pointer-events:none}#pad .noon button.red{background:#a8402e;color:#fff8ec;border-color:#6e2418}#pad .noon button.red small{color:#ffd9cc}#pad .noon .r:first-child button:not(.words){font-size:30px}#pad .noon button.small{font-size:16px;padding:2px;border-radius:14px}#pad .noon button.hit{transform:scale(.95,.9);filter:brightness(1.12)}#pad .noon button{transition:transform .09s;min-width:0}`; document.head.appendChild(css);
     this.rows = [0, 1, 2, 3, 4].map(r => { const row = document.createElement('div'); row.className = 'r'; box.append(row); return { row, btns: Array.from({ length: 4 }, (_, c) => { const b = document.createElement('button'); row.append(b); b.addEventListener('pointerdown', e => this.press(e, r, c, b)); b.addEventListener('contextmenu', e => e.preventDefault()); return b; }) }; });
     P.d.insertBefore(box, P.msg); const up = e => this.lift(e.pointerId); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); addEventListener('blur', () => { for (const id of [...this.held.keys()]) this.lift(id); }); }
-  press(e, r, c, b) { e.preventDefault(); if (!(PAD_VIEWS[MODE] || (NOON && MODE === 'noon')) || PAUSED) return; audio(); const o = (noonPadView()[r] || [])[c]; if (!o) return; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); vib(8);
+  press(e, r, c, b) { e.preventDefault(); if (!(PAD_VIEWS[MODE] || (NOON && MODE === 'noon')) || SETT) return; audio(); const o = (noonPadView()[r] || [])[c]; if (!o || !o.go) return; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); vib(8);
     if (o.hold) this.held.set(e.pointerId, o.hold); o.go(); this.show(); }
   lift(id) { const k = this.held.get(id); if (!k) return; this.held.delete(id); if (!NOON) return; if (k === 'hand') NOON.handBtn = false; else NOON.held = false; }
   show() {
-    const on = (!!PAD_VIEWS[MODE] || (MODE === 'noon' && !!NOON)) && isPortrait() && !SETT, rows = on ? noonPadView() : null, key = on ? JSON.stringify(rows.map(r => r.map(o => [o.t, o.s, o.c]))) : ''; if (key === this.key) return; this.key = key; this.box.style.display = on ? 'flex' : 'none'; PAD.msg.style.display = on ? 'none' : padPlay() ? 'none' : 'flex'; if (!on) return;
+    const on = (!!PAD_VIEWS[MODE] || (MODE === 'noon' && !!NOON)) && isPortrait() && !SETT, rows = on ? noonPadView() : null, key = on ? JSON.stringify(rows.map(r => r.map(o => [o.t, o.s, o.c]))) : ''; if (on && PAD.msg.style.display !== 'none') PAD.msg.style.display = 'none';
+    if (key === this.key) return; this.key = key; this.box.style.display = on ? 'flex' : 'none'; PAD.msg.style.display = on ? 'none' : padPlay() ? 'none' : 'flex'; if (!on) return;
     this.rows.forEach(({ row, btns }, r) => { const list = rows[r] || []; row.style.display = list.length ? 'flex' : 'none'; row.classList.toggle('low', list.length > 0 && list.every(o => /small/.test(o.c || '')));
       btns.forEach((b, c) => { const o = list[c]; b.style.display = o ? '' : 'none'; if (!o) return; const h = o.t + (o.s ? '<small>' + o.s + '</small>' : ''); if (b._h !== h) { b.innerHTML = h; b._h = h; } b.className = (o.c || '') + (b.classList.contains('hit') ? ' hit' : ''); }); }); }
 }
 let NOON_PAD = null;
-PIPES.update.after('178_noon_pad#show', 7809, function () { if (!NOON_PAD) { if ((MODE !== 'noon' && !PAD_VIEWS[MODE]) || !isPortrait()) return; NOON_PAD = new NoonPad(); } NOON_PAD.show(); });
+function noonPadTick() { if (!NOON_PAD) { if ((MODE !== 'noon' && !PAD_VIEWS[MODE]) || !isPortrait()) return; NOON_PAD = new NoonPad(); } NOON_PAD.show(); }
+PIPES.update.after('178_noon_pad#show', 7809, noonPadTick);
+PIPES.render.after('178_noon_pad#show', 7809, function () { if (CTRL) noonPadTick(); });
 if (window.__TESTMODE) Object.assign(window.__DGX, { noonPadView, noonPadUp, noonPad: () => NOON_PAD, BTNS_: () => BTNS.slice() });
 const LADDER = [
   { id: 'two', title: 'Two’s Company', idea: 'Worried men shoot who they look at', line: 'Two card cheats, one stolen pot.', bounty: 300, start: 0.1, tension: 8,
@@ -9201,7 +9207,8 @@ class EndlessRun {
   next() { this.k++; const L = endlessDuel(this.seed, this.k), run = this, lv = { id: 'endless', title: `${this.name} · duel ${this.k}`, names: L.men.map(m => m.n), run, home: { t: 'Quit', go: () => run.quit() }, out: null, hud: endlessHud, card: endlessCard, next: endlessNext };
     lv.done = N => run.score(N, lv); startNoon({ S: duelSetup(L, this.diff, this.seed % 99991 + this.k * 101), diff: this.diff, lv }); noonPlay(); lv.t0 = performance.now(); DUEL_LADDER.wear(DUEL_LADDER.save.gun || 'steel'); tone(392, 0.12, 'triangle', 0.12); setTimeout(() => tone(523, 0.18, 'triangle', 0.12), 110); }
   score(N, lv) { const win = N.sim.res.win, n = N.sim.men.length, pay = win ? N.sim.score + 50 * n : 0; if (win) { this.won++; this.money += pay; } else this.strikes++; if (this.strikes >= 3) this.end(); lv.out = { win, pay, snd: 0 }; N.recap = new DuelRecap(N); if (win) { N.recap.over = true; N.recap.t = 0; } }
-  end() { if (this.over) return; this.over = true; bankAdd(this.money); const s = SAVE.endless = SAVE.endless || { best: 0, days: {} }; this.best = this.won > s.best; s.best = Math.max(s.best, this.won); if (this.day) { s.days[this.day] = Math.max(s.days[this.day] || 0, this.won); for (const d of Object.keys(s.days)) if (+d < this.day - 30) delete s.days[d]; } try { persist(); } catch (e) {} }
+  end() { if (this.over) return; this.over = true; if (this.k < 2 && !this.strikes && !this.won) return;
+    bankAdd(this.money); const s = SAVE.endless = SAVE.endless || { best: 0, days: {} }; this.best = this.won > s.best; s.best = Math.max(s.best, this.won); if (this.day) { s.days[this.day] = Math.max(s.days[this.day] || 0, this.won); for (const d of Object.keys(s.days)) if (+d < this.day - 30) delete s.days[d]; } try { persist(); } catch (e) {} }
   quit() { SFX.click(); this.end(); openNoonScreen('endless'); }
   get share() { return `Too Many Outlaws · ${this.day ? `Dry Gulch Daily #${this.day}` : `Endless ${seedText(this.seed)}`} · ${this.won} duel${this.won === 1 ? '' : 's'} won · ${money(this.money)} · ${SO_DIFF[this.diff].name}`; }
 }
@@ -9321,7 +9328,7 @@ function hcSpr(n){if(HC_SPR[n])return HC_SPR[n];const a=HC_ART[n],w=Math.max(...
 function hcTint(c,col){const k='__t'+col;if(c[k])return c[k];const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const g=o.getContext('2d');g.drawImage(c,0,0);g.globalCompositeOperation='source-in';g.fillStyle=col;g.fillRect(0,0,o.width,o.height);return c[k]=o}
 const hcSm=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)},hcOut=f=>{f=Math.max(0,Math.min(1,f));return 1-(1-f)*(1-f)*(1-f)},hcIn=f=>{f=Math.max(0,Math.min(1,f));return f*f},hcBack=f=>{f=Math.max(0,Math.min(1,f));const c=1.7;return 1+(c+1)*Math.pow(f-1,3)+c*Math.pow(f-1,2)};
 class HcStage{
- constructor(art){this.art=art;this.c=document.createElement('canvas');this.c.width=120;this.c.height=56;this.g=this.c.getContext('2d');this.g.imageSmoothingEnabled=false;this.words=[];this.sx=0;this.sy=0}
+ constructor(art){this.art=art;this.c=document.createElement('canvas');this.c.width=120;this.c.height=56;this.g=this.c.getContext('2d');this.g.imageSmoothingEnabled=false;this.words=[];this.overs=[];this.sx=0;this.sy=0}
  px(x,y,w,h,col){this.g.fillStyle=col;this.g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
  spr(n,x,y,o={}){let c=typeof n==='string'?hcSpr(n):n;if(o.tint)c=hcTint(c,o.tint);const g=this.g;x=Math.round(x);y=Math.round(y);if(o.flip){g.save();g.translate(x+c.width,y);g.scale(-1,1);g.drawImage(c,0,0);g.restore()}else g.drawImage(c,x,y)}
  leanRows(c,x,y,k){for(let r=0;r<c.height;r++)this.g.drawImage(c,0,r,c.width,1,Math.round(x+(c.height-1-r)*k),Math.round(y+r),c.width,1)}
@@ -9329,6 +9336,7 @@ class HcStage{
  line(x0,y0,x1,y1,col,thick=1){const n=Math.max(1,Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))));for(let i=0;i<=n;i++)this.px(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,thick,thick,col)}
  ring(cx,cy,r,col,o={}){const n=Math.ceil(r*6.3);for(let i=0;i<n;i++){const f=i/n;if(f<(o.from||0)||f>(o.to==null?1:o.to))continue;if(o.dash&&Math.floor(i/o.dash)%2)continue;const a=f*Math.PI*2-Math.PI/2;this.px(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1,1,col)}}
  word(t,x,y,size,col,o={}){this.words.push({t,x:x*2,y:y*2,size,col,big:o.big,al:o.al||'center',pop:o.pop||1})}
+ over(fn){this.overs.push(fn)}
  shake(dx,dy){this.sx=Math.round(dx);this.sy=Math.round(dy)}
  street(){const s=this;s.px(0,0,120,8,'#f6e0b0');s.px(0,8,120,8,'#f2d29c');s.px(0,16,120,6,'#edc68c');for(let x=0;x<120;x+=2){s.px(x,8,1,1,'#f6e0b0');s.px(x+1,16,1,1,'#f2d29c')}
   [[2,13,30],[66,11,34],[104,15,16]].forEach(([x,y,w])=>{s.px(x+2,y,w-4,2,'#c97a4a');s.px(x+1,y+2,w-2,3,'#c0703f');s.px(x,y+5,w,22-y-5,'#b8683a');s.px(x+w-5,y+2,4,20-y,'#a45a32');s.px(x+4,y+2,2,18-y,'#d68a58')});
@@ -9549,19 +9557,19 @@ const HC_CARDS={
 const HC_NAMES=Object.fromEntries(Object.entries(HC_CARDS).map(([k,c])=>[k,c.short||c.name]));
 class HowToCards{
  constructor(ad){this.ad=ad;this.stage=new HcStage(ad.art);this.clock=()=>performance.now()/1000}
- open(weapons,o={}){Object.assign(this,{ws:weapons.slice(0,2),cur:0,touch:!!o.touch,deadeye:!!o.deadeye,t0:this.clock(),turnT:-9,dir:1,shotT:-9,closed:false,puffs:[],sign:o.sign||'Shoot to ride!',back:{x:60,y:477,w:104,h:38},backT:-9});this.cur=Math.max(0,Math.min(this.ws.length-1,o.cur||0))}
- panels(w,solo){const c=HC_CARDS[w],P=c.panels.slice();if(solo){if(c.solo){P.pop();P.splice(1,0,c.solo)}else P.pop()}return P}
- swap(i){if(this.ws.length<2)return;i=i==null?1-this.cur:i;if(i===this.cur||!this.ws[i])return;this.dir=i>this.cur?1:-1;this.cur=i;this.turnT=this.clock()}
- panel(g,w,id,t,touch,other){const P=HC_PANELS[id],s=this.stage,tt=((t%P.T)+P.T)%P.T;s.words=[];s.sx=s.sy=0;s.g.clearRect(0,0,120,56);P.draw(s,tt,{w,other:other||(w==='six'?'shotgun':'six'),touch,names:HC_NAMES,deadeye:this.deadeye});
-  g.save();g.beginPath();g.rect(0,0,240,112);g.clip();g.imageSmoothingEnabled=false;g.fillStyle='#d3a86e';g.fillRect(0,0,240,112);g.drawImage(s.c,s.sx*2,s.sy*2,240,112);
+ open(weapons,o={}){Object.assign(this,{ws:weapons.slice(0,2),cur:0,touch:!!o.touch,deadeye:!!o.deadeye,t0:this.clock(),turnT:-9,dir:1,shotT:-9,closed:false,puffs:[],sign:o.sign||'Shoot to ride!',title:o.title||'How to Shoot',flip:o.flip||['Swipe to see your other weapon','Q, 1 or 2: your other weapon'],one:!!o.one,at:0,back:{x:60,y:477,w:104,h:38},backT:-9});this.cur=Math.max(0,Math.min(this.ws.length-1,o.cur||0))}
+ panels(w,solo){const c=HC_CARDS[w],P=c.panels.slice();if(solo){if(c.solo){P.pop();P.splice(1,0,c.solo)}else if(!c.keep)P.pop()}return P}
+ swap(i){if(this.ws.length<2)return;i=i==null?1-this.cur:i;if(i===this.cur||!this.ws[i])return;this.at=0;this.dir=i>this.cur?1:-1;this.cur=i;this.turnT=this.clock()}
+ panel(g,w,id,t,touch,other){const P=HC_PANELS[id],s=this.stage,tt=((t%P.T)+P.T)%P.T;s.words=[];s.overs=[];s.sx=s.sy=0;s.g.clearRect(0,0,120,56);P.draw(s,tt,{w,other:other||(w==='six'?'shotgun':'six'),touch,names:HC_NAMES,deadeye:this.deadeye});
+  g.save();g.beginPath();g.rect(0,0,240,112);g.clip();g.imageSmoothingEnabled=false;g.fillStyle='#d3a86e';g.fillRect(0,0,240,112);g.drawImage(s.c,s.sx*2,s.sy*2,240,112);for(const f of s.overs)f(g);
   for(const q of s.words){g.save();g.translate(q.x,q.y);g.scale(q.pop,q.pop);g.font=q.big?q.size+'px '+this.ad.font:'800 '+q.size+'px system-ui,-apple-system,sans-serif';g.textAlign=q.al;g.textBaseline='middle';if(q.big&&q.col!=='#4a2c14'){g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#fff8ec';g.strokeText(q.t,0,0)}g.fillStyle=q.col;g.fillText(q.t,0,0);g.restore()}
   const fade=Math.max(0,1-tt/0.15,1-(P.T-tt)/0.15);if(fade>0){g.fillStyle='rgba(246,236,210,'+fade+')';g.fillRect(0,0,240,112)}g.restore()}
  rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
  T(g,t,x,y,s,c,al){g.font=s+'px '+this.ad.font;g.textAlign=al||'center';g.textBaseline='middle';g.fillStyle=c;g.fillText(t,x,y)}
  S(g,t,x,y,s,c,al,w){g.font=(w||600)+' '+s+'px system-ui,-apple-system,sans-serif';g.textAlign=al||'center';g.textBaseline='middle';g.fillStyle=c;g.fillText(t,x,y)}
  tabs(){return this.ws.length<2?[]:this.ws.map((w,i)=>({w,i,x:264+i*220,y:66,ww:212,h:34}))}
- draw(g){const t=this.clock(),k=Math.min(1,(t-this.turnT)/0.32),w=this.ws[this.cur],two=this.ws.length>1;g.save();g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,960,540);
-  this.rr(g,40,14,880,512,24);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();this.T(g,two?'How to Shoot':'How to Shoot: '+HC_CARDS[w].name,480,two?43:56,two?28:32,'#4a2c14');
+ draw(g){if(this.one){this.drawOne(g);return}const t=this.clock(),k=Math.min(1,(t-this.turnT)/0.32),w=this.ws[this.cur],two=this.ws.length>1;g.save();g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,960,540);
+  this.rr(g,40,14,880,512,24);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();this.T(g,two||this.title!=='How to Shoot'?this.title:this.title+': '+HC_CARDS[w].name,480,two?43:56,two?28:32,'#4a2c14');
   for(const q of this.tabs()){const on=q.i===this.cur,sq=on&&k<1?Math.sin(k*Math.PI)*4:0,y=q.y-(on?3:0)-sq;this.rr(g,q.x-sq/2,y,q.ww+sq,q.h+(on?3:0)+sq,10);g.fillStyle=on?'#7a4b22':'#e9d6ac';g.fill();g.lineWidth=2.5;g.strokeStyle=on?'#4a2c14':'#c9a46a';g.stroke();
    if(!this.touch){this.rr(g,q.x+9,y+8,20,19,4);g.fillStyle=on?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=1.5;g.strokeStyle='#4a2c14';g.stroke();this.S(g,String(q.i+1),q.x+19,y+18,12,'#2b1d14','center',900)}this.T(g,HC_CARDS[q.w].name,q.x+q.ww/2+(this.touch?0:10),y+19,17,on?'#fff1b0':'#7a4b22')}
   const P=this.panels(w,!two),slide=(1-hcBack(k))*this.dir*60;g.save();g.beginPath();g.rect(44,104,872,370);g.clip();g.globalAlpha=Math.min(1,k*2);
@@ -9569,23 +9577,29 @@ class HowToCards{
    g.save();g.translate(Math.round(x+16),y+9);this.panel(g,w,id,t-this.t0+i*0.6,this.touch,this.ws[1-this.cur]);g.restore();this.T(g,ti,x+136,y+133,16,'#4a2c14');(this.touch?mb:pc).split('\n').forEach((l,j)=>this.S(g,l,x+136,y+151+j*14,12,'#7a5a3a'))});g.restore();
   const bk=this.back,bp=t-(this.backT||-9)<0.12?2:0;this.rr(g,bk.x,bk.y+bp,bk.w,bk.h,18);g.fillStyle=bp?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();this.T(g,'Back',bk.x+bk.w/2,bk.y+bp+19,18,'#4a2c14');
   this.S(g,this.touch?'Pause: top right':'Pause: P or Esc',894,two?500:492,12,'#9a5a2a','right',700);(HC_CARDS[w].tip||'').split('\n').forEach((l,i)=>this.S(g,l,176,487+i*15,12,'#7a5a3a','left',700));if(this.deadeye)this.S(g,this.touch?'Dead-eye: tap the blue bar':'Dead-eye: hold Space',894,two?515:508,12,'#2f5a94','right',800);
-  if(two)this.S(g,this.touch?'Swipe to see your other weapon':'Q, 1 or 2: your other weapon',894,485,12,'#9a5a2a','right',700);
+  if(two)this.S(g,this.touch?this.flip[0]:this.flip[1],894,485,12,'#9a5a2a','right',700);
   const h=t-this.shotT,hit=h<1.2,ang=(hit?Math.sin(h*14)*0.2*Math.exp(-h*2.5):Math.sin(t*2.4)*0.02),drop=hit&&h>0.7?Math.min(90,(h-0.7)*320):0;g.save();g.translate(480,476+drop);g.rotate(ang);g.fillStyle='#4a2c14';g.fillRect(-80,-6,3,10);g.fillRect(77,-6,3,10);this.rr(g,-118,3,236,32,6);g.fillStyle='#a06a35';g.fill();g.lineWidth=3;g.strokeStyle='#4a2c14';g.stroke();g.fillStyle='#7a4b22';g.fillRect(-114,12,228,2);g.fillRect(-114,25,228,2);
   for(const bx of[-98,98])for(const[c,r]of[['#fff8ec',11],['#d6332a',8],['#fff8ec',5],['#d6332a',2.2]]){g.fillStyle=c;g.beginPath();g.arc(bx,19,r,0,7);g.fill()}this.T(g,this.sign||'Shoot to ride!',0,20,16,'#fff1b0');if(hit){g.fillStyle='#2b1d14';g.beginPath();g.arc(this.holeX||0,19,3.5,0,7);g.fill()}g.restore();
   this.puffs=(this.puffs||[]).filter(p=>t-p.t<0.4);for(const p of this.puffs){const a=(t-p.t)/0.4;g.globalAlpha=1-a;if(a<0.2){g.fillStyle='#fff1b0';g.beginPath();g.arc(p.x,p.y,10,0,7);g.fill()}g.fillStyle='#9a7850';for(let i=0;i<5;i++){const an=i*1.26;g.fillRect(Math.round(p.x+Math.cos(an)*(4+a*14))-2,Math.round(p.y+Math.sin(an)*(4+a*14)-a*8)-2,5,5)}g.globalAlpha=1}
   if(hit&&h>1.05)this.closed=true;g.restore()}
- press(x,y){const b=this.back;if(x>=b.x-6&&x<=b.x+b.w+6&&y>=b.y-6&&y<=b.y+b.h+10){this.backT=this.clock();return 'back'}const q=this.tabs().find(q=>x>=q.x&&x<=q.x+q.ww&&y>=q.y-4&&y<=q.y+q.h+4);if(q){this.swap(q.i);return 'tab'}if(x>360&&x<600&&y>474&&y<516&&this.clock()-this.shotT>1.2){this.shotT=this.clock();this.holeX=Math.max(-80,Math.min(80,x-480));return 'close'}(this.puffs=this.puffs||[]).push({x,y,t:this.clock()});return null}
+ get row(){return this.ws.flatMap((w,c)=>this.panels(w,this.ws.length<2).map((p,i)=>({w,c,i,p})))}
+ get where(){return Math.max(0,this.row.findIndex(q=>q.c===this.cur&&q.i===this.at))}
+ step(d){const q=this.row[this.where+d];if(!q)return false;this.cur=q.c;this.at=q.i;this.dir=d;this.turnT=this.clock();return true}
+ drawOne(g){const t=this.clock(),R=this.row,n=this.where,q=R[n],k=Math.min(1,(t-this.turnT)/0.28);g.save();g.fillStyle='#f6ecd2';g.fillRect(0,0,960,540);g.save();g.translate((1-hcBack(k))*this.dir*120,0);g.globalAlpha=Math.min(1,k*2);g.save();g.translate(36,14);g.scale(3.7,3.7);this.panel(g,q.w,q.p[0],t-this.t0,this.touch);g.restore();g.lineWidth=5;g.strokeStyle='#7a4b22';g.strokeRect(36,14,888,414);this.T(g,q.p[1],480,466,46,'#4a2c14');g.restore();
+  R.forEach((_,i)=>{const on=i===n;g.fillStyle=on?'#c23b22':'#c9a46a';g.fillRect(480+(i-(R.length-1)/2)*34-(on?9:6),on?508:511,on?18:12,on?18:12)});g.restore()}
+ press(x,y){if(this.one){if(!this.step(1))this.closed=true;return 'tab'}const b=this.back;if(x>=b.x-6&&x<=b.x+b.w+6&&y>=b.y-6&&y<=b.y+b.h+10){this.backT=this.clock();return 'back'}const q=this.tabs().find(q=>x>=q.x&&x<=q.x+q.ww&&y>=q.y-4&&y<=q.y+q.h+4);if(q){this.swap(q.i);return 'tab'}if(x>360&&x<600&&y>474&&y<516&&this.clock()-this.shotT>1.2){this.shotT=this.clock();this.holeX=Math.max(-80,Math.min(80,x-480));return 'close'}(this.puffs=this.puffs||[]).push({x,y,t:this.clock()});return null}
 }
 const HOWTO = new HowToCards({ art: { outlaw: (tier, pose) => SP.enemy[tier][pose], hostage: () => SP.civ[0], powerup: k => SP.p[k] }, font: RYE });
 function howtoWeapons() { const W = MODE === 'hotel' && HT ? HT.W : G ? G.W : null; return W && W.slots && W.slots.length ? W.slots.filter(Boolean) : wLoadout(); }
 CTRLS.open = (from, weapons, cur) => { const ws = weapons && weapons.length ? weapons : howtoWeapons(); CTRL = { from, swipe: null, prev: HOWTO_PREV, marked: [] }; HOWTO_PREV = null;
   HOWTO.open(ws, { touch: TOUCH, deadeye: deadEyeOn(), cur, sign: from === 'pause' ? 'Shoot to resume!' : from === 'counter' ? 'Got it!' : 'Shoot to ride!' }); };
 let HOWTO_PREV = null;
-function howtoGoBack() { const C = CTRL; SFX.click(); closeControls(); if (!C || C.from !== 'first') return;
+function howtoGoBack() { const C = CTRL; SFX.click(); closeControls(); if (C && C.back) { C.back(); return; }
+  if (!C || C.from !== 'first') return;
   for (const w of C.marked) delete SAVE.howto[w]; persist(); musicStop(0.3); PAUSED = false;
   if (G && G.daily) { openDaily(); return; } if (MODE === 'hotel') HT = null;
   if (C.prev) { C.prev(); return; } if (MODE === 'title') { openTrail(); return; } G = null; MODE = 'menu'; try { musicPlay('screen-menu'); } catch (e) {} }
-CTRLS.draw = g => { HOWTO.touch = TOUCH; HOWTO.draw(g); if (HOWTO.closed) { const from = CTRL.from; closeControls(); if (from === 'pause') { if (MODE === 'gsintro') GS_CAST.resume(); else PAUSED = false; } } };
+CTRLS.draw = g => { HOWTO.touch = TOUCH; HOWTO.draw(g); if (HOWTO.closed) { const C = CTRL, from = C.from; closeControls(); if (C.done) { C.done(); return; } if (from === 'pause') { if (MODE === 'gsintro') GS_CAST.resume(); else PAUSED = false; } } };
 CTRLS.press = (x, y, btn) => { if (btn !== 0) return; const hit = HOWTO.press(x, y); CTRL.swipe = TOUCH && !hit ? x : null;
   if (hit === 'back') { howtoGoBack(); return; } if (hit === 'tab') { howtoTurnSound(); return; } uiShot(); if (hit === 'close') setTimeout(() => { tone(660, 0.08, 'square', 0.08); setTimeout(() => tone(990, 0.12, 'square', 0.08), 90); }, 60); };
 function howtoTurnSound() { tone(500, 0.04, 'square', 0.08); setTimeout(() => tone(900, 0.04, 'square', 0.08), 90); }
@@ -9602,6 +9616,77 @@ PIPES.startStage.around('186_howto_screen#first', 18600, function (next, ...a) {
 PIPES.startRange.around('186_howto_screen#range', 18600, function (next, ...a) { const r = next(...a); if (!(G && G.range && G.range.les)) howtoFirstTime(); return r; });
 { const hotel0 = startHotelRun; startHotelRun = function (...a) { const r = hotel0.apply(this, a); howtoFirstTime(); return r; }; if (window.__TESTMODE && window.__DGX) window.__DGX.startHotelRun = startHotelRun; }
 if (window.__TESTMODE) Object.assign(window.__DGX, { HOWTO, CTRLS, closeControls, HC_CARDS, HC_PANELS, danSmokeShadows, howtoFirstTime, getCTRL: () => CTRL, GAME_HUD, pickReward: () => pickReward(), deadEyeOn });
+function duelStreet(s) {
+  s.px(0, 0, 120, 10, '#9cc3bd'); s.px(0, 10, 120, 10, '#c9cfa8'); for (let x = 0; x < 120; x += 2) { s.px(x, 10, 1, 1, '#9cc3bd'); s.px(x + 1, 19, 1, 1, '#e6cf9a'); } s.px(0, 20, 120, 4, '#e6cf9a');
+  s.px(56, 6, 9, 18, '#2a211f'); s.px(57, 4, 7, 2, '#3a2d28'); s.px(59, 2, 3, 2, '#3a2d28'); s.px(58, 9, 5, 5, '#e9b48c'); s.px(60, 10, 1, 2, '#2a211f'); s.px(56, 6, 1, 18, '#40332e');
+  [[0, 0, 13, '#9a5f2c'], [13, 4, 10, '#87501f'], [23, 8, 8, '#a5682f'], [31, 12, 6, '#8f5725'], [37, 15, 5, '#9a5f2c']].forEach(([x, y, w, c]) => [[x, 0], [120 - x - w, 1]].forEach(([X, r]) => { s.px(X, y, w, 24 - y + 2, c); s.px(X, y, w, 1, '#c08a4e'); s.px(r ? X : X + w - 1, y + 1, 1, 25 - y, '#6a3e18'); if (w > 7) { s.px(X + 3, y + 5, 3, 5, '#4a3424'); s.px(X + 3, y + 5, 3, 1, '#6e8a86'); } s.px(X, 18, w, 1, '#6a3e18'); }));
+  s.px(0, 24, 120, 32, '#dca75e'); for (let x = 0; x < 120; x += 2) s.px(x, 24, 1, 1, '#c98f48'); s.px(0, 42, 120, 14, '#d39a50'); for (let x = 1; x < 120; x += 2) s.px(x, 42, 1, 1, '#dca75e'); [[8, 30], [33, 36], [50, 28], [70, 47], [88, 32], [108, 39], [22, 51], [96, 52], [45, 44], [64, 35]].forEach(([x, y]) => { s.px(x, y, 4, 1, '#c08a44'); s.px(x + 1, y - 1, 2, 1, '#eec07c'); }); }
+function duelMan(s, x, o) {
+  const y = o.y || 53, tier = SP.enemy[o.sp] ? o.sp : 'blue'; s.outlaw(x, y, { tier, pose: o.drawn ? 'aim' : 'stand', hit: o.hit }); if (o.hit != null && o.hit >= 0) return;
+  const r = o.r || 13, eye = o.look === 'you' || o.look == null ? 'you' : { x: Math.sign(o.look - x), y: 0 }, fill = Math.max(0, Math.min(1, o.fill || 0)); s.over(g => soRing3(g, x * 2, (y - 18) * 2 - r - 7, r, { nerve: fill }, { eye, type: o.e || 'sad', fill, spd: o.sp, num: o.num, nv: fill }, 0)); }
+function duelShot(s, x, to, k) { if (k < 0 || k > 0.4) return; const d = to === 'you' ? 0 : Math.sign(to - x), mx0 = x + (d || -1) * 7; if (k < 0.08) s.spr('flash', d > 0 ? mx0 : mx0 - 9, 39, { flip: d <= 0 }); if (k < 0.12) s.line(mx0, 42, to === 'you' ? 60 : to, to === 'you' ? 56 : 44, '#fff1b0', 2); if (to === 'you' && k < 0.35) { s.g.globalAlpha = 0.4 * (1 - k / 0.35); s.px(0, 0, 120, 56, '#d6332a'); s.g.globalAlpha = 1; } }
+const duelGaze = (s, x, y) => { for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; s.px(x + Math.cos(a) * 11, y + Math.sin(a) * 6, 1, 1, '#fff8ec'); } };
+const duelGun = (s, f, x, y) => { hcGun(s, 'six', hcFire(f)); s.shot(36, 35, x, y, f); };
+const duelClick = (s, o, x, y, f) => { const d = f > -0.03 && f < 0.14; if (o.touch) s.tap(x, y, d, f); else { s.mouse(5, 4, 'L', d); s.aim(x, y); } };
+const duelSpark = (s, x, y, k) => { if (k < 0 || k > 0.3) return; const r = 2 + k * 26; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; s.line(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, x + Math.cos(a) * r, y + Math.sin(a) * r, '#fff8ec'); } };
+Object.assign(HC_PANELS, {
+  dStare: { T: 4.6, draw(s, t, o) { const k = hcSm((t - 0.5) / 0.6), x = 60 - 24 * k, f = 0.12 + Math.max(0, t - 1.1) * 0.26; duelStreet(s); duelMan(s, 36, { sp: 'yellow', e: 'sad', fill: f, look: 84 }); duelMan(s, 84, { sp: 'yellow', e: 'sad', fill: 0.12 + t * 0.03, look: 36 }); duelGaze(s, x, 44); if (t > 1.6) for (let i = 0; i < 3; i++) { const q = (t * 2 + i * 0.33) % 1; s.px(36 + (i % 2 ? 8 : -9) + q * (i % 2 ? 4 : -4), 36 + q * 10, 1, 2, '#bfe0ff'); } if (o.touch) s.tap(x + 1, 48, t > 0.3 && t < 1.4, null); s.note(t < 1.1 ? 'Look at him' : f > 0.85 ? 'Cracking!' : 'Nervous…', f > 0.85 ? '#ff9a8a' : '#fff8ec'); } },
+  dHand: { T: 4.6, draw(s, t, o) { const H = 0.7, L = 3.6, down = t > H && t < L, y = Math.max(0, Math.min(1, (t - H) / 2.6)), on = y > 0.3 && t < L; duelStreet(s); duelMan(s, 66, { sp: 'green', e: 'sad', fill: 0.3 + y * 0.15, look: on ? 'you' : 98 }); duelMan(s, 98, { sp: 'blue', e: 'sad', fill: 0.25 + y * 0.15, look: on ? 'you' : 66 });
+    s.px(0, 44, 34, 12, '#3a4a6a'); s.px(0, 43, 34, 3, '#4a2a12'); for (let i = 0; i < 5; i++) s.px(2 + i * 6, 44, 2, 1, '#e8c04a'); s.px(17, 45, 9, 11, HC_PAL.w); s.px(17, 45, 9, 1, HC_PAL.W); s.px(19, 38, 5, 7, HC_PAL.b); s.px(19, 38, 2, 7, HC_PAL.w); const hy = 20 + Math.round(hcSm(y) * 15), hx = 10 + Math.round(y * 5); s.px(0, hy - 2, hx, 6, HC_PAL.n); s.px(0, hy - 2, hx, 1, HC_PAL.N); s.spr('fist', hx - 1, hy - 2);
+    if (o.touch) { s.btn('Hand', 3, 3, 32, down); s.tap(24, 13, down, down ? t - H : null); } else s.key('D', 4, 3, down); s.note(on ? 'Eyes on you!' : down ? 'Creeping…' : 'Hold', on ? '#ff9a8a' : '#fff8ec', on && y < 0.4 ? 1.3 : 1); } },
+  dDraw: { T: 4.4, draw(s, t, o) { const P = 1.1, k = t - P, d = k > -0.05 && k < 0.18; duelStreet(s); [[62, 'green'], [96, 'yellow']].forEach(([x, sp], i) => duelMan(s, x, { sp, e: 'sad', fill: k < 0 ? 0.3 : 0.3 + k * 0.2, look: k < 0.4 ? [96, 62][i] : k > 1.7 ? 'you' : [96, 62][i], drawn: k > 0.3, num: k > 0.3 ? 2 - i : 0 })); if (k > 0.25) hcGun(s, 'six', 0, (k - 0.25) / 0.25); duelSpark(s, 14, 44, k); if (o.touch) { s.btn('DRAW', 3, 3, 38, d); s.tap(26, 13, d, k); } else s.key('SPACE', 4, 3, d, 34); s.note(k < 0 ? 'Pick your moment' : k < 1.7 ? 'Guns up!' : 'Next one’s for you', k >= 1.7 ? '#ff9a8a' : k > 0 ? '#f2c94c' : '#fff8ec', d ? 1.3 : 1); } },
+  dFill: { T: 4.6, draw(s, t) { const a = Math.min(1, 0.1 + t * 0.2 + Math.sin(t * 2.3) * 0.04), b = Math.min(1, 0.1 + t * 0.27 + Math.sin(t * 3) * 0.05); duelStreet(s); duelMan(s, 30, { sp: 'green', e: 'sad', fill: a * 0.7, look: 60 }); duelMan(s, 60, { sp: 'red', e: 'wide', fill: b, look: 90 }); duelMan(s, 90, { sp: 'yellow', e: 'sad', fill: a * 0.85, look: 60 }); s.note(b > 0.9 ? 'Any second…' : 'Watch', b > 0.9 ? '#ff9a8a' : '#fff8ec'); } },
+  dBreak: { T: 4.2, draw(s, t, o) { const B = 1.6, k = t - B, f = k - 0.75; duelStreet(s); duelMan(s, 62, { sp: 'yellow', e: 'sad', fill: k < 0 ? Math.min(1, 0.45 + t * 0.35) : Math.min(1, 0.55 + k * 0.3), look: 96, drawn: k > 0.3, num: k > 0.3 ? 1 : 0, hit: f > 0.05 ? f - 0.05 : undefined }); duelMan(s, 96, { sp: 'green', e: 'sad', fill: k < 0 ? 0.3 + t * 0.05 : 0.38 + k * 0.1, look: 62, drawn: k > 0.3, num: k > 0.3 ? 2 : 0 }); duelSpark(s, 67, 46, k); if (k > 0.2) { hcGun(s, 'six', hcFire(f), (k - 0.2) / 0.25); s.shot(36, 35, 62, 43, f); } if (k > 0.3) duelClick(s, o, 62, 43, f); s.note(k < 0 ? 'Wait…' : k < 0.3 ? 'The flash!' : 'Shoot!', k < 0 ? '#fff8ec' : '#f2c94c', k > 0 && k < 0.15 ? 1.3 : 1); } },
+  dOrder: { T: 4.6, draw(s, t, o) { const M = [[98, 'yellow', 0.62], [38 + 24, 'red', 0.8], [80, 'green', 0.25]], S = [0.9, 2, 3.1], seq = [1, 0, 2], n = S.filter(q => t >= q).length, f = t - (S[n - 1] ?? 99), at = M[seq[Math.min(n, 2)]][0]; duelStreet(s); seq.forEach((m, i) => { const h = t - S[i] - 0.05; duelMan(s, M[m][0], { sp: M[m][1], e: 'sad', fill: M[m][2] + t * 0.1, look: 'you', drawn: true, num: h >= 0 ? 0 : i + 1 - n, hit: h >= 0 ? h : undefined}); }); const aim = n && f < 0.3 ? M[seq[n - 1]][0] : at;
+    duelGun(s, f, aim, 43); duelClick(s, o, aim, 43, f); s.note(n < 3 ? 'Number 1 next' : 'All down!', n < 3 ? '#fff8ec' : '#9fe08a'); } },
+  dTurn: { T: 5, draw(s, t, o) { const A = 1.1, Y = 3.1, k = t - A, f = t - Y; duelStreet(s); duelMan(s, 66, { sp: 'yellow', e: 'angry', fill: k < 0 ? 0.6 + t * 0.35 : Math.max(0, k * 0.45), look: k > 0.5 ? 'you' : 98, drawn: true, hit: f > 0.05 ? f - 0.05 : undefined }); duelMan(s, 98, { sp: 'green', e: 'sad', fill: 0.4 + t * 0.1, look: 66, drawn: true, hit: k > 0.08 ? k - 0.08 : undefined }); duelShot(s, 66, 98, k); duelGun(s, f, 66, 43); if (t > Y - 0.7) duelClick(s, o, 66, 43, f); s.note(k < 0 ? 'Let him…' : k < 0.9 ? 'Thanks!' : f < 0 ? 'Now he wants you' : 'Last one standing', k > 0.9 && f < 0 ? '#ff9a8a' : f > 0 || (k > 0 && k < 0.9) ? '#9fe08a' : '#fff8ec'); } },
+  dStyle: { T: 7.2, draw(s, t, o) { const i = Math.floor(t / 2.4), u = t - i * 2.4, [per, nm] = [[0.133, 'Rapid'], [0.3, 'Span'], [0.5, 'Target']][i]; duelStreet(s); const X = i === 1 ? [50, 104] : [86, 86], n = Math.max(0, Math.min(i === 0 ? 6 : i === 1 ? 4 : 3, Math.floor((u - 0.5) / per) + 1)), f = n ? u - 0.5 - (n - 1) * per : -1;
+    X.slice(0, i === 1 ? 2 : 1).forEach(x => s.outlaw(x, 53, { tier: 'green', pose: 'aim' })); for (let j = 0; j < n; j++) { const x = X[j % 2], a = j * 2.4, r = [1.5 + j * 1.3, 2.2, 0.7][i]; s.px(x + Math.cos(a) * r - 1, 43 + Math.sin(a) * r, 2, 2, '#2b1d14'); s.px(x + Math.cos(a) * r - 1, 43 + Math.sin(a) * r, 1, 1, '#fff1b0'); } const ax = n ? X[(n - 1) % 2] : X[0]; duelGun(s, f, ax, 43); s.aim(ax, 43);
+    [0, 1, 2].forEach(j => { const x = 4 + j * 15; s.px(x, 3, 13, 12, '#4a2c14'); s.px(x + 1, 4, 11, 10, j === i ? '#f2c94c' : '#fff8ec'); s.word(String(j + 1), x + 6.5, 9.3, 14, '#2b1d14'); }); s.note(nm, '#f2c94c', u < 0.15 ? 1.3 : 1); } },
+  dHold: { T: 5, draw(s, t, o) { const F = 0.6, per = 0.22, swap = 0.7, e = t - F, n = e < 0 ? 0 : e < 6 * per ? Math.floor(e / per) + 1 : e < 6 * per + swap ? 6 : Math.min(12, 7 + Math.floor((e - 6 * per - swap) / per)), last = n <= 6 ? (n - 1) * per : 6 * per + swap + (n - 7) * per, f = n ? e - last : -1, out = n === 6 && f > 0.15 ? Math.abs((f - 0.15) / (swap + per - 0.15) * 2 - 1) : 1, held = e > 0 && n < 12; duelStreet(s); [66, 84, 102].forEach((x, i) => s.outlaw(x, 53, { tier: ['green', 'yellow', 'red'][i], hit: n > 1 + i * 4 ? e - [0.25, 2.2, 3.1][i] : undefined })); hcGun(s, 'six', hcFire(f), out); const ax = [66, 84, 102][Math.min(2, Math.floor(n / 5))]; s.shot(36, 35, ax, 43, f); s.pips(4, 20, Math.max(0, 6 - n), 6); s.pips(4, 27, Math.min(6, 12 - n), 6); if (o.touch) s.tap(ax, 45, held, held ? 0.5 : null); else { s.mouse(5, 4, 'L', held); s.aim(ax, 43); } s.note(n === 6 ? 'Gun 2…' : n >= 12 ? 'All 12 fired' : held ? 'Hold' : '', n === 6 ? '#f2c94c' : '#fff8ec'); } },
+  dSafe: { T: 4, draw(s, t, o) { const A = 1.1, k = t - A; duelStreet(s); duelMan(s, 66, { sp: 'red', e: 'sad', fill: k < 0 ? 0.5 + t * 0.45 : k * 0.4, look: 'you', drawn: true }); duelMan(s, 98, { sp: 'green', e: 'wide', fill: 0.2 + t * 0.1, look: 'you', drawn: true }); if (k > 0 && k < 0.08) s.spr('flash', 50, 39, { flip: true }); if (k > 0 && k < 0.12) s.line(59, 42, 10, 33, '#fff1b0', 2); if (k > 0.05 && k < 1.5) s.word('Missed me!', 27, 31 - k * 6, 15, '#c0392b', { big: 1, pop: 1 + 0.5 * Math.max(0, 1 - k * 6) }); hcGun(s, 'six'); s.note('You’re safe', '#9fe08a'); } },
+  eSad: { T: 4.6, draw(s, t) { const B = 2.6, k = t - B, look = t < 0.9 ? 'you' : t < 1.7 ? 26 : 96; duelStreet(s); duelMan(s, 26, { sp: 'green', e: 'wide', fill: 0.2, look: 60 }); duelMan(s, 96, { sp: 'green', e: 'wide', fill: 0.25, look: 60, hit: k > 0.5 ? k - 0.5 : undefined }); duelMan(s, 60, { sp: 'yellow', e: 'sad', fill: Math.min(1, 0.4 + t * 0.22), look, drawn: k > 0.1, r: 16 }); if (k < 0) for (let i = 0; i < 2; i++) { const q = (t * 1.6 + i * 0.5) % 1; s.px(60 + (i ? 9 : -10) + (i ? q : -q) * 4, 37 + q * 9, 1, 2, '#bfe0ff'); } duelSpark(s, 65, 46, k); duelShot(s, 60, 96, k - 0.42); s.note(k < 0 ? 'Where’s he looking?' : 'There!', k < 0 ? '#fff8ec' : '#f2c94c'); } },
+  eWide: { T: 4.6, draw(s, t) { const B = 2.4, k = t - B; duelStreet(s); duelMan(s, 26, { sp: 'green', e: 'sad', fill: 0.25, look: t < 1 ? 'you' : 60, hit: k > 0.5 ? k - 0.5 : undefined }); duelMan(s, 96, { sp: 'green', e: 'squint', fill: 0.2, look: 'you' }); duelMan(s, 60, { sp: 'yellow', e: 'wide', fill: Math.min(1, 0.4 + t * 0.24), look: 26, drawn: k > 0.1, r: 16 }); if (t > 1 && k < 0.4 && Math.floor(t * 4) % 2) for (let x = 34; x < 50; x += 3) s.px(x, 24, 2, 1, '#fff8ec'); duelSpark(s, 65, 46, k); duelShot(s, 60, 26, k - 0.42); s.note(t < 1 ? 'Who’s watching him?' : k < 0 ? 'He is' : 'So he’s shot', k > 0 ? '#f2c94c' : '#fff8ec'); } },
+  eSquint: { T: 4.6, draw(s, t) { const B = 1.6, k = t - B; duelStreet(s); duelMan(s, 26, { sp: 'red', e: 'sad', fill: Math.min(1, 0.4 + t * 0.38), look: 'you', drawn: k > 0.2, hit: k > 1.5 ? k - 1.5 : undefined }); duelMan(s, 96, { sp: 'green', e: 'wide', fill: 0.25, look: 'you', drawn: k > 0.3 }); duelMan(s, 60, { sp: 'yellow', e: 'squint', fill: Math.min(1, 0.35 + t * 0.2), look: k < 0 ? [26, 96, 'you'][Math.floor(t * 4) % 3] : 26, drawn: k > 0.3, r: 16 }); duelSpark(s, 31, 46, k); duelShot(s, 60, 26, k - 1.42); s.note(k < 0 ? 'Who’ll go first?' : k < 1.4 ? 'He touched first!' : 'So he’s shot', k >= 0 ? '#f2c94c' : '#fff8ec', k > 0 && k < 0.15 ? 1.3 : 1); } },
+  eAngry: { T: 4.6, draw(s, t) { const B = 2.4, k = t - B, sh = k < 0 ? Math.round(Math.sin(t * 34) * Math.min(1, t * 0.5)) : 0; duelStreet(s); duelMan(s, 26, { sp: 'green', e: 'sad', fill: 0.25, look: 'you' }); duelMan(s, 96, { sp: 'green', e: 'wide', fill: 0.2, look: 26, hit: k > 0.5 ? k - 0.5 : undefined }); duelMan(s, 60 + sh, { sp: 'yellow', e: 'angry', fill: Math.min(1, 0.4 + t * 0.24), look: 96, drawn: k > 0.1, r: 16 }); duelSpark(s, 65, 46, k); duelShot(s, 60, 96, k - 0.42); s.note(k < 0 ? 'He hates that one' : 'Grudge settled', k < 0 ? '#ff9a8a' : '#f2c94c'); } },
+  eSpeed: { T: 6, draw(s, t) { duelStreet(s); SO_SK.forEach((sp, i) => { const x = 12 + i * 19.2, fill = (t / SO_SPD[sp].fill * 1.9) % 1; s.outlaw(x, 53, { tier: SP.enemy[sp] ? sp : 'blue', pose: 'stand' }); s.over(g => soRing3(g, x * 2, 48, 13, { nerve: fill, i }, { eye: 'you', type: 'sad', fill, spd: sp, nv: fill }, 0)); }); s.word('Slowest', 15, 6, 13, '#2b1d14'); s.word('Quickest', 104, 6, 13, '#2b1d14'); for (let x = 32; x < 84; x += 2) s.px(x, 6, 1, 1, '#4a3424'); s.px(84, 5, 1, 3, '#4a3424'); s.px(85, 6, 2, 1, '#4a3424'); } },
+  eNext: { T: 6, draw(s, t) { const S = [0.9, 2.7, 4.5], n = S.filter(q => t >= q).length, k = t - (S[n - 1] ?? 99), fill = n ? Math.min(1, k / 1.8) : 0.5 + t * 0.55; duelStreet(s); duelMan(s, 24, { sp: 'green', e: 'wide', fill: 0.2, look: 60, drawn: true, hit: t > S[0] + 0.08 ? t - S[0] - 0.08 : undefined }); duelMan(s, 98, { sp: 'green', e: 'sad', fill: 0.3, look: 60, drawn: true, hit: t > S[1] + 0.08 ? t - S[1] - 0.08 : undefined }); duelSpark(s, 103, 46, t - 0.2);
+    duelMan(s, 60, { sp: 'orange', e: 'angry', fill, look: n === 0 ? 24 : n === 1 ? 98 : 'you', drawn: true, r: 16 }); if (n) duelShot(s, 60, [24, 98, 'you'][n - 1], k); s.note(n === 0 ? 'Shot 1' : n === 1 ? (k < 0.7 ? 'Shot 1' : 'Shot 2…') : n === 2 ? (k < 0.7 ? 'Shot 2' : 'Shot 3: you') : 'Shot 3: you', n >= 2 && (n > 2 || k > 0.7) ? '#ff9a8a' : '#fff8ec'); } } });
+const DUEL_TURN = ['dTurn', 'Let them do the work', 'They shoot each other too. A man with\nnobody left turns on you. Be last standing.', 'They shoot each other too. A man with\nnobody left turns on you. Be last standing.'];
+const DUEL_ORDER = ['dOrder', 'Shoot them in order', 'Number 1 fires first. Every empty notch on\na ring is half a second before he shoots.', 'Number 1 fires first. Every empty notch on\na ring is half a second before he shoots.'];
+const DUEL_STYLE = ['dStyle', 'Three ways to shoot', 'Rapid is fastest, Span is for wide swings,\nTarget is most accurate. Press 1, 2 or 3.', 'Rapid is fastest, Span is for wide swings,\nTarget is most accurate. Pick one early.'];
+const DUEL_HOLD = ['dHold', 'Hold to keep firing', 'Hold the mouse button. Six shots, then your\nsecond gun comes up. That’s all you have.', 'Hold your finger down. Six shots, then your\nsecond gun comes up. That’s all you have.'];
+const DUEL_BREAK = ['dBreak', 'Wait for the flash', 'Someone touches his gun, and every gun\ncomes up. Now click. A bit early is fine.', 'Someone touches his gun, and every gun\ncomes up. Now tap. A bit early is fine.'];
+const DUEL_PANELS = {
+  gunslinger: [['dStare', 'Your stare', 'Point at a man and his ring fills faster. It\nrattles him, but never makes him pick you.', 'Touch a man and his ring fills faster. It\nrattles him, but never makes him pick you.'], ['dHand', 'Your hand', 'Hold D. The closer your hand, the faster your\ndraw, but it brings their eyes to you.', 'Hold Hand. The closer it gets, the faster your\ndraw, but it brings their eyes to you.'], ['dDraw', 'DRAW, or wait', 'Press Space to touch your gun first. But\nthen most second shots come at you.', 'Tap DRAW to touch your gun first. But\nthen most second shots come at you.'], DUEL_ORDER, DUEL_TURN, ['dStyle', 'Three ways to shoot', 'Hold to keep firing. Rapid is fastest, Span\nswings wide, Target is most accurate.', 'Hold to keep firing. Rapid is fastest, Span\nswings wide, Target is most accurate.']],
+  pilgrim: [['dFill', 'Watch their rings', 'They fill on their own, and not evenly.\nThe first one full goes for his gun.', 'They fill on their own, and not evenly.\nThe first one full goes for his gun.'], DUEL_BREAK, DUEL_ORDER, DUEL_TURN, DUEL_HOLD, DUEL_STYLE],
+  buckaroo: [DUEL_BREAK, DUEL_ORDER, DUEL_HOLD, DUEL_STYLE, ['dSafe', 'Nothing can hurt you', 'They always miss you. Just see how fast\nyou can round them all up.', 'They always miss you. Just see how fast\nyou can round them all up.']] };
+HC_CARDS.duel = { name: 'The duel', panels: DUEL_PANELS.pilgrim, keep: true };
+HC_CARDS.eyes = { name: 'Reading them', panels: [
+  ['eSad', 'Worried', 'Sloping brows and sweat. He shoots whoever\nhe’s looking at when the guns come up.', 'Sloping brows and sweat. He shoots whoever\nhe’s looking at when the guns come up.'],
+  ['eWide', 'Wide', 'Big round eyes. He shoots the man who’s\nlooking at him. If nobody is, it’s you.', 'Big round eyes. He shoots the man who’s\nlooking at him. If nobody is, it’s you.'],
+  ['eSquint', 'Squint', 'Eyes like slits. He shoots whoever touched\nhis gun first. That could be you.', 'Eyes like slits. He shoots whoever touched\nhis gun first. That could be you.'],
+  ['eAngry', 'Angry', 'Brows like a V, shaking. He stares at the\nman he hates, and shoots him first.', 'Brows like a V, shaking. He stares at the\nman he hates, and shoots him first.'],
+  ['eSpeed', 'Colour is speed', 'Green is slowest, then blue, yellow, orange,\nred. Purple is the quickest.', 'Green is slowest, then blue, yellow, orange,\nred. Purple is the quickest.'],
+  ['eNext', 'Then he shoots again', 'His ring refills. Shot two is usually for who\ntouched first. From shot three on, it’s you.', 'His ring refills. Shot two is usually for who\ntouched first. From shot three on, it’s you.']] };
+const NOON_CARDS = { seen: false };
+function openDuelCards(from) {
+  const diff = NOON ? NOON.S.diff : noonDiffNow(); HC_CARDS.duel.panels = DUEL_PANELS[diff] || DUEL_PANELS.pilgrim; CTRL = { from: 'duel', why: from, swipe: null, prev: null, marked: [] };
+  HOWTO.open(diff === 'buckaroo' ? ['duel'] : ['duel', 'eyes'], { touch: TOUCH, one: isPortrait(), title: 'How to Duel', sign: from === 'pause' ? 'Shoot to resume!' : from === 'first' ? 'Shoot to start!' : 'Got it!', flip: ['Swipe to see the other card', 'Q, 1 or 2: the other card'] });
+  CTRL.done = () => { if (NOON && NOON.lv.t0) NOON.lv.t0 = performance.now(); if (from === 'pause') noonResume(); };
+  CTRL.back = () => { if (from === 'first' && NOON) { if (NOON.lv.home) NOON.lv.home.go(); else noonExit(); } }; }
+function noonTeach(N) { if (NOON_CARDS.seen || N.lv.lesson) return; if (window.__TESTMODE && !window.__HOWTO_TEST) return; NOON_CARDS.seen = true; openDuelCards('first'); }
+function duelCardsPad() {
+  const H = HOWTO, R = H.row, n = H.where, q = R[n], end = n === R.length - 1, go = f => () => { SFX.click(); f(); }, tabs = H.ws.length > 1 ? H.ws.map((w, i) => ({ t: HC_CARDS[w].name, s: '', c: 'small' + (i === H.cur ? ' on' : ''), go: () => howtoTurn(i) })) : [];
+  return [[{ t: q.p[3].replace(/\n/g, ' '), s: '', c: 'words' }], [{ t: 'Before', s: '', c: n ? '' : 'off', go: go(() => H.step(-1)) }, { t: end ? 'Got it' : 'Next', s: `${n + 1} of ${R.length}`, c: 'act', go: go(() => { if (!H.step(1)) H.closed = true; }) }], tabs, CTRL.why === 'posters' ? [{ t: 'Close', s: '', c: 'small', go: howtoGoBack }] : [{ t: 'Back', s: '', c: 'small', go: howtoGoBack }, { t: CTRL.why === 'pause' ? 'Resume' : 'Skip', s: '', c: 'small', go: go(() => { H.closed = true; }) }]]; }
+function noonLive() { return MODE === 'noon' && !!NOON && NOON.mode === 'play' && NOON.sim.ph !== 'done' && !PAUSED && !tutTalking(); }
+function noonPause() { if (!noonLive()) return; SFX.click(); PAUSED = true; PAUSEVIEW = 'main'; NOON.held = NOON.handBtn = false; NOON.fingers.clear(); WIND.set(0); }
+function noonResume() { PAUSED = false; if (NOON) NOON.ready = 0.9; tone(660, 0.07, 'triangle', 0.1); }
+function noonPauseList() { const N = NOON, home = N.lv.lesson ? ['Leave the lesson', tutLeave] : N.lv.home ? [N.lv.home.t === 'Quit' ? 'Quit the run' : N.lv.home.t, N.lv.home.go] : ['Main menu', noonExit]; return [['Resume', noonResume], ['How to duel', () => { SFX.click(); openDuelCards('pause'); }], ['Settings', () => { SFX.click(); openSettings(); }], [home[0], () => { PAUSED = false; SFX.click(); home[1](); }]]; }
+function drawNoonPause(g) { BTNS.length = 0; g.imageSmoothingEnabled = false; g.drawImage(ladderWall(), 0, 0, 960, 540); paper(g, 300, 74, 360, 392); txt(g, 'Paused', 480, 128, 44, '#3a2414'); noonPauseList().forEach(([t, go], i) => button(g, 350, 172 + i * 68, 260, 54, t, go, { size: 21, fill: i ? '#fff8ec' : '#f2c94c' })); }
+PIPES.onKey.around('187_duel_cards#pause', 7830, function (next, code, ...a) { if (MODE === 'noon' && PAUSED && !CTRL && !SETT && (code === 'Escape' || code === 'KeyP' || code === 'Enter')) { noonResume(); return; } return next(code, ...a); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) noonPause(); });
+if (window.__TESTMODE) Object.assign(window.__DGX, { NOON_CARDS, openDuelCards, DUEL_PANELS, noonPause, noonResume, noonLive, noonPauseList });
 class EarlyPress {
   constructor() { this.kept = null; }
   offer(p, window, onKeep, onTooEarly) {
@@ -10202,5 +10287,5 @@ PIPES.drawTrailPop.around('225_baxter_trail#pop', 9501, function (next, g, k) { 
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, bxLearn, playDozen });
 
 })();
-</script><script>window.DG_APP_VERSION='20270102-0813';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20270102-0920';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

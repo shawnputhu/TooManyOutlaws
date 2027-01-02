@@ -58,7 +58,7 @@ const hcSm=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)},hcOut=f=>{f=Math.
 /** HcStage: the 120 × 56 stage one animation is drawn on. `words` collects text to write on top at full size. */
 class HcStage{
  /** art = the adapter's sprites: {outlaw(tier, pose) → 12 × 18 canvas, hostage() → 12 × 18 canvas} */
- constructor(art){this.art=art;this.c=document.createElement('canvas');this.c.width=120;this.c.height=56;this.g=this.c.getContext('2d');this.g.imageSmoothingEnabled=false;this.words=[];this.sx=0;this.sy=0}
+ constructor(art){this.art=art;this.c=document.createElement('canvas');this.c.width=120;this.c.height=56;this.g=this.c.getContext('2d');this.g.imageSmoothingEnabled=false;this.words=[];this.overs=[];this.sx=0;this.sy=0}
  /** px: a filled rectangle of whole pixels. */
  px(x,y,w,h,col){this.g.fillStyle=col;this.g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
  /** spr: a sprite by name (or a canvas) at whole pixels. flip = mirrored; tint = drawn in one flat colour. */
@@ -72,6 +72,8 @@ class HcStage{
  ring(cx,cy,r,col,o={}){const n=Math.ceil(r*6.3);for(let i=0;i<n;i++){const f=i/n;if(f<(o.from||0)||f>(o.to==null?1:o.to))continue;if(o.dash&&Math.floor(i/o.dash)%2)continue;const a=f*Math.PI*2-Math.PI/2;this.px(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1,1,col)}}
  /** word: text at full size. x, y in stage pixels; size in screen pixels; big = the Western font. */
  word(t,x,y,size,col,o={}){this.words.push({t,x:x*2,y:y*2,size,col,big:o.big,al:o.al||'center',pop:o.pop||1})}
+ /** over: something the game itself draws on top at full size (High Noon's real rings): fn(g), in screen pixels, where 1 stage pixel = 2. */
+ over(fn){this.overs.push(fn)}
  /** shake: nudges the whole picture (a gun's kick). */
  shake(dx,dy){this.sx=Math.round(dx);this.sy=Math.round(dy)}
  /** The street: a banded sky, mesas with a lit side, dithered where the ground begins, scattered stones. */
@@ -360,13 +362,13 @@ const HC_NAMES=Object.fromEntries(Object.entries(HC_CARDS).map(([k,c])=>[k,c.sho
  */
 class HowToCards{
  constructor(ad){this.ad=ad;this.stage=new HcStage(ad.art);this.clock=()=>performance.now()/1000}
- open(weapons,o={}){Object.assign(this,{ws:weapons.slice(0,2),cur:0,touch:!!o.touch,deadeye:!!o.deadeye,t0:this.clock(),turnT:-9,dir:1,shotT:-9,closed:false,puffs:[],sign:o.sign||'Shoot to ride!',back:{x:60,y:477,w:104,h:38},backT:-9});this.cur=Math.max(0,Math.min(this.ws.length-1,o.cur||0))}
+ open(weapons,o={}){Object.assign(this,{ws:weapons.slice(0,2),cur:0,touch:!!o.touch,deadeye:!!o.deadeye,t0:this.clock(),turnT:-9,dir:1,shotT:-9,closed:false,puffs:[],sign:o.sign||'Shoot to ride!',title:o.title||'How to Shoot',flip:o.flip||['Swipe to see your other weapon','Q, 1 or 2: your other weapon'],one:!!o.one,at:0,back:{x:60,y:477,w:104,h:38},backT:-9});this.cur=Math.max(0,Math.min(this.ws.length-1,o.cur||0))}
  /** The panels weapon w shows now (the six-shooters swap their last one for "Aim" if they're all you carry). */
- panels(w,solo){const c=HC_CARDS[w],P=c.panels.slice();if(solo){if(c.solo){P.pop();P.splice(1,0,c.solo)}else P.pop()}return P}
- swap(i){if(this.ws.length<2)return;i=i==null?1-this.cur:i;if(i===this.cur||!this.ws[i])return;this.dir=i>this.cur?1:-1;this.cur=i;this.turnT=this.clock()}
+ panels(w,solo){const c=HC_CARDS[w],P=c.panels.slice();if(solo){if(c.solo){P.pop();P.splice(1,0,c.solo)}else if(!c.keep)P.pop()}return P}   // (keep: a card whose last panel isn't about swapping weapons)
+ swap(i){if(this.ws.length<2)return;i=i==null?1-this.cur:i;if(i===this.cur||!this.ws[i])return;this.at=0;this.dir=i>this.cur?1:-1;this.cur=i;this.turnT=this.clock()}
  /** One animation at (0, 0), 240 × 112, its words on top. */
- panel(g,w,id,t,touch,other){const P=HC_PANELS[id],s=this.stage,tt=((t%P.T)+P.T)%P.T;s.words=[];s.sx=s.sy=0;s.g.clearRect(0,0,120,56);P.draw(s,tt,{w,other:other||(w==='six'?'shotgun':'six'),touch,names:HC_NAMES,deadeye:this.deadeye});
-  g.save();g.beginPath();g.rect(0,0,240,112);g.clip();g.imageSmoothingEnabled=false;g.fillStyle='#d3a86e';g.fillRect(0,0,240,112);g.drawImage(s.c,s.sx*2,s.sy*2,240,112);
+ panel(g,w,id,t,touch,other){const P=HC_PANELS[id],s=this.stage,tt=((t%P.T)+P.T)%P.T;s.words=[];s.overs=[];s.sx=s.sy=0;s.g.clearRect(0,0,120,56);P.draw(s,tt,{w,other:other||(w==='six'?'shotgun':'six'),touch,names:HC_NAMES,deadeye:this.deadeye});
+  g.save();g.beginPath();g.rect(0,0,240,112);g.clip();g.imageSmoothingEnabled=false;g.fillStyle='#d3a86e';g.fillRect(0,0,240,112);g.drawImage(s.c,s.sx*2,s.sy*2,240,112);for(const f of s.overs)f(g);
   for(const q of s.words){g.save();g.translate(q.x,q.y);g.scale(q.pop,q.pop);g.font=q.big?q.size+'px '+this.ad.font:'800 '+q.size+'px system-ui,-apple-system,sans-serif';g.textAlign=q.al;g.textBaseline='middle';if(q.big&&q.col!=='#4a2c14'){g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#fff8ec';g.strokeText(q.t,0,0)}g.fillStyle=q.col;g.fillText(q.t,0,0);g.restore()}
   const fade=Math.max(0,1-tt/0.15,1-(P.T-tt)/0.15);if(fade>0){g.fillStyle='rgba(246,236,210,'+fade+')';g.fillRect(0,0,240,112)}g.restore()}
  /* --- drawing helpers: a rounded box path, Western text, plain text --- */
@@ -375,8 +377,8 @@ class HowToCards{
  S(g,t,x,y,s,c,al,w){g.font=(w||600)+' '+s+'px system-ui,-apple-system,sans-serif';g.textAlign=al||'center';g.textBaseline='middle';g.fillStyle=c;g.fillText(t,x,y)}
  tabs(){return this.ws.length<2?[]:this.ws.map((w,i)=>({w,i,x:264+i*220,y:66,ww:212,h:34}))}
  /** The screen: the paper, title, your weapons' tabs, six panels (they slide and settle when you turn a card), the sign. */
- draw(g){const t=this.clock(),k=Math.min(1,(t-this.turnT)/0.32),w=this.ws[this.cur],two=this.ws.length>1;g.save();g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,960,540);
-  this.rr(g,40,14,880,512,24);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();this.T(g,two?'How to Shoot':'How to Shoot: '+HC_CARDS[w].name,480,two?43:56,two?28:32,'#4a2c14');
+ draw(g){if(this.one){this.drawOne(g);return}const t=this.clock(),k=Math.min(1,(t-this.turnT)/0.32),w=this.ws[this.cur],two=this.ws.length>1;g.save();g.fillStyle='rgba(20,10,4,0.62)';g.fillRect(0,0,960,540);
+  this.rr(g,40,14,880,512,24);g.fillStyle='#f6ecd2';g.fill();g.lineWidth=4;g.strokeStyle='#7a4b22';g.stroke();this.T(g,two||this.title!=='How to Shoot'?this.title:this.title+': '+HC_CARDS[w].name,480,two?43:56,two?28:32,'#4a2c14');
   for(const q of this.tabs()){const on=q.i===this.cur,sq=on&&k<1?Math.sin(k*Math.PI)*4:0,y=q.y-(on?3:0)-sq;this.rr(g,q.x-sq/2,y,q.ww+sq,q.h+(on?3:0)+sq,10);g.fillStyle=on?'#7a4b22':'#e9d6ac';g.fill();g.lineWidth=2.5;g.strokeStyle=on?'#4a2c14':'#c9a46a';g.stroke();
    if(!this.touch){this.rr(g,q.x+9,y+8,20,19,4);g.fillStyle=on?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=1.5;g.strokeStyle='#4a2c14';g.stroke();this.S(g,String(q.i+1),q.x+19,y+18,12,'#2b1d14','center',900)}this.T(g,HC_CARDS[q.w].name,q.x+q.ww/2+(this.touch?0:10),y+19,17,on?'#fff1b0':'#7a4b22')}
   const P=this.panels(w,!two),slide=(1-hcBack(k))*this.dir*60;g.save();g.beginPath();g.rect(44,104,872,370);g.clip();g.globalAlpha=Math.min(1,k*2);
@@ -385,10 +387,19 @@ class HowToCards{
   // along the bottom: Back (always the bottom left corner) and the weapon's tip, the sign (middle), and the other keys (right)
   const bk=this.back,bp=t-(this.backT||-9)<0.12?2:0;this.rr(g,bk.x,bk.y+bp,bk.w,bk.h,18);g.fillStyle=bp?'#f2c94c':'#fff8ec';g.fill();g.lineWidth=3;g.strokeStyle='#7a4b22';g.stroke();this.T(g,'Back',bk.x+bk.w/2,bk.y+bp+19,18,'#4a2c14');
   this.S(g,this.touch?'Pause: top right':'Pause: P or Esc',894,two?500:492,12,'#9a5a2a','right',700);(HC_CARDS[w].tip||'').split('\n').forEach((l,i)=>this.S(g,l,176,487+i*15,12,'#7a5a3a','left',700));if(this.deadeye)this.S(g,this.touch?'Dead-eye: tap the blue bar':'Dead-eye: hold Space',894,two?515:508,12,'#2f5a94','right',800);
-  if(two)this.S(g,this.touch?'Swipe to see your other weapon':'Q, 1 or 2: your other weapon',894,485,12,'#9a5a2a','right',700);
+  if(two)this.S(g,this.touch?this.flip[0]:this.flip[1],894,485,12,'#9a5a2a','right',700);
   const h=t-this.shotT,hit=h<1.2,ang=(hit?Math.sin(h*14)*0.2*Math.exp(-h*2.5):Math.sin(t*2.4)*0.02),drop=hit&&h>0.7?Math.min(90,(h-0.7)*320):0;g.save();g.translate(480,476+drop);g.rotate(ang);g.fillStyle='#4a2c14';g.fillRect(-80,-6,3,10);g.fillRect(77,-6,3,10);this.rr(g,-118,3,236,32,6);g.fillStyle='#a06a35';g.fill();g.lineWidth=3;g.strokeStyle='#4a2c14';g.stroke();g.fillStyle='#7a4b22';g.fillRect(-114,12,228,2);g.fillRect(-114,25,228,2);
   for(const bx of[-98,98])for(const[c,r]of[['#fff8ec',11],['#d6332a',8],['#fff8ec',5],['#d6332a',2.2]]){g.fillStyle=c;g.beginPath();g.arc(bx,19,r,0,7);g.fill()}this.T(g,this.sign||'Shoot to ride!',0,20,16,'#fff1b0');if(hit){g.fillStyle='#2b1d14';g.beginPath();g.arc(this.holeX||0,19,3.5,0,7);g.fill()}g.restore();
   this.puffs=(this.puffs||[]).filter(p=>t-p.t<0.4);for(const p of this.puffs){const a=(t-p.t)/0.4;g.globalAlpha=1-a;if(a<0.2){g.fillStyle='#fff1b0';g.beginPath();g.arc(p.x,p.y,10,0,7);g.fill()}g.fillStyle='#9a7850';for(let i=0;i<5;i++){const an=i*1.26;g.fillRect(Math.round(p.x+Math.cos(an)*(4+a*14))-2,Math.round(p.y+Math.sin(an)*(4+a*14)-a*8)-2,5,5)}g.globalAlpha=1}
   if(hit&&h>1.05)this.closed=true;g.restore()}
- press(x,y){const b=this.back;if(x>=b.x-6&&x<=b.x+b.w+6&&y>=b.y-6&&y<=b.y+b.h+10){this.backT=this.clock();return 'back'}const q=this.tabs().find(q=>x>=q.x&&x<=q.x+q.ww&&y>=q.y-4&&y<=q.y+q.h+4);if(q){this.swap(q.i);return 'tab'}if(x>360&&x<600&&y>474&&y<516&&this.clock()-this.shotT>1.2){this.shotT=this.clock();this.holeX=Math.max(-80,Math.min(80,x-480));return 'close'}(this.puffs=this.puffs||[]).push({x,y,t:this.clock()});return null}
+ /* --- one at a time: for a phone held upright, where six panels would be far too small to read --- */
+ /** Every panel of every card in one row: [{w: card, i: which panel, p: its words}]. */
+ get row(){return this.ws.flatMap((w,c)=>this.panels(w,this.ws.length<2).map((p,i)=>({w,c,i,p})))}
+ /** Where you are in that row, and a step along it (d = 1 or -1). Returns false at either end. */
+ get where(){return Math.max(0,this.row.findIndex(q=>q.c===this.cur&&q.i===this.at))}
+ step(d){const q=this.row[this.where+d];if(!q)return false;this.cur=q.c;this.at=q.i;this.dir=d;this.turnT=this.clock();return true}
+ /** The panel you're on, filling the picture, with its title and a dot for each one. Its words go underneath, in the game's big buttons. */
+ drawOne(g){const t=this.clock(),R=this.row,n=this.where,q=R[n],k=Math.min(1,(t-this.turnT)/0.28);g.save();g.fillStyle='#f6ecd2';g.fillRect(0,0,960,540);g.save();g.translate((1-hcBack(k))*this.dir*120,0);g.globalAlpha=Math.min(1,k*2);g.save();g.translate(36,14);g.scale(3.7,3.7);this.panel(g,q.w,q.p[0],t-this.t0,this.touch);g.restore();g.lineWidth=5;g.strokeStyle='#7a4b22';g.strokeRect(36,14,888,414);this.T(g,q.p[1],480,466,46,'#4a2c14');g.restore();
+  R.forEach((_,i)=>{const on=i===n;g.fillStyle=on?'#c23b22':'#c9a46a';g.fillRect(480+(i-(R.length-1)/2)*34-(on?9:6),on?508:511,on?18:12,on?18:12)});g.restore()}
+ press(x,y){if(this.one){if(!this.step(1))this.closed=true;return 'tab'}const b=this.back;if(x>=b.x-6&&x<=b.x+b.w+6&&y>=b.y-6&&y<=b.y+b.h+10){this.backT=this.clock();return 'back'}const q=this.tabs().find(q=>x>=q.x&&x<=q.x+q.ww&&y>=q.y-4&&y<=q.y+q.h+4);if(q){this.swap(q.i);return 'tab'}if(x>360&&x<600&&y>474&&y<516&&this.clock()-this.shotT>1.2){this.shotT=this.clock();this.holeX=Math.max(-80,Math.min(80,x-480));return 'close'}(this.puffs=this.puffs||[]).push({x,y,t:this.clock()});return null}
 }

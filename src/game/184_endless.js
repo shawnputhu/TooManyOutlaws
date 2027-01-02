@@ -27,7 +27,8 @@ class EndlessRun {
   /** A duel is over: a win pays, a loss is a strike, and the third strike ends the run. */
   score(N, lv) { const win = N.sim.res.win, n = N.sim.men.length, pay = win ? N.sim.score + 50 * n : 0; if (win) { this.won++; this.money += pay; } else this.strikes++; if (this.strikes >= 3) this.end(); lv.out = { win, pay, snd: 0 }; N.recap = new DuelRecap(N); if (win) { N.recap.over = true; N.recap.t = 0; } }
   /** The run ends: bank the money and keep the record. */
-  end() { if (this.over) return; this.over = true; bankAdd(this.money); const s = SAVE.endless = SAVE.endless || { best: 0, days: {} }; this.best = this.won > s.best; s.best = Math.max(s.best, this.won); if (this.day) { s.days[this.day] = Math.max(s.days[this.day] || 0, this.won); for (const d of Object.keys(s.days)) if (+d < this.day - 30) delete s.days[d]; } try { persist(); } catch (e) {} }
+  end() { if (this.over) return; this.over = true; if (this.k < 2 && !this.strikes && !this.won) return;   // left before the first duel was over: nothing to record
+    bankAdd(this.money); const s = SAVE.endless = SAVE.endless || { best: 0, days: {} }; this.best = this.won > s.best; s.best = Math.max(s.best, this.won); if (this.day) { s.days[this.day] = Math.max(s.days[this.day] || 0, this.won); for (const d of Object.keys(s.days)) if (+d < this.day - 30) delete s.days[d]; } try { persist(); } catch (e) {} }
   /** Leaving early keeps what you've earned. */
   quit() { SFX.click(); this.end(); openNoonScreen('endless'); }
   /** What you paste to a friend. */

@@ -55,7 +55,7 @@ const noonLevelOf=(r,S)=>r.lv==='threeway'?SO_LV_THREEWAY:Object.assign(noonFree
 function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||(isCasual()?'pilgrim':'gunslinger');let S=o.S,lv;   // the first time, it follows the difficulty you play the Campaign Trail on
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
  NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null,fingers:new Map()};
- gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
+ if(!o.watch)noonTeach(NOON);gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
 /** From the posters to Baxter's lessons: the next one you haven't finished, or the first again. */
 function noonLearn(){const n=bxDone();bxLearn(n>=BX_LESSONS.length?0:n)}
 /** Back to the main menu. */
@@ -71,7 +71,7 @@ function noonRetry(){const N=NOON;if(!N)return;if(!N.lv.fixed)N.S.seed=(N.S.seed
 function noonDiff(k){SAVE.noonDiff=k;try{persist()}catch(e){}if(NOON){NOON.S.diff=k;NOON.sim=noonSim(NOON.S,NOON.lv);NOON.sim.style=NOON.inp.style}}
 /** Watch a replay: rebuild its duel from its code, then fast-forward from step 0 (it's deterministic). */
 function noonWatch(r){if(!r||r.v!==AR_VER){toastT('That replay is from an older version of the rules');return}
- const S=arFromCode(r.duel);if(!NOON||MODE!=='noon')startNoon({S,diff:S.diff,lv:noonLevelOf(r,S)});const N=NOON;N.S=S;N.lv=noonLevelOf(r,S);
+ const S=arFromCode(r.duel);if(!NOON||MODE!=='noon')startNoon({S,diff:S.diff,lv:noonLevelOf(r,S),watch:true});const N=NOON;N.S=S;N.lv=noonLevelOf(r,S);
  N.rp={r,speed:1,paused:false,i:0,cur:{},end:r.steps||((r.ev.length?r.ev[r.ev.length-1][0]:0)+240),ev:r.ev};N.mode='replay';PAUSED=false;MODE='noon';noonSeek(0)}
 /** A replay's input for a step: every recorded change up to it. */
 function noonRpIn(rp,step){while(rp.i<rp.ev.length&&rp.ev[rp.i][0]<=step){Object.assign(rp.cur,rp.ev[rp.i][1]);rp.i++}return {...rp.cur}}
@@ -109,7 +109,7 @@ function noonEarly(){const N=NOON,sim=N.sim,n=sim.shots.length;
  // handed over two steps ahead, so the very step the gun is ready already has "fire" down
  EARLY.offer({readyIn:()=>noonReadyIn(sim)-AR_STEP*2,still,go:()=>{N.early=n}},Infinity,earlyKept,earlyNo)}
 // ================= the clock: fixed 60 steps a second =================
-function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
+function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);if(N.ready>0){N.ready-=rdt;return}   // a second to get your bearings after a pause (187)
  if(N.mode==='play'){N.acc+=rdt;while(N.acc>=AR_STEP){N.acc-=AR_STEP;const inp=N.inp;
    // the pointer → the world point under it (only the tension view leans in); D or the Hand button = hand held
    if(N.sim.ph==='tension'){const w=soCamIn(N.sim.cam,mx,my);inp.x=Math.round(w[0]);inp.y=Math.round(w[1])}else{inp.x=Math.round(mx);inp.y=Math.round(my)}
@@ -140,6 +140,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
  else if(N.mode==='intro'){if(sim.men.length>4)drawCrowdIntro(g,sim,t,N.lv);else{arDrawIntro(g,sim,t,N.lv);if(N.lv.line)a2t(g,N.lv.line,480,85,14,'#f0dcb0')}
   // the difficulty, under the posters
   if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}));
+  if(!N.lv.lesson&&!noonPadUp())button(g,92,430,172,40,'How to duel',()=>{SFX.click();openDuelCards('posters')},{size:15,fill:'#dfeecb'});
   if(!N.lv.lesson&&!noonPadUp()&&bxKnown())button(g,716,8,166,30,'Learn with Baxter',noonLearn,{size:13,r:10,fill:'#9fd0e8'})}   // his lessons, once level 5 is beaten
  else if(sim.ph==='tension'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,opt);if(sim.D.rings)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);if(opt.debug)arDrawDebug(g,sim);
   {g.globalAlpha=0.85;   // where you're looking (on touch as well: your eyes stay where your finger last was)
@@ -157,13 +158,13 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
  else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&!N.lv.card&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
  else{arDrawResult(g,sim,t,opt);arDrawBars(g,sim,opt);
   if(!N.lv.lesson&&N.mode==='play'&&sim.pt>0.8){button(g,250,410,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,410,140,42,'Watch replay',()=>{const r=noonStore.get()[0];if(r)noonWatch(r)},{size:15});button(g,570,410,140,42,'Menu',noonExit,{size:16})}}
- g.restore();
+ if(N.ready>0)outlined(g,'Ready…',480,230,58,'#f2c94c');g.restore();if(PAUSED){drawNoonPause(g);return}
  // the replay controls along the top: pause, speed, restart, stop, and the scrub bar
  if(N.mode==='replay'&&N.rp){const rp=N.rp;[[rp.paused?'Play':'Pause',()=>rp.paused=!rp.paused,rp.paused],['0.25×',()=>{rp.speed=0.25;rp.paused=false},rp.speed===0.25],['0.5×',()=>{rp.speed=0.5;rp.paused=false},rp.speed===0.5],['1×',()=>{rp.speed=1;rp.paused=false},rp.speed===1],['⟲',()=>noonSeek(0)],['Debug',()=>NOON_DBGVIEW=!NOON_DBGVIEW,NOON_DBGVIEW],['Stop',noonStopReplay]].forEach(([l,cb,on],i)=>noonBtn(g,140+i*72,37,66,24,l,cb,on));
   const S=NOON_SCRUB,f=Math.min(1,sim.step/(rp.end+60));rr(g,S.x,S.y,S.w,S.h,9);g.fillStyle='rgba(20,16,12,0.8)';g.fill();rr(g,S.x,S.y,Math.max(S.h,S.w*f),S.h,9);g.fillStyle='#9fd0e8';g.fill();g.beginPath();g.arc(S.x+S.w*f,S.y+S.h/2,11,0,7);g.fillStyle='#fff8ec';g.fill();
   BTNS.push({x:S.x-10,y:S.y-8,w:S.w+20,h:S.h+16,cb:()=>{NOON.scrub=true;noonScrubTo(mx)},quiet:true});if(rp.paused)a2t(g,'PAUSED',70,56,15,'#9fd0e8','system-ui')}
  // the top-right corner: ⟲ redo and DBG (with debug unlocked), and Menu
- let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':N.lv.home?N.lv.home.t:'Menu',N.lv.lesson?tutLeave:N.lv.home?N.lv.home.go:noonExit,56);if(N.lv.hud&&N.mode==='play')N.lv.hud(g,N);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
+ let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);if(noonLive())corner('Pause',noonPause,60);else corner(N.lv.lesson?'Leave':N.lv.home?N.lv.home.t:'Menu',N.lv.lesson?tutLeave:N.lv.home?N.lv.home.go:noonExit,56);if(N.lv.hud&&N.mode==='play')N.lv.hud(g,N);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
 SCREEN_DRAW.noon=g=>drawNoon(g);
 PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'&&NOON&&(NOON.sim.ph==='tension'||NOON.sim.ph==='gun'||NOON.sim.ph==='cut')&&NOON.mode!=='intro')return;return _c(g)});
 
@@ -171,7 +172,7 @@ PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'
 // A click or tap that isn't on a button: steps out of the posters, picks a triangle corner, holds the Hand button,
 // presses DRAW, or fires in the gun view (a click during the tension only looks). While a replay plays, it pauses.
 // It answers what the press was: 'hand' or 'tap' for a button, 'aim' for anywhere on the street.
-function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return 'tap'}
+function noonPress(){const N=NOON;if(!N||PAUSED)return 'tap';if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return 'tap'}
  const up=noonPadUp();   // upright, these are big buttons under the picture instead
  // the triangle: anywhere near it picks its nearest corner, so a thumb doesn't have to hit a small dot
  if(!N.lv.lesson&&!up&&Math.hypot(mx-880,my-512)<50&&(N.mode==='intro'||N.sim.ph==='tension')){let bi=0,bd=1e9;for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3,d=Math.hypot(mx-880-Math.cos(a)*22,my-512-Math.sin(a)*22);if(d<bd){bd=d;bi=i}}noonStyle(SO_KEYS[bi]);return 'tap'}
@@ -184,7 +185,7 @@ function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.r
  N.held=true;noonEarly();return 'aim'}
 /** Picks a rapid-fire style (on the posters or in the standoff; once the guns are up it's settled), with a click so you know it took. */
 function noonStyle(k){const N=NOON;if(!N||N.lv.lesson||!(N.mode==='intro'||N.sim.ph==='tension'))return;if(N.inp.style!==k)SFX.click();N.inp.style=k;SAVE.noonStyle=k;if(N.mode==='intro')N.sim.style=k}
-const noonOn=()=>MODE==='noon'&&NOON&&!SETT;
+const noonOn=()=>MODE==='noon'&&NOON&&!SETT&&!CTRL;
 // mouse: High Noon takes the click before the game's own handler (buttons first, then noonPress)
 cv.addEventListener('mousedown',e=>{if(!noonOn()||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();grabFocus();toLocal(e);audio();if(clickUI())return;noonPress()},true);
 cv.addEventListener('mousemove',e=>{if(MODE==='noon'&&NOON&&NOON.scrub){toLocal(e);noonScrubTo(mx)}});
@@ -203,7 +204,8 @@ cv.addEventListener('touchend',noonLift,{capture:true,passive:false});cv.addEven
 // keys: 1 2 3 = the triangle · hold D = Hand · Space / A = DRAW (in the tension) or fire (in the gun view) · E = Dead-eye
 //       R = again · W = watch the replay (on the result) · Esc = back to the menu
 PIPES.onKey.around('175_noon_keys',7801,function(_k,code){if(MODE!=='noon'||!NOON)return _k(code);const N=NOON,sim=N.sim;
- if(code==='Escape'){noonExit();return}
+ if(noonLive()&&(code==='Escape'||code==='KeyP')){noonPause();return}if(PAUSED)return;
+ if(code==='Escape'){if(N.lv.home)N.lv.home.go();else noonExit();return}
  if(N.mode==='replay'){if(code==='Space'&&N.rp)N.rp.paused=!N.rp.paused;return}
  const d=N.lv.lesson?-1:['Digit1','Digit2','Digit3'].indexOf(code);
  if(N.mode==='intro'){if(d>=0){noonStyle(SO_KEYS[d])}else if(code==='Space'||code==='Enter')noonPlay();return}
