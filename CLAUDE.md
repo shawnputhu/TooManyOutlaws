@@ -20,8 +20,8 @@ and organised is in `DEVELOPING.md`; read that before changing code.
 - **If the Hub kit folder isn't there** (a new session starts without it), edit the live Hub instead: download its `index.html`, add the new page above the
   first `HUB.page({ id:`, and update it. Keep the page's source in `drafts/hub/` in this repo, so it isn't lost when the kit next rebuilds the Hub.
 - **Playable drafts for the Hub:** `node drafts/build_draft.mjs ladder out.html` builds the game on the current branch as a Hub copy that never saves. Draft work lives on its
-  own branch (`c2-ladder` for C2) and is merged only once Shawn approves it in the Hub.
-- The Hub holds at most 512 files (485 now), so frames and sprites are packed into one picture each.
+  own branch (`c2-ladder` for C2; `c3-endless` for C3, built on top of C2) and is merged only once Shawn approves it in the Hub.
+- The Hub holds at most 512 files (489 now), so frames and sprites are packed into one picture each.
 - Shawn usually reviews the Hub **on his phone in portrait**, so every Hub control has to fit a narrow screen.
 
 ## How Shawn wants to work
