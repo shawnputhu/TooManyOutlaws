@@ -51,7 +51,7 @@ const noonFree=S=>({id:'free',title:'High Noon · '+S.men.length+(S.men.length>1
 function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||'gunslinger';let S=o.S,lv;
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
  NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false};
- NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
+ gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
 /** Back to the main menu. */
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
 /** Steps out of the posters: the duel starts, and its recording with it. */
@@ -90,6 +90,9 @@ function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
  else{N.acc=0;N.sim.pt+=0}
  // the sim's sounds (the eye flick is a short click; "his eyes are on you" a soft thump)
  if(N.sim.fx.length){if(N.mode!=='intro')N.sim.fx.forEach(([k,a])=>k==='flick'?soSfx.play('pop',a+6):k==='look'?soSfx.play('beat',0.35):soSfx.play(k,a));N.sim.fx=[]}}
+// The wind: a breeze on the posters and in the standoff, dead still from the first touch (the held breath), then back for
+// the result. Anywhere else in the game it's off, unless a story scene is running it.
+PIPES.update.around('175_noon_wind',7798,function(next,rdt){const r=next(rdt);if(MODE==='noon'&&NOON&&!PAUSED){const p=NOON.sim.ph;WIND.set(p==='cut'||p==='gun'?0:p==='done'?0.045:0.035);WIND.step(rdt)}else if(MODE!=='story'&&WIND.level)WIND.set(0);else if(MODE==='story')WIND.step(rdt);return r});
 PIPES.update.around('175_noon_update',7800,function(next,rdt){if(MODE==='noon'){DBG.from=false;if(NOON&&!PAUSED)noonUpdate(rdt)}return next(rdt)});
 
 // ================= drawing =================
@@ -97,7 +100,7 @@ PIPES.update.around('175_noon_update',7800,function(next,rdt){if(MODE==='noon'){
 function noonBtn(g,x,y,w,h,label,cb,on){rr(g,x,y,w,h,7);g.fillStyle=on?'#f2c94c':'rgba(20,16,12,0.82)';g.fill();g.lineWidth=1.5;g.strokeStyle='#e8d8b0';g.stroke();sans(g,label,x+w/2,y+h/2+1,12,on?'#2b1d14':'#fff8ec','center',800);BTNS.push({x,y,w,h,cb,quiet:true})}
 function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=performance.now()/1000,live=N.mode==='replay'&&N.rp?N.rp.cur:N.inp,ax=live.x??mx,ay=live.y??my;
  const opt={grid:false,debug:NOON_DBGVIEW,gx:ax,dHeld:!!live.d,replay:N.mode==='replay'&&N.rp?N.rp.r.plat:null};g.save();
- if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-120);arDrawFrame(g,sim,t,{});g.restore()}   // Baxter's still talking: just the yard and the men, moved up so his panel doesn't hide them
+ if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}   // Baxter's talking: the yard and the men, moved up clear of his panel; or in place, with the rings and buttons he's pointing at
  else if(N.mode==='intro'){arDrawIntro(g,sim,t,N.lv);
   // the difficulty, under the posters
   if(!N.lv.lesson)SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}))}
@@ -112,6 +115,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
    soSpot(g,x,y,rx,ry,0.45*Math.min(1,sim.pt/0.06));a2t(g,w===AR_YOU?'YOU TOUCHED FIRST!':'HE TOUCHED FIRST!',Math.max(170,Math.min(790,x)),Math.max(70,y-ry-22),32,'#c23b22')}
   else{g.fillStyle='rgba(255,248,236,'+Math.min(1,(sim.pt-fz)/sim.S.g.cut)+')';g.fillRect(0,0,960,540)}}
  else if(sim.ph==='gun')arDrawGun(g,sim,ax,ay,t);
+ else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
  else{arDrawResult(g,sim,t,opt);arDrawBars(g,sim,opt);
   if(!N.lv.lesson&&N.mode==='play'&&sim.pt>0.8){button(g,250,410,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,410,140,42,'Watch replay',()=>{const r=noonStore.get()[0];if(r)noonWatch(r)},{size:15});button(g,570,410,140,42,'Menu',noonExit,{size:16})}}
  g.restore();
@@ -130,6 +134,7 @@ PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'
 function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return}
  if(!N.lv.lesson)for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3,x=880+Math.cos(a)*22,y=512+Math.sin(a)*22;if(Math.hypot(mx-x,my-y)<18&&(N.mode==='intro'||N.sim.ph==='tension')){N.inp.style=SO_KEYS[i];if(N.mode==='intro')N.sim.style=N.inp.style;return}}
  if(N.mode==='intro'){noonPlay();return}
+ if(N.sim.ph==='done'&&N.recap&&!N.recap.over){N.recap.next();return}
  const sim=N.sim;
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=400&&mx<=520&&my>=492){N.handBtn=true;return}
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=540&&mx<=660&&my>=492){N.inp.draw=true;return}
@@ -177,7 +182,8 @@ function drawNoonDebug(g){const L=(s,y)=>sans(g,s,60,y,14,'#9fd0e8','left',800);
   button(g,640,y,90,34,'▶ Watch',()=>noonWatch(r),{size:13,fill:'#f2c94c'});button(g,740,y,90,34,'Copy',()=>noonCopy(soEnc(r),'Replay code copied'),{size:13});button(g,840,y,80,34,'Delete',()=>{const a=noonStore.get();a.splice(i,1);noonStore.set(a)},{size:13})});
  button(g,60,494,200,40,'Paste a replay code',()=>{const t=prompt('Paste a replay code');if(!t)return;try{noonWatch(soDec(t))}catch(e){toastT('That replay code could not be read')}},{size:14});
  button(g,380,494,200,40,'Back',()=>{DBG.page='main'},{size:16});
- button(g,600,494,150,40,'Intro scene',()=>playStory(dozenScene(),()=>{MODE='debug';DBG.page='noon'}),{size:14});button(g,770,494,150,40,'Tutorial',()=>startTutorial(0),{size:14})}
+ button(g,600,494,150,40,'Intro scene',()=>playStory(dozenScene(),()=>{MODE='debug';DBG.page='noon'}),{size:14});button(g,770,494,150,40,'Tutorial',()=>startTutorial(0),{size:14});
+ button(g,270,494,100,40,noonRecapOn()?'Recap: On':'Recap: Off',()=>{NOON_RECAP=!NOON_RECAP},{size:13,fill:noonRecapOn()?'#9fd0e8':'#fff8ec'})}
 PIPES.drawDebug.around('175_noon_debug',6100,function(_dd,g){if(DBG.page==='main'){_dd(g);button(g,800,170,140,56,'High Noon',()=>{DBG.page='noon'},{size:17,fill:'#f2c94c'});return}
  if(DBG.page==='noon'){_dd(g);drawNoonDebug(g);return}return _dd(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{AR_YOU,startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});

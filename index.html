@@ -5698,23 +5698,66 @@ function mouthFace(text, typed) {
   if ('.!?'.includes(prev) && ch === ' ') return 'm_closed';
   return 'm_' + (MOUTH_SMALL[MOUTH_OF[ch] || 'rest']);
 }
-function gunshot(vol,opt){const a=audio();if(!a||muted)return;opt=opt||{};vol=vol==null?1:vol;
- try{const t=a.currentTime,far=!!opt.far,tailLen=opt.tail||2.6;
-  const comp=a.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=6;comp.attack.value=0.002;comp.release.value=0.25;comp.connect(busOut('sfx'));
-  const clip=a.createWaveShaper(),cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*2.6)}clip.curve=cv;clip.connect(comp);
-  const rev=a.createConvolver(),n=Math.floor(a.sampleRate*tailLen),ir=a.createBuffer(2,n,a.sampleRate);
-  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let lp=0;for(let i=0;i<n;i++){const k=i/n;lp+=((Math.random()*2-1)-lp)*(0.35*(1-k)+0.02);d[i]=lp*Math.pow(1-k,3.2)}}
-  rev.buffer=ir;const revG=a.createGain();revG.gain.value=(far?0.9:0.55)*vol;rev.connect(revG);revG.connect(comp);
-  const noiseBuf=(dur)=>{const len=Math.max(1,a.sampleRate*dur|0),b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;return b};
-  {const s=a.createBufferSource();s.buffer=noiseBuf(0.09);const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=far?900:1800;const g=a.createGain();
-   g.gain.setValueAtTime((far?0.5:1.6)*vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+(far?0.08:0.06));s.connect(hp);hp.connect(g);g.connect(clip);g.connect(rev);s.start(t);s.stop(t+0.1)}
-  {const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(38,t+0.32);
-   g.gain.setValueAtTime((far?0.45:1.0)*vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);o.connect(g);g.connect(clip);g.connect(rev);o.start(t);o.stop(t+0.55)}
-  {const s=a.createBufferSource();s.buffer=noiseBuf(0.5);const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(1400,t);lp.frequency.exponentialRampToValueAtTime(160,t+0.45);const g=a.createGain();
-   g.gain.setValueAtTime(0.9*vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);s.connect(lp);lp.connect(g);g.connect(clip);g.connect(rev);s.start(t);s.stop(t+0.5)}
-  [[0.19,0.38,2200],[0.43,0.22,1300],[0.78,0.12,800]].forEach(([dt,v,f])=>{const s=a.createBufferSource();s.buffer=noiseBuf(0.35);const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=f;const g=a.createGain();
-   g.gain.setValueAtTime(0.0001,t+dt);g.gain.linearRampToValueAtTime(v*vol*(far?1.3:1),t+dt+0.01);g.gain.exponentialRampToValueAtTime(0.001,t+dt+0.32);s.connect(lp);lp.connect(g);g.connect(comp);g.connect(rev);s.start(t+dt);s.stop(t+dt+0.36)})
- }catch(e){}}
+const SHOT_KINDS = {
+  near: { hit: 1, dull: 1, tail: 0.07, roll: 0.5, echoes: [[0.19, 0.55, 2600, -0.7], [0.34, 0.42, 1900, 0.8], [0.56, 0.26, 1300, -0.4], [0.86, 0.15, 850, 0.5], [1.2, 0.05, 600, -0.2]] },
+  far: { hit: 0.5, dull: 0.42, tail: 0.08, roll: 0.6, echoes: [[0.14, 0.4, 1800, 0.7], [0.27, 0.24, 1300, -0.8], [0.49, 0.16, 950, 0.4], [0.8, 0.1, 650, -0.5]] },
+  canyon: { hit: 1, dull: 1, tail: 0.09, roll: 0.95, echoes: [[0.26, 0.6, 2400, -0.8], [0.5, 0.48, 1800, 0.8], [0.85, 0.34, 1300, -0.5], [1.3, 0.22, 900, 0.6], [1.8, 0.09, 650, -0.3], [2.4, 0.05, 480, 0.3]] },
+};
+function revolverWave(rate, K, seed) {
+  let s = (seed * 7919 + 13) >>> 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2147483648 - 1; };
+  const soft = hz => 1 - Math.exp(-2 * Math.PI * hz / rate), n = Math.floor(rate * 0.4), bang = new Float32Array(n);
+  let a = 0, b = 0, c = 0, d = 0, ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, w = rnd(), f = soft((650 + 11000 * Math.exp(-t / 0.016)) * K.dull); a += (w - a) * f; b += (a - b) * f;
+    c += (w - c) * soft(190); d += (c - d) * soft(190); ph += 2 * Math.PI * (58 + 70 * Math.exp(-t / 0.03)) / rate;
+    const slap = t < 0.0022 ? 1 - 2 * t / 0.0022 : 0, blast = b * (2.6 * Math.exp(-t / 0.011) + 1.0 * Math.exp(-t / 0.03) + 0.1 * Math.exp(-t / 0.08));
+    bang[i] = Math.tanh(1.9 * (slap * 1.1 * K.dull + blast + d * 9 * Math.exp(-t / 0.04) + Math.sin(ph) * 0.55 * Math.exp(-t / 0.035))) * Math.min(1, t / 0.0002);
+  }
+  const last = K.echoes[K.echoes.length - 1][0], N = Math.floor(rate * (last + 0.5 + K.roll * 3)), out = [new Float32Array(N), new Float32Array(N)];
+  const add = (at, src, l, r) => { const o = Math.floor(at * rate); for (let i = 0; i < src.length && o + i < N; i++) { out[0][o + i] += src[i] * l; out[1][o + i] += src[i] * r; } };
+  add(0, bang, K.hit, K.hit);
+  for (const [at, loud, hz, side] of K.echoes) {
+    const e = new Float32Array(n); let x = 0, y = 0; const f = soft(hz); for (let i = 0; i < n; i++) { x += (bang[i] - x) * f; y += (x - y) * f; e[i] = y; }
+    for (let k = 0; k < 14; k++) { const g = loud * 0.5 * (1 - k / 20) * (rnd() > 0 ? 1 : -1); add(at + (k ? (rnd() + 1) * 0.022 * (1 + at) : 0), e, g * (1 - Math.max(0, side) * 0.75), g * (1 + Math.min(0, side) * 0.75)); }
+  }
+  for (const ch of out) { let x = 0, y = 0; for (let i = 0; i < N; i++) { const t = i / rate, f = soft(350 + 2400 * Math.exp(-t / 0.4)); x += (rnd() - x) * f; y += (x - y) * f; ch[i] += y * K.tail * 3 * Math.min(1, t / 0.06) * Math.exp(-t / K.roll); } }
+  let top = 0; for (const ch of out) for (const v of ch) top = Math.max(top, Math.abs(v)); for (const ch of out) for (let i = 0; i < N; i++) ch[i] *= 0.97 / top * (i > N - 2000 ? (N - i) / 2000 : 1); return out;
+}
+const SHOT_TAKES = { made: {}, next: 0, out: null };
+function shotTakes(a, kind) {
+  return SHOT_TAKES.made[kind] || (SHOT_TAKES.made[kind] = [1, 2, 3].map(seed => { const w = revolverWave(a.sampleRate, SHOT_KINDS[kind], seed + kind.length * 10), b = a.createBuffer(2, w[0].length, a.sampleRate); b.getChannelData(0).set(w[0]); b.getChannelData(1).set(w[1]); return b; }));
+}
+function gunshotLoad() { const a = audio(); if (a) try { shotTakes(a, 'near'); shotTakes(a, 'far'); } catch (e) {   } }
+function gunshot(vol, opt) {
+  const a = audio(); if (!a || muted) return; opt = opt || {};
+  try {
+    if (!SHOT_TAKES.out) { const c = a.createDynamicsCompressor(); c.threshold.value = -6; c.ratio.value = 12; c.attack.value = 0.001; c.release.value = 0.12; c.connect(busOut('sfx')); SHOT_TAKES.out = c; }
+    const list = shotTakes(a, opt.kind || (opt.far ? 'far' : 'near')), s = a.createBufferSource(), g = a.createGain(), k = SHOT_TAKES.next++; s.buffer = list[k % list.length]; s.playbackRate.value = [1, 0.97, 1.03, 0.985][k % 4];
+    g.gain.value = (vol == null ? 1 : vol) * 0.9; s.connect(g); g.connect(SHOT_TAKES.out); s.start();
+  } catch (e) {   }
+}
+class WindSound {
+  constructor() { this.level = 0; this.wait = 3; this.gust = -1; this.n = null; this.pick = 0; }
+  make(a) {
+    const len = a.sampleRate * 5, b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0); let s = 99, lp = 0, tick = 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2147483648 - 1; };
+    for (let i = 0; i < len; i++) { const w = rnd(); lp += (w - lp) * 0.06; if (rnd() > 0.9994) tick = 1; tick *= 0.985; d[i] = lp * 2.4 + w * (0.16 + tick * 0.7); }
+    for (let i = 0; i < 2000; i++) { const k = i / 2000; d[i] = d[i] * k + d[len - 2000 + i] * (1 - k); }
+    const src = a.createBufferSource(); src.buffer = b; src.loop = true; src.loopEnd = (len - 2000) / a.sampleRate; const lay = (type, hz, q) => { const f = a.createBiquadFilter(), g = a.createGain(); f.type = type; f.frequency.value = hz; f.Q.value = q; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(busOut('sfx')); return { f, g }; };
+    this.n = { rumble: lay('lowpass', 210, 0.5), howl: lay('bandpass', 430, 2.2), dust: lay('highpass', 3600, 0.6) }; src.start();
+  }
+  set(level) { if (level === this.level) return; this.level = level; if (!level) this.gust = -1; this.mix(level ? 0.7 : 0.08); }
+  mix(soft) {
+    const a = audio(); if (!a) return; try { if (!this.n) { if (!this.level) return; this.make(a); }
+      const k = this.gust < 0 ? 0 : Math.sin(Math.PI * this.gust), v = muted ? 0 : this.level, t = a.currentTime, N = this.n, to = (p, x) => p.setTargetAtTime(x, t, soft);
+      to(N.rumble.g.gain, v * 2.2 * (1 + k)); to(N.howl.g.gain, v * 2.4 * (0.55 + k * 1.5)); to(N.dust.g.gain, v * 3.2 * k); to(N.howl.f.frequency, 380 + k * 420 + 60 * Math.sin(t * 0.7)); } catch (e) {   }
+  }
+  step(dt) {
+    if (!this.level) return; const was = this.gust;
+    if (this.gust >= 0) { this.gust += dt / 2.6; if (this.gust >= 1) { this.gust = -1; this.wait = [4.2, 6.5, 5.1, 7.8][this.pick++ % 4]; } } else if ((this.wait -= dt) <= 0) this.gust = 0;
+    this.soon = (this.soon || 0) - dt; if (this.soon <= 0 || (was >= 0) !== (this.gust >= 0)) { this.soon = 0.12; this.mix(0.18); }
+  }
+}
+const WIND = new WindSound();
 const UI_KIT = ENGINE.world.provide('ui', { panel: (...a) => panel(...a), rr: (...a) => rr(...a), txt: (...a) => txt(...a), sans: (...a) => sans(...a),
   outlined: (...a) => outlined(...a), heartPath: (...a) => heartPath(...a), money: (...a) => money(...a), relBar: (...a) => relBar(...a) });
 ENGINE.player = new PlayerBinding(ENGINE.world);
@@ -8191,7 +8234,9 @@ const soSfx={on:true,play(k,a){if(!this.on||muted)return;try{const v=a==null?1:a
  else if(k==='whip')noise(0.12,6500,0.12)
  else if(k==='shot')gunshot(0.9*v)
  else if(k==='far')gunshot(0.6*v,{far:true})
- else if(k==='fall')noise(0.3,380,0.16)}catch(e){}}};
+ else if(k==='hit'){noise(0.05,1400,0.16*v);tone(210,0.07,'square',0.05*v,90)}
+ else if(k==='fall'){noise(0.16,240,0.34*v);tone(74,0.16,'sine',0.3*v,40);setTimeout(()=>noise(0.22,1500,0.05*v),60)}}
+ catch(e){}}};
 const soEnc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const soDec=t=>JSON.parse(decodeURIComponent(escape(atob(t.trim().replace(/-/g,'+').replace(/_/g,'/')))));
 const soPlat=()=>matchMedia('(pointer:coarse)').matches?'Mobile':'PC';
@@ -8202,7 +8247,7 @@ const SO_STY={
 };
 const SO_KEYS=['fan','roll','cock'];
 function soRand(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
-const AR_VER=10;
+const AR_VER=11;
 const AR_STEP=1/60;
 const SO_EYES={angry:{name:'Angry',col:'#c23b22',rule:'stares at his grudge and shoots him first',short:'shoots his grudge'},
  sad:{name:'Worried',col:'#4a90c8',rule:'shoots whoever he is looking at when it breaks',short:'shoots who he looks at'},
@@ -8237,7 +8282,7 @@ const AR_K_T=[
  ...SO_SK.flatMap(k=>[['f_'+k,SO_SPD[k].name+': ring fills on his own in (s)',1,80,0.5,SO_SPD[k].fill,'Speeds (colours)'],['r_'+k,SO_SPD[k].name+': refills after his first shot in (s)',0.1,8,0.1,SO_SPD[k].refill,'Speeds (colours)']]),
  ...SO_KEYS.flatMap(k=>{const S0=SO_STY[k],n=S0.name;return [['per_'+k,n+': time between shots (s)',0.05,0.5,0.005,S0.per,'Rapid fire'],['spr_'+k,n+': spread (px)',0,40,0.5,S0.spread,'Rapid fire'],['grow_'+k,n+': spread grows per shot (px)',0,15,0.5,S0.grow,'Rapid fire'],['climb_'+k,n+': muzzle climbs per shot (px)',0,12,0.5,S0.climb,'Rapid fire'],['reaim_'+k,n+': wide-swing penalty (× 14 px)',0,3,0.1,S0.reaim,'Rapid fire']]}),
  ['gz','Gun view: lens zoom (×, 1 = the men stay exactly where they stood)',1,1.6,0.05,1,'Gun view and score'],['gun2','Gun 2 comes up after 6 shots (s)',0,1,0.05,0.25,'Gun view and score'],['deSlow','Dead-eye: time runs at (×)',0.1,1,0.05,0.4,'Gun view and score'],['deSpread','Dead-eye: your spread (×)',0,1,0.05,0.25,'Gun view and score'],
- ['endBeat','After the last shot, hold the view (s)',0,2,0.05,0.6,'Gun view and score'],['cueBeat','Speed cue: his ring beats at his pace (0 off · 1 on)',0,1,1,1,'Speed cues'],['cueBody','Speed cue: his body fidgets at his pace (0 · 1)',0,1,1,0,'Speed cues'],['cueTrail','Speed cue: a trail on his ring\'s fill (0 · 1)',0,1,1,1,'Speed cues'],['sKO','Score: an outlaw down',0,1000,10,100,'Gun view and score'],['sNotch','Score: per notch left on his ring',0,200,5,25,'Gun view and score'],
+ ['endBeat','After the last shot, hold the view (s)',0,2,0.05,1,'Gun view and score'],['cueBeat','Speed cue: his ring beats at his pace (0 off · 1 on)',0,1,1,1,'Speed cues'],['cueBody','Speed cue: his body fidgets at his pace (0 · 1)',0,1,1,0,'Speed cues'],['cueTrail','Speed cue: a trail on his ring\'s fill (0 · 1)',0,1,1,1,'Speed cues'],['sKO','Score: an outlaw down',0,1000,10,100,'Gun view and score'],['sNotch','Score: per notch left on his ring',0,200,5,25,'Gun view and score'],
  ['lean','Camera lean at most (×)',0,0.15,0.005,0.045,'Gamefeel'],['vig','Dark edges at most',0,1,0.05,0.6,'Gamefeel'],['hbAt','Heartbeat starts at danger',0,1,0.05,0.15,'Gamefeel'],['hbFast','Heartbeat: fastest gap (s)',0.2,1.2,0.05,0.45,'Gamefeel'],['edge','Edge pulse fades in (s)',0.1,2,0.05,0.4,'Gamefeel'],
  ['wLo','Pilgrim / Buckaroo pace: slowest (×)',0.1,1,0.05,0.5,'Gamefeel'],['wHi','Pilgrim / Buckaroo pace: fastest (×)',1,3,0.05,1.5,'Gamefeel'],['wT','Pilgrim / Buckaroo pace: changes about every (s)',0.2,4,0.1,1,'Gamefeel']];
 const arDefaults=list=>Object.fromEntries(list.map(r=>[r[0],r[5]]));
@@ -8262,14 +8307,15 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
  sim.nm=nm;
  const armed=id=>id===AR_YOU?!sim.youDead:men[id].alive;sim.armed=armed;
  sim.pick=(m,k)=>{const first=sim.brk?sim.brk.who:null,ok=id=>id!=null&&id!==m.i&&armed(id);
-  const you=why=>armed(AR_YOU)?[AR_YOU,why]:[null,'nobody left to shoot'];
-  if(k>=2)return you('from his third shot on: always you');
+  const you=(why,r)=>armed(AR_YOU)?[AR_YOU,why,r||'last']:[null,'nobody left to shoot'];
+  if(k>=2)return you('from his third shot on: always you',men.some(o=>o!==m&&o.alive)?'third':'last');
   const eb=sim.brk?m.eb:m.eye,lookers=sim.brk?m.lookers:men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i);
   let t0,w0;if(m.e==='angry'){t0=m.grudge;w0='Angry: his grudge'}else if(m.e==='sad'){t0=eb;w0='Sad: the one he was looking at'}
-  else if(m.e==='wide'){if(k===0&&!lookers.length)return you('Wide: nobody was looking at him, so you');t0=lookers.filter(ok).sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]??null;w0='Wide: the outlaw looking at him'}else{t0=first;w0='Squint: the first to touch his gun'}
+  else if(m.e==='wide'){if(k===0&&!lookers.length)return you('Wide: nobody was looking at him, so you','nobody');t0=lookers.filter(ok).sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]??null;w0='Wide: the outlaw looking at him'}else{t0=first;w0='Squint: the first to touch his gun'}
   const sq=m.e==='squint'||first===m.i,t1=sq?eb:first,w1=sq?'where his eyes were':'the first to touch his gun';
-  if(k===0){if(ok(t0))return [t0,w0];if(ok(t1))return [t1,w0.split(':')[0]+': his first target was out, so '+w1];return you('nobody else left, so you')}
-  return ok(t1)?[t1,'second: '+w1]:you('second: nobody else left, so you')};
+  const r1=sq?'eyes':'first';
+  if(k===0){if(ok(t0))return [t0,w0,{angry:'grudge',sad:'look',wide:'watch',squint:'first'}[m.e]];if(ok(t1))return [t1,w0.split(':')[0]+': his first target was out, so '+w1,r1];return you('nobody else left, so you')}
+  return ok(t1)?[t1,'second: '+w1,r1]:you('second: nobody else left, so you')};
  sim.doBreak=who=>{const y=sim.you,G=S.g;sim.brk={who,step:sim.step};
   men.forEach(m=>{m.eb=m.eye;m.lookers=men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i);
    const n=Math.max(0,Math.min(1,m.nerve))*8;m.nb=n;m.t1=G.lead+(m.i===who?((S.diff||'gunslinger')==='gunslinger'?(G.leadFirst??0.5):(G.leadFirstP??0.75)):0)+G.notch*(8-n);    m.t2=m.t1+m.refill;
@@ -8279,7 +8325,7 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
   const sp=St.spread+(n%6)*St.grow+(swing>220?St.reaim*14:0),a=R()*Math.PI*2,r=R()*sp*(sim.deOn>0?K.deSpread:1);const x=ax+Math.cos(a)*r,y=ay+Math.sin(a)*r-(n%6)*St.climb;
   const h=sim.hitAt(x,y);sim.shots.push({t:sim.pt,ax,ay,x,y,hit:h?h.i:null});sim.fx.push(['shot']);sim.nextShot=sim.pt+St.per+(n===5?K.gun2:0);
   if(h&&armed(h.i)){const m=men[h.i],left=Math.max(0,((m.f2?m.t3:m.f1?m.t2:m.t1)-sim.pt)/S.g.notch);
-   m.alive=false;m.ko=D.kid;m.downT=sim.pt;sim.log.push({by:AR_YOU,tgt:m.i,t:sim.pt,you:true,why:'your shot'});sim.score+=K.sKO+Math.round(left*K.sNotch)}};
+   m.alive=false;m.ko=D.kid;m.downT=sim.pt;m.fall=arFallOf(sim,m,null);sim.fx.push(['hit']);sim.log.push({by:AR_YOU,tgt:m.i,t:sim.pt,you:true,why:'your shot',r:'you',left});sim.score+=K.sKO+Math.round(left*K.sNotch)}};
  sim.hitAt=(x,y)=>{let best=null;for(const m of men){if(!m.alive)continue;const z=stZoom(m.x,m.foot,m.s,AR_GZ);
    const body=x>z.x-6*z.s&&x<z.x+6*z.s&&y>z.foot-22*z.s&&y<z.foot,arm=x>=z.x+6*z.s&&x<z.x+9*z.s&&y>z.foot-13*z.s&&y<z.foot-9*z.s;
    if((body||arm)&&(!best||m.foot>best.foot))best=m}return best?{i:best.i}:null};
@@ -8287,12 +8333,13 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
  sim.blocker=(by,tgt)=>{const [x0,y0]=chest(by),[x1,y1]=chest(tgt);let best=null,bd=1e9;
   for(const m of men){if(m.i===by||m.i===tgt||!m.alive)continue;const bx0=m.x-5*m.s,bx1=m.x+5*m.s,by0=m.foot-22*m.s,by1=m.foot;
    for(let k=1;k<20;k++){const u=k/20,px=x0+(x1-x0)*u,py=y0+(y1-y0)*u;if(px>bx0&&px<bx1&&py>by0&&py<by1){if(u<bd){bd=u;best=m.i}break}}}return best};
- const outlawShot=(m,k)=>{let [tgt,why]=sim.pick(m,k);if(tgt==null)return;
+ const outlawShot=(m,k)=>{let [tgt,why,r]=sim.pick(m,k);if(tgt==null)return;
   m.mf=sim.pt;sim.fx.push(['far']);
-  const bl=sim.blocker(m.i,tgt);if(bl!=null){tgt=bl;why+=' (blocked: hit the man in the way)'}
-  if(tgt===AR_YOU){if(D.kid){sim.missed++;sim.missT=sim.pt;sim.fx.push(['pop',3]);sim.log.push({by:m.i,tgt,t:sim.pt,why,miss:true});return}
-   sim.youDead=true;sim.youHitT=sim.pt;sim.fx.push(['fall']);sim.log.push({by:m.i,tgt,t:sim.pt,why});return}
-  const v=men[tgt];v.alive=false;v.ko=D.kid;v.downT=sim.pt;sim.fx.push(['fall']);sim.log.push({by:m.i,tgt,t:sim.pt,why})};
+  const bl=sim.blocker(m.i,tgt),meant=tgt;
+  const more=bl!=null?{r,meant}:{r};if(bl!=null){tgt=bl;why+=' (blocked: hit the man in the way)'}
+  if(tgt===AR_YOU){if(D.kid){sim.missed++;sim.missT=sim.pt;sim.fx.push(['pop',3]);sim.log.push({by:m.i,tgt,t:sim.pt,why,...more,miss:true});return}
+   sim.youDead=true;sim.youHitT=sim.pt;sim.fx.push(['fall']);sim.log.push({by:m.i,tgt,t:sim.pt,why,...more});return}
+  const v=men[tgt];v.alive=false;v.ko=D.kid;v.downT=sim.pt;v.fall=arFallOf(sim,v,m);sim.fx.push(['hit']);sim.log.push({by:m.i,tgt,t:sim.pt,why,...more})};
  sim.resolve=()=>{const first=sim.brk.who,log=sim.log,left=men.filter(m=>m.alive).length,win=!sim.youDead&&left===0,yh=log.filter(e=>e.you).length,ys=sim.shots.length;
   const md=[];if(win)md.push(D.kid?'All rounded up':'Win');if(win&&yh===1)md.push('Let them do the work');if(win&&ys===yh&&ys>0)md.push('Clean six');if(win&&!sim.deUsed)md.push('Cold blood');if(win&&first===AR_YOU)md.push('First on the draw');
   if(D.kid&&!sim.missed)md.push('Not a scratch');
@@ -8331,8 +8378,9 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
   if(sim.ph==='gun'){sim.pt+=dt*(sim.deOn>0?K.deSlow:1);if(inp.de&&y.de>=1&&!sim.deUsed){sim.deUsed=true;sim.deOn=1;y.de=0}
    if(inp.fire&&!sim.youDead)sim.fire(inp.x,inp.y);
    men.forEach(m=>{if(!armed(m.i))return;if(!m.f1&&sim.pt>=m.t1){m.f1=true;outlawShot(m,0)}else if(m.f1&&!m.f2&&sim.pt>=m.t2){m.f2=true;outlawShot(m,1)}else if(m.f2&&sim.pt>=m.t3&&!sim.youDead){m.t2=m.t3;m.t3+=m.refill;m.n3=(m.n3||0)+1;outlawShot(m,2)}});
+   men.forEach(m=>{if(!m.alive&&!m.thud&&!m.ko&&m.fall&&sim.pt-m.downT>=AR_LAND[m.fall.clip]){m.thud=true;sim.fx.push(['fall'])}});
    const busy=!D.kid||men.some(m=>armed(m.i)&&!m.n3);if(sim.endT==null&&(sim.youDead||!men.some(m=>armed(m.i))||!busy))sim.endT=sim.pt;
-   if(sim.endT!=null&&sim.pt-sim.endT>K.endBeat){sim.resolve();sim.ph='done';sim.pt=0;sim.fx.push(['whip'])}return}
+   if(sim.endT!=null&&sim.pt-sim.endT>K.endBeat){sim.resolve();sim.ph='done';sim.endAt=sim.pt;sim.pt=0;sim.fx.push(['whip'])}return}
   sim.pt+=dt};
  return sim}
 const AR_LOOKS=[1,3,0,2,4,1,3,0,2,4,1,3];
@@ -8344,7 +8392,7 @@ function arBigMan(g,m,x,foot,s,t,o,look){
  g.save();g.imageSmoothingEnabled=false;
  if(!m.alive){const k=Math.max(0,o.now-(m.downT??0));let fr='fall1';AR_FALL.forEach(([n,at])=>{if(k>=at)fr=n});const im=OL_IMG(look,fr,true);
   if(im.complete&&im.width){const w=im.width/2*px,h=im.height/2*px,land=fr==='fall5'&&k<0.34?0.12:0;
-   g.translate(x,foot+1);g.scale((x>200&&(x<480||x>760)?-1:1)*(1+land*0.5),1-land);g.drawImage(im,-20*px,-h,w,h)}
+   g.translate(x,foot+1);fallDust(g,0,0,px*1.7,k-0.28);g.scale((m.fall?m.fall.dir:1)*(1+land*0.5),1-land);g.drawImage(im,-20*px,-h,w,h)}
   g.restore();return}
  const won=o.won,fr=won?'front_angrysmile':o.drawn?(o.flash?'front_fire22':'front_fire21'):(o.reach||0)>0.5?'front_grip':'front_stand';
  const im=OL_IMG(look,fr,true);
@@ -8353,8 +8401,8 @@ function arMan(g,m,x,foot,s,t,o){const k=AR_LOOKS[m.i%AR_LOOKS.length],lk=m.d&&m
  if(lk&&SCENE_ATLAS.outlaw[lk+'_big_front_stand']){arBigMan(g,m,x,foot,s,t,o,lk);return}
  const spr=arSpr(m.spd||'yellow',m.i);
  if(!m.alive&&m.ko){arDizzy(g,k,x,foot,s,t,spr);return}
- g.save();if(!m.alive){const a=Math.min(1,Math.max(0,(o.now-(m.downT??0))*4));g.translate(x,foot);g.rotate(a*(x<480?1.4:-1.4));g.translate(-x,-foot)}
- hnMan(g,k,x+(o.tr||0),foot,s,{spr,reach:o.reach,drawn:o.drawn&&m.alive,flash:o.flash,arm:true,armCol:SO_SPD[m.spd||'yellow'].col,sq:o.sq||0,dy:o.dy||0});g.restore()}
+ if(!m.alive){DUEL_FALL.draw(g,spr,x,foot,s,o.now-(m.downT??0),m.fall||{clip:'back',dir:1},SO_SPD[m.spd||'yellow'].col);return}
+ hnMan(g,k,x+(o.tr||0),foot,s,{spr,reach:o.reach,drawn:o.drawn,flash:o.flash,arm:true,armCol:SO_SPD[m.spd||'yellow'].col,sq:o.sq||0,dy:o.dy||0})}
 function arManFx(sim,m,t,live){const K=sim.S.k,nv=m.nerve,s=m.s;let tr=0,dy=0;
  if(live){if(m.e==='angry'){const a=Math.pow(nv,1.5);tr=Math.sin(t*61+m.i*7)*a*0.75*s;dy=Math.sin(t*47+m.i*3)*a*0.35}
   else if(nv>0.6)tr=Math.sin(t*38+m.i)*0.6*(nv-0.6)*3;
@@ -8370,7 +8418,9 @@ function arDrawFrame(g,sim,t,opt){const S=sim.S,res=sim.ph==='done'&&sim.res;
  const f=res?1:Math.min(1,sim.ph==='tension'?sim.pt/S.g.tension:1);if(sim.bg)sim.bg(g,t,f,1);else{stDraw(g,1);stClock(g,f,1);stShimmer(g,t)}
  if(opt.grid){AR_GRID.forEach(p=>{g.strokeStyle='rgba(255,248,236,0.35)';g.setLineDash([4,4]);g.beginPath();g.ellipse(p.x,p.foot,6*p.s,1.6*p.s,0,0,7);g.stroke();g.setLineDash([]);a2t(g,p.name,p.x,p.foot+10,10,'rgba(255,248,236,0.6)','system-ui')})}
  sim.men.slice().sort((a,b)=>a.foot-b.foot).forEach(m=>{const live=!res&&m.alive,fx=arManFx(sim,m,t,live);
-  arMan(g,m,m.x,m.foot,m.s,t,{tr:fx.tr,dy:fx.dy,sq:fx.sq,reach:fx.reach,drawn:!!sim.brk,now:res?9:sim.pt,won:!!(res&&!res.win)});if(live)arSweat(g,m,t)});
+  arMan(g,m,m.x,m.foot,m.s,t,{tr:fx.tr,dy:fx.dy,sq:fx.sq,reach:fx.reach,drawn:!!sim.brk,now:res?(sim.endAt||0)+sim.pt:sim.pt,
+   won:!!(res&&!res.win)});if(live)arSweat(g,m,t)});
+ if(WIND.level>0){g.save();g.scale(3,3);dzDust(g,t,0.55+(WIND.gust<0?0:0.45),WIND.gust);g.restore()}
  hnHand(g,58,474,3.4,sim.brk&&sim.brk.who===AR_YOU?1:Math.min(1,sim.you.yn),{t,twitch:sim.you.twitch>0,sweat:sim.you.yn>0.6,shirt:'#36455a',sleeve:'#36455a'})}
 function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve)),rate=o.tense?(m.rate||0):0,heat=Math.min(1,rate/0.45),tell=o.tense&&m.tellT>0,sp=o.tense?(m.spike||0):0,fl=m.flick||0;
  RING_HEAT.glow(g,x,y,r,heat,tell);
@@ -8403,6 +8453,7 @@ function soRing3(g,x,y,r,m,o,t){const fill=Math.max(0,Math.min(1,o.fill??m.nerve
  RING_HEAT.pop(g,x,y,pr,sp);
  if(tell&&Math.sin(t*28)>-0.3){g.strokeStyle='#c23b22';g.lineWidth=3;g.beginPath();g.arc(x,y,pr+2.5,0,7);g.stroke()}}
 const arRingR=m=>Math.max(17,9+Math.min(m.s,9)*0.9),arRingLift=m=>[78,38,0][m.sp.r];
+const arRingAt=m=>{const r=arRingR(m);return [m.x,Math.max(r+14,m.foot-24*m.s-10-r-arRingLift(m)),r]};
 function arDrawRings(g,sim,t,pos,gun){const live=sim.men.filter(m=>sim.armed(m.i));
  const nextT=m=>m.f2?m.t3:m.f1?m.t2:m.t1,due=m=>gun?nextT(m)-sim.pt:-(m.nerve),order=live.slice().sort((a,b)=>due(a)-due(b));
  const place=m=>{const [x,foot,s]=pos(m),r=arRingR(m)*(gun?1.05:1);return [x,Math.max(r+14,foot-24*s-10-r-arRingLift(m)*(gun?AR_GZ:1)),r,foot-23*s]};
@@ -8501,6 +8552,45 @@ function hnOther(g,hx,hy,kind,thumb){const P=(a,b,w,h,c)=>{g.fillStyle=c;g.fillR
  P(hx-6,hy-1.5,3,5,HNARM.cuff);
  if(kind==='palm'){P(hx-3,hy-1.5,6,3.2,'#34363c');P(hx-3,hy-1.5,6,0.8,'#4a4d55');for(let k=0;k<4;k++)P(hx+3,hy-1.4+k*0.8,2.2,0.65,k%2?'#2a2c31':'#34363c');P(hx-1,hy-2.6,2,1.2,'#2a2c31')}
  else{P(hx-3,hy-1.5,5,4.5,'#34363c');P(hx-3,hy-1.5,5,0.8,'#4a4d55');P(hx+1,hy-1.5-thumb,1.4,1.5+thumb,'#2a2c31');P(hx+1,hy-1.8-thumb,1.4,0.6,'#4a4d55')}}
+const FALL_CLIPS = {
+  back: [[0, { a: -7, hat: [0, 15, 0], arms: 1 }], [0.05, { a: 9, hat: [3, 20, 0], arms: 1 }], [0.11, { a: 26, hat: [8, 24, 1], arms: 1 }], [0.17, { a: 48, hat: [14, 23, 2], arms: 1 }], [0.22, { a: 72, hat: [20, 18, 3] }], [0.27, { a: 90, hat: [24, 11, 0] }], [0.33, { a: 84, up: 2, hat: [26, 5, 0] }], [0.4, { a: 90, hat: [27, 2, 0] }], [0.46, { a: 90, hat: [27, 0, 0] }]],
+  knees: [[0, { a: -6, hat: [0, 15, 0], arms: 1 }], [0.06, { a: 5, hat: [-3, 20, 0] }], [0.12, { a: 0, kneel: 1, hat: [-7, 20, 3] }], [0.18, { a: 3, kneel: 1, hat: [-10, 14, 2] }], [0.26, { a: 0, kneel: 1, hat: [-12, 5, 0] }], [0.34, { a: -3, kneel: 1, hat: [-12, 0, 0] }], [0.44, { a: 4, kneel: 1, hat: [-12, 0, 0] }], [0.52, { a: 20, kneel: 1, hat: [-12, 0, 0] }], [0.58, { a: 48, kneel: 1, hat: [-12, 0, 0] }], [0.63, { a: 90, hat: [-12, 0, 0] }], [0.69, { a: 86, up: 1, hat: [-12, 0, 0] }], [0.75, { a: 90, hat: [-12, 0, 0] }]],
+  spin: [[0, { a: -6, hat: [0, 15, 0], arms: 1 }], [0.05, { wide: 0.45, dx: 1, hat: [3, 20, 1], arms: 1 }], [0.1, { wide: -1, dx: 2, hat: [7, 24, 2], arms: 1 }], [0.15, { wide: -0.45, dx: 3, hat: [12, 24, 3], arms: 1 }], [0.2, { wide: 1, a: 8, dx: 4, hat: [17, 20, 0] }], [0.26, { a: 30, dx: 4, hat: [22, 13, 1] }], [0.31, { a: 60, dx: 4, hat: [26, 5, 2] }], [0.36, { a: 90, dx: 5, hat: [28, 0, 0] }], [0.42, { a: 85, up: 1, dx: 5, hat: [28, 1, 0] }], [0.48, { a: 90, dx: 5, hat: [29, 0, 0] }]],
+};
+const AR_LAND = { back: 0.27, knees: 0.63, spin: 0.36 };
+function arFallOf(sim, m, by) {
+  const dir = m.x < 150 ? 1 : m.x > 810 ? -1 : by ? (m.x >= by.x ? 1 : -1) : m.x < 480 ? -1 : 1;
+  return { dir, clip: by ? (m.i % 2 ? 'spin' : 'back') : ['back', 'knees', 'spin'][(m.i + sim.log.length) % 3] };
+}
+function fallDust(g, x, y, px, k) {
+  if (k < 0 || k > 0.5) return; const q = k / 0.5, n = Math.max(1, Math.round(px));
+  for (let i = 0; i < 14; i++) { if (i / 14 > 1.15 - q) continue; const s = i % 2 ? 1 : -1, d = (3 + (i * 5) % 11) * (0.35 + q), h = ((i * 7) % 5) * Math.sin(Math.min(1, q * 1.6) * Math.PI) + 0.5; g.fillStyle = i % 3 ? '#e4c592' : '#c9a36c'; g.fillRect(Math.round((x + s * d * px) / n) * n, Math.round((y - h * px) / n) * n, n * (i % 4 ? 1 : 2), n); }
+}
+const DUEL_FALL = {
+  parts: new Map(),
+  stage: null,
+  cut(sp) {
+    if (this.parts.has(sp)) return this.parts.get(sp); const K = W21K, hatTo = W21OY + 3, legsAt = W21OY + 13, piece = (y0, y1, fn) => { const c = document.createElement('canvas'); c.width = 12 * K; c.height = (y1 - y0) * K; const g = c.getContext('2d'); g.drawImage(sp, 0, -y0 * K); if (fn) fn(g); return c; };
+    const p = { hat: piece(0, hatTo), body: piece(hatTo - 1, legsAt, g => { g.clearRect(0, 0, 12 * K, K); g.fillStyle = '#4a2c14'; g.fillRect(3 * K, 0, 6 * K, K); }), legs: piece(legsAt, W21OY + 18), hatH: hatTo, bodyH: legsAt - hatTo + 1, legH: W21OY + 18 - legsAt };
+    this.parts.set(sp, p); return p;
+  },
+  draw(g, sp, x, foot, s, k, fall, sleeve) {
+    const K = W21K, clip = FALL_CLIPS[fall.clip], p = this.cut(sp), W = 76, H = 40; let pose = clip[0][1]; for (const [at, q] of clip) if (k >= at) pose = q; const last = k >= clip[clip.length - 1][0];
+    if (!this.stage) { this.stage = document.createElement('canvas'); this.stage.width = W * K; this.stage.height = H * K; } const c = this.stage.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W * K, H * K); c.imageSmoothingEnabled = false;
+    const { a = 0, kneel = 0, up = 0, wide = 1, dx = 0, hat, arms } = pose, lie = Math.sin(a * Math.PI / 180), cx = 38 * K, cy = 38 * K;
+    c.save(); c.translate(cx + dx * K, cy - up * K - lie * 3.5 * K); c.rotate(a * Math.PI / 180); c.scale(wide, 1);
+    const legH = kneel ? 2 : p.legH, top = -legH * K - p.bodyH * K;
+    if (kneel) { c.fillStyle = '#3a2c22'; c.fillRect(-4 * K, -2 * K, 8 * K, 2 * K); c.fillStyle = '#2b1d14'; c.fillRect(-6 * K, -K, 2 * K, K); } else c.drawImage(p.legs, -6 * K, -p.legH * K);
+    c.drawImage(p.body, -6 * K, top);
+    const arm = (ax, side) => { const y = top + 5 * K; c.fillStyle = sleeve; if (arms) { c.fillRect(ax, y - 3 * K, K, 4 * K); c.fillStyle = '#e8b48a'; c.fillRect(ax + side * K * 0.5, y - 4 * K, K, K); } else { c.fillRect(ax, y, K, 4 * K); c.fillStyle = '#e8b48a'; c.fillRect(ax, y + 4 * K, K, K); } }; arm(3 * K, 1); if (arms) arm(-5 * K, -1);
+    c.restore();
+    { c.save(); c.translate(cx + hat[0] * K, cy - (hat[1] + p.hatH / 2) * K); c.rotate(hat[2] * Math.PI / 2); c.drawImage(p.hat, -6 * K, -p.hatH * K / 2); c.restore(); }
+    if (k > 0.04) { const q = Math.min(1, (k - 0.04) / 0.3), gx = cx - (4 + q * 7) * K, gy = cy - (9 * (1 - q * q)) * K - K; c.fillStyle = '#4a4f56'; c.fillRect(gx, gy, 3 * K, K); c.fillStyle = '#6e4420'; c.fillRect(gx + 2 * K, gy, K, 2 * K - (q === 1 ? K : 0)); }
+    if (k < 0.05) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,248,225,0.75)'; c.fillRect(0, 0, W * K, H * K); c.globalCompositeOperation = 'source-over'; }
+    g.save(); g.imageSmoothingEnabled = false; if (a > 60) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.ellipse(x + fall.dir * 8 * s, foot, 11 * s, 1.2 * s, 0, 0, 7); g.fill(); }
+    g.translate(x, foot); g.scale(fall.dir, 1); g.drawImage(this.stage, -38 * s, -38 * s, W * s, H * s); g.restore(); if (!last || k < 2) fallDust(g, x + fall.dir * 8 * s, foot, s, k - AR_LAND[fall.clip]);
+  },
+};
 (function(){const add=(list,pre,secOf)=>list.forEach(r=>{const k='hn'+pre+r[0];TROWS.push([k,r[1],r[2],r[3],r[4],r[5],0,'v']);TDEF[k]=r[5];TUNE[k]=r[5];TUDEF[k]=r[5];
   const sn=secOf(r);let s=TSECT.find(x=>x.hn&&x.n===sn);if(!s){s={id:'hn_'+TSECT.length,n:sn,hn:1,keys:[]};TSECT.push(s)}s.keys.push(k)});
  add(AR_G_T,'G_',()=>'The duel');add(AR_YOU_T,'Y_',()=>'You');add(AR_MAN_T,'M_',()=>'Every outlaw');add(AR_K_T,'K_',r=>r[6]);
@@ -8522,7 +8612,7 @@ const noonFree=S=>({id:'free',title:'High Noon · '+S.men.length+(S.men.length>1
 function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||'gunslinger';let S=o.S,lv;
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
  NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false};
- NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
+ gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
 function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;
  N.rec={v:AR_VER,plat:soPlat(),input:TOUCH?'touch':'mouse',duel:arDuelCode(N.S),lv:N.lv.id,ev:[],at:new Date().toISOString(),last:{}};if(!N.lv.lesson)SAVE.noonStyle=N.inp.style}
@@ -8547,11 +8637,12 @@ function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
  else if(N.mode==='replay'&&N.rp){if(!N.rp.paused){N.acc+=rdt*N.rp.speed;while(N.acc>=AR_STEP&&N.sim.step<N.rp.end+60){N.acc-=AR_STEP;N.sim.tick(noonRpIn(N.rp,N.sim.step))}}}
  else{N.acc=0;N.sim.pt+=0}
  if(N.sim.fx.length){if(N.mode!=='intro')N.sim.fx.forEach(([k,a])=>k==='flick'?soSfx.play('pop',a+6):k==='look'?soSfx.play('beat',0.35):soSfx.play(k,a));N.sim.fx=[]}}
+PIPES.update.around('175_noon_wind',7798,function(next,rdt){const r=next(rdt);if(MODE==='noon'&&NOON&&!PAUSED){const p=NOON.sim.ph;WIND.set(p==='cut'||p==='gun'?0:p==='done'?0.045:0.035);WIND.step(rdt)}else if(MODE!=='story'&&WIND.level)WIND.set(0);else if(MODE==='story')WIND.step(rdt);return r});
 PIPES.update.around('175_noon_update',7800,function(next,rdt){if(MODE==='noon'){DBG.from=false;if(NOON&&!PAUSED)noonUpdate(rdt)}return next(rdt)});
 function noonBtn(g,x,y,w,h,label,cb,on){rr(g,x,y,w,h,7);g.fillStyle=on?'#f2c94c':'rgba(20,16,12,0.82)';g.fill();g.lineWidth=1.5;g.strokeStyle='#e8d8b0';g.stroke();sans(g,label,x+w/2,y+h/2+1,12,on?'#2b1d14':'#fff8ec','center',800);BTNS.push({x,y,w,h,cb,quiet:true})}
 function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=performance.now()/1000,live=N.mode==='replay'&&N.rp?N.rp.cur:N.inp,ax=live.x??mx,ay=live.y??my;
  const opt={grid:false,debug:NOON_DBGVIEW,gx:ax,dHeld:!!live.d,replay:N.mode==='replay'&&N.rp?N.rp.r.plat:null};g.save();
- if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-120);arDrawFrame(g,sim,t,{});g.restore()}
+ if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}
  else if(N.mode==='intro'){arDrawIntro(g,sim,t,N.lv);
   if(!N.lv.lesson)SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}))}
  else if(sim.ph==='tension'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,opt);if(sim.D.rings)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);if(opt.debug)arDrawDebug(g,sim);
@@ -8564,6 +8655,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
    soSpot(g,x,y,rx,ry,0.45*Math.min(1,sim.pt/0.06));a2t(g,w===AR_YOU?'YOU TOUCHED FIRST!':'HE TOUCHED FIRST!',Math.max(170,Math.min(790,x)),Math.max(70,y-ry-22),32,'#c23b22')}
   else{g.fillStyle='rgba(255,248,236,'+Math.min(1,(sim.pt-fz)/sim.S.g.cut)+')';g.fillRect(0,0,960,540)}}
  else if(sim.ph==='gun')arDrawGun(g,sim,ax,ay,t);
+ else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
  else{arDrawResult(g,sim,t,opt);arDrawBars(g,sim,opt);
   if(!N.lv.lesson&&N.mode==='play'&&sim.pt>0.8){button(g,250,410,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,410,140,42,'Watch replay',()=>{const r=noonStore.get()[0];if(r)noonWatch(r)},{size:15});button(g,570,410,140,42,'Menu',noonExit,{size:16})}}
  g.restore();
@@ -8576,6 +8668,7 @@ PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'
 function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return}
  if(!N.lv.lesson)for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3,x=880+Math.cos(a)*22,y=512+Math.sin(a)*22;if(Math.hypot(mx-x,my-y)<18&&(N.mode==='intro'||N.sim.ph==='tension')){N.inp.style=SO_KEYS[i];if(N.mode==='intro')N.sim.style=N.inp.style;return}}
  if(N.mode==='intro'){noonPlay();return}
+ if(N.sim.ph==='done'&&N.recap&&!N.recap.over){N.recap.next();return}
  const sim=N.sim;
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=400&&mx<=520&&my>=492){N.handBtn=true;return}
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=540&&mx<=660&&my>=492){N.inp.draw=true;return}
@@ -8614,10 +8707,54 @@ function drawNoonDebug(g){const L=(s,y)=>sans(g,s,60,y,14,'#9fd0e8','left',800);
   button(g,640,y,90,34,'▶ Watch',()=>noonWatch(r),{size:13,fill:'#f2c94c'});button(g,740,y,90,34,'Copy',()=>noonCopy(soEnc(r),'Replay code copied'),{size:13});button(g,840,y,80,34,'Delete',()=>{const a=noonStore.get();a.splice(i,1);noonStore.set(a)},{size:13})});
  button(g,60,494,200,40,'Paste a replay code',()=>{const t=prompt('Paste a replay code');if(!t)return;try{noonWatch(soDec(t))}catch(e){toastT('That replay code could not be read')}},{size:14});
  button(g,380,494,200,40,'Back',()=>{DBG.page='main'},{size:16});
- button(g,600,494,150,40,'Intro scene',()=>playStory(dozenScene(),()=>{MODE='debug';DBG.page='noon'}),{size:14});button(g,770,494,150,40,'Tutorial',()=>startTutorial(0),{size:14})}
+ button(g,600,494,150,40,'Intro scene',()=>playStory(dozenScene(),()=>{MODE='debug';DBG.page='noon'}),{size:14});button(g,770,494,150,40,'Tutorial',()=>startTutorial(0),{size:14});
+ button(g,270,494,100,40,noonRecapOn()?'Recap: On':'Recap: Off',()=>{NOON_RECAP=!NOON_RECAP},{size:13,fill:noonRecapOn()?'#9fd0e8':'#fff8ec'})}
 PIPES.drawDebug.around('175_noon_debug',6100,function(_dd,g){if(DBG.page==='main'){_dd(g);button(g,800,170,140,56,'High Noon',()=>{DBG.page='noon'},{size:17,fill:'#f2c94c'});return}
  if(DBG.page==='noon'){_dd(g);drawNoonDebug(g);return}return _dd(g)});
 if(window.__TESTMODE)Object.assign(window.__DGX,{AR_YOU,startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});
+let NOON_RECAP = false;
+const noonRecapOn = () => NOON_RECAP;
+const NOON_WHY = {
+  grudge: t => `He had a grudge against ${t}.`, look: t => `He was looking at ${t}.`, watch: t => `${t === 'you' ? 'You were' : t + ' was'} looking at him.`, nobody: () => 'Nobody was looking at him, so he picked you.',
+  first: t => `${t === 'you' ? 'You' : t} touched ${t === 'you' ? 'your' : 'his'} gun first.`, eyes: t => `His eyes were on ${t}.`, third: () => 'From his third shot on, it’s always you.', last: () => 'He had nobody else left to shoot.',
+};
+const RECAP_T = { aim: 0.55, fly: 0.12, beat: 2.3 };
+class DuelRecap {
+  constructor(N) { this.N = N; this.sim = N.sim; this.shots = N.sim.res.log.filter(e => e.tgt != null); this.i = 0; this.t = 0; this.over = !this.shots.length; this.fired = false; }
+  name(id, start) { return id === AR_YOU ? (start ? 'You' : 'you') : this.sim.nm(id); }
+  words(e) {
+    const t = this.name(e.tgt), head = `${this.name(e.by, true)} ${e.miss ? 'missed' : 'shot'} ${t}`;
+    if (e.you) return [head, e.left >= 1 ? `You beat him with ${Math.floor(e.left)} notch${e.left >= 2 ? 'es' : ''} to spare.` : 'You only just beat him.'];
+    if (e.meant != null) return [head, `He was aiming at ${this.name(e.meant)}, but ${t} was in the way.`]; return [head, NOON_WHY[e.r] ? NOON_WHY[e.r](t) : ''];
+  }
+  next() { SFX.click(); if (this.t < RECAP_T.aim) { this.t = RECAP_T.aim; return; } this.i++; this.t = 0; this.fired = false; if (this.i >= this.shots.length) this.over = true; }
+  update(dt) { this.t += dt; if (this.over) return; const e = this.shots[this.i]; if (!this.fired && this.t >= RECAP_T.aim) { this.fired = true; soSfx.play(e.you ? 'shot' : 'far', 0.8); if (e.tgt !== AR_YOU) setTimeout(() => soSfx.play('fall'), 400); } if (this.t > RECAP_T.beat) { this.i++; this.t = 0; this.fired = false; if (this.i >= this.shots.length) { this.over = true; soSfx.play(this.sim.res.win ? 'pop' : 'fall', 4); } } }
+  scene() { const e = this.shots[this.i], down = this.shots.slice(0, this.i).map(q => q.miss ? null : q.tgt), now = this.t; return Object.assign(Object.create(this.sim), { ph: 'recap', pt: now, men: this.sim.men.map(m => { const hitNow = e && !e.miss && e.tgt === m.i && now >= RECAP_T.aim + RECAP_T.fly, was = down.includes(m.i); return Object.assign({}, m, { alive: this.over ? m.alive : !(was || hitNow), downT: was ? -9 : RECAP_T.aim + RECAP_T.fly, rs: 1, flick: 0, nerve: 0 }); }) }); }
+}
+function recapTag(g, x, y, s, col) { g.font = `18px ${RYE}`; const w = g.measureText(s).width + 22, cx = clamp(x, w / 2 + 6, 954 - w / 2); rr(g, cx - w / 2, y - 14, w, 28, 9); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#3a2414'; g.stroke(); txt(g, s, cx, y + 1, 18, '#2b1d14'); }
+function drawRecap(g, t) {
+  const N = NOON, R = N.recap && N.recap.sim === N.sim ? N.recap : N.recap = new DuelRecap(N), sim = R.scene(), e = R.shots[R.i], head = m => [m.x, m.foot - 22 * m.s], chest = id => id === AR_YOU ? [110, 440] : [sim.men[id].x, sim.men[id].foot - 13 * sim.men[id].s];
+  arDrawFrame(g, sim, t, {}); g.save();
+  if (!R.over) {
+    g.fillStyle = `rgba(20,12,6,${0.55 * Math.min(1, R.t / 0.2)})`; g.fillRect(0, 0, 960, 540); const pair = [e.by, e.tgt].filter(id => id !== AR_YOU).map(id => sim.men[id]).sort((a, b) => a.foot - b.foot);
+    pair.forEach(m => arMan(g, m, m.x, m.foot, m.s, t, { tr: 0, dy: 0, sq: 0, reach: 1, drawn: true, now: sim.pt, flash: m.i === e.by && R.t >= RECAP_T.aim && R.t < RECAP_T.aim + 0.08 }));
+    if (e.by === AR_YOU || e.tgt === AR_YOU) hnHand(g, 58, 474, 3.4, 1, { t, shirt: '#36455a', sleeve: '#36455a' });
+    const [x0, y0] = chest(e.by), [x1, y1] = chest(e.tgt), k = clamp((R.t - RECAP_T.aim) / RECAP_T.fly, 0, 1), col = e.you ? '#f2c94c' : e.tgt === AR_YOU ? '#e04a32' : '#fff1b0';
+    if (R.t >= RECAP_T.aim) { g.lineCap = 'round'; for (const [c, w] of [['rgba(43,29,20,0.8)', 9], [col, 4.5]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k); g.stroke(); }
+      if (k === 1) { const a = Math.atan2(y1 - y0, x1 - x0); g.fillStyle = col; g.strokeStyle = '#2b1d14'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - 20 * Math.cos(a - 0.45), y1 - 20 * Math.sin(a - 0.45)); g.lineTo(x1 - 20 * Math.cos(a + 0.45), y1 - 20 * Math.sin(a + 0.45)); g.closePath(); g.fill(); g.stroke(); } }
+    if (e.tgt === AR_YOU && !e.miss && k === 1) { g.fillStyle = 'rgba(194,40,24,0.35)'; g.fillRect(0, 0, 960, 540); }
+    for (const id of [e.by, e.tgt]) { const [x, y] = id === AR_YOU ? [60, 395] : head(sim.men[id]); recapTag(g, x, Math.max(128, y - 18), R.name(id, true), id === AR_YOU ? '#9fd0e8' : id === e.by ? '#f2c94c' : '#f6e7c8'); }
+    const [a, b] = R.words(e), up = (1 - Math.min(1, R.t / 0.15)) * -20; rr(g, 130, 12 + up, 740, 86, 16); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#5a3518'; g.stroke();
+    txt(g, a, 510, 42 + up, 28, '#3a2414'); sans(g, b, 510, 74 + up, 17, '#5a3a1c', 'center', 700); rr(g, 142, 24 + up, 62, 62, 31); g.fillStyle = '#5a3518'; g.fill(); txt(g, `${R.i + 1}/${R.shots.length}`, 173, 56 + up, 20, '#f2c94c');
+  } else {
+    const res = N.sim.res, k = Math.min(1, R.t / 0.22), pop = 1 + 0.18 * (1 - k) * (1 - k), last = R.shots.find(q => q.tgt === AR_YOU && !q.miss), by = last && R.name(last.by);
+    const [big, small] = res.win ? ['You win!', 'You’re the last one standing.'] : last ? ['You’re down', `${by} shot you. ${R.words(last)[1]}`] : ['Time’s up', 'Some of them are still standing.'];
+    g.fillStyle = 'rgba(20,12,6,0.45)'; g.fillRect(0, 0, 960, 540); g.translate(480, 200); g.scale(pop, pop); rr(g, -330, -96, 660, 192, 20); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 6; g.strokeStyle = res.win ? '#b5871f' : '#9a1f18'; g.stroke();
+    txt(g, big, 0, -32, 62, res.win ? '#9a6a10' : '#9a1f18'); sans(g, small, 0, 26, 19, '#3a2414', 'center', 700); sans(g, `You dropped ${R.shots.filter(q => q.you).length} · they dropped ${R.shots.filter(q => !q.you && q.tgt !== AR_YOU).length} of their own`, 0, 62, 15, '#7a5a3a', 'center', 700);
+  } g.restore();
+}
+PIPES.update.around('177_recap', 7797, function (next, rdt) { const N = NOON; if (MODE === 'noon' && N && N.recap && N.sim.ph === 'done' && !PAUSED) N.recap.update(Math.min(0.05, rdt || 0)); return next(rdt); });
+if (window.__TESTMODE) Object.assign(window.__DGX, { recapSet: v => { NOON_RECAP = v; }, drawRecap, DuelRecap, WIND, FALL_CLIPS, arFallOf });
 const SW_TROWS = [
   ['swLead', 'Warning starts (s before the shot)', 0.1, 1.5, 0.05, 0.5, 0, 'v'],
   ['swEdge', 'Edge pulse strength', 0, 1, 0.05, 0.8, 0, 'v'],
@@ -9117,7 +9254,7 @@ function sceneImg(sheet, name) {
 }
 const BX_IMG = (name, big) => sceneImg('baxter', (big ? 'big_' : '') + name);
 const OL_IMG = (who, name, big) => sceneImg('outlaw', who + '_' + (big ? 'big_' : '') + name);
-function sceneLoad() { Object.keys(SCENE_ATLAS).forEach(k => scenePic(k + '.png')); scenePic('cut2.webp'); scenePic('ending.webp'); }
+function sceneLoad() { Object.keys(SCENE_ATLAS).forEach(k => scenePic(k + '.png')); scenePic('cut2.webp'); scenePic('ending.webp'); gunshotLoad(); }
 const TALKERS = {
   baxter: { img: () => BX_IMG('front_stand', true), box: [13, 14, 6, 3], clear: [[13, 14, 6, 2, '#f0b48a'], [14, 16, 5, 1, '#cf8f66']], lip: '#cf8f66', voice: { hz: 300, wave: 'triangle', wob: 0.12 } },
 };
@@ -9228,6 +9365,16 @@ SCREEN_DRAW.story = g => {
   BTNS.push({ x: B.x - 6, y: B.y - 6, w: B.w + 12, h: B.h + 12, quiet: true, cb: () => { SFX.click(); S.finish(); storyEnd(); } });
 };
 if (window.__TESTMODE) Object.assign(window.__DGX, { storyGet: () => STORY, playStory, sceneImg, scenePic, picReady, SCENE_ATLAS });
+class Spotlight {
+  constructor() { this.now = null; this.want = null; this.k = 0; this.t = 0; }
+  aim(r) { if (r && !this.now) this.now = { x: r.x - 60, y: r.y - 60, w: r.w + 120, h: r.h + 120 }; this.want = r || null; }
+  update(dt) { this.t += dt; this.k = clamp(this.k + (this.want ? dt : -dt) * 6, 0, 1); if (this.want && this.now) { const q = 1 - Math.exp(-dt * 14); for (const a of ['x', 'y', 'w', 'h']) this.now[a] += (this.want[a] - this.now[a]) * q; } else if (!this.k) this.now = null; }
+  draw(g) {
+    if (!this.now || !this.k) return; const p = 2 + Math.sin(this.t * 6) * 2, { x, y, w, h } = this.now, X = x - p, Y = y - p, W2 = w + p * 2, H2 = h + p * 2, L = Math.min(22, W2 / 3, H2 / 3);
+    g.save(); g.fillStyle = `rgba(20,12,6,${0.6 * this.k})`; g.beginPath(); g.rect(0, 0, 960, 540); g.roundRect(X, Y, W2, H2, 12); g.fill('evenodd'); g.globalAlpha = this.k; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [c, lw] of [['#3a2414', 9], ['#f2c94c', 5]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); for (const [cx, cy, dx, dy] of [[X, Y, 1, 1], [X + W2, Y, -1, 1], [X + W2, Y + H2, -1, -1], [X, Y + H2, 1, -1]]) { g.moveTo(cx + dx * L, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + dy * L); } g.stroke(); } g.restore();
+  }
+}
 const dzBx=(n,big)=>BX_IMG(n,big),dzCh=(n,big)=>OL_IMG('challenger',n,big);
 const DZ_CAM={F:160,HY:70,EYE:1.6};
 function dzStand(L,im,X,Z,s){const k=DZ_CAM.F/Z;dzFoot(L,im,160+X*k,DZ_CAM.HY+DZ_CAM.EYE*k,s)}
@@ -9243,7 +9390,7 @@ const dzLineLen=l=>l[1].reduce((a,n)=>a+n[1],0)*DZ_BEAT+0.25;
 function dzStrum(chord,vol){const C={G:[98,123.5,146.8,196,246.9,392],D:[146.8,220,293.7,370]}[chord||'G'];C.forEach((f,i)=>setTimeout(()=>tone(f,0.9,'triangle',(vol||0.05)*(1-i*0.08)),i*18))}
 function dzSing(n,beats,vw,fade){voice({f0:DZ_N[n]/2,fm:0.8,dur:beats*DZ_BEAT*0.95,curve:[1,1],v:vw,vol:0.4*(fade==null?1:fade),vib:0.014,vibHz:5,rasp:0.12})}
 function dzChime(){[[220,0.26,2.6],[440,0.16,2],[528,0.13,1.8],[660,0.08,1.4],[880,0.06,1.1],[1166,0.035,0.8],[110,0.14,2.6]].forEach(([f,v,d])=>tone(f,d,'sine',v));noise(0.06,2400,0.18)}
-function dzBang(){gunshot(1,{tail:3.2})}
+function dzBang(){gunshot(1,{kind:'canyon'})}
 function dzBlip(who){if(who==='smitty')tone(420+Math.random()*40,0.045,'square',0.025);else if(who==='chal')tone(150+Math.random()*20,0.05,'sawtooth',0.03);else if(who==='baxter')tone(230+Math.random()*30,0.05,'triangle',0.04);else tone(300,0.04,'triangle',0.02)}
 function dzDraw(L,im,x,y,s){if(picReady(im))L.drawImage(im,Math.round(x),Math.round(y),im.naturalWidth*(s||1),im.naturalHeight*(s||1))}
 function dzFoot(L,im,x,foot,s){if(picReady(im)){s=s||1;dzDraw(L,im,x-im.naturalWidth*s/2,foot-im.naturalHeight*s,s);
@@ -9387,15 +9534,11 @@ function dzFolk(L,up,t,wave){DZ_WIN.forEach((W,i)=>{const u=Math.max(0,Math.min(
    const y0=Math.round(W.y+W.h-e*(hh-1)-bob),look=Math.floor(t*0.7+i)%3===0?1:0;
    rows.forEach((r,ry)=>[...r].forEach((ch,rx)=>{if(ch==='.')return;let c=DZ_FOLK_COL[ch];if(ch==='e'&&look&&rx<6){c=DZ_FOLK_COL.S;L.fillStyle=DZ_FOLK_COL.e;L.fillRect(W.x+ox+rx+1,y0+ry,1,1)}L.fillStyle=c;L.fillRect(W.x+ox+rx,y0+ry,1,1)}))});
   L.fillStyle='#2b1d14';L.fillRect(W.x+Math.floor(W.w/2),W.y,1,W.h);L.fillRect(W.x,W.y+Math.floor(W.h/2),W.w,1);L.restore()})}
-function dzDust(L,t,st){if(st<=0)return;for(let i=0;i<26;i++){const sp=38+(i*13)%30,x=((330-(t*sp+i*53)%360)+360)%360-20,y=124+(i*37)%50+Math.sin(t*3+i)*2;
+function dzDust(L,t,st,puff){if(st<=0)return;for(let i=0;i<26;i++){const sp=38+(i*13)%30,x=((330-(t*sp+i*53)%360)+360)%360-20,y=124+(i*37)%50+Math.sin(t*3+i)*2;
   L.fillStyle=i%3?'rgba(240,216,168,'+(0.55*st)+')':'rgba(255,240,208,'+(0.7*st)+')';L.fillRect(Math.round(x),Math.round(y),i%4?1:2,1)}
- const g=(t/4.5)%1,gx=320-g*380,gy=150;if(g<0.9){for(let k=0;k<5;k++){const px=gx+k*9,r=6+k*2+g*6;for(let yy=-r;yy<=r;yy+=1)for(let xx=-r;xx<=r;xx+=1){if(xx*xx+yy*yy>r*r)continue;if(((Math.round(px)+xx)+(gy+yy))%2)continue;
+ const g=puff==null?(t/4.5)%1:puff,gx=320-g*380,gy=150;if(g>=0&&g<0.9){for(let k=0;k<5;k++){const px=gx+k*9,r=6+k*2+g*6;for(let yy=-r;yy<=r;yy+=1)for(let xx=-r;xx<=r;xx+=1){if(xx*xx+yy*yy>r*r)continue;if(((Math.round(px)+xx)+(gy+yy))%2)continue;
    L.fillStyle='rgba(236,208,160,'+(0.28*st*(1-g))+')';L.fillRect(Math.round(px+xx),Math.round(gy+yy-k),1,1)}}}}
-function dzWind(level){const a=audio();if(!a||muted)return;try{if(!dzWind.n){const len=a.sampleRate*4,b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);let lp=0;for(let i=0;i<len;i++){lp+=((Math.random()*2-1)-lp)*0.05;d[i]=lp*4}
-   const src=a.createBufferSource();src.buffer=b;src.loop=true;const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=520;bp.Q.value=0.8;const g=a.createGain();g.gain.value=0;
-   const lfo=a.createOscillator(),lg=a.createGain();lfo.frequency.value=0.18;lg.gain.value=180;lfo.connect(lg);lg.connect(bp.frequency);lfo.start();
-   src.connect(bp);bp.connect(g);g.connect(busOut('sfx'));src.start();dzWind.n={g}}
-  dzWind.n.g.gain.setTargetAtTime(level,a.currentTime,level>0?0.6:0.08)}catch(e){}}
+function dzWind(level){WIND.set(level)}
 const DZ_END={fps:12,n:123,cols:4,T:10.2};
 const DZ_SONG_LEN=DZ_SONG.reduce((a,l)=>a+dzLineLen(l),0);
 const DZ_HOP=12.4;
@@ -9455,33 +9598,49 @@ function dzOver(g,scene){
  const fade=li===DZ_SONG.length-1?Math.max(0,1-(DZ.songT-a)/dzLineLen(DZ_SONG[li])):1;g.globalAlpha=fade;rr(g,170,52,620,44,12);g.fillStyle='rgba(28,20,14,0.75)';g.fill();
  g.font='italic 21px '+RYE;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff1c4';g.fillText('♪ '+DZ_SONG[li][0]+' ♪',480,74);g.globalAlpha=1}
 const dozenScene=startAt=>new StoryScene({shots:DZ_SHOTS,waits:['smitty','you'],blip:dzBlip,over:dzOver,
- wind:v=>{if(v!==dzWind.last){dzWind.last=v;dzWind(v)}},stop:()=>{dzWind(0);dzWind.last=0}},startAt);
+ wind:dzWind,stop:()=>dzWind(0)},startAt);
 if(window.__TESTMODE)Object.assign(window.__DGX,{dozenScene,DZ_SHOTS});
 const bxCtrl = () => TOUCH
   ? { gaze: 'Your finger is your gaze, not your gun: it just shows who you\'re looking at. To look around, drag it across the street.', hand: 'Hold the Hand button', draw: 'Tap DRAW', shoot: 'tap each man' }
   : { gaze: 'See that soft circle? That\'s your gaze, not your gun: it just shows who you\'re looking at. To look around, move your mouse.', hand: 'Hold D', draw: 'Press Space, or A,', shoot: 'click each man (or press Space)' };
 const BX_LESSONS = [
   { id: 'stare', title: 'Your stare', names: ['René Rondo'], men: [{ spot: 16, e: 'sad', sp: 'green', look: 'rene0' }],
-    say: C => ['Here comes René Rondo. Fancies himself a duelist. Let\'s teach him otherwise.', 'Lesson one, partner: your eyes do the work.', C.gaze,
-      'The ring over his head is his nerve. Look at him and it fills faster. Staring only rattles him: it won\'t make him pick you.',
-      'When his ring fills, he goes for his gun and yours comes up. Then ' + C.shoot + ' before he fires.'],
+    say: C => ['Here comes René Rondo. Fancies himself a duelist. Let\'s teach him otherwise.', 'Lesson one, partner: your eyes do the work.', [C.gaze, 'man'],
+      ['This ring is his nerve. Look at him and it fills faster.', 'ring'], ['Those are his eyes, in the middle. They show who he\'s looking at. Staring only rattles him: it won\'t make him pick you.', 'eyes'],
+      ['When it\'s full, he goes for his gun and yours comes up. Then ' + C.shoot + ' before he fires.', 'ring']],
+    moments: [{ when: q => q.ph === 'tension' && q.men[0].nerve > 0.5, show: 'ringlive', say: 'See it filling? That\'s you, staring. He\'s sweating already. Keep on him.' }, { when: q => q.ph === 'gun' && q.pt > 0.1, show: 'mangun', go: true, say: 'Guns are up! Shoot him before his ring fills again!' }],
     tip: 'Look at René until his ring fills, then shoot him', win: 'That\'s the way! He cracked because you stared him down.', lose: 'Shucks. Stare at him, then shoot quick when it breaks.' },
   { id: 'hand', title: 'Your hand and DRAW', names: ['René Rondo', 'Dusty'], men: [{ spot: 15, e: 'sad', sp: 'blue', look: 'rene1' }, { spot: 17, e: 'sad', sp: 'green' }],
-    say: C => ['René\'s back with a bandage on his head, and he brought a friend.', 'Now your hand. ' + C.hand + ' and it creeps down to your grip. Just a tap is a twitch: it catches their eyes.',
-      'A hand on the grip draws faster, but every eye in town comes to you.', C.draw + ' and you touch your gun first. That breaks the standoff on your terms.'],
+    say: C => ['René\'s back with a bandage on his head, and he brought a friend.', ['Now your hand. ' + C.hand + ' and it creeps down to your grip. Just a tap is a twitch: it catches their eyes.', 'hand'],
+      ['A hand on the grip draws faster, but it brings their eyes to you. Count them here.', 'onyou'], [C.draw + ' and you touch your gun first. That breaks the standoff on your terms.', 'draw']],
+    moments: [{ when: q => q.ph === 'tension' && q.you.yn > 0.35, show: 'myhand', say: 'There it goes, down to the grip. Feel their eyes on you? DRAW when you\'re ready.' }, { when: q => q.ph === 'gun' && q.pt > 0.1, show: 'order', go: true, say: 'Number one fires first. Shoot him first!' }],
     tip: 'Creep your hand down, then DRAW and shoot them both', win: 'Smooth! You picked the moment, not him.', lose: 'Close one. Creep that hand down, then DRAW when you\'re ready.' },
   { id: 'notches', title: 'Notches', names: ['René Rondo', 'Hank'], men: [{ spot: 15, e: 'sad', sp: 'yellow', look: 'rene2' }, { spot: 17, e: 'sad', sp: 'yellow' }],
-    say: () => ['René again? He never learns. New friend too.', 'See the yellow? A man\'s colour is his speed. Green\'s the slowest, then blue, yellow, orange, red, and purple\'s the quickest.', 'Every notch on a ring is half a second. The fewer notches left, the sooner he fires.',
-      'When the guns come up, shoot them in the order of the little numbers.'],
+    say: () => ['René again? He never learns. New friend too.', ['A man\'s colour is his speed. Green\'s the slowest, then blue, yellow, orange, red, and purple\'s the quickest.', 'colours'], ['Every notch on a ring is half a second. The fewer notches left, the sooner he fires.', 'notches'],
+      ['That little number is his place in line. When the guns come up, shoot them in that order.', 'number']],
+    moments: [{ when: q => q.ph === 'gun' && q.pt > 0.1, show: 'order', go: true, say: 'Count his notches: that\'s how long you\'ve got. Number one first!' }],
     tip: 'Shoot them in the order of the little numbers', win: 'Quick hands! You beat his notches.', lose: 'Count the notches. He fires when they run out.' },
   { id: 'turn', title: 'Turn them on each other', names: ['René Rondo', 'Hank'], men: [{ spot: 15, e: 'sad', sp: 'orange', look: 'rene3' }, { spot: 17, e: 'sad', sp: 'yellow' }],
-    say: () => ['Wrapped up like a parcel and René still came back.', 'Two Worried men. A Worried man shoots whoever he\'s looking at.', 'So wait till they\'re looking at each other, then DRAW, and let them do your work for you.', 'Whoever\'s still standing, finish him.'],
+    say: () => ['Wrapped up like a parcel and René still came back.', ['Two Worried men. A Worried man shoots whoever he\'s looking at, so follow his eyes.', 'eyes'], 'So wait till they\'re looking at each other, then DRAW, and let them do your work for you.', 'Whoever\'s still standing, finish him.'],
+    moments: [{ when: q => q.ph === 'tension' && q.pt > 0.6 && q.men[0].eye === 1 && q.men[1].eye === 0, show: 'draw', go: true, say: 'There! They\'re looking at each other. DRAW, now!' }],
     tip: 'When they look at each other, DRAW', win: 'Ha! They did half the job for you.', lose: 'Watch where their eyes land when it breaks.' },
   { id: 'last', title: 'Last man standing', names: ['René Rondo', 'Hank', 'Slim'], men: [{ spot: 15, e: 'sad', sp: 'purple', look: 'rene4' }, { spot: 16, e: 'sad', sp: 'yellow' }, { spot: 17, e: 'sad', sp: 'yellow' }],
     say: () => ['Well, I\'ll be. René\'s more bandage than man now. And purple: that\'s the quickest there is.', 'Last lesson. Three of them.', 'When a man runs out of others to shoot, he turns on you. So you\'ve got to be the last one standing.', 'Plan it in the standoff, then react. You\'ve got this, partner.'],
     tip: 'Turn them on each other, then finish whoever is left', win: 'You\'re a natural! Come back when there\'s a bounty on the board.', lose: 'Three\'s a crowd. Make them turn on each other first.' }];
 const BX_HELLO = ['Howdy, partner! Name\'s Baxter Scruffs.', 'Out here a duel ain\'t about who\'s fastest. It\'s about who cracks first.'];
 const BX_BYE = ['That\'s all I can teach you. Now go make them nervous.'];
+function tutSpot(what) {
+  if (!NOON || !what) return null; const q = NOON.sim, m = q.men.find(o => o.alive) || q.men[0], [x, y, r] = arRingAt(m), box = (cx, cy, hw, hh) => ({ x: cx - hw, y: cy - hh, w: hw * 2, h: hh * 2 }), ring = box(x, y - 5, r + 14, r + 18), first = q.men.filter(o => o.alive).sort((a, b) => a.t1 - b.t1)[0] || m;
+  return { man: box(m.x, m.foot - 11 * m.s - (TUT.shift || 0), 8 * m.s, 13 * m.s), ring, eyes: ring, notches: ring, colours: ring, number: box(x, y - r - 8, 17, 13), ringlive: ring, mangun: box(m.x, m.foot - 11 * m.s, 8 * m.s, 13 * m.s), order: (() => { const [a, b, c] = arRingAt(first); return { x: a - 8 * first.s, y: b - c - 20, w: 16 * first.s, h: first.foot - (b - c - 20) }; })(),
+    hand: box(460, 512, 66, 24), draw: box(600, 512, 66, 24), onyou: { x: 192, y: 489, w: 120, h: 46 }, myhand: { x: 16, y: 396, w: 120, h: 88 } }[what] || null;
+}
+const TUT_RINGS = ['ring', 'eyes', 'notches', 'colours', 'number'], TUT_LOW = ['hand', 'draw', 'onyou', 'myhand', 'mangun', 'order'];
+function drawTeachRing(g, what, t) {
+  const m = { i: 0, nerve: 0.4, rate: 0, flick: 0 }, turn = (t * 0.5) % 1, look = ['you', { x: -1, y: 0 }, { x: 1, y: 0.1 }][Math.floor(t / 1.1) % 3], spd = NOON.sim.men[0].spd, X = 560, Y = 175;
+  if (what === 'colours') { SO_SK.forEach((k, i) => { const x = 390 + (i % 3) * 150, y = 92 + Math.floor(i / 3) * 128; soRing3(g, x, y, 42, m, { eye: 'you', type: 'sad', fill: Math.min(1, (t % 8) / (SO_SPD[k].fill / 2.5)), spd: k, tense: true }, t); sans(g, SO_SPD[k].name, x, y + 60, 15, '#fff1c4', 'center', 800); }); return; }
+  const fill = what === 'notches' ? (Math.floor(turn * 8) + 1) / 8 : what === 'ring' ? turn : 0.4; soRing3(g, X, Y, 92, m, { eye: what === 'eyes' ? look : 'you', type: 'sad', fill, spd, num: what === 'number' ? 1 : null, tense: true }, t);
+  const word = { ring: fill > 0.9 ? 'Full: he draws!' : 'His nerve, filling up', eyes: look === 'you' ? 'Looking at you' : 'Looking at the man ' + (look.x < 0 ? 'on your left' : 'on your right'), notches: 8 - Math.round(fill * 8) + ' notches left = ' + ((8 - Math.round(fill * 8)) / 2).toFixed(1) + ' s', number: 'Number 1 fires first' }[what]; txt(g, word, X, Y + 124, 20, '#fff1c4');
+}
 const bxDone = () => (SAVE.bx && SAVE.bx.done) || 0;
 function bxShackBg(g, t, f, z, alone) {
   g.save(); if (z && z !== 1) { g.translate(480, 190); g.scale(z, z); g.translate(-480, -190); } g.imageSmoothingEnabled = false;
@@ -9520,13 +9679,13 @@ class BaxterOpening {
 }
 class Coach {
   constructor(who) { this.who = who; this.mouth = new MouthSpeaker(who, 26); this.lines = []; this.after = null; this.idle = 0; this.mood = null; this.moodT = 0; this.t = 0; this.pop = 1; }
-  say(lines, after, mood) { this.lines = lines.slice(); this.after = after; this.mood = mood || null; this.moodT = 0; this.next(); }
-  next() { this.mouth.say(this.lines.shift() || ''); this.idle = 0; this.pop = 0; }
+  say(lines, after, mood) { this.lines = lines.slice(); this.after = after; this.t = 0; this.mood = mood || null; this.moodT = 0; this.next(); }
+  next() { const l = this.lines.shift() || ''; this.show = Array.isArray(l) ? l[1] : null; this.mouth.say(Array.isArray(l) ? l[0] : l); this.idle = 0; this.pop = 0; }
   press() { SFX.click(); if (!this.mouth.done()) { this.mouth.finish(); return; } if (this.lines.length) this.next(); else if (this.after) { const f = this.after; this.after = null; f(); } }
   update(dt) { this.t += dt; this.mouth.step(dt); this.pop = Math.min(1, this.pop + dt * 7); this.idle = this.mouth.done() ? this.idle + dt : 0; this.moodT += dt; if (this.moodT > (this.mood === 'wince' ? 1.1 : 2.6)) this.mood = null; }
-  draw(g) {
-    const Y = 330, M = this.mouth, sh = M.done() ? 'rest' : M.shape(); g.save(); g.fillStyle = '#5a3a1c'; g.fillRect(0, Y, 960, 210);
-    for (let y = 0; y < 210; y += 14) { g.fillStyle = y % 28 ? '#6e4420' : '#5a3a1c'; g.fillRect(0, Y + y, 960, 13); } g.fillStyle = '#3e2812'; g.fillRect(0, Y, 960, 4); g.imageSmoothingEnabled = false;
+  draw(g, top) {
+    const Y = top ? 0 : 330, M = this.mouth, sh = M.done() ? 'rest' : M.shape(); g.save(); g.fillStyle = '#5a3a1c'; g.fillRect(0, Y, 960, 210);
+    for (let y = 0; y < 210; y += 14) { g.fillStyle = y % 28 ? '#6e4420' : '#5a3a1c'; g.fillRect(0, Y + y, 960, 13); } g.fillStyle = '#3e2812'; g.fillRect(0, top ? 206 : Y, 960, 4); g.imageSmoothingEnabled = false;
     const im = this.mood ? BX_IMG('front_' + this.mood, true) : this.idle > 2.5 ? BX_IMG(['q_guitar1', 'q_guitar3', 'q_guitar2', 'q_guitar3'][Math.floor(this.t * 3) % 4], true) : sh === 'rest' ? BX_IMG('front_stand', true) : talkerSprite(this.who, sh);
     const shake = this.mood === 'wince' && this.moodT < 0.25 ? Math.sin(this.moodT * 60) * 3 : 0; if (picReady(im)) g.drawImage(im, 24 + shake, Y + 10, 152, 190);
     const size = 18, lines = speechWrap(g, M.text, 680, size), h = Math.max(70, 30 + lines.length * (size + 7)), w = 736, x = 200, y = Y + (210 - h) / 2, sq = Math.sin(this.pop * Math.PI) * 0.05;
@@ -9539,8 +9698,8 @@ function startTutorial(i) { i = i == null ? Math.min(bxDone(), BX_LESSONS.length
 function tutLesson(i, again) {
   const L = BX_LESSONS[i], S = noonNewSet('gunslinger'), lv = { id: 'bx-' + L.id, title: 'Lesson ' + (i + 1) + ' · ' + L.title, names: L.names, bg: bxShackBg, lesson: L, number: i + 1 };
   L.men.forEach(m => { noonAddMan(S, m.spot, m.e, null, m.sp); S.men[S.men.length - 1].look = m.look; }); startNoon({ S, lv, diff: 'gunslinger' });
-  TUT = { i, step: 'talk', coach: new Coach('baxter') }; const go = () => { TUT.step = 'duel'; };
-  if (again) go(); else TUT.coach.say(i === 0 ? BX_HELLO.concat(L.say(bxCtrl())) : L.say(bxCtrl()), go);
+  TUT = { i, step: 'talk', coach: new Coach('baxter'), spot: new Spotlight(), seen: new Set(), shift: 120, t: 0 }; const go = () => { TUT.step = 'duel'; };
+  if (again) { TUT.seen = new Set(L.moments || []); go(); } else TUT.coach.say(i === 0 ? BX_HELLO.concat(L.say(bxCtrl())) : L.say(bxCtrl()), go);
 }
 function tutReply() {
   const i = TUT.i, L = BX_LESSONS[i], res = NOON.sim.res, last = i === BX_LESSONS.length - 1; TUT.step = 'reply';
@@ -9550,16 +9709,27 @@ function tutReply() {
 }
 function tutLeave() { TUT = null; NOON = null; openTrail('bx'); try { musicPlay('screen-menu'); } catch (e) {} }
 const tutTalking = () => MODE === 'noon' && !!TUT && !!NOON && TUT.step !== 'duel';
-PIPES.update.around('220_tutorial#update', 7799, function (next, rdt) {
-  if (MODE === 'noon' && TUT && NOON) { if (tutTalking()) TUT.coach.update(Math.min(0.05, rdt || 0)); else if (NOON.sim.ph === 'done' && NOON.sim.pt > 2) tutReply(); } return next(rdt);
+PIPES.update.around('220_tutorial#update', 7805, function (next, rdt) {
+  if (MODE !== 'noon' || !TUT || !NOON || PAUSED) return next(rdt);
+  const dt = Math.min(0.05, rdt || 0), T = TUT, q = NOON.sim; T.t += dt; const show = tutTalking() ? (T.step === 'moment' ? T.moment.show : T.coach.show) : null;
+  T.shift += ((T.step === 'talk' && !TUT_RINGS.includes(show) && !TUT_LOW.includes(show) ? 120 : 0) - T.shift) * (1 - Math.exp(-dt * 10)); T.spot.aim(tutSpot(show)); T.spot.update(dt);
+  if (tutTalking()) T.coach.update(dt); else if (q.ph === 'done' && q.pt > 2 && (!noonRecapOn() || (NOON.recap && NOON.recap.over && NOON.recap.t > 1.6))) tutReply();
+  else if (NOON.mode === 'play') { const m = (BX_LESSONS[T.i].moments || []).find(o => !T.seen.has(o) && o.when(q)); if (m) { T.seen.add(m); T.moment = m; T.step = 'moment'; NOON.held = false; T.coach.say([m.say], () => { T.step = 'duel'; }); soSfx.play('pop', 2); } }
+  return TUT && TUT.step === 'moment' ? undefined : next(rdt);
 });
-PIPES.onKey.around('220_tutorial#keys', 7800, function (next, code) { if (MODE === 'noon' && TUT && code === 'Escape') { tutLeave(); return; } if (!tutTalking()) return next(code); if (code === 'Space' || code === 'Enter') TUT.coach.press(); });
+function tutPress() {
+  const T = TUT; if (T.step !== 'moment' || !T.moment.go) { T.coach.press(); return; }
+  if (T.coach.t < 0.35 && !T.coach.mouth.done()) return; SFX.click(); T.step = 'duel'; T.coach.after = null;
+  if (T.moment.show === 'draw') NOON.inp.draw = true; else NOON.held = true;
+}
+PIPES.onKey.around('220_tutorial#keys', 7800, function (next, code) { if (MODE === 'noon' && TUT && code === 'Escape') { tutLeave(); return; } if (!tutTalking()) return next(code); if (code === 'Space' || code === 'Enter' || code === 'KeyA') tutPress(); });
 function drawLesson(g) {
   if (!TUT) return;
-  if (tutTalking()) { BTNS.push({ x: 0, y: 0, w: 960, h: 540, quiet: true, cb: () => TUT.coach.press() }); TUT.coach.draw(g); return; }
+  if (tutTalking()) { BTNS.push({ x: 0, y: 0, w: 960, h: 540, quiet: true, cb: tutPress });
+    const show = TUT.step === 'moment' ? TUT.moment.show : TUT.coach.show; TUT.spot.draw(g); if (TUT_RINGS.includes(show) && TUT.step === 'talk') drawTeachRing(g, show, TUT.t); TUT.coach.draw(g, TUT_LOW.includes(show)); return; }
   if (NOON.mode === 'play' && NOON.sim.ph !== 'done') { const s = BX_LESSONS[TUT.i].tip; g.font = `15px ${RYE}`; const w = g.measureText(s).width + 32; rr(g, 480 - w / 2, 8, w, 28, 10); g.fillStyle = 'rgba(20,16,12,0.8)'; g.fill(); txt(g, s, 480, 23, 15, '#fff1c4'); }
 }
-if (window.__TESTMODE) Object.assign(window.__DGX, { startTutorial, tutLesson, tutGet: () => TUT, tutLeave, BX_LESSONS, bxDone, BaxterOpening });
+if (window.__TESTMODE) Object.assign(window.__DGX, { tutPress, startTutorial, tutLesson, tutGet: () => TUT, tutLeave, BX_LESSONS, bxDone, BaxterOpening });
 const bxKnown = () => !!(SAVE.dzSeen || DBG.unlocked);
 function playDozen(then) { playStory(dozenScene(), () => { SAVE.dzSeen = true; try { persist(); } catch (e) {} then(); }); }
 const SHOPPING = { bank: null, bought: false };
@@ -9606,5 +9776,5 @@ PIPES.drawTrailPop.around('225_baxter_trail#pop', 9501, function (next, g, k) { 
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, playDozen });
 
 })();
-</script><script>window.DG_APP_VERSION='20270102-0324';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20270102-0342';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

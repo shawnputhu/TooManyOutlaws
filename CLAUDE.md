@@ -17,7 +17,7 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   `python3 tests/test_tmo.py`, then update `index.html` and any new files.
 - **Shawn's notes** are in that artifact's database, collection `threads`: work on the ones with `state: "ready"`, also read `drafts/typed` (words he typed but never sent), and answer inside the thread
   (the README says how). Notes from before the move are in the artifact's `old-notes.json`. The old page is kept as `old.html`.
-- The Hub holds at most 512 files (470 now), so frames and sprites are packed into one picture each.
+- The Hub holds at most 512 files (474 now), so frames and sprites are packed into one picture each.
 - Shawn usually reviews the Hub **on his phone in portrait**, so every Hub control has to fit a narrow screen.
 
 ## How Shawn wants to work
@@ -100,6 +100,8 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   changing a sprite, run its script, then `tools/pack_scenes.py`, then build. New pictures also go in `sw.js`'s CORE list.
 - **High Noon rules Shawn has set:** no disarming; staring raises a man's nerve but never makes him pick you; an outlaw with nobody to shoot
   shoots you; you win by being the last one standing; nothing may move under the crosshair once the guns are up; no signs on the street.
+- **Shared kits for scenes and tutorials:** `007_gunshot.js` (revolver shot), `008_weather_sound.js` (wind), `172_duel_falls.js` (hit and fall poses),
+  `207_spotlight.js` (dim the screen and frame one thing). `177_noon_recap.js` is a **draft**, off until Shawn approves it in the Hub.
 - The main menu still says High Noon is coming soon, until the three shooting styles are in.
 
 ## Where the current state lives

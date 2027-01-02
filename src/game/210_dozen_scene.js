@@ -54,7 +54,7 @@ function dzSing(n,beats,vw,fade){voice({f0:DZ_N[n]/2,fm:0.8,dur:beats*DZ_BEAT*0.
  */
 function dzChime(){[[220,0.26,2.6],[440,0.16,2],[528,0.13,1.8],[660,0.08,1.4],[880,0.06,1.1],[1166,0.035,0.8],[110,0.14,2.6]].forEach(([f,v,d])=>tone(f,d,'sine',v));noise(0.06,2400,0.18)}
 /** dzBang: the echoing gunshot: one crack, then three quieter repeats bouncing off the buildings. */
-function dzBang(){gunshot(1,{tail:3.2})}   // rev. 5: the big layered shot, with an extra-long tail for the reveal
+function dzBang(){gunshot(1,{kind:'canyon'})}   // rev. 5: the big layered shot, with an extra-long tail for the reveal
 /** dzBlip: a talking blip for a typed letter (Smitty: higher and squarer; the challenger: low; Baxter: warm). */
 function dzBlip(who){if(who==='smitty')tone(420+Math.random()*40,0.045,'square',0.025);else if(who==='chal')tone(150+Math.random()*20,0.05,'sawtooth',0.03);else if(who==='baxter')tone(230+Math.random()*30,0.05,'triangle',0.04);else tone(300,0.04,'triangle',0.02)}
 
@@ -311,16 +311,12 @@ function dzFolk(L,up,t,wave){DZ_WIN.forEach((W,i)=>{const u=Math.max(0,Math.min(
  * dzDust(L, t, strength): wind along the street: specks of sand blown right to left, low over the ground, with a
  * wobble; every few seconds a gust lifts a dithered puff of dust that rolls along and thins out. strength 0…1.
  */
-function dzDust(L,t,st){if(st<=0)return;for(let i=0;i<26;i++){const sp=38+(i*13)%30,x=((330-(t*sp+i*53)%360)+360)%360-20,y=124+(i*37)%50+Math.sin(t*3+i)*2;
+function dzDust(L,t,st,puff){if(st<=0)return;for(let i=0;i<26;i++){const sp=38+(i*13)%30,x=((330-(t*sp+i*53)%360)+360)%360-20,y=124+(i*37)%50+Math.sin(t*3+i)*2;
   L.fillStyle=i%3?'rgba(240,216,168,'+(0.55*st)+')':'rgba(255,240,208,'+(0.7*st)+')';L.fillRect(Math.round(x),Math.round(y),i%4?1:2,1)}
- const g=(t/4.5)%1,gx=320-g*380,gy=150;if(g<0.9){for(let k=0;k<5;k++){const px=gx+k*9,r=6+k*2+g*6;for(let yy=-r;yy<=r;yy+=1)for(let xx=-r;xx<=r;xx+=1){if(xx*xx+yy*yy>r*r)continue;if(((Math.round(px)+xx)+(gy+yy))%2)continue;   // a dithered (every-other-pixel) puff
+ const g=puff==null?(t/4.5)%1:puff,gx=320-g*380,gy=150;if(g>=0&&g<0.9){for(let k=0;k<5;k++){const px=gx+k*9,r=6+k*2+g*6;for(let yy=-r;yy<=r;yy+=1)for(let xx=-r;xx<=r;xx+=1){if(xx*xx+yy*yy>r*r)continue;if(((Math.round(px)+xx)+(gy+yy))%2)continue;   // a dithered (every-other-pixel) puff
    L.fillStyle='rgba(236,208,160,'+(0.28*st*(1-g))+')';L.fillRect(Math.round(px+xx),Math.round(gy+yy-k),1,1)}}}}
-/** dzWind(level): the wind's sound, a soft howl of filtered noise that swells and fades; level = how loud (0 = silent). */
-function dzWind(level){const a=audio();if(!a||muted)return;try{if(!dzWind.n){const len=a.sampleRate*4,b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);let lp=0;for(let i=0;i<len;i++){lp+=((Math.random()*2-1)-lp)*0.05;d[i]=lp*4}
-   const src=a.createBufferSource();src.buffer=b;src.loop=true;const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=520;bp.Q.value=0.8;const g=a.createGain();g.gain.value=0;
-   const lfo=a.createOscillator(),lg=a.createGain();lfo.frequency.value=0.18;lg.gain.value=180;lfo.connect(lg);lg.connect(bp.frequency);lfo.start();
-   src.connect(bp);bp.connect(g);g.connect(busOut('sfx'));src.start();dzWind.n={g}}
-  dzWind.n.g.gain.setTargetAtTime(level,a.currentTime,level>0?0.6:0.08)}catch(e){}}
+/** dzWind(level): the wind, as loud as the shot asks for (the shared WIND, 008_weather_sound.js). */
+function dzWind(level){WIND.set(level)}
 /* ---- the shots, in order. len = seconds; lines = [start, who, text]; Smitty's and your lines wait for a click ---- */
 /** DZ_END: the ending's frames from the game (img/scenes/ending.webp): frames a second, how many, how many per row, its length. */
 const DZ_END={fps:12,n:123,cols:4,T:10.2};
@@ -406,5 +402,5 @@ function dzOver(g,scene){
  g.font='italic 21px '+RYE;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff1c4';g.fillText('♪ '+DZ_SONG[li][0]+' ♪',480,74);g.globalAlpha=1}
 /** The whole scene, ready to play (startAt = a shot's id, to begin partway). */
 const dozenScene=startAt=>new StoryScene({shots:DZ_SHOTS,waits:['smitty','you'],blip:dzBlip,over:dzOver,
- wind:v=>{if(v!==dzWind.last){dzWind.last=v;dzWind(v)}},stop:()=>{dzWind(0);dzWind.last=0}},startAt);
+ wind:dzWind,stop:()=>dzWind(0)},startAt);
 if(window.__TESTMODE)Object.assign(window.__DGX,{dozenScene,DZ_SHOTS});

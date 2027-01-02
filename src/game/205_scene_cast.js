@@ -34,7 +34,7 @@ const BX_IMG = (name, big) => sceneImg('baxter', (big ? 'big_' : '') + name);
 /** One of a scene outlaw's frames: who = 'challenger', 'red', or René as he is in lesson 1–5 ('rene0' … 'rene4'). */
 const OL_IMG = (who, name, big) => sceneImg('outlaw', who + '_' + (big ? 'big_' : '') + name);
 /** Starts every scene picture downloading, so nothing pops in once a scene is running. */
-function sceneLoad() { Object.keys(SCENE_ATLAS).forEach(k => scenePic(k + '.png')); scenePic('cut2.webp'); scenePic('ending.webp'); }
+function sceneLoad() { Object.keys(SCENE_ATLAS).forEach(k => scenePic(k + '.png')); scenePic('cut2.webp'); scenePic('ending.webp'); gunshotLoad(); }
 
 /**
  * TALKERS: one profile per character who talks with a large sprite.
