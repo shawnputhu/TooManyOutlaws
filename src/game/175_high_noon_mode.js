@@ -34,8 +34,8 @@ const noonClone=o=>JSON.parse(JSON.stringify(o));
 /** A duel engine for setup S, with the men named by the level's names when it has them (otherwise by their spots). */
 function noonSim(S,lv){const sim=arSim(noonClone(S));if(lv){sim.bg=lv.bg;sim.lesson=lv.number||0}   // a level's own backdrop; lesson = which of Baxter's lessons this is (0 = none)
  if(lv&&lv.names){const n0=sim.nm;sim.nm=id=>id===AR_YOU?'you':lv.names[id]||n0(id)}return sim}
-/** The saved replays on this device, newest first (30 kept). */
-const noonStore={get(){try{return JSON.parse(localStorage.getItem('dryGulch_noonReplays')||'[]')}catch(e){return []}},set(v){try{localStorage.setItem('dryGulch_noonReplays',JSON.stringify(v.slice(0,30)))}catch(e){}},
+/** The saved replays on this device, newest first. 30 are kept; the ones you've starred (keep) are never the ones dropped. */
+const noonStore={get(){try{return JSON.parse(localStorage.getItem('dryGulch_noonReplays')||'[]')}catch(e){return []}},set(v){let spare=30-v.filter(r=>r.keep).length;try{localStorage.setItem('dryGulch_noonReplays',JSON.stringify(v.filter(r=>r.keep||spare-->0)))}catch(e){}},
  add(r){const a=noonStore.get();a.unshift(r);noonStore.set(a)}};
 /** A fresh setup with the current tuners (from the debug menu) for difficulty diff. */
 function noonNewSet(diff,seed){const T=HN_TUNE.get();return {seed:seed||((Date.now()%100000)+1),diff,g:{...arDefaults(AR_G_T),...T.g},y:{...arDefaults(AR_YOU_T),...T.y},k:{...arDefaults(AR_K_T),...T.k},allow12:false,men:[]}}
@@ -46,6 +46,8 @@ function noonDeal(S,lv){const R=soRand(S.seed);S.men=[];lv.men.forEach(d=>noonAd
 function noonGenerate(n,diff){const S=noonNewSet(diff);const R=soRand(S.seed);S.allow12=n>6;AR_GRID.map(p=>p.id).sort(()=>R()-0.5).slice(0,n).forEach(p=>noonAddMan(S,p,SO_EK[Math.floor(R()*4)],null,SO_SK[Math.floor(R()*6)]));return S}
 /** The stand-in "level" for a generated or loaded duel (just its title; its men are named by their spots). */
 const noonFree=S=>({id:'free',title:'High Noon · '+S.men.length+(S.men.length>1?' men':' man')});
+/** The level a replay was played on, as far as watching it needs: its title and the men's names. */
+const noonLevelOf=(r,S)=>r.lv==='threeway'?SO_LV_THREEWAY:Object.assign(noonFree(S),r.title?{title:String(r.title).slice(0,40)}:{},Array.isArray(r.names)?{names:r.names.map(n=>String(n).slice(0,16))}:{});
 /**
  * Opens High Noon. o.S = a setup to play (from the generator or a code); otherwise Three-way at noon, dealt fresh.
  * o.diff = the difficulty (otherwise the last one picked). Opens on the Wanted posters.
@@ -60,23 +62,23 @@ function noonLearn(){const n=bxDone();bxLearn(n>=BX_LESSONS.length?0:n)}
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
 /** Steps out of the posters: the duel starts, and its recording with it. */
 function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;N.early=null;
- N.rec={v:AR_VER,plat:soPlat(),input:TOUCH?'touch':'mouse',duel:arDuelCode(N.S),lv:N.lv.id,ev:[],at:new Date().toISOString(),last:{}};if(!N.lv.lesson)SAVE.noonStyle=N.inp.style}
+ N.rec={v:AR_VER,plat:soPlat(),input:TOUCH?'touch':'mouse',duel:arDuelCode(N.S),lv:N.lv.id,title:N.lv.title,names:N.lv.names,ev:[],at:new Date().toISOString(),last:{}};if(!N.lv.lesson)SAVE.noonStyle=N.inp.style}
 /** ⟲ redo: this exact duel again from its first step (same seed, same men, the current tuners for the rest). */
 function noonRedo(){if(!NOON)return;const T=HN_TUNE.get();Object.assign(NOON.S.g,arDefaults(AR_G_T),T.g);Object.assign(NOON.S.y,arDefaults(AR_YOU_T),T.y);Object.assign(NOON.S.k,arDefaults(AR_K_T),T.k);noonPlay()}
 /** Again: a level deals a new mix (a new seed); a generated duel keeps its men with a new seed. Back to the posters. */
-function noonRetry(){const N=NOON;if(!N)return;N.S.seed=(N.S.seed*7+13)%1000003+1;if(N.lv.id==='threeway')noonDeal(N.S,SO_LV_THREEWAY);N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='intro';N.rp=null}
+function noonRetry(){const N=NOON;if(!N)return;if(!N.lv.fixed)N.S.seed=(N.S.seed*7+13)%1000003+1;   /* fixed: a shared duel is the very same one every time */if(N.lv.id==='threeway')noonDeal(N.S,SO_LV_THREEWAY);N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='intro';N.rp=null}
 /** Picks a difficulty (remembered), and deals the duel again on it. */
 function noonDiff(k){SAVE.noonDiff=k;try{persist()}catch(e){}if(NOON){NOON.S.diff=k;NOON.sim=noonSim(NOON.S,NOON.lv);NOON.sim.style=NOON.inp.style}}
 /** Watch a replay: rebuild its duel from its code, then fast-forward from step 0 (it's deterministic). */
 function noonWatch(r){if(!r||r.v!==AR_VER){toastT('That replay is from an older version of the rules');return}
- const S=arFromCode(r.duel);if(!NOON||MODE!=='noon')startNoon({S,diff:S.diff,lv:r.lv==='threeway'?SO_LV_THREEWAY:null});const N=NOON;N.S=S;N.lv=r.lv==='threeway'?SO_LV_THREEWAY:noonFree(S);
+ const S=arFromCode(r.duel);if(!NOON||MODE!=='noon')startNoon({S,diff:S.diff,lv:noonLevelOf(r,S)});const N=NOON;N.S=S;N.lv=noonLevelOf(r,S);
  N.rp={r,speed:1,paused:false,i:0,cur:{},end:r.steps||((r.ev.length?r.ev[r.ev.length-1][0]:0)+240),ev:r.ev};N.mode='replay';PAUSED=false;MODE='noon';noonSeek(0)}
 /** A replay's input for a step: every recorded change up to it. */
 function noonRpIn(rp,step){while(rp.i<rp.ev.length&&rp.ev[rp.i][0]<=step){Object.assign(rp.cur,rp.ev[rp.i][1]);rp.i++}return {...rp.cur}}
 /** Rewind the replay and run it silently to step n (lands on the exact frame). */
 function noonSeek(n){const N=NOON,rp=N.rp;N.sim=noonSim(N.S,N.lv);rp.i=0;rp.cur={x:480,y:300,d:false,fire:false,draw:false,de:false,style:'roll'};while(N.sim.step<n&&N.sim.ph!=='done')N.sim.tick(noonRpIn(rp,N.sim.step));N.sim.fx=[];if(N.sim.ph==='done')N.sim.pt=3}
 /** Stop watching: back to that duel's posters. */
-function noonStopReplay(){const N=NOON;if(!N)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='intro'}
+function noonStopReplay(){const N=NOON;if(!N)return;if(N.back){N.back();return}   /* opened from the replays list: back to it */N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='intro'}
 const NOON_SCRUB={x:650,y:41,w:290,h:14};   // the replay's scrub bar (right of the buttons, clear of the result's headline)
 function noonScrubTo(x){const N=NOON;if(!N||!N.rp)return;N.rp.paused=true;noonSeek(Math.round(clamp((x-NOON_SCRUB.x)/NOON_SCRUB.w,0,1)*(N.rp.end+60)))}
 
@@ -117,7 +119,7 @@ function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
    // record only what changed since the last step: [step, {changes}] (that's what keeps replays small)
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
    N.sim.tick(si);inp.draw=false;inp.de=false;
-   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep);if(N.lv.done)N.lv.done(N);   /* a level can do something of its own when it ends (the ladder pays you) */
+   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.win=N.sim.res.win;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep);if(N.lv.done)N.lv.done(N);   /* a level can do something of its own when it ends (the ladder pays you) */
    
     if(N.sim.res.win&&N.lv.id==='threeway'){SAVE.modeDone=SAVE.modeDone||{};if(!SAVE.modeDone.noonWon){SAVE.modeDone.noonWon=true;try{persist()}catch(e){}}}}   /* your first win takes the NEW badge off the menu card */}}
  else if(N.mode==='replay'&&N.rp){if(!N.rp.paused){N.acc+=rdt*N.rp.speed;while(N.acc>=AR_STEP&&N.sim.step<N.rp.end+60){N.acc-=AR_STEP;N.sim.tick(noonRpIn(N.rp,N.sim.step))}}}
@@ -135,7 +137,7 @@ function noonBtn(g,x,y,w,h,label,cb,on){rr(g,x,y,w,h,7);g.fillStyle=on?'#f2c94c'
 function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=performance.now()/1000,live=N.mode==='replay'&&N.rp?N.rp.cur:N.inp,ax=live.x??mx,ay=live.y??my;
  const opt={grid:false,debug:NOON_DBGVIEW,gx:ax,dHeld:!!live.d,replay:N.mode==='replay'&&N.rp?N.rp.r.plat:null};g.save();
  if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}   // Baxter's talking: the yard and the men, moved up clear of his panel; or in place, with the rings and buttons he's pointing at
- else if(N.mode==='intro'){if(N.lv.rung!=null&&sim.men.length>4)drawLadderIntro(g,sim,t,N.lv);else{arDrawIntro(g,sim,t,N.lv);if(N.lv.rung!=null)a2t(g,LADDER[N.lv.rung].line,480,85,14,'#f0dcb0')}
+ else if(N.mode==='intro'){if(sim.men.length>4)drawCrowdIntro(g,sim,t,N.lv);else{arDrawIntro(g,sim,t,N.lv);if(N.lv.line)a2t(g,N.lv.line,480,85,14,'#f0dcb0')}
   // the difficulty, under the posters
   if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}));
   if(!N.lv.lesson&&!noonPadUp()&&bxKnown())button(g,716,8,166,30,'Learn with Baxter',noonLearn,{size:13,r:10,fill:'#9fd0e8'})}   // his lessons, once level 5 is beaten
@@ -152,7 +154,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
    a2t(g,say,Math.max(half,Math.min(960-half,x)),Math.max(70,y-ry-22),32,'#c23b22')}
   else{g.fillStyle='rgba(255,248,236,'+Math.min(1,(sim.pt-fz)/sim.S.g.cut)+')';g.fillRect(0,0,960,540)}}
  else if(sim.ph==='gun')arDrawGun(g,sim,ax,ay,t);
- else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.lv.rung==null&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
+ else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&!N.lv.card&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
  else{arDrawResult(g,sim,t,opt);arDrawBars(g,sim,opt);
   if(!N.lv.lesson&&N.mode==='play'&&sim.pt>0.8){button(g,250,410,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,410,140,42,'Watch replay',()=>{const r=noonStore.get()[0];if(r)noonWatch(r)},{size:15});button(g,570,410,140,42,'Menu',noonExit,{size:16})}}
  g.restore();
@@ -161,7 +163,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
   const S=NOON_SCRUB,f=Math.min(1,sim.step/(rp.end+60));rr(g,S.x,S.y,S.w,S.h,9);g.fillStyle='rgba(20,16,12,0.8)';g.fill();rr(g,S.x,S.y,Math.max(S.h,S.w*f),S.h,9);g.fillStyle='#9fd0e8';g.fill();g.beginPath();g.arc(S.x+S.w*f,S.y+S.h/2,11,0,7);g.fillStyle='#fff8ec';g.fill();
   BTNS.push({x:S.x-10,y:S.y-8,w:S.w+20,h:S.h+16,cb:()=>{NOON.scrub=true;noonScrubTo(mx)},quiet:true});if(rp.paused)a2t(g,'PAUSED',70,56,15,'#9fd0e8','system-ui')}
  // the top-right corner: ⟲ redo and DBG (with debug unlocked), and Menu
- let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':N.lv.rung!=null?'Ladder':'Menu',N.lv.lesson?tutLeave:N.lv.rung!=null?openLadder:noonExit,56);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
+ let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':N.lv.home?N.lv.home.t:'Menu',N.lv.lesson?tutLeave:N.lv.home?N.lv.home.go:noonExit,56);if(N.lv.hud&&N.mode==='play')N.lv.hud(g,N);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
 SCREEN_DRAW.noon=g=>drawNoon(g);
 PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'&&NOON&&(NOON.sim.ph==='tension'||NOON.sim.ph==='gun'||NOON.sim.ph==='cut')&&NOON.mode!=='intro')return;return _c(g)});
 

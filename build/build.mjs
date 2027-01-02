@@ -41,7 +41,7 @@ function parseCode(code, onComment) { return parse(code, { ecmaVersion: 'latest'
  * by what they do rather than where each piece sits. Used to prove stripping changed nothing.
  * @param {object} ast  @returns {string}
  */
-function shape(ast) { return JSON.stringify(ast, (k, v) => (k === 'start' || k === 'end') ? undefined : v); }
+function shape(ast) { return JSON.stringify(ast, (k, v) => (k === 'start' || k === 'end') ? undefined : typeof v === 'bigint' ? v + 'n' : v); }   // (big whole numbers, like 1n, can't go into JSON as they are)
 
 /**
  * Removes every comment from the game code for the version players download (the commented source stays in

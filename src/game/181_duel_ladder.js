@@ -47,12 +47,13 @@ class DuelLadder {
   wear(id) { const f = GUN_FINISHES.find(q => q.id === id) || GUN_FINISHES[0]; if (f.need > this.total) return; this.save.gun = f.id; Object.assign(RAPID_COL, RAPID_PLAIN, f.col); try { persist(); } catch (e) {} }
   /** Starts duel i. The men are always the same; their eyes wander differently every try, so you have to read them, not memorise them. */
   play(i) {
-    const L = LADDER[i], diff = SAVE.noonDiff || (isCasual() ? 'pilgrim' : 'gunslinger'), S = noonNewSet(diff); S.g.tension = L.tension; S.allow12 = L.men.length > 6; L.men.forEach(m => { noonAddMan(S, m.spot, m.e, m.g, m.sp); S.men.at(-1).t.start = L.start; });
-    startNoon({ S, diff, lv: ladderLevel(i) }); this.wear(this.save.gun || 'steel'); }
+    const diff = noonDiffNow(); startNoon({ S: duelSetup(LADDER[i], diff), diff, lv: ladderLevel(i) }); this.wear(this.save.gun || 'steel'); }
 }
 const DUEL_LADDER = new DuelLadder();
+/** The difficulty High Noon is on: the last one picked there, or the one you play the Campaign Trail on. */
+const noonDiffNow = () => SAVE.noonDiff || (isCasual() ? 'pilgrim' : 'gunslinger');
 /** Duel i as a High Noon level: its title, the men's names, and what happens when it's over (out = what you won, for the card). */
-function ladderLevel(i) { const L = LADDER[i], lv = { id: 'ladder:' + L.id, rung: i, title: `${i + 1} · ${L.title}`, names: L.men.map(m => m.n), out: null }; lv.done = N => { lv.out = DUEL_LADDER.finish(i, N.sim, N.S.diff); }; return lv; }
+function ladderLevel(i) { const L = LADDER[i], lv = { id: 'ladder:' + L.id, rung: i, title: `${i + 1} · ${L.title}`, names: L.men.map(m => m.n), line: L.line, idea: L.idea, out: null, card: drawLadderResult, next: ladderNext, home: { t: 'The ladder', go: openLadder } }; lv.done = N => { lv.out = DUEL_LADDER.finish(i, N.sim, N.S.diff); }; return lv; }
 /** Opens the wall. */
 function openLadder() { NOON = null; MODE = 'ladder'; LADDER_UI.t0 = performance.now(); }
 
@@ -105,7 +106,7 @@ SCREEN_DRAW.ladder = g => {
   for (let i = 0; i < LADDER.length; i++) { const x = 36 + (i % 5) * 180, y = 82 + Math.floor(i / 5) * 200; if (D.open(i)) drawPoster(g, i, x, y, W_, H_, t); else { g.fillStyle = 'rgba(246,226,180,0.07)'; g.fillRect(x, y, W_, H_); ladderNail(g, x + W_ / 2, y + 5); } }
   // along the bottom (off while the finishes panel is open)
   const on = !LADDER_UI.guns, B = (x, w, s, cb, fill) => button(g, x, 489, w, 42, s, on ? cb : () => {}, { size: 16, r: 12, fill: fill || '#fff8ec' });
-  B(36, 130, 'Back', () => { SFX.click(); MODE = 'menu'; }); B(178, 200, 'Quick duel', () => { SFX.click(); startNoon(); }); B(390, 200, 'Gun finishes', () => { SFX.click(); LADDER_UI.guns = true; }); if (bxKnown()) B(602, 200, 'Learn with Baxter', noonLearn, '#9fd0e8'); if (LADDER_UI.guns) drawFinishes(g); };
+  B(36, 130, 'Back', () => { SFX.click(); openNoonHome(); }); B(178, 200, 'Gun finishes', () => { SFX.click(); LADDER_UI.guns = true; }); if (LADDER_UI.guns) drawFinishes(g); };
 /** The finishes panel: each gun drawn with its colours, and how many medals it needs. */
 function drawFinishes(g) {
   const D = DUEL_LADDER; BTNS.length = 0; BTNS.push({ x: 0, y: 0, w: 960, h: 540, quiet: true, cb: () => {} }); g.fillStyle = 'rgba(20,10,4,0.72)'; g.fillRect(0, 0, 960, 540); rr(g, 60, 96, 840, 346, 18); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#5a3518'; g.stroke(); txt(g, 'Gun finishes', 480, 130, 28, '#3a2414');
@@ -117,14 +118,14 @@ function drawFinish(g, f, x, y, s) { const V = RAPID_VIEW, now = Object.assign({
 
 /* ------------------------------------------------ the posters before a duel, and the card after it ------------------------------------------------ */
 /** Before a duel: who they are. Up to four men get the full posters High Noon already has; a bigger crowd gets a small card each. */
-function drawLadderIntro(g, sim, t, lv) {
-  const L = LADDER[lv.rung], n = L.men.length, cols = n > 8 ? 6 : n > 6 ? 4 : 3, rows = Math.ceil(n / cols), w = n > 8 ? 142 : 262, h = n > 8 ? 144 : 112; arDrawFrame(g, sim, t, {}); g.fillStyle = 'rgba(20,16,12,0.76)'; g.fillRect(0, 0, 960, 540); a2t(g, lv.title, 480, 40, 32, '#f2c94c'); a2t(g, L.line, 480, 70, 15, '#f0dcb0');
-  sim.men.forEach((m, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), x = 480 + (i % cols - (inRow - 1) / 2) * (w + 10) - w / 2, y = 90 + r * (h + 10), small = n > 8, hate = m.e === 'angry' ? `hates ${m.grudge === AR_YOU ? 'you' : lv.names[m.grudge]}` : SO_EYES[m.e].short;
+function drawCrowdIntro(g, sim, t, lv) {
+  const names = sim.men.map((m, i) => lv.names ? lv.names[i] : sim.nm(i)), n = sim.men.length, cols = n > 8 ? 6 : n > 6 ? 4 : 3, rows = Math.ceil(n / cols), w = n > 8 ? 142 : 262, h = n > 8 ? 144 : 112; arDrawFrame(g, sim, t, {}); g.fillStyle = 'rgba(20,16,12,0.76)'; g.fillRect(0, 0, 960, 540); a2t(g, lv.title, 480, 40, 32, '#f2c94c'); if (lv.line) a2t(g, lv.line, 480, 70, 15, '#f0dcb0');
+  sim.men.forEach((m, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), x = 480 + (i % cols - (inRow - 1) / 2) * (w + 10) - w / 2, y = 90 + r * (h + 10), small = n > 8, hate = m.e === 'angry' ? `hates ${m.grudge === AR_YOU ? 'you' : names[m.grudge]}` : SO_EYES[m.e].short;
     g.fillStyle = '#f0dcb0'; g.fillRect(x, y, w, h); g.lineWidth = 3; g.strokeStyle = SO_SPD[m.spd].col; g.strokeRect(x, y, w, h); const px = small ? x + 36 : x + 46, ry = small ? y + 46 : y + 50; hnMan(g, AR_LOOKS[i], px, small ? y + 82 : y + 92, small ? 2.9 : 3.5, { shadow: false, spr: arSpr(m.spd, i), arm: true, armCol: SO_SPD[m.spd].col });
-    soRing3(g, small ? x + 98 : x + 112, ry, small ? 19 : 20, { nerve: 0.25 }, { eye: 'you', type: m.e, fill: 0.25, spd: m.spd }, t); if (small) { a2t(g, lv.names[i], x + w / 2, y + 101, 15, '#3a2414'); a2t(g, `${SO_EYES[m.e].name} · ${SO_SPD[m.spd].name}`, x + w / 2, y + 119, 11, '#3a2414', 'system-ui'); a2t(g, hate, x + w / 2, y + 135, 11, '#3a2414', 'system-ui'); }
-    else { a2t(g, lv.names[i], x + 146, y + 26, 16, '#3a2414', RYE, 'left'); a2t(g, SO_EYES[m.e].name, x + 146, y + 48, 13, SO_EYES[m.e].col, 'system-ui', 'left'); a2t(g, SO_SPD[m.spd].name, x + 146, y + 66, 13, '#3a2414', 'system-ui', 'left'); a2t(g, hate, x + w / 2, y + 101, 12, '#3a2414', 'system-ui'); } });
-  a2t(g, L.idea, 480, 408, 16, '#9fd0e8'); arDrawBars(g, sim, {}); }
-PIPES.drawCrosshair.around('181_ladder#cross', 7806, function (next, g) { if (MODE === 'ladder') return; return next(g); });
+    soRing3(g, small ? x + 98 : x + 112, ry, small ? 19 : 20, { nerve: 0.25 }, { eye: 'you', type: m.e, fill: 0.25, spd: m.spd }, t); if (small) { a2t(g, names[i], x + w / 2, y + 101, 15, '#3a2414'); a2t(g, `${SO_EYES[m.e].name} · ${SO_SPD[m.spd].name}`, x + w / 2, y + 119, 11, '#3a2414', 'system-ui'); a2t(g, hate, x + w / 2, y + 135, 11, '#3a2414', 'system-ui'); }
+    else { a2t(g, names[i], x + 146, y + 26, 16, '#3a2414', RYE, 'left'); a2t(g, SO_EYES[m.e].name, x + 146, y + 48, 13, SO_EYES[m.e].col, 'system-ui', 'left'); a2t(g, SO_SPD[m.spd].name, x + 146, y + 66, 13, '#3a2414', 'system-ui', 'left'); a2t(g, hate, x + w / 2, y + 101, 12, '#3a2414', 'system-ui'); } });
+  if (lv.idea) a2t(g, lv.idea, 480, 408, 16, '#9fd0e8'); arDrawBars(g, sim, {}); }
+PIPES.drawCrosshair.around('181_ladder#cross', 7806, function (next, g) { if (NOON_MENUS.includes(MODE)) return; return next(g); });
 /** After the recap: the verdict, the medals stamped on one by one, the money counting up, and where to next. T = seconds since the card came up. */
 function drawLadderResult(g, N, R) {
   const o = N.lv.out, T = R.t, L = LADDER[N.lv.rung], last = R.shots.find(q => q.tgt === AR_YOU && !q.miss); g.fillStyle = 'rgba(20,12,6,0.55)'; g.fillRect(0, 0, 960, 540); const k = Math.min(1, T / 0.22), pop = 1 + 0.18 * (1 - k) * (1 - k); g.save(); g.translate(480, 250); g.scale(pop, pop); rr(g, -350, -186, 700, 372, 20); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 6; g.strokeStyle = o.win ? '#b5871f' : '#9a1f18'; g.stroke();
@@ -139,3 +140,5 @@ function ladderNext(N) { const o = N.lv.out, again = { t: 'Again', go: noonRetry
 PIPES.update.after('181_ladder#sounds', 7811, function () { const N = NOON, R = N && N.recap; if (MODE !== 'noon' || !N || N.lv.rung == null || !R || !R.over || !N.lv.out) return; const o = N.lv.out; o.snd = o.snd || 0;
   const due = [...o.got.map((g, i) => [0.45 + i * 0.3, g && (() => { noise(0.06, 500, 0.3); tone(880 + i * 180, 0.16, 'triangle', 0.12); vib(12); })]), [1.35, o.win && (() => { for (let k = 0; k < 6; k++) setTimeout(() => tone(1500 + k * 90, 0.05, 'square', 0.05), k * 90); })]]; while (o.snd < due.length && R.t >= due[o.snd][0]) { if (due[o.snd][1]) due[o.snd][1](); o.snd++; } });
 if (window.__TESTMODE) Object.assign(window.__DGX, { LADDER, DUEL_LADDER, openLadder, LADDER_UI, ladderNext, GUN_FINISHES, medalPic, drawFinish });
+PAD_VIEWS.ladder = () => { const D = DUEL_LADDER, i = D.next, b = (t, go) => ({ t, s: '', c: 'small', go: () => { SFX.click(); go(); } });   // the wall: straight to the next duel, or tap any poster
+  return [[{ t: 'Duel ' + (i + 1), s: LADDER[i].title, c: 'act', go: () => { SFX.click(); LADDER_UI.guns = false; D.play(i); } }], [b('Gun finishes', () => { LADDER_UI.guns = !LADDER_UI.guns; }), b('Back', () => { LADDER_UI.guns = false; openNoonHome(); })]]; };

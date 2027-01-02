@@ -44,7 +44,7 @@ function drawRecap(g, t) {
     // (along the top, because the nearest men stand at the very bottom)
     const [a, b] = R.words(e), up = (1 - Math.min(1, R.t / 0.15)) * -20; rr(g, 130, 12 + up, 740, 86, 16); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#5a3518'; g.stroke();
     txt(g, a, 510, 42 + up, 28, '#3a2414'); sans(g, b, 510, 74 + up, 17, '#5a3a1c', 'center', 700); rr(g, 142, 24 + up, 62, 62, 31); g.fillStyle = '#5a3518'; g.fill(); txt(g, `${R.i + 1}/${R.shots.length}`, 173, 56 + up, 20, '#f2c94c');
-  } else if (N.lv.rung != null && N.lv.out) drawLadderResult(g, N, R);   // a ladder duel has its own card: medals and pay (181)
+  } else if (N.lv.card) N.lv.card(g, N, R);   // the ladder and Endless have their own cards (181, 184)
   else {
     // the verdict
     const res = N.sim.res, k = Math.min(1, R.t / 0.22), pop = 1 + 0.18 * (1 - k) * (1 - k), last = R.shots.find(q => q.tgt === AR_YOU && !q.miss), by = last && R.name(last.by);
