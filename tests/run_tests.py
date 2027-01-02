@@ -32,6 +32,8 @@ window.__TESTMODE = true;
   window.clearTimeout = id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); };
   const runDue = () => { for (;;) { timers.sort((a, b) => a.at - b.at || a.id - b.id); const t = timers[0]; if (!t || t.at > T) break; timers.shift(); try { typeof t.fn === 'function' ? t.fn(...t.args) : 0; } catch (e) { console.error(e); } } };
   window.__adv = ms => { T += ms; runDue(); };
+  // sets the clock to an exact moment, for a picture of something that never stops moving (breathing, cloth in the wind)
+  window.__clockAt = ms => { T = ms; };
   const D0 = Date.UTC(2026, 11, 20, 17, 0, 0), RD = Date;
   class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(D0); } static now() { return D0; } }
   window.Date = FD;
@@ -430,7 +432,7 @@ async def t_modes(b, port):
     r = await pg.evaluate("() => { const X = window.__DGX; X.testStart(0); window.__step(120); return window.__DG.MODE; }")
     record('smoke: Test lab', not pg.errs, f'{r} {pg.errs[:2]}')
     for tier in range(4):
-        await pg.evaluate(f"() => {{ const X = window.__DGX; X.dbgEnding({tier}, false); const E = X.getEnding(); E.scene = 2; E.st = 3; }}")
+        await pg.evaluate(f"() => {{ const X = window.__DGX; X.dbgEnding({tier}, false); const E = X.getEnding(); E.scene = 2; E.st = 3; window.__clockAt(600000); }}")   # always the same moment: the hunter breathes and his poncho blows, so a different moment is a different picture
         ok, info = await shot(pg, f'ending{tier}'); record(f'screen: ending {tier} matches baseline', ok and not pg.errs, info)
     r = await pg.evaluate("() => { const X = window.__DGX; X.creditsStart(); window.__step(300); return window.__DG.MODE; }")
     record('smoke: credits roll', not pg.errs, f'{r} {pg.errs[:2]}')
