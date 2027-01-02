@@ -8626,10 +8626,10 @@ function noonGenerate(n,diff){const S=noonNewSet(diff);const R=soRand(S.seed);S.
 const noonFree=S=>({id:'free',title:'High Noon · '+S.men.length+(S.men.length>1?' men':' man')});
 function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||'gunslinger';let S=o.S,lv;
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
- NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false};
+ NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null};
  gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
-function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;
+function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;N.early=null;
  N.rec={v:AR_VER,plat:soPlat(),input:TOUCH?'touch':'mouse',duel:arDuelCode(N.S),lv:N.lv.id,ev:[],at:new Date().toISOString(),last:{}};if(!N.lv.lesson)SAVE.noonStyle=N.inp.style}
 function noonRedo(){if(!NOON)return;const T=HN_TUNE.get();Object.assign(NOON.S.g,arDefaults(AR_G_T),T.g);Object.assign(NOON.S.y,arDefaults(AR_YOU_T),T.y);Object.assign(NOON.S.k,arDefaults(AR_K_T),T.k);noonPlay()}
 function noonRetry(){const N=NOON;if(!N)return;N.S.seed=(N.S.seed*7+13)%1000003+1;if(N.lv.id==='threeway')noonDeal(N.S,SO_LV_THREEWAY);N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='intro';N.rp=null}
@@ -8645,10 +8645,16 @@ function noonScrubTo(x){const N=NOON;if(!N||!N.rp)return;N.rp.paused=true;noonSe
 const NOON_FINGER=26;
 function noonAssist(sim,inp){if(sim.hitAt(inp.x,inp.y))return;let best=null,bd=NOON_FINGER;for(const m of sim.men){if(!m.alive)continue;const z=stZoom(m.x,m.foot,m.s,AR_GZ),x=clamp(inp.x,z.x-5*z.s,z.x+5*z.s),y=clamp(inp.y,z.foot-20*z.s,z.foot-2*z.s),d=Math.hypot(x-inp.x,y-inp.y);if(d<bd){bd=d;best=[x,y]}}
  if(best){inp.x=Math.round(best[0]);inp.y=Math.round(best[1])}}
+function noonReadyIn(sim){const G=sim.S.g;return sim.ph==='cut'?G.freeze+G.cut-sim.pt+sim.nextShot:sim.ph==='gun'?sim.nextShot-sim.pt:Infinity}
+function noonEarly(){const N=NOON,sim=N.sim,n=sim.shots.length;
+ if(!fOn('buffer')||sim.youDead||n>=12||!(sim.ph==='cut'||(sim.ph==='gun'&&n%6===0)))return;
+ const still=()=>NOON===N&&N.sim===sim&&N.mode==='play'&&!sim.youDead&&sim.shots.length===n&&!tutTalking();
+ EARLY.offer({readyIn:()=>noonReadyIn(sim)-AR_STEP*2,still,go:()=>{N.early=n}},Infinity,earlyKept,earlyNo)}
 function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
  if(N.mode==='play'){N.acc+=rdt;while(N.acc>=AR_STEP){N.acc-=AR_STEP;const inp=N.inp;
    if(N.sim.ph==='tension'){const w=soCamIn(N.sim.cam,mx,my);inp.x=Math.round(w[0]);inp.y=Math.round(w[1])}else{inp.x=Math.round(mx);inp.y=Math.round(my)}
-   inp.d=!!(keys.KeyD||N.handBtn);inp.fire=!!(N.held||(N.sim.ph==='gun'&&(keys.Space||keys.KeyA)));
+   inp.d=!!(keys.KeyD||N.handBtn);if(N.early!=null&&N.sim.shots.length!==N.early)N.early=null;
+   inp.fire=!!(N.held||N.early!=null||(N.sim.ph==='gun'&&(keys.Space||keys.KeyA)));
    if(TOUCH&&inp.fire&&N.sim.ph==='gun')noonAssist(N.sim,inp);
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
    N.sim.tick(si);inp.draw=false;inp.de=false;
@@ -8692,7 +8698,7 @@ function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.r
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=400&&mx<=520&&my>=492){N.handBtn=true;return}
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=540&&mx<=660&&my>=492){N.inp.draw=true;return}
  if(sim.ph==='tension'||sim.ph==='done')return;
- N.held=true}
+ N.held=true;noonEarly()}
 const noonOn=()=>MODE==='noon'&&NOON&&!SETT;
 cv.addEventListener('mousedown',e=>{if(!noonOn()||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();grabFocus();toLocal(e);audio();if(clickUI())return;noonPress()},true);
 cv.addEventListener('mousemove',e=>{if(MODE==='noon'&&NOON&&NOON.scrub){toLocal(e);noonScrubTo(mx)}});
@@ -8706,7 +8712,7 @@ PIPES.onKey.around('175_noon_keys',7801,function(_k,code){if(MODE!=='noon'||!NOO
  const d=N.lv.lesson?-1:['Digit1','Digit2','Digit3'].indexOf(code);
  if(N.mode==='intro'){if(d>=0){N.inp.style=SO_KEYS[d];sim.style=N.inp.style}else if(code==='Space'||code==='Enter')noonPlay();return}
  if(d>=0){if(sim.ph==='tension')N.inp.style=SO_KEYS[d]}
- else if(code==='Space'||code==='KeyA'){if(sim.ph==='tension'){if(sim.D.gaze)N.inp.draw=true}else if(sim.ph==='done'&&sim.pt>0.8&&!N.lv.lesson)noonRetry()}
+ else if(code==='Space'||code==='KeyA'){if(sim.ph==='tension'){if(sim.D.gaze)N.inp.draw=true}else if(sim.ph==='done'){if(sim.pt>0.8&&!N.lv.lesson)noonRetry()}else noonEarly()}
  else if(code==='KeyE')N.inp.de=deadEyeOn();else if(N.lv.lesson)return;else if(code==='KeyR'&&sim.ph==='done')noonRetry();else if(code==='KeyW'&&sim.ph==='done'){const r=noonStore.get()[0];if(r)noonWatch(r)}});
 function noonCopy(text,msg){try{navigator.clipboard.writeText(text);toastT(msg)}catch(e){prompt('Copy this:',text)}}
 function drawNoonDebug(g){const L=(s,y)=>sans(g,s,60,y,14,'#9fd0e8','left',800);outlined(g,'High Noon',480,74,22,'#f2c94c');
@@ -9245,7 +9251,7 @@ function htEarly(both) {
 }
 PIPES.update.after('190_early_press#tick', 19003, function (rdt) { if (!PAUSED) EARLY.update(rdt || 1 / 60); });
 PIPES.render.after('190_early_press#brackets', 19004, function () {
-  if (!EARLY.kept || PAUSED || (MODE !== 'play' && MODE !== 'hotel')) return;
+  if (!EARLY.kept || PAUSED || (MODE !== 'play' && MODE !== 'hotel' && MODE !== 'noon')) return;
   const f = EARLY.progress, d = 20 + 22 * (1 - f * f), leg = 9, g = ctx;
   g.save(); g.lineCap = 'round';
   for (const [c, w] of [['rgba(43,29,20,0.7)', 7], ['#f2c94c', 3.5]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath();
@@ -9796,5 +9802,5 @@ PIPES.drawTrailPop.around('225_baxter_trail#pop', 9501, function (next, g, k) { 
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, playDozen });
 
 })();
-</script><script>window.DG_APP_VERSION='20270102-0414';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20270102-0730';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

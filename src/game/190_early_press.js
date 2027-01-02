@@ -6,7 +6,8 @@
        shot goes (Shawn's pick, option C, Jan 1).
      · Pressed far too early: a dull tick, so you still know the game heard you.
    Ducking, swapping, or pressing again replaces or drops a remembered shot; only ONE is ever kept, so the guns never
-   run on by themselves. It works in the Campaign Trail, the range, the lessons and the Hotel.
+   run on by themselves. It works in the Campaign Trail, the range, the lessons and the Hotel,
+   and in High Noon while your guns are still coming up (noonEarly in 175).
 
    A reusable pile: the EarlyPress class knows nothing about guns. The adapters below tell it what "ready" means here.
    Not included: the bow (you hold to draw it), the Gatling (you hold the trigger) and the daggers (their own timing).
@@ -92,7 +93,7 @@ function htEarly(both) {
 PIPES.update.after('190_early_press#tick', 19003, function (rdt) { if (!PAUSED) EARLY.update(rdt || 1 / 60); });
 // The brackets: four corners that start wide and snap in on the crosshair, faster and faster, landing as the gun fires.
 PIPES.render.after('190_early_press#brackets', 19004, function () {
-  if (!EARLY.kept || PAUSED || (MODE !== 'play' && MODE !== 'hotel')) return;
+  if (!EARLY.kept || PAUSED || (MODE !== 'play' && MODE !== 'hotel' && MODE !== 'noon')) return;
   const f = EARLY.progress, d = 20 + 22 * (1 - f * f), leg = 9, g = ctx;   // d = how far out the corners are, leg = the length of each arm
   g.save(); g.lineCap = 'round';
   for (const [c, w] of [['rgba(43,29,20,0.7)', 7], ['#f2c94c', 3.5]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath();

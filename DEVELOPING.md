@@ -51,7 +51,8 @@ tiny fake context, with no game at all.
 anything drawn after it can't be seen. Draw with a lower order. The `seen` test group checks what the player really sees.
 
 **Early presses** (`src/game/190_early_press.js`): one shot pressed a moment too soon is remembered and fired when the gun is
-ready. A weapon joins in by having `readyIn(ctx, state)` (seconds until it can fire). Dead-eye has one master switch,
+ready. A weapon joins in by having `readyIn(ctx, state)` (seconds until it can fire). High Noon joins in through `noonEarly()`
+(`175_high_noon_mode.js`): it holds "fire" down in the recorded input, so replays still match. Dead-eye has one master switch,
 `deadEyeOn()` (tuner `deOn`, off by default): check it, or `GAME_MODES.uses('deadEye')`, anywhere Dead-eye shows or acts.
 
 Outlaws work the same way. `game/systems/OutlawBehaviours.js` is a state machine: one behaviour per state (appear, active,

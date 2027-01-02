@@ -300,6 +300,26 @@ async def t_falls(b, port):
         X.noonAssist(q, near); X.noonAssist(q, far); X.noonAssist(q, on); const h = q.hitAt(near.x, near.y); out.nearCounts = !!h && h.i === m.i; out.farDoesnt = !q.hitAt(far.x, far.y); out.onIsLeftAlone = on.x === m.x && on.y === y; return out; }""")
     record('falls: shot men react, fall and thud; the wind holds its breath; the recap tells every shot; a near miss by finger counts', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
+async def t_noon_early(b, port):
+    """High Noon: one press while the guns are coming up fires one shot, on the first step the gun is ready, where you're aiming by then; the same for gun 2; the replay matches."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, N = () => X.noonGet(), q = () => N().sim;
+        const toCut = () => { X.startNoon({ diff: 'gunslinger' }); X.noonPlay(); X.setMX(300, 200); window.__step(10); N().inp.draw = true; for (let i = 0; i < 10 && q().ph !== 'cut'; i++) window.__step(1); };
+        const tap = () => { X.noonPress(); N().held = false; };   // pressed and let go at once
+        toCut(); out.cut = q().ph === 'cut'; tap(); out.kept = !!X.EARLY.kept; X.render(); X.setMX(420, 210); const ready = q().nextShot;
+        for (let i = 0; i < 90 && !q().shots.length; i++) window.__step(1); const s = q().shots[0];
+        out.fired = !!s; out.onTheStep = !!s && s.t >= ready && s.t - ready < 1 / 60 + 1e-6; out.latestAim = !!s && s.ax === 420 && s.ay === 210;
+        window.__step(20); out.justOne = q().shots.length === 1 && N().early === null && !X.EARLY.kept;
+        toCut(); X.onKey('Space'); for (let i = 0; i < 90 && !q().shots.length; i++) window.__step(1); window.__step(15); out.key = q().shots.length === 1;
+        toCut(); X.noonPress(); for (let i = 0; i < 90 && !q().shots.length; i++) window.__step(1); N().held = false; window.__step(20); out.heldIsNotTwo = q().shots.length === 1;
+        // gun 2: hold for six, let go, tap while the second gun comes up
+        toCut(); q().men.forEach(m => { m.t1 = m.t2 = m.t3 = 99; }); N().held = true; for (let i = 0; i < 300 && q().shots.length < 6; i++) window.__step(1); N().held = false; window.__step(2); out.six = q().shots.length === 6; tap(); const r2 = q().nextShot; window.__step(40);
+        out.gun2 = q().shots.length === 7 && q().shots[6].t - r2 < 1 / 60 + 1e-6;
+        // the replay plays the same duel
+        toCut(); tap(); for (let i = 0; i < 3000 && q().ph !== 'done'; i++) window.__step(1); const live = JSON.stringify(q().shots) + JSON.stringify(q().res.log);
+        X.noonWatch(X.noonStore.get()[0]); for (let i = 0; i < 3000 && q().ph !== 'done'; i++) window.__step(1); out.replay = JSON.stringify(q().shots) + JSON.stringify(q().res.log) === live; return out; }""")
+    record('noon-early: a press while the guns come up fires the moment yours is ready', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
 async def t_boot(b, port):
     pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
     ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
@@ -561,7 +581,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('batchb', t_batch_b), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('noon-early', t_noon_early), ('batchb', t_batch_b), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

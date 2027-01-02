@@ -22,7 +22,8 @@
 /** NOON = the High Noon run on screen: S = the duel's setup (what a duel code holds), lv = the level (or a generated
  *  duel's stand-in), sim = the duel engine running it, mode = 'intro' | 'play' | 'replay', inp = this step's input,
  *  acc = time not yet stepped, rec = the replay being recorded, rp = the replay being watched, held = fire held
- *  (mouse or finger), handBtn = the Hand button held, scrub = dragging the replay's scrub bar. */
+ *  (mouse or finger), handBtn = the Hand button held, scrub = dragging the replay's scrub bar, early = an early press
+ *  being carried out: how many shots you'd fired when you pressed, or null (see noonEarly). */
 let NOON=null;
 /** The debug view (each man's notches, eyes and targets; the rule behind each shot on the result). */
 let NOON_DBGVIEW=false;
@@ -50,12 +51,12 @@ const noonFree=S=>({id:'free',title:'High Noon · '+S.men.length+(S.men.length>1
  */
 function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||'gunslinger';let S=o.S,lv;
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
- NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false};
+ NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null};
  gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
 /** Back to the main menu. */
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
 /** Steps out of the posters: the duel starts, and its recording with it. */
-function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;
+function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;N.early=null;
  N.rec={v:AR_VER,plat:soPlat(),input:TOUCH?'touch':'mouse',duel:arDuelCode(N.S),lv:N.lv.id,ev:[],at:new Date().toISOString(),last:{}};if(!N.lv.lesson)SAVE.noonStyle=N.inp.style}
 /** ⟲ redo: this exact duel again from its first step (same seed, same men, the current tuners for the rest). */
 function noonRedo(){if(!NOON)return;const T=HN_TUNE.get();Object.assign(NOON.S.g,arDefaults(AR_G_T),T.g);Object.assign(NOON.S.y,arDefaults(AR_YOU_T),T.y);Object.assign(NOON.S.k,arDefaults(AR_K_T),T.k);noonPlay()}
@@ -84,12 +85,31 @@ const NOON_FINGER=26;
  */
 function noonAssist(sim,inp){if(sim.hitAt(inp.x,inp.y))return;let best=null,bd=NOON_FINGER;for(const m of sim.men){if(!m.alive)continue;const z=stZoom(m.x,m.foot,m.s,AR_GZ),x=clamp(inp.x,z.x-5*z.s,z.x+5*z.s),y=clamp(inp.y,z.foot-20*z.s,z.foot-2*z.s),d=Math.hypot(x-inp.x,y-inp.y);if(d<bd){bd=d;best=[x,y]}}
  if(best){inp.x=Math.round(best[0]);inp.y=Math.round(best[1])}}
+// ================= firing before your gun is up =================
+/**
+ * Seconds until your gun can fire. During the whip-cut that's the rest of the freeze and the cut, plus your draw; in the
+ * gun view it's whatever is left of your draw (or of the second gun coming up).
+ */
+function noonReadyIn(sim){const G=sim.S.g;return sim.ph==='cut'?G.freeze+G.cut-sim.pt+sim.nextShot:sim.ph==='gun'?sim.nextShot-sim.pt:Infinity}
+/**
+ * You pressed fire. If a gun is still coming up (the first, or the second after six shots), the press is remembered with
+ * the same EarlyPress the other modes use (190), so it clicks and shows the gold brackets, and goes off the moment the
+ * gun is ready, wherever you're aiming by then. One press = one shot, even if you've let go.
+ * It works by holding "fire" down for you in the recorded input; the rules don't change, so old replays still play.
+ */
+function noonEarly(){const N=NOON,sim=N.sim,n=sim.shots.length;
+ if(!fOn('buffer')||sim.youDead||n>=12||!(sim.ph==='cut'||(sim.ph==='gun'&&n%6===0)))return;
+ // forget it if the duel changed, you were shot, a held button already fired it, or Baxter stops the duel to talk
+ const still=()=>NOON===N&&N.sim===sim&&N.mode==='play'&&!sim.youDead&&sim.shots.length===n&&!tutTalking();
+ // handed over two steps ahead, so the very step the gun is ready already has "fire" down
+ EARLY.offer({readyIn:()=>noonReadyIn(sim)-AR_STEP*2,still,go:()=>{N.early=n}},Infinity,earlyKept,earlyNo)}
 // ================= the clock: fixed 60 steps a second =================
 function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
  if(N.mode==='play'){N.acc+=rdt;while(N.acc>=AR_STEP){N.acc-=AR_STEP;const inp=N.inp;
    // the pointer → the world point under it (only the tension view leans in); D or the Hand button = hand held
    if(N.sim.ph==='tension'){const w=soCamIn(N.sim.cam,mx,my);inp.x=Math.round(w[0]);inp.y=Math.round(w[1])}else{inp.x=Math.round(mx);inp.y=Math.round(my)}
-   inp.d=!!(keys.KeyD||N.handBtn);inp.fire=!!(N.held||(N.sim.ph==='gun'&&(keys.Space||keys.KeyA)));
+   inp.d=!!(keys.KeyD||N.handBtn);if(N.early!=null&&N.sim.shots.length!==N.early)N.early=null;   // the remembered shot has gone off
+   inp.fire=!!(N.held||N.early!=null||(N.sim.ph==='gun'&&(keys.Space||keys.KeyA)));
    if(TOUCH&&inp.fire&&N.sim.ph==='gun')noonAssist(N.sim,inp);
    // record only what changed since the last step: [step, {changes}] (that's what keeps replays small)
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
@@ -148,7 +168,7 @@ function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.r
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=400&&mx<=520&&my>=492){N.handBtn=true;return}
  if(sim.ph==='tension'&&sim.D.gaze&&mx>=540&&mx<=660&&my>=492){N.inp.draw=true;return}
  if(sim.ph==='tension'||sim.ph==='done')return;
- N.held=true}
+ N.held=true;noonEarly()}
 const noonOn=()=>MODE==='noon'&&NOON&&!SETT;
 // mouse: High Noon takes the click before the game's own handler (buttons first, then noonPress)
 cv.addEventListener('mousedown',e=>{if(!noonOn()||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();grabFocus();toLocal(e);audio();if(clickUI())return;noonPress()},true);
@@ -166,7 +186,7 @@ PIPES.onKey.around('175_noon_keys',7801,function(_k,code){if(MODE!=='noon'||!NOO
  const d=N.lv.lesson?-1:['Digit1','Digit2','Digit3'].indexOf(code);
  if(N.mode==='intro'){if(d>=0){N.inp.style=SO_KEYS[d];sim.style=N.inp.style}else if(code==='Space'||code==='Enter')noonPlay();return}
  if(d>=0){if(sim.ph==='tension')N.inp.style=SO_KEYS[d]}
- else if(code==='Space'||code==='KeyA'){if(sim.ph==='tension'){if(sim.D.gaze)N.inp.draw=true}else if(sim.ph==='done'&&sim.pt>0.8&&!N.lv.lesson)noonRetry()}
+ else if(code==='Space'||code==='KeyA'){if(sim.ph==='tension'){if(sim.D.gaze)N.inp.draw=true}else if(sim.ph==='done'){if(sim.pt>0.8&&!N.lv.lesson)noonRetry()}else noonEarly()}
  else if(code==='KeyE')N.inp.de=deadEyeOn();else if(N.lv.lesson)return;else if(code==='KeyR'&&sim.ph==='done')noonRetry();else if(code==='KeyW'&&sim.ph==='done'){const r=noonStore.get()[0];if(r)noonWatch(r)}});
 
 // ================= High Noon's page in the debug menu =================
