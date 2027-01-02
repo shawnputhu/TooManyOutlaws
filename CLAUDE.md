@@ -17,7 +17,7 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   `python3 tests/test_tmo.py`, then update `index.html` and any new files.
 - **Shawn's notes** are in that artifact's database, collection `threads`: work on the ones with `state: "ready"`, and answer inside the thread
   (the README says how). Notes from before the move are in the artifact's `old-notes.json`. The old page is kept as `old.html`.
-- The Hub holds at most 512 files (467 now), so frames and sprites are packed into one picture each.
+- The Hub holds at most 512 files (470 now), so frames and sprites are packed into one picture each.
 - Shawn usually reviews the Hub **on his phone in portrait**, so every Hub control has to fit a narrow screen.
 
 ## How Shawn wants to work
