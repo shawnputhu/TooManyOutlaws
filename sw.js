@@ -1,5 +1,5 @@
 // Too Many Outlaws service worker: game files cached for offline play, always checks for a newer game when online.
-const V='dg-20270102-0753',CORE=["./", "index.html", "manifest.webmanifest", "fonts/rye.woff2", "tmo-icon-192.png", "tmo-icon-512.png", "tmo-icon-maskable-512.png", "tmo-apple-touch-icon.png", "tmo-favicon.png", "img/scenes/baxter.png", "img/scenes/outlaw.png", "img/scenes/dozen.png", "img/scenes/shack.png", "img/scenes/cut2.webp", "img/scenes/ending.webp"];
+const V='dg-20270102-0759',CORE=["./", "index.html", "manifest.webmanifest", "fonts/rye.woff2", "tmo-icon-192.png", "tmo-icon-512.png", "tmo-icon-maskable-512.png", "tmo-apple-touch-icon.png", "tmo-favicon.png", "img/scenes/baxter.png", "img/scenes/outlaw.png", "img/scenes/dozen.png", "img/scenes/shack.png", "img/scenes/cut2.webp", "img/scenes/ending.webp"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('dg-')&&k!==V&&k!=='dg-audio').map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==location.origin)return;

@@ -7626,7 +7626,7 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  mnCard(g,128,268,224,74,'Shooting Range',SAVE.rangeBest?`Best trial ${money(SAVE.rangeBest)}`:'Lessons & practice','#9fd0e8','range',()=>openLoadout(startRange),{size:18});
  mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>openCounter({from:'menu'}),{size:18});
  mnCard(g,608,268,224,74,'Journal',journalSub(),'#d9a66b','journal',openJournal,{size:18});
- const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',()=>{SFX.click();startNoon()}]);if(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
+ const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',()=>{SFX.click();openLadder()}]);if(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
  if(M.length){sans(g,'MORE WAYS TO PLAY',480,364,11,'#f6e7c8','center',900);const n=M.length,w=Math.min(224,(924-(n-1)*12)/n),gap=n>3?12:16,x0=480-(n*w+(n-1)*gap)/2;let revealing=null;
   M.forEach(([k,nm,sb,c,cb],i)=>{let x=x0+i*(w+gap),y=378,o={size:17,right:n>3&&!mnPlayed(k)?24:0};const fresh_=!mnRevealed(k)&&!DBG.unlocked;
    if(fresh_&&!revealing){revealing=k;MENU_NEW.rev=MENU_NEW.rev&&MENU_NEW.rev.k===k?MENU_NEW.rev:{k,t0:now};const rt=(now-MENU_NEW.rev.t0)/1000,d=Math.max(0,Math.min(1,(rt-0.6)/0.45));if(rt<0.02)SFX.click();if(d<=0)return;y=378-(1-(1-Math.pow(1-d,2)))*90;o.glow=0.5+0.5*Math.sin(rt*4);o.shine=rt>1.1?((rt-1.1)%1.6)/1.6:null;
@@ -8645,7 +8645,7 @@ function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
    if(TOUCH&&inp.fire&&N.sim.ph==='gun')noonAssist(N.sim,inp);
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
    N.sim.tick(si);inp.draw=false;inp.de=false;
-   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep);
+   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep);if(N.lv.done)N.lv.done(N);
     if(N.sim.res.win&&N.lv.id==='threeway'){SAVE.modeDone=SAVE.modeDone||{};if(!SAVE.modeDone.noonWon){SAVE.modeDone.noonWon=true;try{persist()}catch(e){}}}}    }}
  else if(N.mode==='replay'&&N.rp){if(!N.rp.paused){N.acc+=rdt*N.rp.speed;while(N.acc>=AR_STEP&&N.sim.step<N.rp.end+60){N.acc-=AR_STEP;N.sim.tick(noonRpIn(N.rp,N.sim.step))}}}
  else{N.acc=0;N.sim.pt+=0}
@@ -8656,7 +8656,7 @@ function noonBtn(g,x,y,w,h,label,cb,on){rr(g,x,y,w,h,7);g.fillStyle=on?'#f2c94c'
 function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=performance.now()/1000,live=N.mode==='replay'&&N.rp?N.rp.cur:N.inp,ax=live.x??mx,ay=live.y??my;
  const opt={grid:false,debug:NOON_DBGVIEW,gx:ax,dHeld:!!live.d,replay:N.mode==='replay'&&N.rp?N.rp.r.plat:null};g.save();
  if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}
- else if(N.mode==='intro'){arDrawIntro(g,sim,t,N.lv);
+ else if(N.mode==='intro'){if(N.lv.rung!=null&&sim.men.length>4)drawLadderIntro(g,sim,t,N.lv);else{arDrawIntro(g,sim,t,N.lv);if(N.lv.rung!=null)a2t(g,LADDER[N.lv.rung].line,480,85,14,'#f0dcb0')}
   if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}));
   if(!N.lv.lesson&&!noonPadUp()&&bxKnown())button(g,716,8,166,30,'Learn with Baxter',noonLearn,{size:13,r:10,fill:'#9fd0e8'})}
  else if(sim.ph==='tension'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,opt);if(sim.D.rings)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);if(opt.debug)arDrawDebug(g,sim);
@@ -8671,14 +8671,14 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
    a2t(g,say,Math.max(half,Math.min(960-half,x)),Math.max(70,y-ry-22),32,'#c23b22')}
   else{g.fillStyle='rgba(255,248,236,'+Math.min(1,(sim.pt-fz)/sim.S.g.cut)+')';g.fillRect(0,0,960,540)}}
  else if(sim.ph==='gun')arDrawGun(g,sim,ax,ay,t);
- else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
+ else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.lv.rung==null&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
  else{arDrawResult(g,sim,t,opt);arDrawBars(g,sim,opt);
   if(!N.lv.lesson&&N.mode==='play'&&sim.pt>0.8){button(g,250,410,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,410,140,42,'Watch replay',()=>{const r=noonStore.get()[0];if(r)noonWatch(r)},{size:15});button(g,570,410,140,42,'Menu',noonExit,{size:16})}}
  g.restore();
  if(N.mode==='replay'&&N.rp){const rp=N.rp;[[rp.paused?'Play':'Pause',()=>rp.paused=!rp.paused,rp.paused],['0.25×',()=>{rp.speed=0.25;rp.paused=false},rp.speed===0.25],['0.5×',()=>{rp.speed=0.5;rp.paused=false},rp.speed===0.5],['1×',()=>{rp.speed=1;rp.paused=false},rp.speed===1],['⟲',()=>noonSeek(0)],['Debug',()=>NOON_DBGVIEW=!NOON_DBGVIEW,NOON_DBGVIEW],['Stop',noonStopReplay]].forEach(([l,cb,on],i)=>noonBtn(g,140+i*72,37,66,24,l,cb,on));
   const S=NOON_SCRUB,f=Math.min(1,sim.step/(rp.end+60));rr(g,S.x,S.y,S.w,S.h,9);g.fillStyle='rgba(20,16,12,0.8)';g.fill();rr(g,S.x,S.y,Math.max(S.h,S.w*f),S.h,9);g.fillStyle='#9fd0e8';g.fill();g.beginPath();g.arc(S.x+S.w*f,S.y+S.h/2,11,0,7);g.fillStyle='#fff8ec';g.fill();
   BTNS.push({x:S.x-10,y:S.y-8,w:S.w+20,h:S.h+16,cb:()=>{NOON.scrub=true;noonScrubTo(mx)},quiet:true});if(rp.paused)a2t(g,'PAUSED',70,56,15,'#9fd0e8','system-ui')}
- let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':'Menu',N.lv.lesson?tutLeave:noonExit,56);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
+ let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':N.lv.rung!=null?'Ladder':'Menu',N.lv.lesson?tutLeave:N.lv.rung!=null?openLadder:noonExit,56);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
 SCREEN_DRAW.noon=g=>drawNoon(g);
 PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'&&NOON&&(NOON.sim.ph==='tension'||NOON.sim.ph==='gun'||NOON.sim.ph==='cut')&&NOON.mode!=='intro')return;return _c(g)});
 function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return 'tap'}
@@ -8865,7 +8865,8 @@ function drawRecap(g, t) {
     for (const id of [e.by, e.tgt]) { const [x, y] = id === AR_YOU ? [60, 395] : head(sim.men[id]); recapTag(g, x, Math.max(128, y - 18), R.name(id, true), id === AR_YOU ? '#9fd0e8' : id === e.by ? '#f2c94c' : '#f6e7c8'); }
     const [a, b] = R.words(e), up = (1 - Math.min(1, R.t / 0.15)) * -20; rr(g, 130, 12 + up, 740, 86, 16); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#5a3518'; g.stroke();
     txt(g, a, 510, 42 + up, 28, '#3a2414'); sans(g, b, 510, 74 + up, 17, '#5a3a1c', 'center', 700); rr(g, 142, 24 + up, 62, 62, 31); g.fillStyle = '#5a3518'; g.fill(); txt(g, `${R.i + 1}/${R.shots.length}`, 173, 56 + up, 20, '#f2c94c');
-  } else {
+  } else if (N.lv.rung != null && N.lv.out) drawLadderResult(g, N, R);
+  else {
     const res = N.sim.res, k = Math.min(1, R.t / 0.22), pop = 1 + 0.18 * (1 - k) * (1 - k), last = R.shots.find(q => q.tgt === AR_YOU && !q.miss), by = last && R.name(last.by);
     const [big, small] = res.win ? ['You win!', 'You’re the last one standing.'] : last ? ['You’re down', `${by} shot you. ${R.words(last)[1]}`] : ['Time’s up', 'Some of them are still standing.'];
     g.fillStyle = 'rgba(20,12,6,0.45)'; g.fillRect(0, 0, 960, 540); g.translate(480, 200); g.scale(pop, pop); rr(g, -330, -96, 660, 192, 20); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 6; g.strokeStyle = res.win ? '#b5871f' : '#9a1f18'; g.stroke();
@@ -8876,7 +8877,9 @@ PIPES.update.around('177_recap', 7797, function (next, rdt) { const N = NOON; if
 if (window.__TESTMODE) Object.assign(window.__DGX, { recapSet: v => { NOON_RECAP = v; }, drawRecap, DuelRecap, WIND, FALL_CLIPS, arFallOf });
 function noonPadUp() { return isPortrait() && !!NOON && !NOON.lv.lesson; }
 function noonPadView() {
-  const N = NOON, q = N.sim, lesson = !!N.lv.lesson, menu = { t: lesson ? 'Leave' : 'Menu', s: '', c: 'small', go: lesson ? tutLeave : noonExit };
+  if (MODE === 'ladder') { const D = DUEL_LADDER, i = D.next, b = (t, go) => ({ t, s: '', c: 'small', go: () => { SFX.click(); LADDER_UI.guns = false; go(); } });
+    return [[{ t: 'Duel ' + (i + 1), s: LADDER[i].title, c: 'act', go: () => { SFX.click(); D.play(i); } }], [b('Quick duel', () => startNoon()), b('Gun finishes', () => { LADDER_UI.guns = true; })], [...(bxKnown() ? [b('Learn with Baxter', noonLearn)] : []), b('Back', () => { MODE = 'menu'; })]]; }
+  const N = NOON, q = N.sim, lesson = !!N.lv.lesson, menu = { t: lesson ? 'Leave' : 'Menu', s: '', c: 'small', go: lesson ? tutLeave : N.lv.rung != null ? openLadder : noonExit }; if (N.lv.rung != null) menu.t = 'The ladder';
   if (tutTalking()) return [[{ t: 'Next', s: 'Tap to go on', c: 'act', go: tutPress }], [menu]];
   if (N.mode === 'replay') return [[{ t: N.rp && N.rp.paused ? 'Play' : 'Pause', s: 'The replay', c: 'act', go: () => { if (N.rp) N.rp.paused = !N.rp.paused; } }, { t: 'Stop', s: 'Back to the posters', go: noonStopReplay }], [menu]];
   const pick = N.mode === 'intro' || q.ph === 'tension', words = { fan: 'Fastest', roll: 'Wide swings', cock: 'Most accurate' };
@@ -8884,6 +8887,7 @@ function noonPadView() {
   if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), lesson || !bxKnown() ? [menu] : [{ t: 'Learn with Baxter', s: '', c: 'small', go: noonLearn }, menu]];
   if (q.ph === 'done') {
     if (N.recap && !N.recap.over) return [[{ t: 'Next shot', s: 'What happened', c: 'act', go: () => N.recap && N.recap.next() }], [menu]];
+    if (N.lv.rung != null) { const [a, ...b] = ladderNext(N); return [[a], b.map(o => Object.assign({ c: 'small' }, o))]; }
     return lesson ? [[menu]] : [[{ t: N.lv.id === 'threeway' ? 'New mix' : 'Again', s: 'Another duel', c: 'act', go: noonRetry }, N.recap ? { t: 'The list', s: 'Every shot', go: () => { N.recap = null; } } : { t: 'Replay', s: 'Watch it again', go: () => { const r = noonStore.get()[0]; if (r) noonWatch(r); } }], [menu]]; }
   const gaze = q.D.gaze, up = q.ph !== 'tension';
   const fire = { t: 'FIRE', s: 'Hold for rapid fire', c: 'act', hold: 'fire', go: () => { N.held = true; noonEarly(); } };
@@ -8896,17 +8900,39 @@ class NoonPad {
     const css = document.createElement('style'); css.textContent = `#pad .noon{display:none;flex:1;flex-direction:column;gap:10px;min-height:0;justify-content:center}#pad .noon .r:first-child{flex:1.5;max-height:190px}#pad .noon .r{max-height:110px}#pad .noon .r.low{flex:.55;max-height:62px}#pad .noon button *{pointer-events:none}#pad .noon button.red{background:#a8402e;color:#fff8ec;border-color:#6e2418}#pad .noon button.red small{color:#ffd9cc}#pad .noon .r:first-child button{font-size:30px}#pad .noon button.small{font-size:16px;padding:2px;border-radius:14px}#pad .noon button.hit{transform:scale(.95,.9);filter:brightness(1.12)}#pad .noon button{transition:transform .09s;min-width:0}`; document.head.appendChild(css);
     this.rows = [0, 1, 2, 3].map(r => { const row = document.createElement('div'); row.className = 'r'; box.append(row); return { row, btns: Array.from({ length: 3 }, (_, c) => { const b = document.createElement('button'); row.append(b); b.addEventListener('pointerdown', e => this.press(e, r, c, b)); b.addEventListener('contextmenu', e => e.preventDefault()); return b; }) }; });
     P.d.insertBefore(box, P.msg); const up = e => this.lift(e.pointerId); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); addEventListener('blur', () => { for (const id of [...this.held.keys()]) this.lift(id); }); }
-  press(e, r, c, b) { e.preventDefault(); if (!NOON || MODE !== 'noon' || PAUSED) return; audio(); const o = (noonPadView()[r] || [])[c]; if (!o) return; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); vib(8);
+  press(e, r, c, b) { e.preventDefault(); if (!(MODE === 'ladder' || (NOON && MODE === 'noon')) || PAUSED) return; audio(); const o = (noonPadView()[r] || [])[c]; if (!o) return; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); vib(8);
     if (o.hold) this.held.set(e.pointerId, o.hold); o.go(); this.show(); }
   lift(id) { const k = this.held.get(id); if (!k) return; this.held.delete(id); if (!NOON) return; if (k === 'hand') NOON.handBtn = false; else NOON.held = false; }
   show() {
-    const on = MODE === 'noon' && !!NOON && isPortrait() && !SETT, rows = on ? noonPadView() : null, key = on ? JSON.stringify(rows.map(r => r.map(o => [o.t, o.s, o.c]))) : ''; if (key === this.key) return; this.key = key; this.box.style.display = on ? 'flex' : 'none'; PAD.msg.style.display = on ? 'none' : padPlay() ? 'none' : 'flex'; if (!on) return;
+    const on = (MODE === 'ladder' || (MODE === 'noon' && !!NOON)) && isPortrait() && !SETT, rows = on ? noonPadView() : null, key = on ? JSON.stringify(rows.map(r => r.map(o => [o.t, o.s, o.c]))) : ''; if (key === this.key) return; this.key = key; this.box.style.display = on ? 'flex' : 'none'; PAD.msg.style.display = on ? 'none' : padPlay() ? 'none' : 'flex'; if (!on) return;
     this.rows.forEach(({ row, btns }, r) => { const list = rows[r] || []; row.style.display = list.length ? 'flex' : 'none'; row.classList.toggle('low', list.length > 0 && list.every(o => /small/.test(o.c || '')));
       btns.forEach((b, c) => { const o = list[c]; b.style.display = o ? '' : 'none'; if (!o) return; const h = o.t + (o.s ? '<small>' + o.s + '</small>' : ''); if (b._h !== h) { b.innerHTML = h; b._h = h; } b.className = (o.c || '') + (b.classList.contains('hit') ? ' hit' : ''); }); }); }
 }
 let NOON_PAD = null;
-PIPES.update.after('178_noon_pad#show', 7809, function () { if (!NOON_PAD) { if (MODE !== 'noon' || !isPortrait()) return; NOON_PAD = new NoonPad(); } NOON_PAD.show(); });
+PIPES.update.after('178_noon_pad#show', 7809, function () { if (!NOON_PAD) { if ((MODE !== 'noon' && MODE !== 'ladder') || !isPortrait()) return; NOON_PAD = new NoonPad(); } NOON_PAD.show(); });
 if (window.__TESTMODE) Object.assign(window.__DGX, { noonPadView, noonPadUp, noonPad: () => NOON_PAD, BTNS_: () => BTNS.slice() });
+const LADDER = [
+  { id: 'two', title: 'Two’s Company', idea: 'Worried men shoot who they look at', line: 'Two card cheats, one stolen pot.', bounty: 300, start: 0.1, tension: 8,
+    men: [{ n: 'Hank', spot: 16, e: 'sad', sp: 'green' }, { n: 'Slim', spot: 17, e: 'sad', sp: 'yellow' }] },
+  { id: 'wide', title: 'Wide Awake', idea: 'New: Wide eyes', line: 'He hasn’t blinked since the bank job.', bounty: 400, start: 0.1, tension: 8,
+    men: [{ n: 'Hank', spot: 15, e: 'sad', sp: 'yellow' }, { n: 'Owl-Eye Pete', spot: 16, e: 'wide', sp: 'green' }, { n: 'Dusty', spot: 17, e: 'sad', sp: 'green' }] },
+  { id: 'shifty', title: 'Shifty', idea: 'New: Squint eyes', line: 'Somebody here sold out the others.', bounty: 500, start: 0.1, tension: 8,
+    men: [{ n: 'Shifty Lou', spot: 17, e: 'squint', sp: 'green' }, { n: 'Dusty', spot: 15, e: 'wide', sp: 'green' }, { n: 'Hank', spot: 16, e: 'sad', sp: 'yellow' }] },
+  { id: 'blood', title: 'Bad Blood', idea: 'New: Angry eyes and grudges', line: 'Clem shot Rufus’s horse. Rufus remembers.', bounty: 600, start: 0.1, tension: 8,
+    men: [{ n: 'Rufus', spot: 15, e: 'angry', sp: 'green', g: 1 }, { n: 'Clem', spot: 17, e: 'sad', sp: 'yellow' }, { n: 'Shifty Lou', spot: 16, e: 'squint', sp: 'green' }] },
+  { id: 'speed', title: 'Slow Hand, Fast Hand', idea: 'Every speed at once', line: 'Four brothers. Ma named them by temper.', bounty: 700, start: 0.2, tension: 9,
+    men: [{ n: 'Molasses', spot: 5, e: 'sad', sp: 'green' }, { n: 'Early', spot: 11, e: 'wide', sp: 'blue' }, { n: 'Hasty', spot: 13, e: 'sad', sp: 'yellow' }, { n: 'Lickety', spot: 9, e: 'wide', sp: 'red' }] },
+  { id: 'three', title: 'Three-way at Noon', idea: 'All of it, all fast', line: 'One grave full of gold. Three men who know the name.', bounty: 900, start: 0.35, tension: 8,
+    men: [{ n: 'Lefty', spot: 15, e: 'squint', sp: 'yellow' }, { n: 'Doc', spot: 16, e: 'angry', sp: 'yellow', g: 2 }, { n: 'Big Abe', spot: 17, e: 'wide', sp: 'red' }] },
+  { id: 'line', title: 'In the Way', idea: 'Men who block bullets', line: 'Never stand behind a friend.', bounty: 1100, start: 0.1, tension: 9,
+    men: [{ n: 'Cousin Ray', spot: 1, e: 'angry', sp: 'orange', g: 99 }, { n: 'Tiny', spot: 11, e: 'sad', sp: 'green' }, { n: 'Gus', spot: 3, e: 'angry', sp: 'blue', g: 4 }, { n: 'Moe', spot: 13, e: 'wide', sp: 'green' }, { n: 'Otis', spot: 9, e: 'sad', sp: 'blue' }] },
+  { id: 'gang', title: 'The Split Gang', idea: 'Two gangs, one street', line: 'Six bags of money. Nobody counted to three.', bounty: 1400, start: 0.1, tension: 9,
+    men: [{ n: 'Red Cal', spot: 10, e: 'angry', sp: 'green', g: 3 }, { n: 'Nails', spot: 5, e: 'angry', sp: 'green', g: 4 }, { n: 'Jasper', spot: 1, e: 'wide', sp: 'green' }, { n: 'Mose', spot: 14, e: 'angry', sp: 'green', g: 0 }, { n: 'Wick', spot: 9, e: 'angry', sp: 'red', g: 1 }, { n: 'Two-Bit', spot: 3, e: 'sad', sp: 'blue' }] },
+  { id: 'six', title: 'Six Guns', idea: 'A purple man in the crowd', line: 'Each of them swears he’s the fastest. One is right.', bounty: 1800, start: 0.15, tension: 10,
+    men: [{ n: 'Ezra', spot: 0, e: 'squint', sp: 'yellow' }, { n: 'Quill', spot: 2, e: 'wide', sp: 'purple' }, { n: 'Boone', spot: 4, e: 'angry', sp: 'orange', g: 1 }, { n: 'Ike', spot: 10, e: 'sad', sp: 'blue' }, { n: 'Dell', spot: 12, e: 'angry', sp: 'yellow', g: 99 }, { n: 'Virgil', spot: 14, e: 'sad', sp: 'yellow' }] },
+  { id: 'noon', title: 'High Noon', idea: 'Twelve men, six grudges', line: 'Everyone you ever brought in, out on the same day.', bounty: 3000, start: 0.05, tension: 12,
+    men: [{ n: 'Hank', spot: 0, e: 'angry', sp: 'green', g: 4 }, { n: 'Dusty', spot: 1, e: 'angry', sp: 'green', g: 3 }, { n: 'Rufus', spot: 2, e: 'angry', sp: 'green', g: 6 }, { n: 'Lefty', spot: 3, e: 'angry', sp: 'green', g: 1 }, { n: 'Quill', spot: 4, e: 'angry', sp: 'purple', g: 0 }, { n: 'Clem', spot: 5, e: 'angry', sp: 'green', g: 7 }, { n: 'Ezra', spot: 7, e: 'angry', sp: 'green', g: 2 }, { n: 'Boone', spot: 9, e: 'angry', sp: 'blue', g: 5 }, { n: 'Slim', spot: 10, e: 'angry', sp: 'green', g: 11 }, { n: 'Shifty Lou', spot: 11, e: 'squint', sp: 'green' }, { n: 'Mose', spot: 13, e: 'sad', sp: 'green' }, { n: 'Big Abe', spot: 14, e: 'angry', sp: 'green', g: 8 }] },
+];
 const SW_TROWS = [
   ['swLead', 'Warning starts (s before the shot)', 0.1, 1.5, 0.05, 0.5, 0, 'v'],
   ['swEdge', 'Edge pulse strength', 0, 1, 0.05, 0.8, 0, 'v'],
@@ -9021,6 +9047,96 @@ GAME_HUD.add(new WarnEdgeWidget());
 HOTEL_HUD.add(new WarnEdgeWidget());
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOT_WARN, swShot });
 if (window.__TESTMODE) Object.assign(window.__DGX, { RING_MEM, heatRing });
+const LADDER_MEDALS = [
+  { id: 'stand', name: 'Last standing', how: 'Win the duel', got: () => true },
+  { id: 'clean', name: 'Clean', how: 'Hit with every shot you fire', got: q => q.shots.length > 0 && q.res.log.filter(e => e.you).length === q.shots.length },
+  { id: 'cunning', name: 'Cunning', how: 'Get them to shoot one of their own', got: q => q.res.log.some(e => !e.you && e.tgt !== AR_YOU) }];
+const GUN_FINISHES = [
+  { id: 'steel', name: 'Blued steel', need: 0, col: {} },
+  { id: 'nickel', name: 'Nickel', need: 10, col: { s0: '#6d747d', s1: '#87909a', s2: '#a9b2bb', s3: '#c3cbd2', s4: '#e6ebee', s5: '#ffffff', w0: '#c9b88f', w1: '#e4d6b0', w2: '#f5ecd0' } },
+  { id: 'brass', name: 'Old brass', need: 20, col: { s0: '#5f4113', s1: '#7f5a1c', s2: '#a87a2a', s3: '#c4963c', s4: '#e6c066', s5: '#fff0bd', w0: '#2e1a10', w1: '#45291a', w2: '#5c3a26' } },
+  { id: 'night', name: 'Midnight and gold', need: 30, col: { s0: '#0f1016', s1: '#1b1d27', s2: '#2a2d3c', s3: '#383c50', s4: '#d9a93a', s5: '#ffe9a6', w0: '#5e1420', w1: '#7f1f2c', w2: '#a5303f' } }];
+const RAPID_PLAIN = Object.assign({}, RAPID_COL);
+class DuelLadder {
+  get save() { const s = SAVE.ladder = SAVE.ladder || {}; for (const k of ['medals', 'best', 'gold']) s[k] = s[k] || {}; return s; }
+  medals(id) { return this.save.medals[id] || [false, false, false]; }
+  won(i) { return !!LADDER[i] && this.medals(LADDER[i].id)[0]; }
+  open(i) { return i === 0 || this.won(i - 1) || this.won(i); }
+  get total() { return LADDER.reduce((n, L) => n + this.medals(L.id).filter(Boolean).length, 0); }
+  get next() { const i = LADDER.findIndex((L, k) => !this.won(k)); return i < 0 ? LADDER.length - 1 : i; }
+  finish(i, sim, diff) {
+    const L = LADDER[i], out = { i, win: sim.res.win, got: [false, false, false], fresh: [false, false, false], bounty: 0, score: 0, t: 0, best: false, finish: null, last: i === LADDER.length - 1 }; if (!out.win) return out;
+    const had = this.medals(L.id).slice(), before = this.total, s = this.save; out.got = LADDER_MEDALS.map(m => m.got(sim)); out.fresh = out.got.map((g, k) => g && !had[k]); s.medals[L.id] = had.map((h, k) => h || out.got[k]);
+    out.bounty = had[0] ? 0 : L.bounty; out.score = sim.score; bankAdd(out.bounty + out.score); if (diff === 'gunslinger') s.gold[L.id] = true;
+    out.t = Math.round((sim.endAt - sim.S.k.endBeat) * 10) / 10; if (s.best[L.id] == null || out.t < s.best[L.id]) { out.best = s.best[L.id] != null; s.best[L.id] = out.t; }
+    out.finish = GUN_FINISHES.find(f => f.need > before && f.need <= this.total) || null; if (out.finish) this.wear(out.finish.id); try { persist(); } catch (e) {} return out; }
+  wear(id) { const f = GUN_FINISHES.find(q => q.id === id) || GUN_FINISHES[0]; if (f.need > this.total) return; this.save.gun = f.id; Object.assign(RAPID_COL, RAPID_PLAIN, f.col); try { persist(); } catch (e) {} }
+  play(i) {
+    const L = LADDER[i], diff = SAVE.noonDiff || (isCasual() ? 'pilgrim' : 'gunslinger'), S = noonNewSet(diff); S.g.tension = L.tension; S.allow12 = L.men.length > 6; L.men.forEach(m => { noonAddMan(S, m.spot, m.e, m.g, m.sp); S.men.at(-1).t.start = L.start; });
+    startNoon({ S, diff, lv: ladderLevel(i) }); this.wear(this.save.gun || 'steel'); }
+}
+const DUEL_LADDER = new DuelLadder();
+function ladderLevel(i) { const L = LADDER[i], lv = { id: 'ladder:' + L.id, rung: i, title: `${i + 1} · ${L.title}`, names: L.men.map(m => m.n), out: null }; lv.done = N => { lv.out = DUEL_LADDER.finish(i, N.sim, N.S.diff); }; return lv; }
+function openLadder() { NOON = null; MODE = 'ladder'; LADDER_UI.t0 = performance.now(); }
+const MEDAL_STAR = ['........h........', '.......lhm.......', '.......lmm.......', '......lhmmd......', '.hl...lmmmd...lm.', '.lhhlllmmmmlllmd.', '..lhmmmmmmmmmmd..', '...lmmmmmmmmmd...', '...lmmmmmmmmmd...', '...lmmmmmmmmmd...', '...lmmmmmmmmmd...', '..lhmmmmmmmmmmd..', '.lhmmmddddmmmmmd.', '.lmmdd....ddmmmd.', '.mdd........ddmd.', '.................', '.................'];
+const MEDAL_MARK = { stand: ['..xxx..', '.xxxxx.', '...x...', '..xxx..', '..xxx..', '..x.x..', '..x.x..'], clean: ['...x...', '..xxx..', '..xxx..', '..xxx..', '.......', '..xxx..', '..xxx..'], cunning: ['.......', '..xxx..', '.x...x.', 'x.xxx.x', '.x...x.', '..xxx..', '.......'] };
+const MEDAL_PIC = {};
+function medalPic(id, on) {
+  const key = id + on; if (MEDAL_PIC[key]) return MEDAL_PIC[key]; const c = document.createElement('canvas'); c.width = c.height = 17; const g = c.getContext('2d');
+  const col = on ? { d: '#9a6a10', m: '#dfa62c', l: '#f2c94c', h: '#fff1b0' } : { d: '#b79a6c', m: '#cbb084', l: '#d3ba90', h: '#d9c29b' };
+  MEDAL_STAR.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) { g.fillStyle = col[ch]; g.fillRect(x, y, 1, 1); } }));
+  MEDAL_MARK[id].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'x') { g.fillStyle = on ? '#5a3506' : '#b79a6c'; g.fillRect(x + 5, y + 5, 1, 1); } })); return MEDAL_PIC[key] = c; }
+function drawMedal(g, id, on, x, y, s) { g.imageSmoothingEnabled = false; g.drawImage(medalPic(id, on), x - 8.5 * s, y - 7.5 * s, 17 * s, 17 * s); }
+const LADDER_UI = { t0: 0, guns: false };
+let LADDER_WALL = null;
+function ladderWall() {
+  if (LADDER_WALL) return LADDER_WALL; const c = document.createElement('canvas'); c.width = 240; c.height = 135; const g = c.getContext('2d'), R = soRand(77), P = (x, y, w, h, k) => { g.fillStyle = k; g.fillRect(x, y, w, h); };
+  for (let y = 0; y < 135; y += 15) { const base = ['#5d3a20', '#573519', '#623f24'][(y / 15) % 3]; P(0, y, 240, 15, base); P(0, y, 240, 1, '#74502f'); P(0, y + 14, 240, 1, '#3a2110'); P(0, y + 13, 240, 1, '#4b2c16');
+    for (let k = 0; k < 26; k++) { const x = Math.floor(R() * 236), w = 4 + Math.floor(R() * 18); P(x, y + 2 + Math.floor(R() * 10), w, 1, R() < 0.5 ? '#4b2c16' : '#6c4828'); } const j = Math.floor(R() * 220) + 10; P(j, y, 1, 15, '#3a2110'); P(j - 3, y + 3, 1, 1, '#9aa0a8'); P(j + 3, y + 3, 1, 1, '#9aa0a8'); }
+  return LADDER_WALL = c; }
+function drawPoster(g, i, x, y, w, h, t) {
+  const L = LADDER[i], D = DUEL_LADDER, won = D.won(i), med = D.medals(L.id), cx = x + w / 2, next = i === D.next && !won, hov = mx >= x && mx <= x + w && my >= y && my <= y + h && !TOUCH && !LADDER_UI.guns;
+  const a = next ? Math.min(1, (performance.now() - LADDER_UI.t0 - 250) / 260) : 1; if (a <= 0) { ladderNail(g, cx, y); return; } const sq = next && a < 1 ? 1 + 0.25 * (1 - a) : 1; g.save(); g.translate(cx, y); g.scale(sq, sq * (hov ? 1.03 : 1)); g.rotate([-0.012, 0.01, -0.006, 0.014, -0.01][i % 5]); g.translate(-cx, -y);
+  g.fillStyle = 'rgba(20,10,4,0.35)'; g.fillRect(x + 4, y + 5, w, h); g.fillStyle = '#f0dcb0'; g.fillRect(x, y, w, h); g.fillStyle = '#e2c890'; g.fillRect(x, y + h - 8, w, 8); g.fillRect(x + w - 4, y, 4, h); g.fillStyle = '#f8ebca'; g.fillRect(x, y, w, 4);
+  if (next) { g.strokeStyle = `rgba(242,201,76,${0.65 + 0.35 * Math.sin(t * 5)})`; g.lineWidth = 5; g.strokeRect(x - 1, y - 1, w + 2, h + 2); }
+  txt(g, 'WANTED', cx, y + 19, 19, '#3a2414'); sans(g, `Duel ${i + 1} · ${L.men.length} men`, cx, y + 37, 11, '#7a5a3a', 'center', 800);
+  const n = L.men.length, rows = n > 6 ? 2 : 1, per = Math.ceil(n / rows), s = n > 6 ? 1.35 : n > 4 ? 1.6 : n > 3 ? 2 : 2.5, gap = Math.min(30, (w - 26) / per); for (let r = 0; r < rows; r++) for (let k = 0; k < per; k++) { const j = r * per + k, m = L.men[j]; if (!m) continue; hnMan(g, AR_LOOKS[j], cx + (k - (per - 1) / 2) * gap, y + (rows > 1 ? 74 + r * 31 : 103), s, { shadow: false, spr: arSpr(m.sp, j) }); }
+  g.font = `14px ${RYE}`; const fit = Math.min(14, Math.floor(14 * (w - 14) / g.measureText(L.title).width)); txt(g, L.title, cx, y + 118, fit, '#3a2414'); txt(g, money(L.bounty), cx, y + 136, 15, won ? '#a58a5c' : '#9a3a20');
+  LADDER_MEDALS.forEach((m, k) => drawMedal(g, m.id, med[k], cx + (k - 1) * 40, y + 161, 2)); const best = D.save.best[L.id]; if (best != null) sans(g, `${best.toFixed(1)} s`, x + w - 10, y + 37, 11, '#7a5a3a', 'right', 800);
+  if (won) { g.save(); g.translate(cx, y + 80); g.rotate(-0.22); const gold = D.save.gold[L.id]; g.fillStyle = 'rgba(248,235,202,0.88)'; g.fillRect(-46, -14, 92, 28); g.strokeStyle = g.fillStyle = gold ? '#a8740c' : '#a8321c'; g.lineWidth = 3; g.strokeRect(-46, -14, 92, 28); g.font = `18px ${RYE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CAUGHT', 0, 1); g.restore(); }
+  ladderNail(g, cx, y + 5); g.restore(); if (!LADDER_UI.guns) BTNS.push({ x, y, w, h, cb: () => { SFX.click(); DUEL_LADDER.play(i); } }); }
+function ladderNail(g, x, y) { g.fillStyle = '#2b1a0e'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = '#9aa0a8'; g.fillRect(x - 4, y - 4, 6, 6); g.fillStyle = '#c9ced4'; g.fillRect(x - 4, y - 4, 2, 2); }
+SCREEN_DRAW.ladder = g => {
+  const t = performance.now() / 1000, D = DUEL_LADDER, W_ = 168, H_ = 186; g.imageSmoothingEnabled = false; g.drawImage(ladderWall(), 0, 0, 960, 540); outlined(g, 'The Duel Ladder', 480, 40, 38, '#f2c94c');
+  drawMedal(g, 'stand', true, 40, 40, 2); outlined(g, `${D.total} / ${LADDER.length * 3}`, 64, 41, 21, '#fff1b0', 'left'); outlined(g, money(bank()), 936, 41, 21, '#fff1b0', 'right');
+  for (let i = 0; i < LADDER.length; i++) { const x = 36 + (i % 5) * 180, y = 82 + Math.floor(i / 5) * 200; if (D.open(i)) drawPoster(g, i, x, y, W_, H_, t); else { g.fillStyle = 'rgba(246,226,180,0.07)'; g.fillRect(x, y, W_, H_); ladderNail(g, x + W_ / 2, y + 5); } }
+  const on = !LADDER_UI.guns, B = (x, w, s, cb, fill) => button(g, x, 489, w, 42, s, on ? cb : () => {}, { size: 16, r: 12, fill: fill || '#fff8ec' });
+  B(36, 130, 'Back', () => { SFX.click(); MODE = 'menu'; }); B(178, 200, 'Quick duel', () => { SFX.click(); startNoon(); }); B(390, 200, 'Gun finishes', () => { SFX.click(); LADDER_UI.guns = true; }); if (bxKnown()) B(602, 200, 'Learn with Baxter', noonLearn, '#9fd0e8'); if (LADDER_UI.guns) drawFinishes(g); };
+function drawFinishes(g) {
+  const D = DUEL_LADDER; BTNS.length = 0; BTNS.push({ x: 0, y: 0, w: 960, h: 540, quiet: true, cb: () => {} }); g.fillStyle = 'rgba(20,10,4,0.72)'; g.fillRect(0, 0, 960, 540); rr(g, 60, 96, 840, 346, 18); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#5a3518'; g.stroke(); txt(g, 'Gun finishes', 480, 130, 28, '#3a2414');
+  GUN_FINISHES.forEach((f, k) => { const x = 82 + k * 202, ok = D.total >= f.need, mine = (D.save.gun || 'steel') === f.id; rr(g, x, 156, 190, 216, 12); g.fillStyle = mine ? '#f2c94c' : '#fff8ec'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#7a4b22'; g.stroke(); g.save(); if (!ok) g.globalAlpha = 0.45; drawFinish(g, f, x + 95, 250, 3); g.restore(); txt(g, f.name, x + 95, 322, 16, '#3a2414');
+    if (ok) button(g, x + 35, 336, 120, 28, mine ? 'Wearing' : 'Wear', () => { SFX.click(); D.wear(f.id); }, { size: 13, r: 9, fill: mine ? '#f6e7c8' : '#f2c94c' }); else { drawMedal(g, 'stand', true, x + 62, 350, 1.5); sans(g, `${f.need} medals`, x + 78, 351, 14, '#7a5a3a', 'left', 800); } });
+  button(g, 405, 386, 150, 42, 'Done', () => { SFX.click(); LADDER_UI.guns = false; }, { size: 18, fill: '#fff8ec' }); }
+function drawFinish(g, f, x, y, s) { const V = RAPID_VIEW, now = Object.assign({}, RAPID_COL); Object.assign(RAPID_COL, RAPID_PLAIN, f.col); V.g.clearRect(0, 0, 180, 96); V.gun({ P: RAPID_POSES.cock, pose: 9, cocked: true, fired: 3, n: 3 }, 0, 0); Object.assign(RAPID_COL, now); g.imageSmoothingEnabled = false; g.drawImage(V.pic, V.OX - 16, V.OY - 24, 32, 46, x - 16 * s, y - 27 * s, 32 * s, 46 * s); }
+function drawLadderIntro(g, sim, t, lv) {
+  const L = LADDER[lv.rung], n = L.men.length, cols = n > 8 ? 6 : n > 6 ? 4 : 3, rows = Math.ceil(n / cols), w = n > 8 ? 142 : 262, h = n > 8 ? 144 : 112; arDrawFrame(g, sim, t, {}); g.fillStyle = 'rgba(20,16,12,0.76)'; g.fillRect(0, 0, 960, 540); a2t(g, lv.title, 480, 40, 32, '#f2c94c'); a2t(g, L.line, 480, 70, 15, '#f0dcb0');
+  sim.men.forEach((m, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), x = 480 + (i % cols - (inRow - 1) / 2) * (w + 10) - w / 2, y = 90 + r * (h + 10), small = n > 8, hate = m.e === 'angry' ? `hates ${m.grudge === AR_YOU ? 'you' : lv.names[m.grudge]}` : SO_EYES[m.e].short;
+    g.fillStyle = '#f0dcb0'; g.fillRect(x, y, w, h); g.lineWidth = 3; g.strokeStyle = SO_SPD[m.spd].col; g.strokeRect(x, y, w, h); const px = small ? x + 36 : x + 46, ry = small ? y + 46 : y + 50; hnMan(g, AR_LOOKS[i], px, small ? y + 82 : y + 92, small ? 2.9 : 3.5, { shadow: false, spr: arSpr(m.spd, i), arm: true, armCol: SO_SPD[m.spd].col });
+    soRing3(g, small ? x + 98 : x + 112, ry, small ? 19 : 20, { nerve: 0.25 }, { eye: 'you', type: m.e, fill: 0.25, spd: m.spd }, t); if (small) { a2t(g, lv.names[i], x + w / 2, y + 101, 15, '#3a2414'); a2t(g, `${SO_EYES[m.e].name} · ${SO_SPD[m.spd].name}`, x + w / 2, y + 119, 11, '#3a2414', 'system-ui'); a2t(g, hate, x + w / 2, y + 135, 11, '#3a2414', 'system-ui'); }
+    else { a2t(g, lv.names[i], x + 146, y + 26, 16, '#3a2414', RYE, 'left'); a2t(g, SO_EYES[m.e].name, x + 146, y + 48, 13, SO_EYES[m.e].col, 'system-ui', 'left'); a2t(g, SO_SPD[m.spd].name, x + 146, y + 66, 13, '#3a2414', 'system-ui', 'left'); a2t(g, hate, x + w / 2, y + 101, 12, '#3a2414', 'system-ui'); } });
+  a2t(g, L.idea, 480, 408, 16, '#9fd0e8'); arDrawBars(g, sim, {}); }
+PIPES.drawCrosshair.around('181_ladder#cross', 7806, function (next, g) { if (MODE === 'ladder') return; return next(g); });
+function drawLadderResult(g, N, R) {
+  const o = N.lv.out, T = R.t, L = LADDER[N.lv.rung], last = R.shots.find(q => q.tgt === AR_YOU && !q.miss); g.fillStyle = 'rgba(20,12,6,0.55)'; g.fillRect(0, 0, 960, 540); const k = Math.min(1, T / 0.22), pop = 1 + 0.18 * (1 - k) * (1 - k); g.save(); g.translate(480, 250); g.scale(pop, pop); rr(g, -350, -186, 700, 372, 20); g.fillStyle = '#f6e7c8'; g.fill(); g.lineWidth = 6; g.strokeStyle = o.win ? '#b5871f' : '#9a1f18'; g.stroke();
+  txt(g, o.win ? (o.last ? 'Last man standing!' : 'You win!') : 'You’re down', 0, -140, 46, o.win ? '#9a6a10' : '#9a1f18'); sans(g, o.win ? `${N.lv.title} · ${o.t.toFixed(1)} s${o.best ? ' · your best yet' : ''}` : last ? `${R.name(last.by)} shot you. ${R.words(last)[1]}` : 'Some of them are still standing.', 0, -102, 17, '#3a2414', 'center', 700);
+  const had = DUEL_LADDER.medals(L.id); LADDER_MEDALS.forEach((m, i) => { const x = (i - 1) * 214, at = 0.45 + i * 0.3, on = o.got[i] ? T >= at : had[i], q = o.got[i] && T >= at ? Math.min(1, (T - at) / 0.16) : 1;
+    g.save(); g.translate(x, -42); g.scale(1 + (1 - q) * 1.2, 1 + (1 - q) * 0.7); drawMedal(g, m.id, on, 0, 0, 4); g.restore(); if (o.fresh[i] && T >= at) { rr(g, x + 24, -82, 46, 18, 9); g.fillStyle = '#c23b22'; g.fill(); sans(g, 'NEW', x + 47, -73, 11, '#fff8ec', 'center', 900); } txt(g, m.name, x, 8, 18, on ? '#3a2414' : '#a58a5c'); sans(g, m.how, x, 29, 12, '#7a5a3a', 'center', 700); });
+  if (o.win) { const c = clamp((T - 1.35) / 0.7, 0, 1), rows = [...(o.bounty ? [['Bounty', o.bounty]] : []), ['Score', o.score]]; rows.forEach(([s, v], i) => { sans(g, s, -20, 62 + i * 22, 15, '#7a5a3a', 'right', 800); txt(g, money(Math.round(v * c)), 20, 62 + i * 22, 17, '#3a2414', 'left'); }); if (o.finish && T > 2.1) { drawFinish(g, o.finish, 262, 72, 1.3); sans(g, 'New finish:', 218, 62, 12, '#7a5a3a', 'right', 800); txt(g, o.finish.name, 218, 80, 14, '#3a2414', 'right'); } } else sans(g, 'They’ll stand in the same places. Watch where they look.', 0, 72, 15, '#7a5a3a', 'center', 700);
+  g.restore(); const B = (x, w, s, cb, gold) => button(g, x, 376, w, 46, s, cb, { size: 18, fill: gold ? '#f2c94c' : '#fff8ec' }); ladderNext(N).forEach((b, i, all) => { const w = 190, x = 480 + (i - (all.length - 1) / 2) * 206 - w / 2; B(x, w, b.t, b.go, b.c === 'act'); }); }
+function ladderNext(N) { const o = N.lv.out, again = { t: 'Again', go: noonRetry }, wall = { t: 'The ladder', go: () => { SFX.click(); openLadder(); } }; return o && o.win && !o.last ? [{ t: 'Next duel', c: 'act', go: () => { SFX.click(); DUEL_LADDER.play(N.lv.rung + 1); } }, again, wall] : o && o.win ? [Object.assign(wall, { c: 'act' }), again] : [Object.assign(again, { c: 'act' }), wall]; }
+PIPES.update.after('181_ladder#sounds', 7811, function () { const N = NOON, R = N && N.recap; if (MODE !== 'noon' || !N || N.lv.rung == null || !R || !R.over || !N.lv.out) return; const o = N.lv.out; o.snd = o.snd || 0;
+  const due = [...o.got.map((g, i) => [0.45 + i * 0.3, g && (() => { noise(0.06, 500, 0.3); tone(880 + i * 180, 0.16, 'triangle', 0.12); vib(12); })]), [1.35, o.win && (() => { for (let k = 0; k < 6; k++) setTimeout(() => tone(1500 + k * 90, 0.05, 'square', 0.05), k * 90); })]]; while (o.snd < due.length && R.t >= due[o.snd][0]) { if (due[o.snd][1]) due[o.snd][1](); o.snd++; } });
+if (window.__TESTMODE) Object.assign(window.__DGX, { LADDER, DUEL_LADDER, openLadder, LADDER_UI, ladderNext, GUN_FINISHES, medalPic, drawFinish });
 const HC_PAL={k:'#1a1714',d:'#2b2622',g:'#3a3f46',G:'#555c66',s:'#7a828c',S:'#a9b2bb',T:'#d5dbe0',b:'#4e2f18',w:'#6e4420',W:'#8a5a2b',L:'#a8733c',
  y:'#b8862a',Y:'#e8c04a',Z:'#fff1b0',r:'#a02c20',R:'#d8483a',m:'#182338',n:'#24344f',N:'#35507a',o:'#38241a',h:'#553826',H:'#74503a',
  q:'#a86a48',p:'#e0a078',P:'#f4c8a0',x:'#fff8ec',c:'#cfc2a8',e:'#7f9f4a',E:'#56702f',f:'#9a9488',u:'#6a4c30',F:'#c9c3b6'};
@@ -9930,5 +10046,5 @@ PIPES.drawTrailPop.around('225_baxter_trail#pop', 9501, function (next, g, k) { 
 if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, bxLearn, playDozen });
 
 })();
-</script><script>window.DG_APP_VERSION='20270102-0753';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20270102-0759';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>

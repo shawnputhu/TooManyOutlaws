@@ -117,7 +117,8 @@ function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
    // record only what changed since the last step: [step, {changes}] (that's what keeps replays small)
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
    N.sim.tick(si);inp.draw=false;inp.de=false;
-   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep);
+   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep);if(N.lv.done)N.lv.done(N);   /* a level can do something of its own when it ends (the ladder pays you) */
+   
     if(N.sim.res.win&&N.lv.id==='threeway'){SAVE.modeDone=SAVE.modeDone||{};if(!SAVE.modeDone.noonWon){SAVE.modeDone.noonWon=true;try{persist()}catch(e){}}}}   /* your first win takes the NEW badge off the menu card */}}
  else if(N.mode==='replay'&&N.rp){if(!N.rp.paused){N.acc+=rdt*N.rp.speed;while(N.acc>=AR_STEP&&N.sim.step<N.rp.end+60){N.acc-=AR_STEP;N.sim.tick(noonRpIn(N.rp,N.sim.step))}}}
  else{N.acc=0;N.sim.pt+=0}
@@ -134,7 +135,7 @@ function noonBtn(g,x,y,w,h,label,cb,on){rr(g,x,y,w,h,7);g.fillStyle=on?'#f2c94c'
 function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=performance.now()/1000,live=N.mode==='replay'&&N.rp?N.rp.cur:N.inp,ax=live.x??mx,ay=live.y??my;
  const opt={grid:false,debug:NOON_DBGVIEW,gx:ax,dHeld:!!live.d,replay:N.mode==='replay'&&N.rp?N.rp.r.plat:null};g.save();
  if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}   // Baxter's talking: the yard and the men, moved up clear of his panel; or in place, with the rings and buttons he's pointing at
- else if(N.mode==='intro'){arDrawIntro(g,sim,t,N.lv);
+ else if(N.mode==='intro'){if(N.lv.rung!=null&&sim.men.length>4)drawLadderIntro(g,sim,t,N.lv);else{arDrawIntro(g,sim,t,N.lv);if(N.lv.rung!=null)a2t(g,LADDER[N.lv.rung].line,480,85,14,'#f0dcb0')}
   // the difficulty, under the posters
   if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}));
   if(!N.lv.lesson&&!noonPadUp()&&bxKnown())button(g,716,8,166,30,'Learn with Baxter',noonLearn,{size:13,r:10,fill:'#9fd0e8'})}   // his lessons, once level 5 is beaten
@@ -151,7 +152,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
    a2t(g,say,Math.max(half,Math.min(960-half,x)),Math.max(70,y-ry-22),32,'#c23b22')}
   else{g.fillStyle='rgba(255,248,236,'+Math.min(1,(sim.pt-fz)/sim.S.g.cut)+')';g.fillRect(0,0,960,540)}}
  else if(sim.ph==='gun')arDrawGun(g,sim,ax,ay,t);
- else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
+ else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.lv.rung==null&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
  else{arDrawResult(g,sim,t,opt);arDrawBars(g,sim,opt);
   if(!N.lv.lesson&&N.mode==='play'&&sim.pt>0.8){button(g,250,410,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,410,140,42,'Watch replay',()=>{const r=noonStore.get()[0];if(r)noonWatch(r)},{size:15});button(g,570,410,140,42,'Menu',noonExit,{size:16})}}
  g.restore();
@@ -160,7 +161,7 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
   const S=NOON_SCRUB,f=Math.min(1,sim.step/(rp.end+60));rr(g,S.x,S.y,S.w,S.h,9);g.fillStyle='rgba(20,16,12,0.8)';g.fill();rr(g,S.x,S.y,Math.max(S.h,S.w*f),S.h,9);g.fillStyle='#9fd0e8';g.fill();g.beginPath();g.arc(S.x+S.w*f,S.y+S.h/2,11,0,7);g.fillStyle='#fff8ec';g.fill();
   BTNS.push({x:S.x-10,y:S.y-8,w:S.w+20,h:S.h+16,cb:()=>{NOON.scrub=true;noonScrubTo(mx)},quiet:true});if(rp.paused)a2t(g,'PAUSED',70,56,15,'#9fd0e8','system-ui')}
  // the top-right corner: ⟲ redo and DBG (with debug unlocked), and Menu
- let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':'Menu',N.lv.lesson?tutLeave:noonExit,56);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
+ let x=950;const corner=(l,cb,w)=>{x-=w+6;noonBtn(g,x,8,w,26,l,cb)};if(N.lv.lesson)drawLesson(g);corner(N.lv.lesson?'Leave':N.lv.rung!=null?'Ladder':'Menu',N.lv.lesson?tutLeave:N.lv.rung!=null?openLadder:noonExit,56);if(DBG.unlocked&&!N.lv.lesson){corner('DBG',()=>{MODE='debug';DBG.page='noon'},44);if(N.mode!=='replay')corner('⟲',noonRedo,32)}}
 SCREEN_DRAW.noon=g=>drawNoon(g);
 PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'&&NOON&&(NOON.sim.ph==='tension'||NOON.sim.ph==='gun'||NOON.sim.ph==='cut')&&NOON.mode!=='intro')return;return _c(g)});
 

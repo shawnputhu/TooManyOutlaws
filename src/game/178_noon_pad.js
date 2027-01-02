@@ -20,7 +20,9 @@ function noonPadUp() { return isPortrait() && !!NOON && !NOON.lv.lesson; }
  * ('act' gold, 'on' picked, 'off' faded, 'small'), go: what a press does, hold: 'hand' or 'fire' if it works while held }.
  */
 function noonPadView() {
-  const N = NOON, q = N.sim, lesson = !!N.lv.lesson, menu = { t: lesson ? 'Leave' : 'Menu', s: '', c: 'small', go: lesson ? tutLeave : noonExit };
+  if (MODE === 'ladder') { const D = DUEL_LADDER, i = D.next, b = (t, go) => ({ t, s: '', c: 'small', go: () => { SFX.click(); LADDER_UI.guns = false; go(); } });   // the wall: straight to the next duel, or tap any poster
+    return [[{ t: 'Duel ' + (i + 1), s: LADDER[i].title, c: 'act', go: () => { SFX.click(); D.play(i); } }], [b('Quick duel', () => startNoon()), b('Gun finishes', () => { LADDER_UI.guns = true; })], [...(bxKnown() ? [b('Learn with Baxter', noonLearn)] : []), b('Back', () => { MODE = 'menu'; })]]; }
+  const N = NOON, q = N.sim, lesson = !!N.lv.lesson, menu = { t: lesson ? 'Leave' : 'Menu', s: '', c: 'small', go: lesson ? tutLeave : N.lv.rung != null ? openLadder : noonExit }; if (N.lv.rung != null) menu.t = 'The ladder';
   if (tutTalking()) return [[{ t: 'Next', s: 'Tap to go on', c: 'act', go: tutPress }], [menu]];
   if (N.mode === 'replay') return [[{ t: N.rp && N.rp.paused ? 'Play' : 'Pause', s: 'The replay', c: 'act', go: () => { if (N.rp) N.rp.paused = !N.rp.paused; } }, { t: 'Stop', s: 'Back to the posters', go: noonStopReplay }], [menu]];
   // the three styles: any one is a single tap away
@@ -29,6 +31,7 @@ function noonPadView() {
   if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), lesson || !bxKnown() ? [menu] : [{ t: 'Learn with Baxter', s: '', c: 'small', go: noonLearn }, menu]];
   if (q.ph === 'done') {
     if (N.recap && !N.recap.over) return [[{ t: 'Next shot', s: 'What happened', c: 'act', go: () => N.recap && N.recap.next() }], [menu]];
+    if (N.lv.rung != null) { const [a, ...b] = ladderNext(N); return [[a], b.map(o => Object.assign({ c: 'small' }, o))]; }   // a ladder duel: the same choices as its card
     return lesson ? [[menu]] : [[{ t: N.lv.id === 'threeway' ? 'New mix' : 'Again', s: 'Another duel', c: 'act', go: noonRetry }, N.recap ? { t: 'The list', s: 'Every shot', go: () => { N.recap = null; } } : { t: 'Replay', s: 'Watch it again', go: () => { const r = noonStore.get()[0]; if (r) noonWatch(r); } }], [menu]]; }
   const gaze = q.D.gaze, up = q.ph !== 'tension';
   const fire = { t: 'FIRE', s: 'Hold for rapid fire', c: 'act', hold: 'fire', go: () => { N.held = true; noonEarly(); } };
@@ -45,18 +48,18 @@ class NoonPad {
     this.rows = [0, 1, 2, 3].map(r => { const row = document.createElement('div'); row.className = 'r'; box.append(row); return { row, btns: Array.from({ length: 3 }, (_, c) => { const b = document.createElement('button'); row.append(b); b.addEventListener('pointerdown', e => this.press(e, r, c, b)); b.addEventListener('contextmenu', e => e.preventDefault()); return b; }) }; });
     P.d.insertBefore(box, P.msg); const up = e => this.lift(e.pointerId); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); addEventListener('blur', () => { for (const id of [...this.held.keys()]) this.lift(id); }); }
   /** A button goes down: it squashes on the same frame, then does its job. What it does is worked out now, not when it was last labelled. */
-  press(e, r, c, b) { e.preventDefault(); if (!NOON || MODE !== 'noon' || PAUSED) return; audio(); const o = (noonPadView()[r] || [])[c]; if (!o) return; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); vib(8);
+  press(e, r, c, b) { e.preventDefault(); if (!(MODE === 'ladder' || (NOON && MODE === 'noon')) || PAUSED) return; audio(); const o = (noonPadView()[r] || [])[c]; if (!o) return; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); vib(8);
     if (o.hold) this.held.set(e.pointerId, o.hold); o.go(); this.show(); }
   /** A finger lifts anywhere: let go of whatever it held. */
   lift(id) { const k = this.held.get(id); if (!k) return; this.held.delete(id); if (!NOON) return; if (k === 'hand') NOON.handBtn = false; else NOON.held = false; }
   /** Puts the right words on the buttons, or hides them when High Noon isn't on or the phone is sideways. */
   show() {
-    const on = MODE === 'noon' && !!NOON && isPortrait() && !SETT, rows = on ? noonPadView() : null, key = on ? JSON.stringify(rows.map(r => r.map(o => [o.t, o.s, o.c]))) : ''; if (key === this.key) return; this.key = key; this.box.style.display = on ? 'flex' : 'none'; PAD.msg.style.display = on ? 'none' : padPlay() ? 'none' : 'flex'; if (!on) return;
+    const on = (MODE === 'ladder' || (MODE === 'noon' && !!NOON)) && isPortrait() && !SETT, rows = on ? noonPadView() : null, key = on ? JSON.stringify(rows.map(r => r.map(o => [o.t, o.s, o.c]))) : ''; if (key === this.key) return; this.key = key; this.box.style.display = on ? 'flex' : 'none'; PAD.msg.style.display = on ? 'none' : padPlay() ? 'none' : 'flex'; if (!on) return;
     this.rows.forEach(({ row, btns }, r) => { const list = rows[r] || []; row.style.display = list.length ? 'flex' : 'none'; row.classList.toggle('low', list.length > 0 && list.every(o => /small/.test(o.c || '')));   // low = a thin row (Menu, the difficulties): harder to hit by mistake
       btns.forEach((b, c) => { const o = list[c]; b.style.display = o ? '' : 'none'; if (!o) return; const h = o.t + (o.s ? '<small>' + o.s + '</small>' : ''); if (b._h !== h) { b.innerHTML = h; b._h = h; } b.className = (o.c || '') + (b.classList.contains('hit') ? ' hit' : ''); }); }); }
 }
 /** High Noon's pad, made the first time a phone is upright (null until then). */
 let NOON_PAD = null;
 // Every frame, so DRAW turns into FIRE on the very frame the guns come up.
-PIPES.update.after('178_noon_pad#show', 7809, function () { if (!NOON_PAD) { if (MODE !== 'noon' || !isPortrait()) return; NOON_PAD = new NoonPad(); } NOON_PAD.show(); });
+PIPES.update.after('178_noon_pad#show', 7809, function () { if (!NOON_PAD) { if ((MODE !== 'noon' && MODE !== 'ladder') || !isPortrait()) return; NOON_PAD = new NoonPad(); } NOON_PAD.show(); });
 if (window.__TESTMODE) Object.assign(window.__DGX, { noonPadView, noonPadUp, noonPad: () => NOON_PAD, BTNS_: () => BTNS.slice() });

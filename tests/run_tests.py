@@ -335,7 +335,7 @@ async def t_noon_styles(b, port):
         // the menu card
         X.DBG.unlocked = true; X.SAVE.modeDone = { noon: true }; X.SAVE.revealed = { poker: 1, noon: 1, daily: 1, hotel: 1, rush: 1 }; X.MODE = 'menu'; window.__step(2); X.render();
         const said = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return f.call(this, t, ...a); }; X.render(); CanvasRenderingContext2D.prototype.fillText = f; out.onMenu = said.includes('High Noon');
-        const C = X.BTNS_ ? X.BTNS_() : null; if (C) { out.opens = false; for (const q of C.filter(o => o.y > 370 && o.y < 390)) { X.MODE = 'menu'; q.cb(); if (X.getMode() === 'noon' && N().mode === 'intro') out.opens = true; } } else out.opens = 'no hook'; return out; }""")
+        const C = X.BTNS_ ? X.BTNS_() : null; if (C) { out.opens = false; for (const q of C.filter(o => o.y > 370 && o.y < 390)) { X.MODE = 'menu'; q.cb(); if (X.getMode() === 'ladder') out.opens = true; } } else out.opens = 'no hook'; return out; }""")
     record('noon-styles: Rapid, Span and Target fire, turn, swap guns and match their pace', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
 async def t_noon_pad(b, port):
@@ -369,6 +369,16 @@ async def t_bx_unlock(b, port):
         S.high = [9, 9, 9, 9, 0]; out.notBefore = !X.bxKnown() && !posters(); S.high = [9, 9, 9, 9, 9]; out.after5 = X.bxKnown() && posters();
         X.bxLearn(0); out.sceneFirst = X.getMode() === 'story' && !X.tutGet(); S.dzSeen = true; X.bxLearn(0); window.__step(700); out.thenLessons = X.getMode() === 'noon' || X.getMode() === 'story'; return out; }""")
     record('lessons: open after level 5, on the map and on the posters', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}'); await pg.context.close()
+async def t_ladder(b, port):
+    """The Duel Ladder: every duel's men stand on their own spot and every grudge points at a real man; the menu opens the wall; only won duels put up the next poster; a win pays the bounty once and the score every time, keeps medals and best time, and a loss pays nothing; finishes unlock and change the gun; every screen draws."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, D = X.DUEL_LADDER, L = X.LADDER, N = () => X.noonGet(); X.DBG.unlocked = false; X.SAVE.ladder = null; X.SAVE.bank = 0; X.SAVE.noonDiff = 'pilgrim';
+        out.data = L.length === 10 && L.every(d => new Set(d.men.map(m => m.spot)).size === d.men.length && d.men.every((m, i) => m.e !== 'angry' || m.g === 99 || (d.men[m.g] && m.g !== i)));
+        X.openLadder(); X.render(); window.__step(60); X.render(); out.firstOnly = D.open(0) && !D.open(1);
+        const end = (i, win) => { D.play(i); X.render(); X.noonPlay(); const q = N().sim; window.__step(5); q.men.forEach(m => { m.nerve = 0.2; }); q.doBreak(0); for (let k = 0; k < 90 && q.ph !== 'gun'; k++) window.__step(1); if (win) q.men.forEach(m => { m.alive = false; m.downT = q.pt; }); else { q.youDead = true; q.youHitT = q.pt; q.log.push({ by: 0, tgt: X.AR_YOU, t: q.pt, why: '', r: 'look' }); } for (let k = 0; k < 300 && q.ph !== 'done'; k++) window.__step(1); X.render(); window.__step(2); if (N().recap) { N().recap.over = true; N().recap.t = 0; } window.__step(160); X.render(); return N().lv.out; };
+        const a = end(0, false); out.lossPaysNothing = !a.win && X.SAVE.bank === 0 && !D.open(1); const b = end(0, true); out.paysBounty = b.win && b.bounty === L[0].bounty && X.SAVE.bank === L[0].bounty + b.score && D.open(1) && !D.open(2); const c = end(0, true); out.bountyOnce = c.bounty === 0; out.best = D.save.best.two >= 0; out.nextDuel = X.ladderNext(N())[0].t === 'Next duel';
+        for (let i = 0; i < 10; i++) { const o = end(i, true); if (!o.win) out['duel' + i] = false; } L.forEach(d => { D.save.medals[d.id] = [true, true, true]; }); out.total = D.total === 30; D.wear('night'); out.finish = D.save.gun === 'night'; X.LADDER_UI.guns = true; X.openLadder(); X.render(); X.LADDER_UI.guns = false; X.render(); D.wear('steel'); return out; }""")
+    record('ladder: ten duels, medals, pay, posters and finishes', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}'); await pg.context.close()
 async def t_boot(b, port):
     pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
     ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
@@ -630,7 +640,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('noon-early', t_noon_early), ('noon-styles', t_noon_styles), ('noon-pad', t_noon_pad), ('lessons-unlock', t_bx_unlock), ('batchb', t_batch_b), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('noon-early', t_noon_early), ('noon-styles', t_noon_styles), ('noon-pad', t_noon_pad), ('lessons-unlock', t_bx_unlock), ('ladder', t_ladder), ('batchb', t_batch_b), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])
