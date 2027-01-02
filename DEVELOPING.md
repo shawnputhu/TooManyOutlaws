@@ -52,7 +52,8 @@ anything drawn after it can't be seen. Draw with a lower order. The `seen` test 
 
 **Early presses** (`src/game/190_early_press.js`): one shot pressed a moment too soon is remembered and fired when the gun is
 ready. A weapon joins in by having `readyIn(ctx, state)` (seconds until it can fire). High Noon joins in through `noonEarly()`
-(`175_high_noon_mode.js`): it holds "fire" down in the recorded input, so replays still match. Dead-eye has one master switch,
+(`175_high_noon_mode.js`): it holds "fire" down in the recorded input, so replays still match. The upright-phone buttons belong to `040` (`padPlay`); a mode with
+its own buttons adds a view like `noonPadView()` in `178_noon_pad.js`, which lists what each button says and does right now. Dead-eye has one master switch,
 `deadEyeOn()` (tuner `deOn`, off by default): check it, or `GAME_MODES.uses('deadEye')`, anywhere Dead-eye shows or acts.
 
 Outlaws work the same way. `game/systems/OutlawBehaviours.js` is a state machine: one behaviour per state (appear, active,

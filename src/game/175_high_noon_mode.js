@@ -23,7 +23,8 @@
  *  duel's stand-in), sim = the duel engine running it, mode = 'intro' | 'play' | 'replay', inp = this step's input,
  *  acc = time not yet stepped, rec = the replay being recorded, rp = the replay being watched, held = fire held
  *  (mouse or finger), handBtn = the Hand button held, scrub = dragging the replay's scrub bar, early = an early press
- *  being carried out: how many shots you'd fired when you pressed, or null (see noonEarly). */
+ *  being carried out: how many shots you'd fired when you pressed, or null (see noonEarly), fingers = what each finger
+ *  on the picture is doing (its number → 'aim', 'hand' or 'tap'), so a thumb on Hand never drags your aim. */
 let NOON=null;
 /** The debug view (each man's notches, eyes and targets; the rule behind each shot on the result). */
 let NOON_DBGVIEW=false;
@@ -49,9 +50,9 @@ const noonFree=S=>({id:'free',title:'High Noon · '+S.men.length+(S.men.length>1
  * Opens High Noon. o.S = a setup to play (from the generator or a code); otherwise Three-way at noon, dealt fresh.
  * o.diff = the difficulty (otherwise the last one picked). Opens on the Wanted posters.
  */
-function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||'gunslinger';let S=o.S,lv;
+function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||(isCasual()?'pilgrim':'gunslinger');let S=o.S,lv;   // the first time, it follows the difficulty you play the Campaign Trail on
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
- NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null};
+ NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null,fingers:new Map()};
  gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
 /** Back to the main menu. */
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
@@ -114,7 +115,8 @@ function noonUpdate(rdt){const N=NOON,sim=N.sim;rdt=Math.min(0.1,rdt);
    // record only what changed since the last step: [step, {changes}] (that's what keeps replays small)
    const si={...inp},ch={};for(const k of ['x','y','d','fire','draw','de','style'])if(si[k]!==N.rec.last[k]){ch[k]=si[k];N.rec.last[k]=si[k]}if(Object.keys(ch).length)N.rec.ev.push([N.sim.step,ch]);
    N.sim.tick(si);inp.draw=false;inp.de=false;
-   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep)}}}
+   if(N.sim.ph==='done'&&!N.rec.done){N.rec.done=true;N.rec.res=N.sim.res.stand;N.rec.steps=N.sim.step;const {last:_,done:__,...keep}=N.rec;if(!N.lv.lesson)noonStore.add(keep);
+    if(N.sim.res.win&&N.lv.id==='threeway'){SAVE.modeDone=SAVE.modeDone||{};if(!SAVE.modeDone.noonWon){SAVE.modeDone.noonWon=true;try{persist()}catch(e){}}}}   /* your first win takes the NEW badge off the menu card */}}
  else if(N.mode==='replay'&&N.rp){if(!N.rp.paused){N.acc+=rdt*N.rp.speed;while(N.acc>=AR_STEP&&N.sim.step<N.rp.end+60){N.acc-=AR_STEP;N.sim.tick(noonRpIn(N.rp,N.sim.step))}}}
  else{N.acc=0;N.sim.pt+=0}
  // the sim's sounds (the eye flick is a short click; "his eyes are on you" a soft thump)
@@ -132,16 +134,18 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
  if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}   // Baxter's talking: the yard and the men, moved up clear of his panel; or in place, with the rings and buttons he's pointing at
  else if(N.mode==='intro'){arDrawIntro(g,sim,t,N.lv);
   // the difficulty, under the posters
-  if(!N.lv.lesson)SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}))}
+  if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}))}
  else if(sim.ph==='tension'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,opt);if(sim.D.rings)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);if(opt.debug)arDrawDebug(g,sim);
-  if(!TOUCH||N.mode==='replay'){g.globalAlpha=0.85;g.strokeStyle='#fff8ec';g.lineWidth=2;g.beginPath();g.ellipse(ax,ay,22,12,0,0,7);g.stroke()}g.restore();soVignette(g,sim.dz,sim.S.k.vig);arDrawEdges(g,sim);arDrawBars(g,sim,opt)}
+  {g.globalAlpha=0.85;   // where you're looking (on touch as well: your eyes stay where your finger last was)
+  g.strokeStyle='#fff8ec';g.lineWidth=2;g.beginPath();g.ellipse(ax,ay,22,12,0,0,7);g.stroke()}g.restore();soVignette(g,sim.dz,sim.S.k.vig);arDrawEdges(g,sim);arDrawBars(g,sim,opt)}
  else if(sim.ph==='cut'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,{});
   // the contact flash where his hand meets his gun; then every ring shows
   const w=sim.brk.who,hx=w===AR_YOU?96:sim.men[w].x+4.3*sim.men[w].s,hy=w===AR_YOU?452:sim.men[w].foot-10.5*sim.men[w].s,fk=Math.min(1,sim.pt/0.12);
   g.fillStyle='rgba(255,241,176,'+(1-fk*0.6)+')';g.beginPath();for(let j=0;j<12;j++){const q=j*Math.PI/6,r=(j%2?6:16)*(0.6+fk*0.8);g.lineTo(hx+Math.cos(q)*r,hy+Math.sin(q)*r)}g.fill();
   if(sim.D.rings||sim.pt>0.08)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);g.restore();soVignette(g,sim.dz,sim.S.k.vig);const fz=sim.S.g.freeze;
   if(sim.pt<fz){let x,y,rx,ry;if(w===AR_YOU){x=96;y=470;rx=90;ry=80}else{const m=sim.men[w];x=(m.x-sim.cam.x)*sim.cam.z+sim.cam.x;y=(m.foot-12*m.s-sim.cam.y)*sim.cam.z+sim.cam.y;rx=9*m.s*sim.cam.z;ry=15*m.s*sim.cam.z}
-   soSpot(g,x,y,rx,ry,0.45*Math.min(1,sim.pt/0.06));a2t(g,w===AR_YOU?'YOU TOUCHED FIRST!':'HE TOUCHED FIRST!',Math.max(170,Math.min(790,x)),Math.max(70,y-ry-22),32,'#c23b22')}
+   soSpot(g,x,y,rx,ry,0.45*Math.min(1,sim.pt/0.06));const say=w===AR_YOU?'YOU TOUCHED FIRST!':'HE TOUCHED FIRST!';g.font='32px '+RYE;const half=g.measureText(say).width/2+14;   // half the sign's width, so it never runs off the edge
+   a2t(g,say,Math.max(half,Math.min(960-half,x)),Math.max(70,y-ry-22),32,'#c23b22')}
   else{g.fillStyle='rgba(255,248,236,'+Math.min(1,(sim.pt-fz)/sim.S.g.cut)+')';g.fillRect(0,0,960,540)}}
  else if(sim.ph==='gun')arDrawGun(g,sim,ax,ay,t);
  else if(noonRecapOn()&&N.mode==='play'){drawRecap(g,t);if(!N.lv.lesson&&N.recap.over){button(g,250,452,140,42,N.lv.id==='threeway'?'New mix':'Again',noonRetry,{size:16,fill:'#f2c94c'});button(g,410,452,140,42,'See it again',()=>{N.recap=null},{size:15});button(g,570,452,140,42,'Menu',noonExit,{size:16})}}
@@ -160,32 +164,44 @@ PIPES.drawCrosshair.around('175_noon_cross',7802,function(_c,g){if(MODE==='noon'
 // ================= input while High Noon is on screen =================
 // A click or tap that isn't on a button: steps out of the posters, picks a triangle corner, holds the Hand button,
 // presses DRAW, or fires in the gun view (a click during the tension only looks). While a replay plays, it pauses.
-function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return}
- if(!N.lv.lesson)for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3,x=880+Math.cos(a)*22,y=512+Math.sin(a)*22;if(Math.hypot(mx-x,my-y)<18&&(N.mode==='intro'||N.sim.ph==='tension')){N.inp.style=SO_KEYS[i];if(N.mode==='intro')N.sim.style=N.inp.style;return}}
- if(N.mode==='intro'){noonPlay();return}
- if(N.sim.ph==='done'&&N.recap&&!N.recap.over){N.recap.next();return}
+// It answers what the press was: 'hand' or 'tap' for a button, 'aim' for anywhere on the street.
+function noonPress(){const N=NOON;if(!N)return;if(N.mode==='replay'){if(N.rp)N.rp.paused=!N.rp.paused;return 'tap'}
+ const up=noonPadUp();   // upright, these are big buttons under the picture instead
+ // the triangle: anywhere near it picks its nearest corner, so a thumb doesn't have to hit a small dot
+ if(!N.lv.lesson&&!up&&Math.hypot(mx-880,my-512)<50&&(N.mode==='intro'||N.sim.ph==='tension')){let bi=0,bd=1e9;for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3,d=Math.hypot(mx-880-Math.cos(a)*22,my-512-Math.sin(a)*22);if(d<bd){bd=d;bi=i}}noonStyle(SO_KEYS[bi]);return 'tap'}
+ if(N.mode==='intro'){noonPlay();return 'tap'}
+ if(N.sim.ph==='done'&&N.recap&&!N.recap.over){N.recap.next();return 'tap'}
  const sim=N.sim;
- if(sim.ph==='tension'&&sim.D.gaze&&mx>=400&&mx<=520&&my>=492){N.handBtn=true;return}
- if(sim.ph==='tension'&&sim.D.gaze&&mx>=540&&mx<=660&&my>=492){N.inp.draw=true;return}
- if(sim.ph==='tension'||sim.ph==='done')return;
- N.held=true;noonEarly()}
+ if(!up&&sim.ph==='tension'&&sim.D.gaze&&mx>=400&&mx<=520&&my>=492){N.handBtn=true;return 'hand'}
+ if(!up&&sim.ph==='tension'&&sim.D.gaze&&mx>=540&&mx<=660&&my>=492){N.inp.draw=true;return 'tap'}
+ if(sim.ph==='tension'||sim.ph==='done')return 'aim';
+ N.held=true;noonEarly();return 'aim'}
+/** Picks a rapid-fire style (on the posters or in the standoff; once the guns are up it's settled), with a click so you know it took. */
+function noonStyle(k){const N=NOON;if(!N||N.lv.lesson||!(N.mode==='intro'||N.sim.ph==='tension'))return;if(N.inp.style!==k)SFX.click();N.inp.style=k;SAVE.noonStyle=k;if(N.mode==='intro')N.sim.style=k}
 const noonOn=()=>MODE==='noon'&&NOON&&!SETT;
 // mouse: High Noon takes the click before the game's own handler (buttons first, then noonPress)
 cv.addEventListener('mousedown',e=>{if(!noonOn()||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();grabFocus();toLocal(e);audio();if(clickUI())return;noonPress()},true);
 cv.addEventListener('mousemove',e=>{if(MODE==='noon'&&NOON&&NOON.scrub){toLocal(e);noonScrubTo(mx)}});
 addEventListener('mouseup',()=>{if(NOON){NOON.held=false;NOON.handBtn=false;NOON.scrub=false}});
-// touch: the finger is the pointer (drag to look or aim); lifting the last finger lets go of fire / Hand / the scrub bar
-cv.addEventListener('touchstart',e=>{if(!noonOn())return;e.preventDefault();e.stopImmediatePropagation();audio();const [x,y]=tPos(e.changedTouches[0]);mx=x;my=y;if(clickUI())return;noonPress()},{capture:true,passive:false});
-cv.addEventListener('touchmove',e=>{if(!noonOn())return;e.preventDefault();e.stopImmediatePropagation();const t=e.touches[0];if(t){const [x,y]=tPos(t);mx=x;my=y;if(NOON.scrub)noonScrubTo(mx)}},{capture:true,passive:false});
-cv.addEventListener('touchend',e=>{if(!noonOn())return;e.preventDefault();e.stopImmediatePropagation();if(!e.touches.length){NOON.held=false;NOON.handBtn=false;NOON.scrub=false}},{capture:true,passive:false});
+// touch: a finger on the street is the pointer (drag to look or aim). Each finger is followed by its own number, so you can
+// hold Hand (or a big upright button) with one thumb and look around with the other.
+cv.addEventListener('touchstart',e=>{if(!noonOn())return;e.preventDefault();e.stopImmediatePropagation();audio();
+ for(const t of e.changedTouches){const was=[mx,my],[x,y]=tPos(t);mx=x;my=y;let job='tap';if(!clickUI())job=noonPress()||'tap';else if(NOON&&NOON.scrub)job='aim';if(!NOON)return;
+  NOON.fingers.set(t.identifier,job);if(job!=='aim'){mx=was[0];my=was[1]}}},{capture:true,passive:false});   // a tap on a button leaves your eyes where they were
+cv.addEventListener('touchmove',e=>{if(!noonOn())return;e.preventDefault();e.stopImmediatePropagation();
+ for(const t of e.changedTouches)if(NOON.fingers.get(t.identifier)==='aim'){const [x,y]=tPos(t);mx=x;my=y;if(NOON.scrub)noonScrubTo(mx)}},{capture:true,passive:false});
+/** A finger left the picture: let go of what it was holding. */
+function noonLift(e){if(!noonOn())return;e.preventDefault();e.stopImmediatePropagation();const N=NOON;
+ for(const t of e.changedTouches){const job=N.fingers.get(t.identifier);N.fingers.delete(t.identifier);if(job==='hand')N.handBtn=false;if(job==='aim'&&![...N.fingers.values()].includes('aim')){N.held=false;N.scrub=false}}}
+cv.addEventListener('touchend',noonLift,{capture:true,passive:false});cv.addEventListener('touchcancel',noonLift,{capture:true,passive:false});
 // keys: 1 2 3 = the triangle · hold D = Hand · Space / A = DRAW (in the tension) or fire (in the gun view) · E = Dead-eye
 //       R = again · W = watch the replay (on the result) · Esc = back to the menu
 PIPES.onKey.around('175_noon_keys',7801,function(_k,code){if(MODE!=='noon'||!NOON)return _k(code);const N=NOON,sim=N.sim;
  if(code==='Escape'){noonExit();return}
  if(N.mode==='replay'){if(code==='Space'&&N.rp)N.rp.paused=!N.rp.paused;return}
  const d=N.lv.lesson?-1:['Digit1','Digit2','Digit3'].indexOf(code);
- if(N.mode==='intro'){if(d>=0){N.inp.style=SO_KEYS[d];sim.style=N.inp.style}else if(code==='Space'||code==='Enter')noonPlay();return}
- if(d>=0){if(sim.ph==='tension')N.inp.style=SO_KEYS[d]}
+ if(N.mode==='intro'){if(d>=0){noonStyle(SO_KEYS[d])}else if(code==='Space'||code==='Enter')noonPlay();return}
+ if(d>=0){noonStyle(SO_KEYS[d])}
  else if(code==='Space'||code==='KeyA'){if(sim.ph==='tension'){if(sim.D.gaze)N.inp.draw=true}else if(sim.ph==='done'){if(sim.pt>0.8&&!N.lv.lesson)noonRetry()}else noonEarly()}
  else if(code==='KeyE')N.inp.de=deadEyeOn();else if(N.lv.lesson)return;else if(code==='KeyR'&&sim.ph==='done')noonRetry();else if(code==='KeyW'&&sim.ph==='done'){const r=noonStore.get()[0];if(r)noonWatch(r)}});
 

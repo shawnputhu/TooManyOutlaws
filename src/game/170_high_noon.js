@@ -466,10 +466,7 @@ function arDrawGun(g,sim,ax,ay,t){const St=arSty(sim.S,sim.style);if(sim.bg)sim.
   if(m.mf!=null&&sim.pt-m.mf<0.07&&m.alive){g.fillStyle='#fff1b0';g.beginPath();g.arc(x+9.5*s,foot-12*s,2.2*s,0,7);g.fill()}});
  arDrawRings(g,sim,t,P,true);
  sim.shots.forEach(s=>{const a=sim.pt-s.t;if(a>=0&&a<0.5){g.fillStyle='rgba(233,228,218,'+(0.8-a*1.5)+')';g.beginPath();g.arc(s.x,s.y-a*30,6+a*30,0,7);g.fill()}});
- const n=sim.shots.length,since=n?sim.pt-sim.shots[n-1].t:9,ph2=Math.min(1,Math.max(0,since)/St.per),kick=since>=0&&since<0.08?(1-since/0.08)*(St.kind==='cock'?0.35:1):0,climb=(n%6)*(St.kind==='fan'?0.05:St.kind==='roll'?0.025:0.006),hammer=St.kind==='cock'?Math.min(1,ph2/0.7):(ph2<0.45?0:1);
- g.save();g.imageSmoothingEnabled=false;g.translate(470+(ax-480)*0.12,470+kick*18);g.scale(9,9);g.rotate(-kick*0.1-climb);hnSleeve(g);g.save();g.rotate(0.18);hnRevRear(g,6-(n%6||(n?6:0)),0,hammer);g.restore();hnFist(g);
- if(since>=0&&since<0.05){g.fillStyle='#fff1b0';g.beginPath();g.arc(-0.8,-11,2.4+since*120,0,7);g.fill()}
- const a=ph2*Math.PI*2;if(St.kind==='fan')hnOther(g,-1+5.5*Math.sin(a+Math.PI/2*0.6),-8.6-(Math.cos(a)>0?0:1.2),'palm');else if(St.kind==='roll')hnOther(g,-1+4*Math.sin(a),-8.8+1.6*Math.cos(a),'palm');else hnOther(g,-4.6,1.4,'thumb',Math.min(1,ph2/0.7)*5.5);g.restore();
+ const n=sim.shots.length;RAPID_VIEW.draw(g,sim,ax);RAPID_VIEW.hud(g,sim);   // your gun in the style you picked, and the two cylinders (176)
  g.strokeStyle='#fff8ec';g.lineWidth=2.5;g.beginPath();g.arc(ax,ay,13,0,7);g.moveTo(ax-22,ay);g.lineTo(ax-8,ay);g.moveTo(ax+8,ay);g.lineTo(ax+22,ay);g.moveTo(ax,ay-22);g.lineTo(ax,ay-8);g.moveTo(ax,ay+8);g.lineTo(ax,ay+22);g.stroke();
  if(sim.deOn>0){g.fillStyle='rgba(120,80,30,0.22)';g.fillRect(0,0,960,540);a2t(g,'DEAD-EYE',480,40,22,'#f2c94c')}
  if(sim.youDead){g.fillStyle='rgba(194,59,34,'+Math.min(0.55,(sim.pt-sim.youHitT)*2)+')';g.fillRect(0,0,960,540)}
@@ -485,13 +482,15 @@ function arDrawResult(g,sim,t,opt){arDrawFrame(g,sim,t,opt);const res=sim.res,me
  rows.forEach((e,i)=>a2t(g,(i+1)+'.  '+e.t.toFixed(2)+' s   '+nm(e.by)+' → '+nm(e.tgt)+(e.miss?' (missed you!)':'')+(opt.debug?'   ('+e.why+')':''),480,183+i*19,12.5,e.you?'#f2c94c':e.miss?'#9fd0e8':'#f0c8b8','system-ui'));
  if(res.md.length)a2t(g,res.md.join('  ·  '),480,470,14,'#f2c94c','system-ui')}
 function arDrawBars(g,sim,opt){g.fillStyle='rgba(20,16,12,0.9)';g.fillRect(0,484,960,56);
- if(!sim.lesson){   // (Baxter's lessons don't show the shooting styles: he hasn't taught them)
+ const up=noonPadUp();   // phone upright: Hand, DRAW and the styles are big buttons under the picture (178), so they aren't drawn here too
+ if(!sim.lesson&&!up){   // (Baxter's lessons don't show the shooting styles: he hasn't taught them)
  const GX=880,GY=512,GR=22,corner=i=>{const a=-Math.PI/2+i*Math.PI*2/3;return [GX+Math.cos(a)*GR,GY+Math.sin(a)*GR]};
  g.strokeStyle='#e8d8b0';g.lineWidth=2;g.beginPath();for(let i=0;i<3;i++){const [x,y]=corner(i);i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.stroke();
  SO_KEYS.forEach((k,i)=>{const [x,y]=corner(i),on=sim.style===k;g.fillStyle=on?'#f2c94c':'#5a4a3a';g.beginPath();g.arc(x,y,on?9:7,0,7);g.fill();g.fillStyle=on?'#2b1d14':'#e8d8b0';g.font='bold 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),x,y+0.5)});
  a2t(g,SO_STY[sim.style].name,846,512,13,'#f2c94c','system-ui','right');}
  if(sim.ph==='tension'){if(sim.D.rings)arDrawEyesOnYou(g,sim.onYou);
-  if(sim.D.gaze){g.fillStyle=opt.dHeld?'#f2c94c':'#5a4a3a';soRR(g,400,492,120,40,10);g.fill();a2t(g,TOUCH?'Hand':'Hand (hold D)',460,512,TOUCH?16:12,opt.dHeld?'#2b1d14':'#e8d8b0','system-ui');
+  if(sim.D.gaze&&up)a2t(g,'Look at a man to rattle him. Be the first to DRAW, or wait.',560,512,13,'#e8d8b0','system-ui');
+  else if(sim.D.gaze){g.fillStyle=opt.dHeld?'#f2c94c':'#5a4a3a';soRR(g,400,492,120,40,10);g.fill();a2t(g,TOUCH?'Hand':'Hand (hold D)',460,512,TOUCH?16:12,opt.dHeld?'#2b1d14':'#e8d8b0','system-ui');
    g.fillStyle='#a8402e';soRR(g,540,492,120,40,10);g.fill();a2t(g,TOUCH?'DRAW':'DRAW (Space)',600,512,TOUCH?17:13,'#fff8ec','system-ui')}
   else a2t(g,sim.D.kid?'Wait for the flash…':'Read their eyes and rings: wait for the break',560,512,13,'#e8d8b0','system-ui')}
  if(deadEyeOn()){g.fillStyle='#5a4a3a';g.fillRect(24,504,160,14);g.fillStyle='#f2c94c';g.fillRect(24,504,160*sim.you.de,14);g.strokeStyle='#e8d8b0';g.lineWidth=1.5;g.strokeRect(24,504,160,14);a2t(g,sim.you.de>=1?TOUCH?'Dead-eye ready':'Dead-eye ready (E)':'Dead-eye',104,528,11,'#e8d8b0','system-ui')}
@@ -506,7 +505,7 @@ function arDrawIntro(g,sim,t,lv){arDrawFrame(g,sim,t,{});g.fillStyle='rgba(20,16
   a2t(g,(m.e==='angry'?'grudge on '+nmL(m.grudge):SO_EYES[m.e].short)+' · refills '+SO_SPD[m.spd].refill+' s',x+W/2,346,11,'#3a2414','system-ui')});
  a2t(g,lv.title||'High Noon',480,60,32,'#f2c94c');
  a2t(g,sim.D.kid?'Buckaroo: wait for the flash, then shoot them in ring order. Nothing can hurt you.':sim.D.gaze?'Your gaze raises anyone\'s nerve. Each notch on a ring = 0.5 s. Full ring = he fires.':'Pilgrim: watch their eyes and rings, then shoot in ring order when it breaks.',480,394,15,'#fff8ec','system-ui');
- a2t(g,lv.lesson?(TOUCH?'Tap':'Click')+' to step out.':TOUCH?'Pick your rapid fire on the triangle, then tap to step out.':'Pick your rapid fire on the triangle (1 / 2 / 3), then click to step out.',480,418,13,'#e8d8b0','system-ui');arDrawBars(g,sim,{})}
+ a2t(g,lv.lesson?(TOUCH?'Tap':'Click')+' to step out.':SO_STY[sim.style].name+': '+SO_STY[sim.style].solves+'. '+(noonPadUp()?'':TOUCH?'Pick on the triangle, then tap to step out.':'Pick on the triangle (1 / 2 / 3), then click to step out.'),480,418,13,'#e8d8b0','system-ui');arDrawBars(g,sim,{})}
 const SO_LV_THREEWAY={id:'threeway',title:'Three-way at noon',names:['Lefty','Doc','Big Abe'],shuffle:true,men:[{spot:15},{spot:16},{spot:17}]};
 // a big headline; shrinks to fit 880 px when the line is long (the game's Rye font runs wider than the preview's)
 function hnBig(g,t,y,c){g.font='64px '+RYE;const w=g.measureText(t).width,z=w>880?Math.floor(64*880/w):64;a2t(g,t,480,y||270,z,'rgba(0,0,0,0.35)');a2t(g,t,477,(y||270)-3,z,c||'#f2c94c')}
@@ -541,17 +540,3 @@ function hnHand(g,x,y,S,r,o){o=o||{};const P=(a,b,w,h,c)=>{g.fillStyle=c;g.fillR
  P(hx-6,hy-10,8,12,o.sleeve||'#8a3a2a');P(hx,hy-2,7,6,'#e8b48a');P(hx,hy-2,7,1,'#f2c8a0');for(let k=0;k<4;k++)P(hx+k*1.8,hy+4+(k%2?tw:-tw),1.3,3,'#e0a878');P(hx+6.5,hy,1.2,2.5,'#c98a5a');
  if(o.sweat)P(hx-1,hy-9+((o.t*20)%8),0.8,1.4,'#bfe0ff');
  if(r>=1){g.strokeStyle='#fff8ec';g.lineWidth=4;g.beginPath();g.arc(x+7*S,y+2*S,(6+((o.t*8)%1)*6)*S/2,0,7);g.stroke()}}
-function hnRevRear(g,mag,spin,hammer){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
- P(-2,1,5,8,'#6e4420');P(-2,1,1,8,'#8a5a2b');P(-3,-5,7,6,'#5a5f66');P(-3,-5,7,1,'#8a9098');P(-1,-7,3,2,'#4a4f56');P(0,-8,1,1,'#c9ced4');P(0,-6,1,2,'#2b1d14');
- P(-4,-4,9,4,'#6b727c');P(-4,-4,9,1,'#9aa0a8');
- // the hammer: back (cocked) or down
- P(1-hammer*0.5,-6-hammer*2.2,1.6,1.8+hammer*1.6,'#3a3f46');P(1-hammer*0.5,-6-hammer*2.2,1.6,0.6,'#8a9098')}
-const HNARM={cuff:'#232c38',cuffHi:'#303c4c',sl:'#36455a',slHi:'#4a5c74',slLo:'#283444',fold:'#2f3d50',btn:'#9a8456'};
-function hnSleeve(g){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};const band=(y0,y1,x0,x1,w0,w1,paint)=>{for(let y=y0;y<y1;y++){const f=(y-y0)/Math.max(1,y1-y0-1),cx=x0+(x1-x0)*f,w=w0+(w1-w0)*f;paint(Math.round(cx-w/2),y,Math.round(w))}};
- band(6,12,-2.5,-4,9,10,(x,y,w)=>{P(x,y,w,1,HNARM.cuff);P(x,y,1,1,HNARM.cuffHi)});band(12,48,-4,-18,10,14,(x,y,w)=>{P(x,y,w,1,HNARM.sl);P(x,y,2,1,HNARM.slHi);P(x+w-3,y,3,1,HNARM.slLo);if(y%7===3)P(x+3,y,w-6,1,HNARM.fold)});P(-4,13,1,1,HNARM.btn)}
-function hnFist(g){const P=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};P(-6,3,7,7,HNARM.cuff);P(0,1,6,7,'#34363c');P(0,1,6,1,'#4a4d55');P(1,3,1,4,'#1e1f23');P(3,3,1,4,'#1e1f23')}
-function hnOther(g,hx,hy,kind,thumb){const P=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(a,b,w,h)};
- g.strokeStyle=HNARM.sl;g.lineWidth=7;g.lineCap='butt';g.beginPath();g.moveTo(hx-4,hy+2);g.lineTo(-26,44);g.stroke();g.strokeStyle=HNARM.slHi;g.lineWidth=1.4;g.beginPath();g.moveTo(hx-6,hy);g.lineTo(-29,42);g.stroke();
- P(hx-6,hy-1.5,3,5,HNARM.cuff);
- if(kind==='palm'){P(hx-3,hy-1.5,6,3.2,'#34363c');P(hx-3,hy-1.5,6,0.8,'#4a4d55');for(let k=0;k<4;k++)P(hx+3,hy-1.4+k*0.8,2.2,0.65,k%2?'#2a2c31':'#34363c');P(hx-1,hy-2.6,2,1.2,'#2a2c31')}
- else{P(hx-3,hy-1.5,5,4.5,'#34363c');P(hx-3,hy-1.5,5,0.8,'#4a4d55');P(hx+1,hy-1.5-thumb,1.4,1.5+thumb,'#2a2c31');P(hx+1,hy-1.8-thumb,1.4,0.6,'#4a4d55')}}

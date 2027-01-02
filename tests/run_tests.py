@@ -180,7 +180,7 @@ async def t_upright(b, port):
         X.htSwitch(); window.__step(60); P.tick(); out.rifle = /Rifle.* 5\/5/.test(txt('rel')) || txt('rel'); H.W.rf.n = 2; press('rel'); out.rifleReloads = H.W.rf.rel === true; X.TUNE.deOn = 1; P.tick(); out.de = see('de'); press('de'); out.deRuns = H.deRun > 0; X.TUNE.deOn = 0; X.render();
         X.startHotelRun(['gatling', 'six']); window.__step(5); const J = X.htGet(); J.intro = false; J.coverTgt = 0; window.__step(60); X.render(); P.tick(); out.fire = /FIRE/.test(txt('rel')); press('rel'); out.spins = J.W.gt.held === true; lift('rel'); out.stops = J.W.gt.held === false; J.over = { t: 0 }; P.tick(); out.overNone = !see('act');
         X.startStage(0, true, true); window.__step(400); const G = X.get_G(); G.coverTarget = 1; P.tick(); out.campaign = see('act') && /Pop out/.test(txt('act')) && /Both guns/.test(txt('rel')); press('act'); out.campaignPops = G.coverTarget === 0;
-        const said = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return f.call(this, t, ...a); }; X.startNoon({ diff: 'gunslinger' }); X.noonPlay(); window.__step(20); X.render(); CanvasRenderingContext2D.prototype.fillText = f; out.noon = said.includes('Hand') && said.includes('DRAW') && !said.some(t => /hold D|Space|\(E\)/.test(t)) || said; return out; }""")
+        const said = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return f.call(this, t, ...a); }; X.startNoon({ diff: 'gunslinger' }); X.noonPlay(); window.__step(20); X.render(); CanvasRenderingContext2D.prototype.fillText = f; const big = [...document.querySelectorAll('#pad .noon button')].filter(b => b.offsetWidth).map(b => b.textContent); out.noon = big.some(t => /^Hand/.test(t)) && big.some(t => /^DRAW/.test(t)) && !said.includes('Hand') && !said.concat(big).some(t => /hold D|Space|\(E\)/.test(t)) || said; return out; }""")
     bad = {k: v for k, v in r.items() if v is not True}; record('phone upright: the Hotel and High Noon', not bad and not pg.errs, f'{bad} {pg.errs[:2]}')
     await pg.evaluate("() => { const X = window.__DGX; X.startHotelRun(['six', 'rifle']); window.__step(5); const H = X.htGet(); H.intro = false; H.coverTgt = 0; window.__step(60); X.render(); window.__PAD.tick(); }"); await pg.screenshot(path='/tmp/upright.png'); await ctx.close()
 async def t_mad_dog_falls(b, port):
@@ -320,6 +320,47 @@ async def t_noon_early(b, port):
         X.noonWatch(X.noonStore.get()[0]); for (let i = 0; i < 3000 && q().ph !== 'done'; i++) window.__step(1); out.replay = JSON.stringify(q().shots) + JSON.stringify(q().res.log) === live; return out; }""")
     record('noon-early: a press while the guns come up fires the moment yours is ready', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
+async def t_noon_styles(b, port):
+    """High Noon's three rapid-fire styles: each fires at its own pace, draws without errors through all twelve shots, turns the cylinder one chamber a shot and swaps guns after six; the same duel gives the same result however it's drawn; the style can't change once the guns are up; the menu card opens the mode."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, N = () => X.noonGet(), q = () => N().sim, V = X.RAPID_VIEW, gaps = {};
+        const gun = st => { X.startNoon({ diff: 'gunslinger' }); X.noonPlay(); N().inp.style = st; X.setMX(480, 60); window.__step(5); N().inp.draw = true; for (let i = 0; i < 90 && q().ph !== 'gun'; i++) window.__step(1); q().men.forEach(m => { m.t1 = m.t2 = m.t3 = 99; }); };
+        for (const st of ['fan', 'roll', 'cock']) { gun(st); N().held = true; let low = 0; for (let i = 0; i < 400 && q().shots.length < 12; i++) { window.__step(1); X.render(); low = Math.max(low, V.moment(q()).drop); } N().held = false;
+            const s = q().shots; gaps[st] = s[1].t - s[0].t; out[st + 'Twelve'] = s.length === 12; out[st + 'GunSwap'] = low > 30 && s[6].t - s[5].t > gaps[st] + 0.2;
+            window.__step(60); X.render(); out[st + 'Empty'] = V.moment(q()).mag === 1 && V.moment(q()).fired === 6; }
+        out.paces = gaps.fan < gaps.roll && gaps.roll < gaps.cock;
+        gun('roll'); X.onKey('Digit1'); window.__step(2); out.settled = q().style === 'roll';
+        gun('cock'); const before = V.moment(q()); N().held = true; for (let i = 0; i < 60 && !q().shots.length; i++) window.__step(1); N().held = false; const hit = V.moment(q()); window.__step(12); const after = V.moment(q());
+        out.hammer = before.cocked && !hit.cocked && after.cocked && hit.fired === 1;
+        // the menu card
+        X.DBG.unlocked = true; X.SAVE.modeDone = { noon: true }; X.SAVE.revealed = { poker: 1, noon: 1, daily: 1, hotel: 1, rush: 1 }; X.MODE = 'menu'; window.__step(2); X.render();
+        const said = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return f.call(this, t, ...a); }; X.render(); CanvasRenderingContext2D.prototype.fillText = f; out.onMenu = said.includes('High Noon');
+        const C = X.BTNS_ ? X.BTNS_() : null; if (C) { out.opens = false; for (const q of C.filter(o => o.y > 370 && o.y < 390)) { X.MODE = 'menu'; q.cb(); if (X.getMode() === 'noon' && N().mode === 'intro') out.opens = true; } } else out.opens = 'no hook'; return out; }""")
+    record('noon-styles: Rapid, Span and Target fire, turn, swap guns and match their pace', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.context.close()
+async def t_noon_pad(b, port):
+    """High Noon on a phone. Upright: the big buttons pick the style, hold the hand, draw and fire (tap and hold), and go back to the menu. Sideways: one thumb on Hand doesn't drag your eyes, and each finger lets go of only its own job."""
+    ctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = await ctx.new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+    await pg.add_init_script(INIT); await pg.goto(f'http://127.0.0.1:{port}/index.html?nointro'); await pg.wait_for_timeout(700); await pg.evaluate("() => window.__adv(50)")
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, N = () => X.noonGet(), q = () => N().sim; X.startNoon({ diff: 'gunslinger' }); window.__step(2);
+        const btn = t => [...document.querySelectorAll('#pad .noon button')].find(b => b.offsetWidth && b.firstChild && b.firstChild.textContent === t), down = (t, id) => { const b = btn(t); if (!b) throw new Error('no button ' + t); b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: id, bubbles: true })); }, lift = id => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: id }));
+        const all = () => [...document.querySelectorAll('#pad .noon button')].filter(b => b.offsetWidth); out.fit = all().length === 8 && all().every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().bottom <= innerHeight && b.getBoundingClientRect().height >= 40);
+        down('Target', 1); lift(1); out.style = N().inp.style === 'cock'; down('Step out', 1); lift(1); window.__step(3); out.playing = N().mode === 'play';
+        X.setMX(330, 330); down('Hand', 2); window.__step(20); out.handMoves = q().you.yn > 0.05; lift(2); const y0 = q().you.yn; window.__step(10); out.handStops = !N().handBtn && q().you.yn <= y0 + 0.06;
+        down('DRAW', 3); lift(3); window.__step(2); out.cut = q().ph === 'cut'; down('FIRE', 4); lift(4); for (let i = 0; i < 60 && !q().shots.length; i++) window.__step(1); window.__step(25); out.earlyTap = q().shots.length === 1;
+        down('FIRE', 5); window.__step(50); const n = q().shots.length; out.holdRapid = n >= 3; lift(5); window.__step(40); out.letGo = q().shots.length === n || q().ph === 'done';
+        for (let i = 0; i < 4000 && q().ph !== 'done'; i++) window.__step(1); X.render(); window.__step(2); out.next = !!btn('Next shot') || !!btn('New mix'); down('Menu', 6); lift(6); window.__step(2); out.menu = X.getMode() === 'menu'; out.gone = all().length === 0;
+        X.startTutorial(0); window.__step(700); out.baxter = !!btn('Next') && !!btn('Leave'); return out; }""")
+    record('noon-pad: the big upright buttons play a whole duel', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await pg.set_viewport_size({'width': 844, 'height': 390}); await pg.wait_for_timeout(200)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, N = () => X.noonGet(), cv = document.getElementById('game'); X.startNoon({ diff: 'gunslinger' }); X.noonPlay(); window.__step(2); X.render();
+        const R = cv.getBoundingClientRect(), T = (id, x, y) => new Touch({ identifier: id, target: cv, clientX: R.left + x / 960 * R.width, clientY: R.top + y / 540 * R.height }), fire = (type, t, all) => cv.dispatchEvent(new TouchEvent(type, { changedTouches: [t], touches: all, targetTouches: all, cancelable: true, bubbles: true }));
+        const hand = T(1, 460, 512), look = T(2, 330, 330), moved = T(2, 700, 400); fire('touchstart', look, [look]); window.__step(1); fire('touchstart', hand, [look, hand]); window.__step(1); out.eyesStay = Math.abs(N().inp.x - 330) < 6 && N().handBtn;
+        fire('touchmove', hand, [look, hand]); window.__step(1); out.handDoesntDrag = Math.abs(N().inp.x - 330) < 6; fire('touchmove', moved, [moved, hand]); window.__step(1); out.look = Math.abs(N().inp.x - 700) < 12;
+        fire('touchend', moved, [hand]); out.handStays = N().handBtn; fire('touchend', hand, []); out.handOff = !N().handBtn;
+        const dot = T(3, 890, 490); fire('touchstart', dot, [dot]); out.triangle = N().inp.style === 'fan'; fire('touchend', dot, []); out.noPad = ![...document.querySelectorAll('#pad .noon button')].some(b => b.offsetWidth); return out; }""")
+    record('noon-pad: sideways, each thumb keeps to its own job', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
+    await ctx.close()
 async def t_boot(b, port):
     pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
     ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
@@ -581,7 +622,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('noon-early', t_noon_early), ('batchb', t_batch_b), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('noon-early', t_noon_early), ('noon-styles', t_noon_styles), ('noon-pad', t_noon_pad), ('batchb', t_batch_b), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

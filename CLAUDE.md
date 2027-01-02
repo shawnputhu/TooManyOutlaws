@@ -102,7 +102,8 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   shoots you; you win by being the last one standing; nothing may move under the crosshair once the guns are up; no signs on the street.
 - **Shared kits for scenes and tutorials:** `007_gunshot.js` (revolver shot), `008_weather_sound.js` (wind), `172_duel_falls.js` (hit and fall poses),
   `207_spotlight.js` (dim the screen and frame one thing). `177_noon_recap.js` retells each duel (on for everyone since Jan 2).
-- The main menu still says High Noon is coming soon, until the three shooting styles are in.
+- **High Noon is open from the main menu** (Jan 2), on Three-way at noon. Its card keeps the NEW badge until the first win. `176_rapid_fire.js` draws the gun
+  and the three styles (it only draws; speed and spread are in 170), `178_noon_pad.js` is the big buttons for an upright phone. Still to build: story levels, Endless, the editor.
 
 ## Where the current state lives
 

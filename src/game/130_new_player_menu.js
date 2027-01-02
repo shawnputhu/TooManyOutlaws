@@ -12,7 +12,7 @@ const MENU_NEW={t0:performance.now(),toast:null};
  */
 function mnUnlocked(){const S_=SAVE,dbg=DBG.unlocked,hi=S_.high||[];return{poker:dbg||(hi[0]||0)>0,noon:dbg||(hi[1]||0)>0,daily:dbg||(hi[2]||0)>0,hotel:dbg||(hi[3]||0)>0,rush:dbg||!!S_.won}}
 /** Has this mode been played (so it no longer needs its NEW! badge)? Each mode records that differently in the save. */
-function mnPlayed(k){const S_=SAVE;if(k==='rush')return !!(S_.rushBest&&S_.rushBest.beaten>0);if(k==='hotel')return (S_.hotelBest||0)>0;if(k==='noon'||k==='poker')return !!(S_.modeDone&&S_.modeDone[k]);if(k==='daily')return !!(S_.daily&&S_.daily.runs&&Object.keys(S_.daily.runs).length);return true}
+function mnPlayed(k){const S_=SAVE;if(k==='rush')return !!(S_.rushBest&&S_.rushBest.beaten>0);if(k==='hotel')return (S_.hotelBest||0)>0;if(k==='noon')return !!(S_.modeDone&&S_.modeDone.noonWon);if(k==='poker')return !!(S_.modeDone&&S_.modeDone[k]);if(k==='daily')return !!(S_.daily&&S_.daily.runs&&Object.keys(S_.daily.runs).length);return true}
 /** Has this mode's "New mode unlocked!" reveal already been shown? */
 function mnRevealed(k){return !!(SAVE.revealed&&SAVE.revealed[k])}
 /** Records that a mode's reveal has been shown (and saves). */
@@ -77,9 +77,9 @@ function drawNewMenu(g){const now=performance.now(),t=(now-MENU_NEW.t0)/1000;if(
  mnCard(g,368,268,224,74,'Gunsmith','Guns, ammo, lessons','#c9a46a','smith',()=>openCounter({from:'menu'}),{size:18});
  mnCard(g,608,268,224,74,'Journal',journalSub(),'#d9a66b','journal',openJournal,{size:18});
  // modes appear only once unlocked; a new one drops in with a reveal on your next visit
- // M = the unlocked modes as [key, name, subtitle, colour, what clicking does]. Poker and High Noon aren't built yet:
- // `soon` marks them as played and shows "… is coming soon".
- const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',soon('noon','High Noon')]);   // still being tuned: open it from Debug › High Noonif(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
+ // M = the unlocked modes as [key, name, subtitle, colour, what clicking does]. Poker isn't built yet:
+ // `soon` marks it as played and shows "… is coming soon".
+ const U=mnUnlocked(),M=[],soon=(k,n)=>()=>{SAVE.modeDone=SAVE.modeDone||{};SAVE.modeDone[k]=true;try{persist()}catch(e){}mnToast(n+' is coming soon')};if(U.poker)M.push(['poker','Saloon Poker','Cards with the regulars','#d8b0e0',soon('poker','Saloon Poker')]);if(U.noon)M.push(['noon','High Noon','Quick-draw duels','#f6b04a',()=>{SFX.click();startNoon()}]);if(U.daily)M.push(['daily','Daily Challenge',typeof dailyMenuSub==='function'?dailyMenuSub():'A new one every day','#bfe0a0',()=>{SFX.click();openDaily()}]);if(U.hotel)M.push(['hotel','Hotel Highscore','Room-by-room shootouts','#e0a0b0',startHotel]);if(U.rush)M.push(['rush','Jailbreak!','Every boss, back to back','#e08a2b',()=>openLoadout(startRush)]);
  // Lay the mode cards out in one centred row: each up to 224 wide, narrower when there are more of them (the row
  // stays within 924 px). Gaps are 16 px, or 12 px for more than three cards.
  if(M.length){sans(g,'MORE WAYS TO PLAY',480,364,11,'#f6e7c8','center',900);const n=M.length,w=Math.min(224,(924-(n-1)*12)/n),gap=n>3?12:16,x0=480-(n*w+(n-1)*gap)/2;let revealing=null;
