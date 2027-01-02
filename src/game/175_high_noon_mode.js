@@ -180,4 +180,4 @@ function drawNoonDebug(g){const L=(s,y)=>sans(g,s,60,y,14,'#9fd0e8','left',800);
  button(g,600,494,150,40,'Intro scene',()=>playStory(dozenScene(),()=>{MODE='debug';DBG.page='noon'}),{size:14});button(g,770,494,150,40,'Tutorial',()=>startTutorial(0),{size:14})}
 PIPES.drawDebug.around('175_noon_debug',6100,function(_dd,g){if(DBG.page==='main'){_dd(g);button(g,800,170,140,56,'High Noon',()=>{DBG.page='noon'},{size:17,fill:'#f2c94c'});return}
  if(DBG.page==='noon'){_dd(g);drawNoonDebug(g);return}return _dd(g)});
-if(window.__TESTMODE)Object.assign(window.__DGX,{startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});
+if(window.__TESTMODE)Object.assign(window.__DGX,{AR_YOU,startNoon,noonGet:()=>NOON,noonStore,noonPlay,noonRedo,noonRetry,noonWatch,noonGenerate,noonPress,noonUpdate,drawNoon});

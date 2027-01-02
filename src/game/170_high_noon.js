@@ -36,22 +36,9 @@ const stS=feet=>(feet-NST.hy)/NST.camH;
 function stP(X,Y,z,k){const s=NST.f/z*(k||1);return [NST.vx+X*s,NST.hy+(NST.camH-Y)*s]}
 const stZoom=(x,foot,s,k)=>({x:NST.vx+(x-NST.vx)*k,foot:NST.hy+(foot-NST.hy)*k,s:s*k});
 const ST_SIDES=[
- // (the last field picks the picture painted on the sign; no words, so they never clash with the campaign's buildings)
- {sx:-1,b:[[34,100,74,'#8a5a34','bottle'],[100,165,62,'#a8743e','coins'],[165,230,80,'#7a4b22','bed'],[230,290,56,'#94663a','star'],[290,345,66,'#a0703c','sack'],[345,400,52,'#86592f','scissors']]},
- {sx:1,b:[[34,105,66,'#94663a','horseshoe'],[105,170,78,'#7a4b22','revolver'],[170,235,58,'#a8743e','pick'],[235,295,70,'#8a5a34','letter'],[295,350,54,'#a0703c','mortar'],[350,400,64,'#86592f','coffin']]}];
-function stIcon(g,k,ax){const X=u=>100+u*ax,dk='#3a2414',rd='#a8402e';g.fillStyle=dk;g.strokeStyle=dk;g.lineWidth=3;g.lineJoin='round';const F=(c,f)=>{g.fillStyle=c;g.beginPath();f();g.fill()};
- if(k==='bottle'){F(dk,()=>{g.moveTo(X(-5),36);g.lineTo(X(-5),18);g.lineTo(X(-2),12);g.lineTo(X(-2),4);g.lineTo(X(2),4);g.lineTo(X(2),12);g.lineTo(X(5),18);g.lineTo(X(5),36)});F(rd,()=>g.rect(X(-5),22,10*ax,7));F(dk,()=>{g.moveTo(X(10),20);g.lineTo(X(18),20);g.lineTo(X(16),36);g.lineTo(X(12),36)})}
- else if(k==='coins'){for(let i=0;i<4;i++)F(i%2?'#b88a2a':'#d9a521',()=>g.ellipse(X(-6),33-i*6,9*ax,3.4,0,0,7));for(let i=0;i<2;i++)F(i%2?'#b88a2a':'#d9a521',()=>g.ellipse(X(9),33-i*6,9*ax,3.4,0,0,7))}
- else if(k==='bed'){F(dk,()=>g.rect(X(-16),22,32*ax,8));F(dk,()=>g.rect(X(-16),12,3*ax,24));F(dk,()=>g.rect(X(13),18,3*ax,18));F('#f6efe0',()=>g.rect(X(-12),17,9*ax,5));F(rd,()=>g.rect(X(-3),18,16*ax,4))}
- else if(k==='star'){F('#b88a2a',()=>{for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?6:15;g.lineTo(X(Math.cos(a)*r),21+Math.sin(a)*r)}})}
- else if(k==='sack'){F('#8a6a3a',()=>{g.moveTo(X(-4),8);g.lineTo(X(4),8);g.lineTo(X(3),13);g.quadraticCurveTo(X(15),18,X(12),36);g.lineTo(X(-12),36);g.quadraticCurveTo(X(-15),18,X(-3),13)});F(dk,()=>g.rect(X(-5),12,10*ax,2.5))}
- else if(k==='scissors'){g.lineWidth=3;g.beginPath();g.ellipse(X(-8),30,4.5*ax,4.5,0,0,7);g.ellipse(X(8),30,4.5*ax,4.5,0,0,7);g.stroke();g.beginPath();g.moveTo(X(-5),27);g.lineTo(X(9),5);g.moveTo(X(5),27);g.lineTo(X(-9),5);g.stroke()}
- else if(k==='horseshoe'){g.lineWidth=6;g.strokeStyle='#6a6a70';g.beginPath();g.ellipse(X(0),18,10*ax,12,0,Math.PI*0.95,Math.PI*2.05,true);g.stroke()}
- else if(k==='revolver'){F(dk,()=>g.rect(X(-16),12,26*ax,5));F(dk,()=>g.rect(X(-4),11,9*ax,9));F(dk,()=>{g.moveTo(X(1),19);g.lineTo(X(8),19);g.lineTo(X(12),34);g.lineTo(X(5),34)});g.lineWidth=2;g.beginPath();g.arc(X(0),23,3.5,0,Math.PI);g.stroke()}
- else if(k==='pick'){g.lineWidth=3.5;g.beginPath();g.moveTo(X(-10),35);g.lineTo(X(8),8);g.stroke();F('#6a6a70',()=>{g.moveTo(X(-8),6);g.quadraticCurveTo(X(8),2,X(18),12);g.quadraticCurveTo(X(8),8,X(-8),9)})}
- else if(k==='letter'){F('#f6efe0',()=>g.rect(X(-15),10,30*ax,22));g.lineWidth=2;g.strokeRect(X(-15),10,30*ax,22);g.beginPath();g.moveTo(X(-15),10);g.lineTo(X(0),23);g.lineTo(X(15),10);g.stroke();F(rd,()=>g.ellipse(X(0),23,3*ax,3,0,0,7))}
- else if(k==='mortar'){F(dk,()=>{g.moveTo(X(-13),20);g.lineTo(X(13),20);g.quadraticCurveTo(X(12),36,X(0),36);g.quadraticCurveTo(X(-12),36,X(-13),20)});g.lineWidth=4;g.beginPath();g.moveTo(X(3),22);g.lineTo(X(12),5);g.stroke();F('#2e6a3a',()=>{g.rect(X(-17),9,4*ax,10);g.rect(X(-19.5),12,9*ax,4)})}
- else if(k==='coffin'){F(dk,()=>{g.moveTo(X(-5),4);g.lineTo(X(5),4);g.lineTo(X(9),12);g.lineTo(X(6),37);g.lineTo(X(-6),37);g.lineTo(X(-9),12)});F('#f6efe0',()=>{g.rect(X(-0.8),12,1.6*ax,12);g.rect(X(-4),16,8*ax,1.6)})}}
+ // (no signs on them: Jan 2, Shawn's note)
+ {sx:-1,b:[[34,100,74,'#8a5a34'],[100,165,62,'#a8743e'],[165,230,80,'#7a4b22'],[230,290,56,'#94663a'],[290,345,66,'#a0703c'],[345,400,52,'#86592f']]},
+ {sx:1,b:[[34,105,66,'#94663a'],[105,170,78,'#7a4b22'],[170,235,58,'#a8743e'],[235,295,70,'#8a5a34'],[295,350,54,'#a0703c'],[350,400,64,'#86592f']]}];
 const ST_CACHE={};
 function stDraw(g,k){k=k||1;if(!ST_CACHE[k]){const c=document.createElement('canvas');c.width=960;c.height=540;stBuild(c.getContext('2d'),k);ST_CACHE[k]=c}g.drawImage(ST_CACHE[k],0,0)}
 function stBuild(g,k){const P=(X,Y,z)=>stP(X,Y,z,k),S=z=>NST.f/z*k;
@@ -77,7 +64,7 @@ function stBuild(g,k){const P=(X,Y,z)=>stP(X,Y,z,k),S=z=>NST.f/z*k;
   quad([P(XS,0,16),P(XS,1.5,16),P(XS,1.5,400),P(XS,0,400)],'#7a4b22');
   for(let z=18;z<400;z*=1.07)line(P(XS,1.5,z),P(X,1.5,z),Math.max(0.6,0.25*S(z)),'rgba(90,56,28,0.55)');
   quad([P(X-sx*9,1.6,16),P(X,1.6,16),P(X,1.6,400),P(X-sx*9,1.6,400)],'rgba(60,34,16,0.28)');
-  for(let i=side.b.length-1;i>=0;i--){const [z0,z1,H,col,name]=side.b[i],zu=u=>z0+(z1-z0)*u;
+  for(let i=side.b.length-1;i>=0;i--){const [z0,z1,H,col]=side.b[i],zu=u=>z0+(z1-z0)*u;
    // the face toward you (only the part taller than the building in front shows), then the wall along the street
    quad([P(X,0,z0),P(X,H,z0),P(X+sx*120,H,z0),P(X+sx*120,0,z0)],'#5a3a20');
    quad([P(X,0,z0),P(X,H,z0),P(X,H,z1),P(X,0,z1)],col);
@@ -87,10 +74,6 @@ function stBuild(g,k){const P=(X,Y,z)=>stP(X,Y,z,k),S=z=>NST.f/z*k;
    [[0.12,0.3],[0.7,0.88]].forEach(([a,b])=>{quad([P(X,9,zu(a)),P(X,26,zu(a)),P(X,26,zu(b)),P(X,9,zu(b))],'#3a2414');quad([P(X,10,zu(a+0.02)),P(X,25,zu(a+0.02)),P(X,25,zu(b-0.02)),P(X,10,zu(b-0.02))],'rgba(120,170,190,0.35)')});
    quad([P(X,0,zu(0.42)),P(X,28,zu(0.42)),P(X,28,zu(0.58)),P(X,0,zu(0.58))],'#2b1d14');
    if(H>60)[[0.2,0.36],[0.64,0.8]].forEach(([a,b])=>quad([P(X,44,zu(a)),P(X,56,zu(a)),P(X,56,zu(b)),P(X,44,zu(b))],'#3a2414'));
-   // the sign painted on the false front, drawn flat on the wall (its corners follow the perspective)
-   const sY=H-8,sH=8,za=zu(0.08),zb=zu(0.92);quad([P(X,sY-sH,za),P(X,sY,za),P(X,sY,zb),P(X,sY-sH,zb)],'#f0dcb0');
-   const zl=sx<0?za:zb,zr=sx<0?zb:za,A=P(X,sY,zl),B=P(X,sY,zr),C=P(X,sY-sH,zl);   /* left to right on screen: near→far on the left wall, far→near on the right */g.save();g.setTransform(B[0]-A[0],B[1]-A[1],C[0]-A[0],C[1]-A[1],A[0],A[1]);g.scale(1/200,1/40);
-   g.strokeStyle='#7a4b22';g.lineWidth=3;g.strokeRect(4,3,192,34);stIcon(g,name,(200/40)*(8/((zb-za)*1)));g.restore();
    // the porch awning over the boardwalk and its posts
    quad([P(X,34,z0),P(XS,30,z0),P(XS,30,z1),P(X,34,z1)],'#6a4020');
    quad([P(XS,30,z0),P(XS,28.5,z0),P(XS,28.5,z1),P(XS,30,z1)],'#4a2c14');
@@ -184,7 +167,7 @@ const SO_STY={
 };
 const SO_KEYS=['fan','roll','cock'];
 function soRand(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
-const AR_VER=9;   // 9 (Jan 2, 2027): no disarming, a third shot always at you, a head start for the man who filled first, your stare never makes a Wide man pick you. Replays from older rules can't play
+const AR_VER=10;   // 10 (Jan 2): an outlaw with nobody to shoot shoots you, nobody stops until one side is down, and the gun view no longer zooms. 9 (Jan 2, 2027): no disarming, a third shot always at you, a head start for the man who filled first, your stare never makes a Wide man pick you. Replays from older rules can't play
 const AR_STEP=1/60;
 const SO_EYES={angry:{name:'Angry',col:'#c23b22',rule:'stares at his grudge and shoots him first',short:'shoots his grudge'},
  sad:{name:'Worried',col:'#4a90c8',rule:'shoots whoever he is looking at when it breaks',short:'shoots who he looks at'},   // renamed Dec 30 (was Sad); the key stays 'sad' so old codes load
@@ -218,7 +201,7 @@ const AR_G_T=[['tension','Tension length (s)',3,15,0.5,8],['tellAt','Warning sta
 const AR_K_T=[
  ...SO_SK.flatMap(k=>[['f_'+k,SO_SPD[k].name+': ring fills on his own in (s)',1,80,0.5,SO_SPD[k].fill,'Speeds (colours)'],['r_'+k,SO_SPD[k].name+': refills after his first shot in (s)',0.1,8,0.1,SO_SPD[k].refill,'Speeds (colours)']]),
  ...SO_KEYS.flatMap(k=>{const S0=SO_STY[k],n=S0.name;return [['per_'+k,n+': time between shots (s)',0.05,0.5,0.005,S0.per,'Rapid fire'],['spr_'+k,n+': spread (px)',0,40,0.5,S0.spread,'Rapid fire'],['grow_'+k,n+': spread grows per shot (px)',0,15,0.5,S0.grow,'Rapid fire'],['climb_'+k,n+': muzzle climbs per shot (px)',0,12,0.5,S0.climb,'Rapid fire'],['reaim_'+k,n+': wide-swing penalty (× 14 px)',0,3,0.1,S0.reaim,'Rapid fire']]}),
- ['gz','Gun view: lens zoom (×)',1,1.6,0.05,1.15,'Gun view and score'],['gun2','Gun 2 comes up after 6 shots (s)',0,1,0.05,0.25,'Gun view and score'],['deSlow','Dead-eye: time runs at (×)',0.1,1,0.05,0.4,'Gun view and score'],['deSpread','Dead-eye: your spread (×)',0,1,0.05,0.25,'Gun view and score'],
+ ['gz','Gun view: lens zoom (×, 1 = the men stay exactly where they stood)',1,1.6,0.05,1,'Gun view and score'],['gun2','Gun 2 comes up after 6 shots (s)',0,1,0.05,0.25,'Gun view and score'],['deSlow','Dead-eye: time runs at (×)',0.1,1,0.05,0.4,'Gun view and score'],['deSpread','Dead-eye: your spread (×)',0,1,0.05,0.25,'Gun view and score'],
  ['endBeat','After the last shot, hold the view (s)',0,2,0.05,0.6,'Gun view and score'],['cueBeat','Speed cue: his ring beats at his pace (0 off · 1 on)',0,1,1,1,'Speed cues'],['cueBody','Speed cue: his body fidgets at his pace (0 · 1)',0,1,1,0,'Speed cues'],['cueTrail','Speed cue: a trail on his ring\'s fill (0 · 1)',0,1,1,1,'Speed cues'],['sKO','Score: an outlaw down',0,1000,10,100,'Gun view and score'],['sNotch','Score: per notch left on his ring',0,200,5,25,'Gun view and score'],
  ['lean','Camera lean at most (×)',0,0.15,0.005,0.045,'Gamefeel'],['vig','Dark edges at most',0,1,0.05,0.6,'Gamefeel'],['hbAt','Heartbeat starts at danger',0,1,0.05,0.15,'Gamefeel'],['hbFast','Heartbeat: fastest gap (s)',0.2,1.2,0.05,0.45,'Gamefeel'],['edge','Edge pulse fades in (s)',0.1,2,0.05,0.4,'Gamefeel'],
  ['wLo','Pilgrim / Buckaroo pace: slowest (×)',0.1,1,0.05,0.5,'Gamefeel'],['wHi','Pilgrim / Buckaroo pace: fastest (×)',1,3,0.05,1.5,'Gamefeel'],['wT','Pilgrim / Buckaroo pace: changes about every (s)',0.2,4,0.1,1,'Gamefeel']];
@@ -256,20 +239,21 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
  // If his first target is already out, his first shot goes straight to his second target.
  // k = 2 his third shot: always you, if neither of his first two went at you (so the last one standing has to be you)
  sim.pick=(m,k)=>{const first=sim.brk?sim.brk.who:null,ok=id=>id!=null&&id!==m.i&&armed(id);
-  if(k===2)return m.atYou||!armed(AR_YOU)?[null,'he already shot at you']:[AR_YOU,'third: always you'];
+  const you=why=>armed(AR_YOU)?[AR_YOU,why]:[null,'nobody left to shoot'];   // whenever he has no one else, he turns on you (Jan 2, Shawn's rule)
+  if(k>=2)return you('from his third shot on: always you');
   const eb=sim.brk?m.eb:m.eye,lookers=sim.brk?m.lookers:men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i);
   let t0,w0;if(m.e==='angry'){t0=m.grudge;w0='Angry: his grudge'}else if(m.e==='sad'){t0=eb;w0='Sad: the one he was looking at'}
-  else if(m.e==='wide'){t0=lookers.filter(ok).sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]??null;w0='Wide: the outlaw looking at him'}else{t0=first;w0='Squint: the first to touch his gun'}
+  else if(m.e==='wide'){if(k===0&&!lookers.length)return you('Wide: nobody was looking at him, so you');t0=lookers.filter(ok).sort((a,b)=>Math.abs(xOf(a)-m.x)-Math.abs(xOf(b)-m.x))[0]??null;w0='Wide: the outlaw looking at him'}else{t0=first;w0='Squint: the first to touch his gun'}
   // his second target: the first toucher (a Squint already went for him, so his second goes where his eyes were);
   // if he IS the first toucher, his second also goes where his eyes were
   const sq=m.e==='squint'||first===m.i,t1=sq?eb:first,w1=sq?'where his eyes were':'the first to touch his gun';
-  if(k===0){if(ok(t0))return [t0,w0];if(ok(t1))return [t1,w0.split(':')[0]+': his first target was out, so '+w1];return [null,'nobody left he\'d shoot']}
-  return ok(t1)?[t1,'second: '+w1]:[null,'nobody left he\'d shoot']};
+  if(k===0){if(ok(t0))return [t0,w0];if(ok(t1))return [t1,w0.split(':')[0]+': his first target was out, so '+w1];return you('nobody else left, so you')}
+  return ok(t1)?[t1,'second: '+w1]:you('second: nobody else left, so you')};
  // ---- someone touches his gun: the break. Freeze his nerve, eyes and lookers; schedule every man's two shots ----
  sim.doBreak=who=>{const y=sim.you,G=S.g;sim.brk={who,step:sim.step};
   men.forEach(m=>{m.eb=m.eye;m.lookers=men.filter(o=>o!==m&&o.alive&&o.eye===m.i).map(o=>o.i);
    const n=Math.max(0,Math.min(1,m.nerve))*8;m.nb=n;m.t1=G.lead+(m.i===who?((S.diff||'gunslinger')==='gunslinger'?(G.leadFirst??0.5):(G.leadFirstP??0.75)):0)+G.notch*(8-n);   /* his head start depends on the difficulty */m.t2=m.t1+m.refill;/* C: the ring empties at his first shot, then refills at his colour's speed */
-   m.t3=m.t2+m.refill;/* Dec 30: and once more for his third shot, which is always at you (unless one of the first two already was) */m.f1=m.f2=m.f3=false;m.atYou=false});
+   m.t3=m.t2+m.refill;/* and again and again at you, until you or he is down */m.f1=m.f2=false});
   sim.ph='cut';sim.pt=0;sim.nextShot=S.y.drawRest+(S.y.drawFull-S.y.drawRest)*y.yn;sim.fx.push(['draw'])};
  // ---- your shot: spread from the style, the shot count and the swing. It lands on whoever is IN FRONT at that point ----
  sim.fire=(ax,ay)=>{const St=arSty(S,sim.style),n=sim.shots.length;if(n>=12||sim.pt<sim.nextShot)return;const prev=sim.shots[n-1],swing=prev?Math.hypot(ax-prev.ax,ay-prev.ay):0;
@@ -290,8 +274,8 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
   for(const m of men){if(m.i===by||m.i===tgt||!m.alive)continue;const bx0=m.x-5*m.s,bx1=m.x+5*m.s,by0=m.foot-22*m.s,by1=m.foot;
    for(let k=1;k<20;k++){const u=k/20,px=x0+(x1-x0)*u,py=y0+(y1-y0)*u;if(px>bx0&&px<bx1&&py>by0&&py<by1){if(u<bd){bd=u;best=m.i}break}}}return best};
  // ---- an outlaw fires (k = 0 or 1): pick, check for a man in the way, then it lands ----
- const outlawShot=(m,k)=>{let [tgt,why]=sim.pick(m,k);if(tgt==null&&k===2)return;/* no third shot needed: he isn't firing */m.mf=sim.pt;sim.fx.push(['far']);if(tgt==null){sim.log.push({by:m.i,tgt:null,t:sim.pt,why});return}
-  if(tgt===AR_YOU)m.atYou=true;
+ const outlawShot=(m,k)=>{let [tgt,why]=sim.pick(m,k);if(tgt==null)return;   // (you're already down and so is everyone else)
+  m.mf=sim.pt;sim.fx.push(['far']);
   const bl=sim.blocker(m.i,tgt);if(bl!=null){tgt=bl;why+=' (blocked: hit the man in the way)'}
   if(tgt===AR_YOU){if(D.kid){sim.missed++;sim.missT=sim.pt;sim.fx.push(['pop',3]);sim.log.push({by:m.i,tgt,t:sim.pt,why,miss:true});return}
    sim.youDead=true;sim.youHitT=sim.pt;sim.fx.push(['fall']);sim.log.push({by:m.i,tgt,t:sim.pt,why});return}
@@ -342,14 +326,16 @@ function arSim(S){const R=soRand(S.seed),D=SO_DIFF[S.diff]||SO_DIFF.gunslinger;S
    // gamefeel: danger → the camera leans toward the top man, the heartbeat quickens, the clock ticks each second
    sim.dz=soDanger(men,y.yn);soCamStep(sim.cam,top.x,top.foot-14*top.s,sim.dz,dt,K.lean);sim.hbT-=dt;if(sim.dz>K.hbAt&&sim.hbT<=0){sim.fx.push(['beat',0.4+0.6*sim.dz]);sim.hbT=1.05-(1.05-K.hbFast)*sim.dz}
    if(Math.floor(sim.pt)!==Math.floor(sim.pt-dt))sim.fx.push(['tick',0.4+0.9*sim.pt/S.g.tension]);return}
-  if(sim.ph==='cut'){sim.pt+=dt;if(!sim.wh&&sim.pt>=S.g.freeze){sim.wh=1;sim.fx.push(['whip'])}if(sim.pt>=S.g.freeze+S.g.cut){sim.ph='gun';sim.pt=0}return}
+  if(sim.ph==='cut'){sim.pt+=dt;{const k=Math.min(1,dt*18),c=sim.cam;c.x+=(480-c.x)*k;c.y+=(300-c.y)*k;c.z+=(1-c.z)*k}   // the leaning camera settles flat before you aim, so nothing moves under your crosshair
+   if(!sim.wh&&sim.pt>=S.g.freeze){sim.wh=1;sim.fx.push(['whip'])}if(sim.pt>=S.g.freeze+S.g.cut){sim.ph='gun';sim.pt=0}return}
   if(sim.ph==='gun'){sim.pt+=dt*(sim.deOn>0?K.deSlow:1);if(inp.de&&y.de>=1&&!sim.deUsed){sim.deUsed=true;sim.deOn=1;y.de=0}
    if(inp.fire&&!sim.youDead)sim.fire(inp.x,inp.y);
-   // the volley: every armed man fires when his ring fills (first shot), again when it refills (second shot), and a
-   // third time at you if neither of those was at you
-   men.forEach(m=>{if(!armed(m.i))return;if(!m.f1&&sim.pt>=m.t1){m.f1=true;outlawShot(m,0)}else if(m.f1&&!m.f2&&sim.pt>=m.t2){m.f2=true;outlawShot(m,1)}else if(m.f2&&!m.f3&&sim.pt>=m.t3){m.f3=true;if(m.atYou||sim.youDead)return;outlawShot(m,2)}});
-   // it's over when you're down, nobody armed is left, or every shot has been fired (a short beat after, to see it land)
-   const busy=men.some(m=>armed(m.i)&&!(m.f3||(m.f2&&m.atYou)));if(sim.endT==null&&(sim.youDead||!men.some(m=>armed(m.i))||!busy))sim.endT=sim.pt;
+   // the volley: every armed man fires when his ring fills (first shot), again when it refills (second shot), and from
+   // then on at you every time it refills, until only one side is left: you, or none of them (Jan 2: last one standing)
+   men.forEach(m=>{if(!armed(m.i))return;if(!m.f1&&sim.pt>=m.t1){m.f1=true;outlawShot(m,0)}else if(m.f1&&!m.f2&&sim.pt>=m.t2){m.f2=true;outlawShot(m,1)}else if(m.f2&&sim.pt>=m.t3&&!sim.youDead){m.t2=m.t3;m.t3+=m.refill;m.n3=(m.n3||0)+1;outlawShot(m,2)}});   // t2 moves up too, so his ring empties and fills again
+   // it's over when you're down or none of them is left (a short beat after, to see it land). Buckaroo can't hurt you, so
+   // there it also ends once every man has had three shots
+   const busy=!D.kid||men.some(m=>armed(m.i)&&!m.n3);if(sim.endT==null&&(sim.youDead||!men.some(m=>armed(m.i))||!busy))sim.endT=sim.pt;
    if(sim.endT!=null&&sim.pt-sim.endT>K.endBeat){sim.resolve();sim.ph='done';sim.pt=0;sim.fx.push(['whip'])}return}
   sim.pt+=dt};
  return sim}

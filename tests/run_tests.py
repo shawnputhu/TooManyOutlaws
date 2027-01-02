@@ -234,13 +234,19 @@ async def t_noon(b, port):
         X.startNoon({ diff: 'buckaroo' }); X.noonPlay(); for (let i = 0; i < 3000 && X.noonGet().sim.ph !== 'done'; i++) window.__step(1); out.kidSafe = X.noonGet().sim.ph === 'done' && !X.noonGet().sim.youDead;
         X.DBG.unlocked = true; X.TUNE.hnK_r_purple = 2; X.startNoon(); out.tuned = X.noonGet().S.k.r_purple === 2; X.TUNE.hnK_r_purple = 0.5;
         X.MODE = 'debug'; X.DBG.page = 'noon'; X.render(); out.debugPage = X.MODE === 'debug';
+        // the picture holds still when the guns come up: every man is drawn exactly where he stood
+        X.DBG.unlocked = false; X.startNoon({ diff: 'gunslinger' }); X.noonPlay(); X.setMX(300, 330); for (let i = 0; i < 1200 && X.noonGet().sim.ph !== 'gun'; i++) window.__step(1);
+        { const q = X.noonGet().sim, m = q.men[0]; out.holdsStill = Math.abs(q.cam.z - 1) < 0.005 && Math.abs(q.cam.x - 480) < 2 && !!q.hitAt(m.x, m.foot - 21 * m.s) && !q.hitAt(m.x, m.foot - 24 * m.s);
+          // nobody to shoot: he turns on you; and it isn't over while one of them stands
+          q.men.slice(1).forEach(o => { o.alive = false; }); out.noTargetMeansYou = [0, 1, 2].every(k => q.pick(m, k)[0] === -1 || q.pick(m, k)[0] === 'you' || q.pick(m, k)[0] === X.AR_YOU); out.pickIs = String(q.pick(m, 1)[0]);
+          for (let i = 0; i < 3000 && q.ph !== 'done'; i++) window.__step(1); out.oneSideLeft = q.youDead || q.men.every(o => !o.alive); }
         X.startNoon({ S: X.noonGenerate(6, 'pilgrim'), diff: 'pilgrim' }); out.generated = X.noonGet().S.men.length === 6; X.render(); return out; }""")
     record('noon: High Noon plays, replays, Buckaroo, tuners, debug page', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await pg.context.close()
 async def t_story(b, port):
     """The intro scene: plays the first time you leave the Gunsmith having bought something after boss 5 (not before, not twice), waits for taps, carries on to where you were going; the shack is then on the map."""
     pg = await new_page(b, port)
-    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}, S = X.SAVE; S.won = true; S.high = [1, 1, 1, 1, 0, 0, 0, 0, 0]; S.bank = 9000; S.dzSeen = false;
+    r = await pg.evaluate("""() => { const X = window.__DGX, D = window.__DG, out = {}, S = X.SAVE; S.won = false; S.high = [1, 1, 1, 1, 0, 0, 0, 0, 0]; S.bank = 9000; S.dzSeen = false;
         const visit = buy => { X.MODE = 'menu'; X.openGunsmith(); if (buy) S.bank -= 100; X.MODE = 'menu'; return X.getMode(); };
         out.hiddenBefore = !X.bxKnown(); out.needsBoss5 = visit(true) === 'menu'; S.high[4] = 500; out.needsBuying = visit(false) === 'menu'; out.plays = visit(true) === 'story';
         window.__step(120); X.render(); const sc = X.storyGet().scene; window.__step(600); out.waits = !!sc.hold && sc.clock < 3; const at = sc.clock; sc.press(); window.__step(30); out.goesOn = sc.clock > at;

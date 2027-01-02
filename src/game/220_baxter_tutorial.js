@@ -1,5 +1,5 @@
 /* ---------- Baxter's tutorial (approved Dec 31 – Jan 2) ----------
-   You ride out to Baxter Scruffs's shack. He wins a duel on Main Street, then coaches you through five short duels in his
+   You ride out to Baxter Scruffs's shack. He wins a duel in his yard, then coaches you through five short duels in his
    yard against René Rondo, who comes back more bandaged every time. Built on High Noon's real engine (170 / 175), so
    every rule you learn is the rule you'll play by.
      bxCtrl        the controls in Baxter's words, for the device you're on
@@ -25,19 +25,19 @@ const BX_LESSONS = [
       'The ring over his head is his nerve. Look at him and it fills faster. Staring only rattles him: it won\'t make him pick you.',
       'When his ring fills, he goes for his gun and yours comes up. Then ' + C.shoot + ' before he fires.'],
     tip: 'Look at René until his ring fills, then shoot him', win: 'That\'s the way! He cracked because you stared him down.', lose: 'Shucks. Stare at him, then shoot quick when it breaks.' },
-  { id: 'hand', title: 'Your hand and DRAW', names: ['René Rondo', 'Dusty'], men: [{ spot: 15, e: 'sad', sp: 'green', look: 'rene1' }, { spot: 17, e: 'sad', sp: 'green' }],
+  { id: 'hand', title: 'Your hand and DRAW', names: ['René Rondo', 'Dusty'], men: [{ spot: 15, e: 'sad', sp: 'blue', look: 'rene1' }, { spot: 17, e: 'sad', sp: 'green' }],
     say: C => ['René\'s back with a bandage on his head, and he brought a friend.', 'Now your hand. ' + C.hand + ' and it creeps down to your grip. Just a tap is a twitch: it catches their eyes.',
       'A hand on the grip draws faster, but every eye in town comes to you.', C.draw + ' and you touch your gun first. That breaks the standoff on your terms.'],
     tip: 'Creep your hand down, then DRAW and shoot them both', win: 'Smooth! You picked the moment, not him.', lose: 'Close one. Creep that hand down, then DRAW when you\'re ready.' },
   { id: 'notches', title: 'Notches', names: ['René Rondo', 'Hank'], men: [{ spot: 15, e: 'sad', sp: 'yellow', look: 'rene2' }, { spot: 17, e: 'sad', sp: 'yellow' }],
-    say: () => ['René again? He never learns. New friend too.', 'See the yellow? A man\'s colour is his speed. His shirt matches his ring.', 'Every notch on a ring is half a second. The fewer notches left, the sooner he fires.',
+    say: () => ['René again? He never learns. New friend too.', 'See the yellow? A man\'s colour is his speed. Green\'s the slowest, then blue, yellow, orange, red, and purple\'s the quickest.', 'Every notch on a ring is half a second. The fewer notches left, the sooner he fires.',
       'When the guns come up, shoot them in the order of the little numbers.'],
     tip: 'Shoot them in the order of the little numbers', win: 'Quick hands! You beat his notches.', lose: 'Count the notches. He fires when they run out.' },
-  { id: 'turn', title: 'Turn them on each other', names: ['René Rondo', 'Hank'], men: [{ spot: 15, e: 'sad', sp: 'yellow', look: 'rene3' }, { spot: 17, e: 'sad', sp: 'yellow' }],
+  { id: 'turn', title: 'Turn them on each other', names: ['René Rondo', 'Hank'], men: [{ spot: 15, e: 'sad', sp: 'orange', look: 'rene3' }, { spot: 17, e: 'sad', sp: 'yellow' }],
     say: () => ['Wrapped up like a parcel and René still came back.', 'Two Worried men. A Worried man shoots whoever he\'s looking at.', 'So wait till they\'re looking at each other, then DRAW, and let them do your work for you.', 'Whoever\'s still standing, finish him.'],
     tip: 'When they look at each other, DRAW', win: 'Ha! They did half the job for you.', lose: 'Watch where their eyes land when it breaks.' },
-  { id: 'last', title: 'Last man standing', names: ['René Rondo', 'Hank', 'Slim'], men: [{ spot: 15, e: 'sad', sp: 'yellow', look: 'rene4' }, { spot: 16, e: 'sad', sp: 'yellow' }, { spot: 17, e: 'sad', sp: 'yellow' }],
-    say: () => ['Well, I\'ll be. René\'s more bandage than man now.', 'Last lesson. Three of them.', 'Every man\'s third shot is you, so you\'ve got to be the last one standing.', 'Plan it in the standoff, then react. You\'ve got this, partner.'],
+  { id: 'last', title: 'Last man standing', names: ['René Rondo', 'Hank', 'Slim'], men: [{ spot: 15, e: 'sad', sp: 'purple', look: 'rene4' }, { spot: 16, e: 'sad', sp: 'yellow' }, { spot: 17, e: 'sad', sp: 'yellow' }],
+    say: () => ['Well, I\'ll be. René\'s more bandage than man now. And purple: that\'s the quickest there is.', 'Last lesson. Three of them.', 'When a man runs out of others to shoot, he turns on you. So you\'ve got to be the last one standing.', 'Plan it in the standoff, then react. You\'ve got this, partner.'],
     tip: 'Turn them on each other, then finish whoever is left', win: 'You\'re a natural! Come back when there\'s a bounty on the board.', lose: 'Three\'s a crowd. Make them turn on each other first.' }];
 /** What he says before the very first lesson, and when you've finished them all. */
 const BX_HELLO = ['Howdy, partner! Name\'s Baxter Scruffs.', 'Out here a duel ain\'t about who\'s fastest. It\'s about who cracks first.'];
@@ -45,22 +45,22 @@ const BX_BYE = ['That\'s all I can teach you. Now go make them nervous.'];
 /** Lessons finished so far (0–5). */
 const bxDone = () => (SAVE.bx && SAVE.bx.done) || 0;
 
-/** The backdrop for the lessons: his yard, and Baxter on the porch watching. z zooms round the duel for the gun view, like the street does. */
-function bxShackBg(g, t, f, z) {
+/** The backdrop for the lessons: his yard, and Baxter on the porch watching (alone = leave him off: he's in the duel himself). z zooms round the duel for the gun view, like the street does. */
+function bxShackBg(g, t, f, z, alone) {
   g.save(); if (z && z !== 1) { g.translate(480, 190); g.scale(z, z); g.translate(-480, -190); } g.imageSmoothingEnabled = false;
-  const yard = sceneImg('shack', 'shack_yard'), him = BX_IMG('q_stand');
+  const yard = sceneImg('shack', 'shack_yard'), him = BX_IMG('qL_stand');   // qL: turned to face the yard, watching the duel
   if (picReady(yard)) g.drawImage(yard, 0, 0, 960, 540); else { g.fillStyle = '#d4ac78'; g.fillRect(0, 0, 960, 540); }
-  if (picReady(him)) g.drawImage(him, 600, 183, 96, 120); g.restore();
+  if (picReady(him) && !alone) g.drawImage(him, 600, 183, 96, 120); g.restore();
 }
 
 /**
- * The opening duel on Main Street (about 11 s): ONE outlaw and a straight draw. Baxter strums, swings the guitar onto his
+ * The opening duel, in front of his shack (about 11 s; place = 'street' plays it on Main Street instead, saved for later): ONE outlaw and a straight draw. Baxter strums, swings the guitar onto his
  * back and faces the man; the man's ring fills; he touches his gun, and Baxter still draws first. Then the hat tip, and he
  * strides up to you. Captions explain each beat.
  */
 class BaxterOpening {
-  constructor() {
-    this.t = 0; this.prev = -1; this.over = false;
+  constructor(place) {
+    this.place = place || 'shack'; this.t = 0; this.prev = -1; this.over = false;
     // the outlaw, shaped like one of the duel engine's men so the duel's own drawing code can draw his ring and sweat
     this.man = { i: 0, e: 'sad', spd: 'red', nerve: 0, flick: 0, twitch: 0, alive: true, s: 8, x: 700, foot: 470, downT: 6.25 };
   }
@@ -69,7 +69,7 @@ class BaxterOpening {
   finish() { this.over = true; }
   draw(g) {
     const t = this.t, A = this.man, cue = (at, fn) => { if (this.prev < at && t >= at) fn(); };
-    g.imageSmoothingEnabled = false; stDraw(g, 1); stClock(g, Math.min(1, t / 9), 1); stShimmer(g, t);
+    if (this.place === 'street') { stDraw(g, 1); stClock(g, Math.min(1, t / 9), 1); stShimmer(g, t); } else bxShackBg(g, t, 0, 1, true); g.imageSmoothingEnabled = false;
     A.nerve = clamp((t - 3) / 3, 0, 1); A.alive = t < A.downT; const broke = t >= 6;                    // his nerve fills from 3 s to 6 s, when he goes for it
     const im = OL_IMG('red', !broke ? 'sideL_stand' : t < 6.12 ? 'sideL_draw1' : 'sideL_draw2', true);   // his gun comes up… and never gets a shot off
     if (picReady(im)) { const h = 22 * A.s, w = h * 0.8, k = clamp((t - A.downT) / 0.34, 0, 1); g.save(); g.translate(A.x, A.foot); g.rotate(k * k * 1.5); g.drawImage(im, -w / 2, -h + (!broke ? Math.sin(t * 3) * 0.6 : 0), w, h); g.restore(); }

@@ -278,7 +278,7 @@ function jWeapon(g,x,y,w,h,k){const lock=k!=='six'&&!wUnlocked(),pw=96;jFrame(g,
  for(const[a,b]of T.lines){sans(g,a,x,yy+8,12,'#6e2a14','left',800);yy=para(g,b,x+70,yy,w-70,12.5,JINK)+7}}
 /** Adds the Weapons chapter's spreads. */
 function jWeaponSpreads(S){S.push({name:'Weapons',p:[(g,P)=>{const x=P.x+24,w=P.w-48;jHead(g,'Weapons',x,P.y+18,w);
-   para(g,'Beat the Campaign Trail to open the Gunsmith. Each weapon costs $'+tune('wPrice')+' from your bank. Take two into a stage: the six-shooters count as one. Swap with the swap button'+(TOUCH?'':', Q or the mouse wheel')+'.',x,P.y+64,w,12.5,'#6e4420',{italic:1});
+   para(g,'Smitty sells them at the Gunsmith. Each weapon costs $'+tune('wPrice')+' from your bank. Take two into a stage: the six-shooters count as one. Swap with the swap button'+(TOUCH?'':', Q or the mouse wheel')+'.',x,P.y+64,w,12.5,'#6e4420',{italic:1});
    jWeapon(g,x,P.y+124,w,330,'six')},(g,P)=>jWeapon(g,P.x+24,P.y+26,P.w-48,420,'shotgun')]});
  S.push({p:[(g,P)=>jWeapon(g,P.x+24,P.y+26,P.w-48,420,'rifle'),(g,P)=>jWeapon(g,P.x+24,P.y+26,P.w-48,420,'bow')]})}
 /* ---- Shooting Range & Chico ---- */

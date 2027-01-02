@@ -2,8 +2,8 @@
 const WDEF=WEAPON_DEFS; // names and numbers: shooter/data/weapons.js
 /** The long guns (shotgun, rifle, bow). */
 const WLONG=LONG_GUNS;
-/** Long guns unlock after the game is won. wOwned: do you own weapon k (six-shooters always). */
-function wUnlocked(){return !!(SAVE.won||DBG.unlocked)}
+/** Is the Gunsmith's shop open? Always. wOwned: do you own weapon k (six-shooters always). */
+function wUnlocked(){return true}   // (Jan 2: open from the start, Shawn's call. It used to need the whole Campaign Trail)
 function wOwned(k){return k==='six'||DBG.unlocked||!!(SAVE.weapons&&SAVE.weapons[k])}
 /** The two weapons to take into a stage: your loadout, keeping only weapons you own (six-shooters if locked). */
 function wLoadout(){if(!wUnlocked())return['six'];const l=(SAVE.loadout||['six']).filter(wOwned);return l.length?l.slice(0,2):['six']}

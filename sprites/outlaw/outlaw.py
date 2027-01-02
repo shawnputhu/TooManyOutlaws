@@ -130,7 +130,7 @@ BW, BWS, BWD = (232, 226, 208, 255), (196, 188, 166, 255), (150, 142, 122, 255) 
 #   RENE_SPEED   his speed colour in lessons 1–5 (keep it in step with BX_LESSONS in src/game/220_baxter_tutorial.js)
 #   SPEED_CLOTH  each colour as cloth: (main, shade, light)
 #   SPEED_COAT   the same colours darkened and greyed for the duster, so the bandages still stand out against it
-RENE_SPEED = ['green', 'green', 'yellow', 'yellow', 'yellow']
+RENE_SPEED = ['green', 'blue', 'yellow', 'orange', 'purple']   # harder every time he comes back
 SPEED_CLOTH = dict(green=('#5a9a40', '#40762c', '#7ab85a'), blue=('#3f72c0', '#2c5494', '#6a98dc'),
                    yellow=('#e6b636', '#b98a1e', '#f8da78'), orange=('#e8862a', '#b8641a', '#f2a44a'),
                    red=('#c0392b', '#8e2a20', '#e0645a'), purple=('#7a4ab0', '#56338a', '#a27ad0'))

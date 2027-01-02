@@ -15,7 +15,7 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   reusable **Hub kit** in `/home/claude/review-hub` (read its `README.md` first; local only until Shawn makes the `review-hub-kit` GitHub repo).
   New review pages go at the top of `hubs/too-many-outlaws/pages.js`; build with `node build.mjs too-many-outlaws`, test with
   `python3 tests/test_tmo.py`, then update `index.html` and any new files.
-- **Shawn's notes** are in that artifact's database, collection `threads`: work on the ones with `state: "ready"`, and answer inside the thread
+- **Shawn's notes** are in that artifact's database, collection `threads`: work on the ones with `state: "ready"`, also read `drafts/typed` (words he typed but never sent), and answer inside the thread
   (the README says how). Notes from before the move are in the artifact's `old-notes.json`. The old page is kept as `old.html`.
 - The Hub holds at most 512 files (470 now), so frames and sprites are packed into one picture each.
 - Shawn usually reviews the Hub **on his phone in portrait**, so every Hub control has to fit a narrow screen.
@@ -98,7 +98,8 @@ and organised is in `DEVELOPING.md`; read that before changing code.
 
 - **A new cutscene** is a list of shots played by `src/game/206_story_scene.js`; sprites come from `205_scene_cast.js`. After
   changing a sprite, run its script, then `tools/pack_scenes.py`, then build. New pictures also go in `sw.js`'s CORE list.
-- **High Noon rules Shawn has set:** no disarming; staring raises a man's nerve but never makes him pick you.
+- **High Noon rules Shawn has set:** no disarming; staring raises a man's nerve but never makes him pick you; an outlaw with nobody to shoot
+  shoots you; you win by being the last one standing; nothing may move under the crosshair once the guns are up; no signs on the street.
 - The main menu still says High Noon is coming soon, until the three shooting styles are in.
 
 ## Where the current state lives
