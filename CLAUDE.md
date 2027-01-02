@@ -11,9 +11,13 @@ and organised is in `DEVELOPING.md`; read that before changing code.
   hand). Sprite scripts are in `sprites/` (one Python script per character or set; run it to regenerate the PNGs).
 - **Game artifact** on claude.ai: slug `15b6b8b7-7ab8-4455-b8dc-01a5b9564d92`, shared **public**, title "Too Many
   Outlaws". When updating it, pass `shared_live: "public"` and the title.
-- **Review Hub artifact**: slug `b0b12153-4b7a-4b56-98b5-cd78bfefc959`, private to Shawn ("owner"). Its source is a
-  separate local folder (`index.html` + `hn/` assets, committed locally only, no remote). It holds at most 512 files, so
-  frames and sprites are packed into atlases (`tools/atlas.py`; rerun after regenerating sprites).
+- **Review Hub artifact**: slug `b0b12153-4b7a-4b56-98b5-cd78bfefc959`, private to Shawn ("owner"). Since Jan 1, 2027 it runs on the
+  reusable **Hub kit** in `/home/claude/review-hub` (read its `README.md` first; local only until Shawn makes the `review-hub-kit` GitHub repo).
+  New review pages go at the top of `hubs/too-many-outlaws/pages.js`; build with `node build.mjs too-many-outlaws`, test with
+  `python3 tests/test_tmo.py`, then update `index.html` and any new files.
+- **Shawn's notes** are in that artifact's database, collection `threads`: work on the ones with `state: "ready"`, and answer inside the thread
+  (the README says how). Notes from before the move are in the artifact's `old-notes.json`. The old page is kept as `old.html`.
+- The Hub holds at most 512 files (467 now), so frames and sprites are packed into one picture each.
 - Shawn usually reviews the Hub **on his phone in portrait**, so every Hub control has to fit a narrow screen.
 
 ## How Shawn wants to work
@@ -91,6 +95,5 @@ and organised is in `DEVELOPING.md`; read that before changing code.
 
 ## Where the current state lives
 
-- **The latest Hub export** (his "Copy approvals for Claude" text) is the to-do list: ✏️ = change requested,
-  ✅ = approved, 🗒 = a note.
-- Long chats get compressed and lose detail. Start each new batch in a fresh chat: read this file, then the latest export.
+- **The Hub's "ready" threads** are the to-do list. He says "my notes are ready", or pastes the Hub's hand-over message.
+- Long chats get compressed and lose detail. Start each new batch in a fresh chat: read this file, then the ready threads.
