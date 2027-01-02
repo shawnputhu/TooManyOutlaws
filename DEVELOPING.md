@@ -47,6 +47,9 @@ game through a **ShooterContext** (aim point, hit tests, sounds, hints, timers).
 another mode gives the same weapons its own context. The unit tests in `tests/engine/shooter.test.mjs` run the weapons with a
 tiny fake context, with no game at all.
 
+**The lighting layer is always last** (`077`, render order 99900): it lays a copy of the finished picture over the game, so
+anything drawn after it can't be seen. Draw with a lower order. The `seen` test group checks what the player really sees.
+
 **Early presses** (`src/game/190_early_press.js`): one shot pressed a moment too soon is remembered and fired when the gun is
 ready. A weapon joins in by having `readyIn(ctx, state)` (seconds until it can fire). Dead-eye has one master switch,
 `deadEyeOn()` (tuner `deOn`, off by default): check it, or `GAME_MODES.uses('deadEye')`, anywhere Dead-eye shows or acts.

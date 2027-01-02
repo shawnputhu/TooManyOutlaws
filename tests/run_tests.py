@@ -155,6 +155,34 @@ async def t_gunsmith(b, port):
             G.start('shot'); for (let i = 0; i < 150; i++) step(); G.pop(); for (let i = 0; i < 60; i++) { step(); X.render(); } return out; }""")
         ok, info = await shot(pg, 'gunsmith_aim_' + tag); bad = {k: v for k, v in r.items() if v is not True}
         record('gunsmith scene: ' + tag, not bad and ok and not pg.errs, f'{bad} {info} {pg.errs[:2]}'); await pg.context.close()
+async def t_seen(b, port):
+    """What the player really sees, with the lighting layer on top (the other checks read the game's canvas, under it): the Gatling's FIRE button and the early-shot brackets show, and nothing is drawn after the lighting layer."""
+    from PIL import Image
+    import numpy as np
+    for touch in (True, False):
+        pg = await new_page(b, port, touch)
+        r = await pg.evaluate("""touch => { const X = window.__DGX; X.startStage(0, true, true); window.__step(400); const G = X.get_G(); G.hp = 12; G.coverTarget = 0; G.W = X.makeW([touch ? 'gatling' : 'rifle', 'six']); window.__step(60); const L = X.ENGINE.pipes.get('render').list(), last = L[L.length - 1];
+            if (!touch) { X.setMX(520, 250); X.wFire(); const left = () => X.WEAPONS.get('rifle').readyIn(X.SHOOTER_CTX, G.W.rf); for (let i = 0; i < 300 && left() > 0.24; i++) { G.hp = 12; window.__step(1); } X.wFire(); window.__step(4); } X.render();
+            const lit = [...document.querySelectorAll('canvas')].some(c => c.id !== 'game' && getComputedStyle(c).display === 'block'); return { last: JSON.stringify(last), lit, kept: touch || !!X.EARLY.kept }; }""", touch)
+        seen = np.asarray(Image.open(io.BytesIO(await pg.screenshot())).convert('RGB')).astype(int); under = np.asarray(Image.open(io.BytesIO(base64.b64decode((await pg.evaluate("() => document.getElementById('game').toDataURL().split(',')[1]"))))).convert('RGB')).astype(int)
+        x0, y0, x1, y1 = (700, 330, 960, 540) if touch else (470, 200, 570, 300)   # where FIRE, or the crosshair, is
+        gold = lambda a: ((a[..., 0] > 190) & (a[..., 1] > 140) & (a[..., 1] < 225) & (a[..., 2] < 130)).sum(); diff = np.abs(seen[y0:y1, x0:x1] - under[y0:y1, x0:x1]).mean()
+        record('what you really see: ' + ('FIRE button' if touch else 'early-shot brackets'), 'shader-pass' in r['last'] and r['lit'] and r['kept'] and diff < 22 and not pg.errs, f'{r} diff {diff:.1f} gold {gold(seen[y0:y1, x0:x1])}/{gold(under[y0:y1, x0:x1])} {pg.errs[:1]}')
+        await pg.screenshot(path=f'/tmp/seen_{touch}.png'); await pg.context.close()
+async def t_upright(b, port):
+    """Phone held upright: the Hotel has the same big buttons as the campaign, and each one works there; the long guns' label is right; the Gatling's FIRE takes over Reload; High Noon's buttons name no keys."""
+    ctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = await ctx.new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+    await pg.add_init_script(INIT); await pg.goto(f'http://127.0.0.1:{port}/index.html?nointro'); await pg.wait_for_timeout(700); await pg.evaluate('() => window.__adv(60)')
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, P = window.__PAD, el = id => document.querySelector('#pad [data-id=' + id + ']'), see = id => { const q = el(id), s = getComputedStyle(q), b = q.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && b.width > 60 && b.height > 60 && b.bottom <= innerHeight; }, press = id => { el(id).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }, lift = id => el(id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), txt = id => el(id).textContent;
+        X.DBG.unlocked = true; P.layout(); X.startHotelRun(['six', 'rifle']); window.__step(5); P.tick(); out.introNone = !see('act'); const H = X.htGet(); H.intro = false; H.coverTgt = 0; window.__step(40); P.tick();
+        out.shown = see('act') && see('rel') && see('pause') && !see('dodge') && !see('de'); out.hide = /Hide/.test(txt('act')); press('act'); out.ducks = H.coverTgt === 1 && /Pop out/.test(txt('act')); press('act'); out.pops = H.coverTgt === 0; window.__step(40); H.hp = 12;
+        H.gL.mag = []; H.gR.mag = ['silver']; P.tick(); out.count = /0 [|] 1/.test(txt('rel')); press('rel'); out.reloads = H.gL.reloading && H.gR.reloading; press('pause'); out.pauses = X.PAUSED_(); press('act'); out.pausedIgnores = H.coverTgt === 0; press('pause'); out.resumes = !X.PAUSED_();
+        X.htSwitch(); window.__step(60); P.tick(); out.rifle = /Rifle.* 5\/5/.test(txt('rel')) || txt('rel'); H.W.rf.n = 2; press('rel'); out.rifleReloads = H.W.rf.rel === true; X.TUNE.deOn = 1; P.tick(); out.de = see('de'); press('de'); out.deRuns = H.deRun > 0; X.TUNE.deOn = 0; X.render();
+        X.startHotelRun(['gatling', 'six']); window.__step(5); const J = X.htGet(); J.intro = false; J.coverTgt = 0; window.__step(60); X.render(); P.tick(); out.fire = /FIRE/.test(txt('rel')); press('rel'); out.spins = J.W.gt.held === true; lift('rel'); out.stops = J.W.gt.held === false; J.over = { t: 0 }; P.tick(); out.overNone = !see('act');
+        X.startStage(0, true, true); window.__step(400); const G = X.get_G(); G.coverTarget = 1; P.tick(); out.campaign = see('act') && /Pop out/.test(txt('act')) && /Both guns/.test(txt('rel')); press('act'); out.campaignPops = G.coverTarget === 0;
+        const said = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return f.call(this, t, ...a); }; X.startNoon({ diff: 'gunslinger' }); X.noonPlay(); window.__step(20); X.render(); CanvasRenderingContext2D.prototype.fillText = f; out.noon = said.includes('Hand') && said.includes('DRAW') && !said.some(t => /hold D|Space|\(E\)/.test(t)) || said; return out; }""")
+    bad = {k: v for k, v in r.items() if v is not True}; record('phone upright: the Hotel and High Noon', not bad and not pg.errs, f'{bad} {pg.errs[:2]}')
+    await pg.evaluate("() => { const X = window.__DGX; X.startHotelRun(['six', 'rifle']); window.__step(5); const H = X.htGet(); H.intro = false; H.coverTgt = 0; window.__step(60); X.render(); window.__PAD.tick(); }"); await pg.screenshot(path='/tmp/upright.png'); await ctx.close()
 async def t_mad_dog_falls(b, port):
     """Mad Dog's defeat, from every spot: the crate wall stays up while he spins, he breaks the crates he falls on (and no others), each break and each landing makes a sound."""
     pg = await new_page(b, port)
@@ -470,7 +498,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

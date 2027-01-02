@@ -738,8 +738,8 @@ function gtBtnOn() {
   return false;
 }
 const inGtFire = (x, y) => !gtOnPad() && x >= GT_FIRE.x && x <= GT_FIRE.x + GT_FIRE.w && y >= GT_FIRE.y && y <= GT_FIRE.y + GT_FIRE.h;
-/** Is FIRE on the portrait button pad right now, instead of on the game? (The pad shows during stages, phone held upright.) */
-const gtOnPad = () => isPortrait() && MODE === 'play' && !(G && G.range && !G.range.chico);
+/** Is FIRE on the portrait button pad right now, instead of on the game? (The pad shows during stages and Hotel runs, phone held upright.) */
+const gtOnPad = () => isPortrait() && MODE !== 'countdown' && padPlay();
 /** FIRE goes down or comes up: starts or stops the barrels, with a click on the same frame. */
 function gtHold(on) { if (!gtBtnOn()) return; const st = gtSt(); if (on && !st.held) { st.holdT = performance.now(); tone(st.hot ? 160 : 320, 0.05, 'square', 0.09, st.hot ? 120 : 520); } st.held = on; }
 /** The Gatling's state, whichever mode you're in. */

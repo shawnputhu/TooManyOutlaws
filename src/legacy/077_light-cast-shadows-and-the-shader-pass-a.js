@@ -61,6 +61,7 @@ function shdFrame(){const want=shdWanted();if(!want){if(SHD.cv)SHD.cv.style.disp
  const hz=shdHaze();gl.uniform1f(SHD.u.t,(performance.now()-SHD.t0)/1000);gl.uniform1f(SHD.u.haze,hz);gl.uniform2f(SHD.u.sun,G&&G.st&&G.st.type==='chase'?0.79:0.75,G&&G.st&&G.st.type==='chase'?0.17:0.2);gl.uniform2f(SHD.u.res,c.width,c.height);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(st.display!=='block')st.display='block'}
 // Run it after every draw (any error just skips it).
-PIPES.render.after('077_light-cast-shadows-and-the-shader-pass-a#183',7783,function(){try{shdFrame()}catch(e){}});
+// It must be the LAST thing in the pipeline: it lays a copy of the picture over the game, so anything drawn after it can't be seen.
+PIPES.render.after('077_light-cast-shadows-and-the-shader-pass-a#183',99900,function(){try{shdFrame()}catch(e){}});
 
 

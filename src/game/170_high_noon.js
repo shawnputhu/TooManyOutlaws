@@ -430,10 +430,10 @@ function arDrawBars(g,sim,opt){g.fillStyle='rgba(20,16,12,0.9)';g.fillRect(0,484
  SO_KEYS.forEach((k,i)=>{const [x,y]=corner(i),on=sim.style===k;g.fillStyle=on?'#f2c94c':'#5a4a3a';g.beginPath();g.arc(x,y,on?9:7,0,7);g.fill();g.fillStyle=on?'#2b1d14':'#e8d8b0';g.font='bold 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),x,y+0.5)});
  a2t(g,SO_STY[sim.style].name,846,512,13,'#f2c94c','system-ui','right');
  if(sim.ph==='tension'){if(sim.D.rings)arDrawEyesOnYou(g,sim.onYou);
-  if(sim.D.gaze){g.fillStyle=opt.dHeld?'#f2c94c':'#5a4a3a';soRR(g,400,492,120,40,10);g.fill();a2t(g,'Hand (hold D)',460,512,12,opt.dHeld?'#2b1d14':'#e8d8b0','system-ui');
-   g.fillStyle='#a8402e';soRR(g,540,492,120,40,10);g.fill();a2t(g,'DRAW (Space)',600,512,13,'#fff8ec','system-ui')}
+  if(sim.D.gaze){g.fillStyle=opt.dHeld?'#f2c94c':'#5a4a3a';soRR(g,400,492,120,40,10);g.fill();a2t(g,TOUCH?'Hand':'Hand (hold D)',460,512,TOUCH?16:12,opt.dHeld?'#2b1d14':'#e8d8b0','system-ui');
+   g.fillStyle='#a8402e';soRR(g,540,492,120,40,10);g.fill();a2t(g,TOUCH?'DRAW':'DRAW (Space)',600,512,TOUCH?17:13,'#fff8ec','system-ui')}
   else a2t(g,sim.D.kid?'Wait for the flash…':'Read their eyes and rings: wait for the break',560,512,13,'#e8d8b0','system-ui')}
- if(deadEyeOn()){g.fillStyle='#5a4a3a';g.fillRect(24,504,160,14);g.fillStyle='#f2c94c';g.fillRect(24,504,160*sim.you.de,14);g.strokeStyle='#e8d8b0';g.lineWidth=1.5;g.strokeRect(24,504,160,14);a2t(g,sim.you.de>=1?'Dead-eye ready (E)':'Dead-eye',104,528,11,'#e8d8b0','system-ui')}
+ if(deadEyeOn()){g.fillStyle='#5a4a3a';g.fillRect(24,504,160,14);g.fillStyle='#f2c94c';g.fillRect(24,504,160*sim.you.de,14);g.strokeStyle='#e8d8b0';g.lineWidth=1.5;g.strokeRect(24,504,160,14);a2t(g,sim.you.de>=1?TOUCH?'Dead-eye ready':'Dead-eye ready (E)':'Dead-eye',104,528,11,'#e8d8b0','system-ui')}
  // the top-left pills: difficulty, and REPLAY while one plays
  g.fillStyle='rgba(20,16,12,0.8)';soRR(g,10,10,118,24,8);g.fill();a2t(g,sim.D.name.toUpperCase(),69,22,12,sim.D.kid?'#9fd0e8':sim.D.gaze?'#f2c94c':'#e8d8b0','system-ui');
  if(opt.replay){g.fillStyle='rgba(20,16,12,0.8)';soRR(g,136,10,170,24,8);g.fill();a2t(g,'REPLAY · '+opt.replay,146,22,12,'#9fd0e8','system-ui','left')}}
