@@ -54,6 +54,8 @@ function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||(isCasual()?'pil
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
  NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null,fingers:new Map()};
  gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
+/** From the posters to Baxter's lessons: the next one you haven't finished, or the first again. */
+function noonLearn(){const n=bxDone();bxLearn(n>=BX_LESSONS.length?0:n)}
 /** Back to the main menu. */
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
 /** Steps out of the posters: the duel starts, and its recording with it. */
@@ -134,7 +136,8 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
  if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}   // Baxter's talking: the yard and the men, moved up clear of his panel; or in place, with the rings and buttons he's pointing at
  else if(N.mode==='intro'){arDrawIntro(g,sim,t,N.lv);
   // the difficulty, under the posters
-  if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}))}
+  if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}));
+  if(!N.lv.lesson&&!noonPadUp()&&bxKnown())button(g,716,8,166,30,'Learn with Baxter',noonLearn,{size:13,r:10,fill:'#9fd0e8'})}   // his lessons, once level 5 is beaten
  else if(sim.ph==='tension'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,opt);if(sim.D.rings)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);if(opt.debug)arDrawDebug(g,sim);
   {g.globalAlpha=0.85;   // where you're looking (on touch as well: your eyes stay where your finger last was)
   g.strokeStyle='#fff8ec';g.lineWidth=2;g.beginPath();g.ellipse(ax,ay,22,12,0,0,7);g.stroke()}g.restore();soVignette(g,sim.dz,sim.S.k.vig);arDrawEdges(g,sim);arDrawBars(g,sim,opt)}

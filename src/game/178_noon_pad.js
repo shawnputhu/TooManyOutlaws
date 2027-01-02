@@ -26,7 +26,7 @@ function noonPadView() {
   // the three styles: any one is a single tap away
   const pick = N.mode === 'intro' || q.ph === 'tension', words = { fan: 'Fastest', roll: 'Wide swings', cock: 'Most accurate' };
   const styles = lesson ? [] : SO_KEYS.map(k => ({ t: SO_STY[k].name, s: words[k], c: N.inp.style === k ? 'on' : pick ? '' : 'off', go: () => noonStyle(k) }));
-  if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), [menu]];
+  if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), lesson || !bxKnown() ? [menu] : [{ t: 'Learn with Baxter', s: '', c: 'small', go: noonLearn }, menu]];
   if (q.ph === 'done') {
     if (N.recap && !N.recap.over) return [[{ t: 'Next shot', s: 'What happened', c: 'act', go: () => N.recap && N.recap.next() }], [menu]];
     return lesson ? [[menu]] : [[{ t: N.lv.id === 'threeway' ? 'New mix' : 'Again', s: 'Another duel', c: 'act', go: noonRetry }, N.recap ? { t: 'The list', s: 'Every shot', go: () => { N.recap = null; } } : { t: 'Replay', s: 'Watch it again', go: () => { const r = noonStore.get()[0]; if (r) noonWatch(r); } }], [menu]]; }

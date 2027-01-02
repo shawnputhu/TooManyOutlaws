@@ -1,11 +1,13 @@
 /* ---------- Baxter's shack on the map, and when his scene plays (approved Dec 31) ----------
    1. "A Dozen 'Til You Drop" plays once: after you've beaten the 5th boss (the Cattle Ranch), the first time you leave the
       Gunsmith (shop and counter) having bought something. Then the game carries on to wherever you were heading.
-   2. From then on his shack is on the map, on its own path up from Smitty's. Its card starts or carries on the tutorial,
+   2. His shack is on the map, and his lessons are open, from the moment you've beaten level 5 (Shawn, Jan 2), on its own path up from Smitty's. Its card starts or carries on the tutorial,
       goes back to any lesson you've finished, and replays the scene. The Journal replays the scene too. */
 
-/** True once you've seen (or skipped) the scene, which is how you learn where he lives. */
-const bxKnown = () => !!(SAVE.dzSeen || DBG.unlocked);
+/** Are Baxter's lessons open? Yes once level 5 is beaten (or the scene has been seen, or in debug). SAVE.high = your best score on each level. */
+const bxKnown = () => !!(SAVE.dzSeen || ((SAVE.high || [])[4] || 0) > 0 || DBG.unlocked);
+/** Goes to lesson i. If you haven't met Baxter yet (you came straight here instead of by the Gunsmith), his scene plays first. */
+function bxLearn(i) { if (SAVE.dzSeen || DBG.unlocked) startTutorial(i); else playDozen(() => startTutorial(i)); }
 /** Plays the scene, then `then`. */
 function playDozen(then) { playStory(dozenScene(), () => { SAVE.dzSeen = true; try { persist(); } catch (e) {} then(); }); }
 
@@ -50,14 +52,14 @@ function trailBxPop(g) {
   if (im) { g.imageSmoothingEnabled = false; g.drawImage(im, X + 28, Y + 24, 135, 75); }
   txt(g, 'Baxter’s Shack', X + 385, Y + 42, 30, '#3a2414'); sans(g, 'Learn to duel from the best in the county', X + 385, Y + 74, 14, '#7a5a3a', 'center', 700);
   BX_LESSONS.forEach((L, i) => { const open = i <= n, done = i < n;
-    button(g, X + 28 + (i % 2) * 288, Y + 116 + Math.floor(i / 2) * 50, 276, 42, (done ? '✓ ' : '') + (i + 1) + ' · ' + L.title, () => { if (open) startTutorial(i); }, { size: 15, r: 12, fill: i === n ? '#f2c94c' : done ? '#dfeecb' : '#fff8ec', disabled: !open }); });
+    button(g, X + 28 + (i % 2) * 288, Y + 116 + Math.floor(i / 2) * 50, 276, 42, (done ? '✓ ' : '') + (i + 1) + ' · ' + L.title, () => { if (open) bxLearn(i); }, { size: 15, r: 12, fill: i === n ? '#f2c94c' : done ? '#dfeecb' : '#fff8ec', disabled: !open }); });
   button(g, X + 316, Y + 216, 276, 42, '▶ “A Dozen ’Til You Drop”', () => playDozen(() => openTrail('bx')), { size: 14, r: 12, fill: '#fff8ec' });
   button(g, X + PW / 2 - 200, Y + PH - 66, 190, 46, 'Close', () => { TRAIL.pop = null; }, { size: 18 });
-  button(g, X + PW / 2 + 10, Y + PH - 66, 190, 46, all ? 'Start over' : n ? 'Carry on' : 'Start', () => startTutorial(all ? 0 : n), { size: 20, fill: '#f2c94c' });
+  button(g, X + PW / 2 + 10, Y + PH - 66, 190, 46, all ? 'Start over' : n ? 'Carry on' : 'Start', () => bxLearn(all ? 0 : n), { size: 20, fill: '#f2c94c' });
 }
 PIPES.drawTrailPop.around('225_baxter_trail#pop', 9501, function (next, g, k) { return k === 'bx' ? trailBxPop(g) : next(g, k); });
 
 // --- the Journal: replay the scene, beside the Gunsmith scene's replay button (on Smitty's receipt) ---
 { const old = jBackDocs; jBackDocs = function (g) { old(g); const L = jDocList(); if (!L.length || !JN || !SAVE.dzSeen || L[clamp(JN.docK || 0, 0, L.length - 1)] !== 'gs') return;
   button(g, 578, 100, 220, 30, 'Replay “A Dozen ’Til You Drop”', () => playDozen(() => { MODE = 'journal'; }), { size: 12, r: 10, fill: '#f2c94c' }); }; }
-if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, playDozen });
+if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, bxLearn, playDozen });

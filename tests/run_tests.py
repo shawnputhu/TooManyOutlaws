@@ -361,6 +361,14 @@ async def t_noon_pad(b, port):
         const dot = T(3, 890, 490); fire('touchstart', dot, [dot]); out.triangle = N().inp.style === 'fan'; fire('touchend', dot, []); out.noPad = ![...document.querySelectorAll('#pad .noon button')].some(b => b.offsetWidth); return out; }""")
     record('noon-pad: sideways, each thumb keeps to its own job', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}')
     await ctx.close()
+async def t_bx_unlock(b, port):
+    """Baxter's lessons open once level 5 is beaten, with no shopping needed: on the map and on High Noon's posters. Before that there's no sign of them. The first visit plays his scene, later ones go straight to the lesson."""
+    pg = await new_page(b, port)
+    r = await pg.evaluate("""() => { const X = window.__DGX, out = {}, S = X.SAVE; X.DBG.unlocked = false; S.dzSeen = false; S.bx = null;
+        const posters = () => { X.startNoon({ diff: 'pilgrim' }); window.__step(1); const said = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return f.call(this, t, ...a); }; X.render(); CanvasRenderingContext2D.prototype.fillText = f; return said.includes('Learn with Baxter'); };
+        S.high = [9, 9, 9, 9, 0]; out.notBefore = !X.bxKnown() && !posters(); S.high = [9, 9, 9, 9, 9]; out.after5 = X.bxKnown() && posters();
+        X.bxLearn(0); out.sceneFirst = X.getMode() === 'story' && !X.tutGet(); S.dzSeen = true; X.bxLearn(0); window.__step(700); out.thenLessons = X.getMode() === 'noon' || X.getMode() === 'story'; return out; }""")
+    record('lessons: open after level 5, on the map and on the posters', all(r.values()) and not pg.errs, f'{r} {pg.errs[:2]}'); await pg.context.close()
 async def t_boot(b, port):
     pg = await new_page(b, port); m = await pg.evaluate("() => window.__DG.MODE")
     ok, info = await shot(pg, 'menu'); record('boot: menu loads without errors', not pg.errs and ok, f'mode={m} {info} {pg.errs[:2]}')
@@ -622,7 +630,7 @@ async def main():
     port = serve()
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('noon-early', t_noon_early), ('noon-styles', t_noon_styles), ('noon-pad', t_noon_pad), ('batchb', t_batch_b), ('screens', t_screens)]:
+        for name, fn in [('boot', t_boot), ('stages', t_stages), ('modes', t_modes), ('mechanics', t_mechanics), ('mechanics-chase', t_chase_scope), ('weapons', t_weapons), ('ammo', t_ammo), ('newweapons', t_newweapons), ('howto', t_howto), ('gattouch', t_gatling_touch), ('ringheat', t_ring_heat), ('gunsmith', t_gunsmith), ('earlypress', t_early_press), ('maddog', t_mad_dog_falls), ('upright', t_upright), ('seen', t_seen), ('deadeyeswitch', t_deadeye_switch), ('bosses', t_bosses), ('traces', t_mode_traces), ('noon', t_noon), ('story', t_story), ('tutorial', t_tutorial), ('falls', t_falls), ('noon-early', t_noon_early), ('noon-styles', t_noon_styles), ('noon-pad', t_noon_pad), ('lessons-unlock', t_bx_unlock), ('batchb', t_batch_b), ('screens', t_screens)]:
             if ONLY and not any(o in name for o in ONLY): continue
             try: await fn(b, port)
             except Exception as e: record(f'{name}: crashed', False, repr(e)[:300])

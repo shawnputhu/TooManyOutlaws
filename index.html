@@ -8614,6 +8614,7 @@ function startNoon(o){o=o||{};const diff=o.diff||SAVE.noonDiff||(isCasual()?'pil
  if(S){S.diff=diff;lv=o.lv||noonFree(S)}else{S=noonNewSet(diff);noonDeal(S,SO_LV_THREEWAY);lv=SO_LV_THREEWAY}
  NOON={S,lv,sim:noonSim(S,lv),mode:'intro',inp:{x:480,y:300,d:false,fire:false,draw:false,de:false,style:(lv.lesson?0:SAVE.noonStyle)||'roll'},acc:0,rec:null,rp:null,held:false,handBtn:false,scrub:false,early:null,fingers:new Map()};
  gunshotLoad();NOON.sim.style=NOON.inp.style;PAUSED=false;G=null;DBG.from=false;MODE='noon';try{musicStop(0.5)}catch(e){}}
+function noonLearn(){const n=bxDone();bxLearn(n>=BX_LESSONS.length?0:n)}
 function noonExit(){NOON=null;MODE='menu';try{musicPlay('screen-menu')}catch(e){}}
 function noonPlay(){const N=NOON;if(!N||!N.S.men.length)return;N.rp=null;N.sim=noonSim(N.S,N.lv);N.sim.style=N.inp.style;N.mode='play';N.acc=0;N.early=null;
  N.rec={v:AR_VER,plat:soPlat(),input:TOUCH?'touch':'mouse',duel:arDuelCode(N.S),lv:N.lv.id,ev:[],at:new Date().toISOString(),last:{}};if(!N.lv.lesson)SAVE.noonStyle=N.inp.style}
@@ -8656,7 +8657,8 @@ function drawNoon(g){const N=NOON;if(!N){MODE='menu';return}const sim=N.sim,t=pe
  const opt={grid:false,debug:NOON_DBGVIEW,gx:ax,dHeld:!!live.d,replay:N.mode==='replay'&&N.rp?N.rp.r.plat:null};g.save();
  if(N.mode==='intro'&&N.lv.lesson&&tutTalking()){g.save();g.translate(0,-TUT.shift);arDrawFrame(g,sim,t,{});g.restore();if(TUT.shift<60){arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);arDrawBars(g,sim,{})}}
  else if(N.mode==='intro'){arDrawIntro(g,sim,t,N.lv);
-  if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}))}
+  if(!N.lv.lesson&&!noonPadUp())SO_DK.forEach((k,i)=>button(g,282+i*136,430,128,40,SO_DIFF[k].name,()=>noonDiff(k),{size:15,fill:sim.S.diff===k?'#f2c94c':'#fff8ec'}));
+  if(!N.lv.lesson&&!noonPadUp()&&bxKnown())button(g,716,8,166,30,'Learn with Baxter',noonLearn,{size:13,r:10,fill:'#9fd0e8'})}
  else if(sim.ph==='tension'){g.save();soCamOn(g,sim.cam);arDrawFrame(g,sim,t,opt);if(sim.D.rings)arDrawRings(g,sim,t,m=>[m.x,m.foot,m.s],false);if(opt.debug)arDrawDebug(g,sim);
   {g.globalAlpha=0.85;
   g.strokeStyle='#fff8ec';g.lineWidth=2;g.beginPath();g.ellipse(ax,ay,22,12,0,0,7);g.stroke()}g.restore();soVignette(g,sim.dz,sim.S.k.vig);arDrawEdges(g,sim);arDrawBars(g,sim,opt)}
@@ -8879,7 +8881,7 @@ function noonPadView() {
   if (N.mode === 'replay') return [[{ t: N.rp && N.rp.paused ? 'Play' : 'Pause', s: 'The replay', c: 'act', go: () => { if (N.rp) N.rp.paused = !N.rp.paused; } }, { t: 'Stop', s: 'Back to the posters', go: noonStopReplay }], [menu]];
   const pick = N.mode === 'intro' || q.ph === 'tension', words = { fan: 'Fastest', roll: 'Wide swings', cock: 'Most accurate' };
   const styles = lesson ? [] : SO_KEYS.map(k => ({ t: SO_STY[k].name, s: words[k], c: N.inp.style === k ? 'on' : pick ? '' : 'off', go: () => noonStyle(k) }));
-  if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), [menu]];
+  if (N.mode === 'intro') return [[{ t: 'Step out', s: 'Start the duel', c: 'act', go: noonPlay }], styles, lesson ? [] : SO_DK.map(k => ({ t: SO_DIFF[k].name, s: '', c: 'small' + (N.S.diff === k ? ' on' : ''), go: () => { SFX.click(); noonDiff(k); } })), lesson || !bxKnown() ? [menu] : [{ t: 'Learn with Baxter', s: '', c: 'small', go: noonLearn }, menu]];
   if (q.ph === 'done') {
     if (N.recap && !N.recap.over) return [[{ t: 'Next shot', s: 'What happened', c: 'act', go: () => N.recap && N.recap.next() }], [menu]];
     return lesson ? [[menu]] : [[{ t: N.lv.id === 'threeway' ? 'New mix' : 'Again', s: 'Another duel', c: 'act', go: noonRetry }, N.recap ? { t: 'The list', s: 'Every shot', go: () => { N.recap = null; } } : { t: 'Replay', s: 'Watch it again', go: () => { const r = noonStore.get()[0]; if (r) noonWatch(r); } }], [menu]]; }
@@ -9881,7 +9883,8 @@ function drawLesson(g) {
   if (NOON.mode === 'play' && NOON.sim.ph !== 'done') { const s = BX_LESSONS[TUT.i].tip; g.font = `15px ${RYE}`; const w = g.measureText(s).width + 32; rr(g, 480 - w / 2, 8, w, 28, 10); g.fillStyle = 'rgba(20,16,12,0.8)'; g.fill(); txt(g, s, 480, 23, 15, '#fff1c4'); }
 }
 if (window.__TESTMODE) Object.assign(window.__DGX, { tutPress, startTutorial, tutLesson, tutGet: () => TUT, tutLeave, BX_LESSONS, bxDone, BaxterOpening });
-const bxKnown = () => !!(SAVE.dzSeen || DBG.unlocked);
+const bxKnown = () => !!(SAVE.dzSeen || ((SAVE.high || [])[4] || 0) > 0 || DBG.unlocked);
+function bxLearn(i) { if (SAVE.dzSeen || DBG.unlocked) startTutorial(i); else playDozen(() => startTutorial(i)); }
 function playDozen(then) { playStory(dozenScene(), () => { SAVE.dzSeen = true; try { persist(); } catch (e) {} then(); }); }
 const SHOPPING = { bank: null, bought: false };
 const SHOP_SCREENS = ['gunsmith', 'loadout'];
@@ -9916,16 +9919,16 @@ function trailBxPop(g) {
   if (im) { g.imageSmoothingEnabled = false; g.drawImage(im, X + 28, Y + 24, 135, 75); }
   txt(g, 'Baxter’s Shack', X + 385, Y + 42, 30, '#3a2414'); sans(g, 'Learn to duel from the best in the county', X + 385, Y + 74, 14, '#7a5a3a', 'center', 700);
   BX_LESSONS.forEach((L, i) => { const open = i <= n, done = i < n;
-    button(g, X + 28 + (i % 2) * 288, Y + 116 + Math.floor(i / 2) * 50, 276, 42, (done ? '✓ ' : '') + (i + 1) + ' · ' + L.title, () => { if (open) startTutorial(i); }, { size: 15, r: 12, fill: i === n ? '#f2c94c' : done ? '#dfeecb' : '#fff8ec', disabled: !open }); });
+    button(g, X + 28 + (i % 2) * 288, Y + 116 + Math.floor(i / 2) * 50, 276, 42, (done ? '✓ ' : '') + (i + 1) + ' · ' + L.title, () => { if (open) bxLearn(i); }, { size: 15, r: 12, fill: i === n ? '#f2c94c' : done ? '#dfeecb' : '#fff8ec', disabled: !open }); });
   button(g, X + 316, Y + 216, 276, 42, '▶ “A Dozen ’Til You Drop”', () => playDozen(() => openTrail('bx')), { size: 14, r: 12, fill: '#fff8ec' });
   button(g, X + PW / 2 - 200, Y + PH - 66, 190, 46, 'Close', () => { TRAIL.pop = null; }, { size: 18 });
-  button(g, X + PW / 2 + 10, Y + PH - 66, 190, 46, all ? 'Start over' : n ? 'Carry on' : 'Start', () => startTutorial(all ? 0 : n), { size: 20, fill: '#f2c94c' });
+  button(g, X + PW / 2 + 10, Y + PH - 66, 190, 46, all ? 'Start over' : n ? 'Carry on' : 'Start', () => bxLearn(all ? 0 : n), { size: 20, fill: '#f2c94c' });
 }
 PIPES.drawTrailPop.around('225_baxter_trail#pop', 9501, function (next, g, k) { return k === 'bx' ? trailBxPop(g) : next(g, k); });
 { const old = jBackDocs; jBackDocs = function (g) { old(g); const L = jDocList(); if (!L.length || !JN || !SAVE.dzSeen || L[clamp(JN.docK || 0, 0, L.length - 1)] !== 'gs') return;
   button(g, 578, 100, 220, 30, 'Replay “A Dozen ’Til You Drop”', () => playDozen(() => { MODE = 'journal'; }), { size: 12, r: 10, fill: '#f2c94c' }); }; }
-if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, playDozen });
+if (window.__TESTMODE) Object.assign(window.__DGX, { SHOPPING, TRAIL_BX, bxKnown, bxLearn, playDozen });
 
 })();
-</script><script>window.DG_APP_VERSION='20270102-0742';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
+</script><script>window.DG_APP_VERSION='20270102-0753';if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}})</script>
 </body></html>
