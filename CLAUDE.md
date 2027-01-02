@@ -34,7 +34,7 @@ and organised is in `DEVELOPING.md`; read that before changing code.
    **more than about 10% of a day's usage** (a character's whole sprite set, a new mode, a big redraw). Say how big it is
    when you ask.
 4. **Finishing a game batch** means: build → engine tests → full tests → commit → push to GitHub → update the game artifact.
-   Say what passed; the two "ending" screenshot tests are known to fail on and off.
+   Say what passed. Every test should pass: when one fails, find out why (the "ending" pictures that used to differ were the test's fault, fixed Jan 2).
 5. **Wording:** say an artifact was "created" or "updated", never "published" (that sounds like it was shared).
 6. **Archive superseded Hub pages and notes** once they're implemented, with a short reason, so old notes don't come back.
 7. **Don't skip items from his notes.** When he sends a Hub export, list every ✏️ note that is being addressed, and say
